@@ -1,54 +1,54 @@
 package com.ganguydhrubo.aira.core.device.shell
 
-/** 引导的六步,按顺序。 */
+/** The six guide steps, in order. */
 enum class SetupStep { DeveloperOptions, UsbDebugging, Accessibility, WirelessDebugging, PairingCode, Connect }
 
-/** [Skipped]:用户跳过了这一步(只有无障碍能跳过)。 */
+/** [Skipped]: the user skipped this step (only accessibility can be skipped). */
 enum class StepMark { Done, Current, Todo, Failed, Skipped }
 
 enum class SetupPhase {
-    /** 等用户做某一步。 */
+    /** Waiting for the user to do a step. */
     Guide,
-    /** 正在配对、连接、启动:显示进度。 */
+    /** Pairing, connecting, starting: show progress. */
     Working,
     Success,
-    /** 出错:[SetupView.failure] 给原因和修复,[SetupView.suspect] 指出最可能要回去重做的一步。 */
+    /** Error: [SetupView.failure] gives the reason and fix, and [SetupView.suspect] points to the step most likely to need redoing. */
     Failed,
-    /** 这个环境里没有能起助手的路(见 [PhoneSetupFlow.unavailable]):一开始就说明,不给走不通的步骤。 */
+    /** There is no way to start the helper in this environment (see [PhoneSetupFlow.unavailable]): say so from the start, and do not offer steps that lead nowhere. */
     Unavailable,
 }
 
-/** 配对通知频道的样子:[Off] 被关掉,通知发不出来;[Lowered] 被用户调成不在屏幕顶部弹出,还能下拉通知栏去填。 */
+/** State of the pairing notification channel: [Off] turned off, notifications cannot be sent; [Lowered] the user set it not to pop up at the top of the screen, but one can still pull down the shade to fill it in. */
 enum class PairingChannelHealth { Ready, Lowered, Off }
 
-/** 配对码要填在通知里,通知这边没准备好的地方。 */
+/** Where the notification side is not ready for entering the pairing code in a notification. */
 enum class PairingNotifyIssue {
-    /** 没允许 Aira 发通知(权限或整个 App 的通知开关)。 */
+    /** Aira is not allowed to send notifications (permission or the whole app's notification switch). */
     NotificationsOff,
-    /** 「配对」这一类通知被关掉了。 */
+    /** The "pairing" kind of notification is turned off. */
     ChannelOff,
-    /** 「配对」通知不会弹出:不挡,只提醒。 */
+    /** The "pairing" notification will not pop up: this does not block, it only reminds. */
     NotHeadsUp,
 }
 
 /**
- * 引导页的输入:系统设置里读到的开关、用户自己的确认和助手的状态。
- * 读到的开关只用来自动打勾和给提示,不拦死:有的手机读不到或读不准,用户点了「我已经打开了,下一步」([confirmed])就往下走。
- * [wirelessDebugging] 为 null 表示这台手机读不到这个开关(不按原版写设置项):不拦着,当作开着往下走。
- * [confirmed] 是用户说已经做好的几步;[revisit] 是用户在清单里点了前面的某一步,要回去重做。
- * [repair] 是用户在设置页点了「重新配对」:即便已在运行,也回到配对那一步,直到新的配对开始。
- * [usbDebugging] 开着时,Wi-Fi 断开、无线调试被系统关掉后助手也不会停。
- * [accessibility] 是 Aira 的无障碍服务在运行:配对时由它读出配对码;用户可以跳过([accessibilitySkipped]),退回在通知里填。
- * [restrictedSettings] 是系统可能拦着不让打开无障碍(没从应用商店装的 App 要先在应用信息里允许受限制的设置)。
- * [notificationsAllowed]、[pairingChannel] 决定配对码能不能填在通知里。
- * 下面三项决定要不要给「改用电脑启动」(见 [SetupView.usbFallback]):
- * [wirelessMissing] 是系统里根本没有无线调试这一项(原版开机时总会写好这项设置,读不到就是系统没带这个功能);
- * [stalledMs] 是停在无线调试、配对(还没找到配对窗口)、自动连接这几处多久没有进展(见 [PhoneSetupFlow.stallPoint]);
- * [usbAsked] 是用户点了「找不到无线调试?」,或卡片已经出现过(出现后不再收回,免得一会儿有一会儿没)。
- * [restart] 是助手停了以后靠什么再起来(见 [HelperRestart]):只用 USB 启动命令起过时,无线调试和配对两步记作跳过,
- * 助手停了就停在连接一步说它停了、给命令,不退回无线调试一步。
- * [developerSettingsMissing] 是系统里打不开「开发者选项」页(跳过去的 Intent 没有页面接):和 [wirelessMissing] 一起成立时,
- * 用户既开不了 USB 调试也开不了无线调试,见 [PhoneSetupFlow.unavailable]。
+ * Input of the guide page: the switches read from system settings, the user's own confirmations and the helper's state.
+ * The switches read are used only to tick automatically and to give hints, not to block: some phones cannot read them or read them wrongly, and when the user taps "I have turned it on, next" ([confirmed]) it goes on.
+ * [wirelessDebugging] null means this phone cannot read this switch (the setting is not written the original way): do not block, treat it as on and go on.
+ * [confirmed] are the steps the user says are done; [revisit] is a earlier step the user tapped in the checklist to redo.
+ * [repair] means the user tapped "Pair again" in settings: even if already running, go back to the pairing step until the new pairing starts.
+ * When [usbDebugging] is on, the helper does not stop after Wi-Fi disconnects or the system turns wireless debugging off.
+ * [accessibility] means Aira's accessibility service is running: it reads out the pairing code during pairing; the user may skip it ([accessibilitySkipped]) and fall back to filling it in the notification.
+ * [restrictedSettings] means the system may block turning on accessibility (an app not installed from the app store first needs "allow restricted settings" in app info).
+ * [notificationsAllowed] and [pairingChannel] decide whether the pairing code can be entered in a notification.
+ * The next three decide whether to offer "start from a computer instead" (see [SetupView.usbFallback]):
+ * [wirelessMissing] means the system has no wireless debugging item at all (the original writes this setting at boot, so if it cannot be read the system does not have the feature);
+ * [stalledMs] is how long there has been no progress at wireless debugging, pairing (pairing window not found yet) or auto-connect (see [PhoneSetupFlow.stallPoint]);
+ * [usbAsked] means the user tapped "Can't find wireless debugging?" or the card has already appeared (once it appears it is not withdrawn, so it does not come and go).
+ * [restart] is what brings the helper back after it stops (see [HelperRestart]): when only the USB start command was used, the wireless debugging and pairing steps are recorded as skipped,
+ * and when the helper stops, it stops at the connect step, says it stopped and gives the command, and does not go back to the wireless debugging step.
+ * [developerSettingsMissing] means the system cannot open the "Developer options" page (the Intent that jumps there has no page to take it): together with [wirelessMissing],
+ * the user can turn on neither USB debugging nor wireless debugging; see [PhoneSetupFlow.unavailable].
  */
 data class SetupInputs(
     val developerOptions: Boolean,
@@ -71,57 +71,74 @@ data class SetupInputs(
     val developerSettingsMissing: Boolean = false,
 )
 
-/** 配对或连接没成功时最可能的原因:[step] 这一步读到是关着的;[unreadable] 为真是这台手机根本读不到。 */
+/** The most likely cause when pairing or connecting did not succeed: this [step] was read as off; [unreadable] true means this phone cannot read it at all. */
 data class SetupSuspect(val step: SetupStep, val unreadable: Boolean)
 
 data class SetupView(
     val phase: SetupPhase,
     val marks: Map<SetupStep, StepMark>,
-    /** 此刻该做的一步(Guide 和 Failed 时);Working/Success 时为 null。 */
+    /** The step to do right now (for Guide and Failed); null for Working / Success. */
     val current: SetupStep?,
     val failure: BuiltinShellStatus.Failed? = null,
-    /** 配对窗口已经找到:提示用户去通知里填码。 */
+    /** The pairing window has been found: tell the user to enter the code in the notification. */
     val portFound: Boolean = false,
-    /** 停在配对一步时通知这边的问题;[needsNotifications] 为真时要先修好才能在通知里填码。 */
+    /** Problems on the notification side while at the pairing step; when [needsNotifications] is true, fix it first before the code can be entered in the notification. */
     val notifyIssue: PairingNotifyIssue? = null,
-    /** 配对一步时无障碍开着:Aira 自己读配对码,不用去通知里填。 */
+    /** Accessibility is on at the pairing step: Aira reads the pairing code itself, no need to go to the notification. */
     val autoRead: Boolean = false,
-    /** 无障碍一步时给出「去应用信息允许受限制的设置」的入口。 */
+    /** At the accessibility step, gives the entry for "go to app info and allow restricted settings". */
     val showAppInfo: Boolean = false,
-    /** 失败时最可能要回去重做的前一步,界面给一个回去的按钮。 */
+    /** The earlier step most likely to need redoing on failure; the UI gives a button to go back. */
     val suspect: SetupSuspect? = null,
-    /** 当前这一步是用户点回来重做的:界面给「回到原来的步骤」。 */
+    /** The current step is one the user tapped back to redo: the UI gives "back to the original step". */
     val revisiting: Boolean = false,
-    /** 在当前这一步给「改用电脑启动」的卡片:无线调试多半用不了,或者卡住了。正常走下去时不给。 */
+    /** Gives the "start from a computer instead" card at the current step: wireless debugging is probably unusable or stuck. Not given when going on normally. */
     val usbFallback: Boolean = false,
-    /** 助手停了以后靠什么再起来(照抄 [SetupInputs.restart]):成功页的提醒、「改用电脑启动」卡片怎么说看它。 */
+    /** What brings the helper back after it stops (copied from [SetupInputs.restart]): it decides what the success page reminder and the "start from a computer instead" card say. */
     val restart: HelperRestart = HelperRestart.None,
 ) {
-    /** 通知发不出来(没允许,或「配对」通知被关):配对码要填在通知里,先修好。 */
+    /** Notifications cannot be sent (not allowed, or the "pairing" notification is off): the pairing code is entered in the notification, so fix this first. */
     val needsNotifications: Boolean
         get() = notifyIssue == PairingNotifyIssue.NotificationsOff || notifyIssue == PairingNotifyIssue.ChannelOff
 }
 
 /**
- * 引导页的状态机:每次输入变化(系统设置开关、用户确认、助手状态、找配对窗口的进度)都重新算一遍,不存中间状态。
- * 成功只看助手:连上了就算设置好,不管前面读到什么。前面几步读到做好了就自动打勾;读到没做好、用户也没确认,就停在那一步,
- * 但用户随时可以点「我已经打开了,下一步」往下走,所以哪一步都不会卡死。
- * 读到开关被关掉、又没确认过时,不管助手之前怎样,都退回那一步。
+ * The state machine of the guide page: every input change (system settings switches, user confirmation, helper state, progress of finding the pairing window) recomputes everything, and no intermediate state is stored.
+ * Success looks only at the helper: once connected it counts as set up, whatever was read before. Earlier steps read as done are ticked automatically; if read as not done and the user has not confirmed, it stops at that step,
+ * but the user can tap "I have turned it on, next" at any time to go on, so no step can get stuck.
+ * When a switch is read as off and not confirmed, go back to that step, whatever the helper was doing before.
  */
 object PhoneSetupFlow {
-    /** 配对、连接时可能因为前面的开关没开而失败的几类(配对码不对说明配对窗口开着,不算)。 */
+    /** The kinds of failure while pairing or connecting that may be caused by an earlier switch not being on (a wrong pairing code shows the pairing window is open, so it does not count). */
     private val SWITCH_RELATED = setOf(BuiltinShellFailure.PairingWindowClosed, BuiltinShellFailure.ConnectFailed, BuiltinShellFailure.Unknown)
 
-    /** 用户能点回去重做的几步:自动连接那一步没有要用户做的事。 */
+    /** The steps the user can tap back to redo: the auto-connect step has nothing for the user to do. */
     val REVISITABLE: Set<SetupStep> = SetupStep.entries.toSet() - SetupStep.Connect
 
-    /** 有「我已经打开了,下一步」的几步:读的是系统开关(无障碍另有跳过)。 */
+    /** The steps that have "I have turned it on, next": they read system switches (accessibility has its own skip). */
     val CONFIRMABLE: Set<SetupStep> = setOf(SetupStep.DeveloperOptions, SetupStep.UsbDebugging, SetupStep.WirelessDebugging)
 
-    /** 停在 [stallPoint] 这么久没有进展,就给「改用电脑启动」。 */
+    /**
+     * Whether to ask for the notification permission as soon as the setup page opens: the pairing code is typed into a
+     * notification, and the user often goes to system settings before reaching the pairing step. Asked once, only while
+     * setup still waits for the user and the permission is missing; when it is denied the page shows its usual row.
+     */
+    fun asksNotificationsOnOpen(phase: SetupPhase, permissionMissing: Boolean, alreadyAsked: Boolean): Boolean =
+        permissionMissing && !alreadyAsked && phase == SetupPhase.Guide
+
+    /**
+     * Whether looking for the pairing window starts when the user leaves Aira from this step: from the wireless debugging
+     * step on, and also when accessibility was skipped, so the pairing pop-up shows even if the user goes straight to
+     * system settings without coming back to the pairing step first.
+     */
+    fun watchesPairingWhenLeaving(step: SetupStep?, accessibilitySkipped: Boolean): Boolean =
+        step == SetupStep.WirelessDebugging || step == SetupStep.PairingCode ||
+            (accessibilitySkipped && step != null && step != SetupStep.Connect)
+
+    /** Stuck at [stallPoint] this long without progress: give "start from a computer instead". */
     const val STALL_MS = 45_000L
 
-    /** 这几类失败说明无线调试这条路走不通,给「改用电脑启动」:找不到配对窗口、连不上、电脑起的助手停了。 */
+    /** These kinds of failure mean the wireless debugging route does not work, so give "start from a computer instead": pairing window not found, cannot connect, the helper started from the computer stopped. */
     private val USB_FAILURES = setOf(BuiltinShellFailure.PairingWindowClosed, BuiltinShellFailure.ConnectFailed, BuiltinShellFailure.UsbHelperStopped)
 
     fun view(i: SetupInputs): SetupView {
@@ -130,9 +147,9 @@ object PhoneSetupFlow {
     }
 
     /**
-     * 这个环境能不能设置手机操作:系统里打不开开发者选项页、也没有无线调试这一项,就没有能起助手的路
-     * (USB 调试和无线调试都在开发者选项里,电脑启动也要 USB 调试)。助手已经在运行、正在起来,或以前起来过,
-     * 说明有别的路,不算。
+     * Whether phone operation can be set up in this environment: if the system cannot open the developer options page and has no wireless debugging item, there is no way to start the helper
+     * (USB debugging and wireless debugging are both in developer options, and starting from a computer also needs USB debugging). If the helper is already running, starting, or has started before,
+     * there is another way, so it does not count.
      */
     fun unavailable(developerSettingsMissing: Boolean, wirelessMissing: Boolean, status: BuiltinShellStatus, restart: HelperRestart): Boolean =
         developerSettingsMissing && wirelessMissing && restart == HelperRestart.None &&
@@ -142,8 +159,8 @@ object PhoneSetupFlow {
         unavailable(i.developerSettingsMissing, i.wirelessMissing, i.status, i.restart)
 
     /**
-     * 卡住计时算在哪一处:停在无线调试一步、停在配对一步还没找到配对窗口(系统一直没有配对服务)、正在自动连接。
-     * 前面几步要用户自己去系统设置里找,花多久都正常,不算;换了地方就从头算。
+     * Where the stall timer counts: stuck at the wireless debugging step, stuck at the pairing step with no pairing window found (the system never had a pairing service), or auto-connecting.
+     * The earlier steps make the user look in system settings, and any amount of time is normal, so they do not count; the timer restarts from the beginning when the place changes.
      */
     fun stallPoint(v: SetupView): SetupStep? = when {
         v.phase == SetupPhase.Working -> SetupStep.Connect
@@ -154,8 +171,8 @@ object PhoneSetupFlow {
     }
 
     /**
-     * 要不要给「改用电脑启动」:系统没有无线调试、用户说找不到,都只在走到无线调试这一步以后给(电脑启动也要先做完前两步);
-     * 配对、连接失败在上面几类里,或者用户说开了、助手却读到关着;在 [stallPoint] 停了 [STALL_MS] 以上。别的时候不给。
+     * Whether to give "start from a computer instead": the system has no wireless debugging, or the user says they cannot find it, are both given only after reaching the wireless debugging step (starting from a computer also needs the first two steps done);
+     * pairing or connecting failed in the kinds above, or the user says it is on but the helper reads it as off; or stalled at [stallPoint] for more than [STALL_MS]. Not given at other times.
      */
     private fun usbFallback(v: SetupView, i: SetupInputs): Boolean {
         if (v.phase == SetupPhase.Success) return false
@@ -170,18 +187,18 @@ object PhoneSetupFlow {
         val status = effectiveStatus(i.status, i.repair)
         if (status == BuiltinShellStatus.Running) return SetupView(SetupPhase.Success, marks(SetupStep.entries.size, i), null)
         val natural = natural(i, status)
-        // 正在连接时以进度为准;读到更前面的一步被关掉时先回那一步
+        // While connecting, progress decides; if an earlier step is read as turned off, go back to that step first
         val back = i.revisit?.takeIf { it in REVISITABLE && status != BuiltinShellStatus.Connecting } ?: return natural
         val earlier = natural.phase == SetupPhase.Guide && natural.current != null && natural.current < back
         if (earlier) return natural
-        // 别的步骤照旧打勾或标失败,原来停着的那一步先变回待做
+        // Other steps are still ticked or marked failed as before, and the step it was stopped at turns back to to-do
         val marks = natural.marks.mapValues { (_, m) -> if (m == StepMark.Current) StepMark.Todo else m } + (back to StepMark.Current)
         return guide(back, i).copy(marks = marks, revisiting = true)
     }
 
     /**
-     * 没有回头重做时的样子。正在连接(包括助手换手、刚起来等交接)以进度为准,不因为读到无线调试关着就退回那一步:
-     * 电脑起的助手、能替用户打开无线调试时,都不用用户去开。USB 启动命令起的助手停了,同样不往无线调试引。
+     * The look when not going back to redo. While connecting (including the helper changing hands, just started and waiting for the handoff), progress decides, and it does not go back to the wireless debugging step because it reads as off:
+     * with a helper started from a computer, or when wireless debugging can be turned on for the user, the user does not need to turn it on. A helper started by the USB command that has stopped is likewise not guided to wireless debugging.
      */
     private fun natural(i: SetupInputs, status: BuiltinShellStatus): SetupView {
         if (blocks(SetupStep.DeveloperOptions, i)) return guide(SetupStep.DeveloperOptions, i)
@@ -194,12 +211,12 @@ object PhoneSetupFlow {
                 failure = status,
             )
         }
-        // 读不到开关时以助手的说法为准;用户确认过就不拦
+        // When the switch cannot be read, the helper's word decides; if the user confirmed, do not block
         val wirelessConfirmed = SetupStep.WirelessDebugging in i.confirmed
         val wirelessOff = !wirelessConfirmed &&
             (i.wirelessDebugging == false || (i.wirelessDebugging == null && status == BuiltinShellStatus.WirelessDebuggingOff))
         if (wirelessOff) return guide(SetupStep.WirelessDebugging, i)
-        // 用户说开了,助手却读到关着、不去连:不一直转圈,指出是哪一步并给回去的按钮
+        // The user says it is on but the helper reads it as off and does not connect: do not keep spinning, point out which step and give a button to go back
         if (status == BuiltinShellStatus.WirelessDebuggingOff && wirelessConfirmed && i.wirelessDebugging != true) {
             return SetupView(
                 SetupPhase.Failed, marks(SetupStep.Connect.ordinal, i, current = SetupStep.Connect, mark = StepMark.Failed), SetupStep.Connect,
@@ -209,10 +226,10 @@ object PhoneSetupFlow {
         return when (status) {
             BuiltinShellStatus.Running -> error("handled above")
             BuiltinShellStatus.Connecting -> error("handled above")
-            // 配对过、无线调试开着而状态还没跟上:实现马上会自动连,先显示「正在连接」
+            // Paired, wireless debugging on, but the state has not caught up: the implementation will connect automatically right away, so show "connecting" first
             BuiltinShellStatus.WirelessDebuggingOff -> working(i)
             BuiltinShellStatus.NotPaired -> guide(SetupStep.PairingCode, i)
-            // 用户暂停了 Aira:不是没配好。停在「连接」这一步:恢复就是在这里重连。
+            // The user paused Aira: it is not unconfigured. Stay at the "connect" step: resuming reconnects here.
             BuiltinShellStatus.Paused -> guide(SetupStep.Connect, i)
             is BuiltinShellStatus.Failed -> {
                 val step = if (status.reason.duringPairing || status.fix == BuiltinShellFix.RePair) SetupStep.PairingCode else SetupStep.Connect
@@ -229,11 +246,11 @@ object PhoneSetupFlow {
 
     private fun working(i: SetupInputs) = SetupView(SetupPhase.Working, marks(SetupStep.Connect.ordinal, i, current = SetupStep.Connect), null)
 
-    /** 读到这一步没做好,用户也没确认(无障碍还可以跳过):停在这一步。 */
+    /** Read as not done at this step and the user has not confirmed (accessibility can still be skipped): stop at this step. */
     private fun blocks(step: SetupStep, i: SetupInputs): Boolean =
         detected(step, i) == false && step !in i.confirmed && !(step == SetupStep.Accessibility && i.accessibilitySkipped)
 
-    /** 从系统设置读到的这一步做没做好;读不到、或这一步不是开关时为 null。 */
+    /** Whether this step is done, read from system settings; null when it cannot be read or this step is not a switch. */
     fun detected(step: SetupStep, i: SetupInputs): Boolean? = when (step) {
         SetupStep.DeveloperOptions -> i.developerOptions
         SetupStep.UsbDebugging -> i.usbDebugging
@@ -242,7 +259,7 @@ object PhoneSetupFlow {
         SetupStep.PairingCode, SetupStep.Connect -> null
     }
 
-    /** 配对、连接要靠开发者选项和无线调试:按顺序找第一个读到关着(用户确认过才走到这里)或读不到的。 */
+    /** Pairing and connecting depend on developer options and wireless debugging: in order, find the first one read as off (reached here only after the user confirmed) or unreadable. */
     private fun suspect(i: SetupInputs): SetupSuspect? = when {
         !i.developerOptions -> SetupSuspect(SetupStep.DeveloperOptions, unreadable = false)
         i.wirelessDebugging != true -> SetupSuspect(SetupStep.WirelessDebugging, unreadable = i.wirelessDebugging == null)
@@ -265,10 +282,10 @@ object PhoneSetupFlow {
         else -> null
     }
 
-    /** 只用 USB 启动命令起过助手时没走的两步。 */
+    /** The two steps not taken when the helper was only started with the USB start command. */
     private val WIRELESS_STEPS = setOf(SetupStep.WirelessDebugging, SetupStep.PairingCode)
 
-    /** 前 [done] 步做完(跳过的无障碍、USB 启动时没走的无线调试和配对记成跳过),[current] 这一步打 [mark],其余待做。 */
+    /** The first [done] steps are done (skipped accessibility, and the wireless debugging and pairing not taken with a USB start, are recorded as skipped), [current] gets [mark], the rest are to-do. */
     private fun marks(done: Int, i: SetupInputs, current: SetupStep? = null, mark: StepMark = StepMark.Current): Map<SetupStep, StepMark> =
         SetupStep.entries.associateWith { s ->
             when {
@@ -280,7 +297,7 @@ object PhoneSetupFlow {
             }
         }
 
-    /** 「重新配对」时,配对开始([BuiltinShellStatus.Connecting])之前助手在不在运行都当作还没配对。 */
+    /** On "pair again", before pairing starts ([BuiltinShellStatus.Connecting]), whether the helper is running or not counts as not yet paired. */
     fun effectiveStatus(status: BuiltinShellStatus, repair: Boolean): BuiltinShellStatus =
         if (repair && status !is BuiltinShellStatus.Connecting) BuiltinShellStatus.NotPaired else status
 }
