@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6a642aadca1f -->
+<!-- translated-from: README.md @ b3faf8f3d0a6 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Aira" width="88" />
@@ -8,6 +8,8 @@
 **スマホの中の AI アシスタント。ひと言伝えれば、アプリやウェブを操作して用事を片づけてくれます。**
 
 作業は見えないバックグラウンド画面で進むので、その間もスマホはいつもどおり使えます。
+
+ウェブサイト: https://sahkarmi.site/aira
 
 <br/>
 <a href="https://github.com/ganguydhrubo/Aira/releases/latest"><img src="https://img.shields.io/badge/APK%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-Android%2011%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="APK をダウンロード" /></a> <a href="https://github.com/ganguydhrubo/Aira"><img src="https://img.shields.io/github/stars/ganguydhrubo/Aira?style=for-the-badge&logo=github&label=Star&color=FFD700&logoColor=white" alt="Star this repo" /></a>

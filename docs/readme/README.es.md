@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6a642aadca1f -->
+<!-- translated-from: README.md @ b3faf8f3d0a6 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Aira" width="88" />
@@ -8,6 +8,8 @@
 **Un asistente de IA en tu móvil: dile lo que necesitas y usará tus apps y la web hasta dejarlo hecho.**
 
 Trabaja en una pantalla en segundo plano que no ves, así que puedes seguir usando el móvil con normalidad.
+
+Sitio web: https://sahkarmi.site/aira
 
 <br/>
 <a href="https://github.com/ganguydhrubo/Aira/releases/latest"><img src="https://img.shields.io/badge/Descargar%20APK-Android%2011%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Descargar APK" /></a> <a href="https://github.com/ganguydhrubo/Aira"><img src="https://img.shields.io/github/stars/ganguydhrubo/Aira?style=for-the-badge&logo=github&label=Star&color=FFD700&logoColor=white" alt="Star this repo" /></a>

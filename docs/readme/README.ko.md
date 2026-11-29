@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6a642aadca1f -->
+<!-- translated-from: README.md @ b3faf8f3d0a6 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Aira" width="88" />
@@ -8,6 +8,8 @@
 **휴대폰 속 AI 비서: 한마디만 하면 앱과 웹을 대신 조작해서 일을 끝내 줍니다.**
 
 보이지 않는 백그라운드 화면에서 일하기 때문에, 그동안에도 휴대폰은 평소처럼 쓰면 됩니다.
+
+웹사이트: https://sahkarmi.site/aira
 
 <br/>
 <a href="https://github.com/ganguydhrubo/Aira/releases/latest"><img src="https://img.shields.io/badge/APK%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Android%2011%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="APK 다운로드" /></a> <a href="https://github.com/ganguydhrubo/Aira"><img src="https://img.shields.io/github/stars/ganguydhrubo/Aira?style=for-the-badge&logo=github&label=Star&color=FFD700&logoColor=white" alt="Star this repo" /></a>
