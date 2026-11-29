@@ -465,7 +465,7 @@ private fun EmptyCard() {
 
 /**
  * One ranking row: name, horizontal bar (colour is the provider's), usage and share. With [dim] the whole row fades (another provider selected), with [bold] the name is bold (the selected one);
- * [muted] the name with [muted] uses the secondary text colour (a deleted provider).
+ * the name with [muted] uses the secondary text colour (a deleted provider).
  */
 @Composable
 private fun RankRow(
@@ -473,7 +473,7 @@ private fun RankRow(
     dim: Boolean = false, bold: Boolean = false, onClick: (() -> Unit)? = null, tag: String,
 ) {
     val c = AiraTheme.colors
- * the name with [muted] uses the secondary text colour (a deleted provider).
+    Row(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clip(RowShape).clickable(role = Role.Button, onClick = onClick) else Modifier)
             .alpha(if (dim) 0.4f else 1f)
