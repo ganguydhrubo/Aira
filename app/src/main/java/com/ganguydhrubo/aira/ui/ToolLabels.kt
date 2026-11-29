@@ -20,7 +20,7 @@ class ToolLabels(private val tools: ToolIndex, private val legacy: LegacyNames =
     companion object {
         /** The label declared by the tool to UI text; the English resource matches the label exactly (ToolLabelsTest checks that every tool has one). */
         val TOOL_LABELS: Map<String, Int> = mapOf(
-            "SMS login" to R.string.sms_login_tool,
+            "SMS code login" to R.string.sms_login_tool,
             "List installed apps" to R.string.tool_list_apps,
             "Open app" to R.string.tool_open_app,
             "Share text to app" to R.string.tool_share_text,
@@ -40,7 +40,7 @@ class ToolLabels(private val tools: ToolIndex, private val legacy: LegacyNames =
             "View alarms" to R.string.tool_show_alarms,
             "Add event" to R.string.tool_add_calendar_event,
             "Add events in bulk" to R.string.tool_calendar_bulk_insert,
-            "Turn picker wheel" to R.string.tool_set_wheel,
+            "Turn wheel" to R.string.tool_set_wheel,
             "Scroll to find" to R.string.tool_scroll_find,
             "Wait for UI condition" to R.string.tool_wait_condition,
             "Wait for UI event" to R.string.tool_wait_event,
@@ -56,8 +56,8 @@ class ToolLabels(private val tools: ToolIndex, private val legacy: LegacyNames =
             "Manual takeover" to R.string.calls_takeover,
             "Find UI controls" to R.string.tool_find_element,
             "Collect multi-screen content" to R.string.tool_collect,
-            "Several phone actions" to R.string.tool_phone_run,
-            "Browse device files" to R.string.tool_list_device_files,
+            "Run phone steps" to R.string.tool_phone_run,
+            "View device files" to R.string.tool_list_device_files,
             "Search device files" to R.string.tool_search_device_files,
             "Copy device file" to R.string.tool_copy_device_file,
             "Handle files" to R.string.tool_process_files,
@@ -75,7 +75,7 @@ class ToolLabels(private val tools: ToolIndex, private val legacy: LegacyNames =
             "Search the web" to R.string.web_search_action,
             "Switch web tab" to R.string.tool_switch_tab,
             "Switch web version" to R.string.tool_switch_version,
-            "Keep page open" to R.string.tool_keep_page,
+            "Keep web page open" to R.string.tool_keep_page,
             "Set whether an app stays or closes after the task" to R.string.tool_app_after_task,
             "Read web page" to R.string.tool_read_page,
             "View downloads" to R.string.tool_downloads,

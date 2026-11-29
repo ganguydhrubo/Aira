@@ -35,7 +35,7 @@ class ReplayNoticeSurfaceTest {
         val main = FakeModel(text("Written"))
         runBlocking {
             AgentLoop(main, toolDispatcher(screen), "BASE", flags = SpeedFlags(replay = true),
-                routes = RouteMatcher(FakeModel(text("""{"route": 1, "slots": ["The weather is nice today"]}""")), MemRoutes(route), null)).run("Write in Notes that the weather is nice today")
+                routes = RouteMatcher(FakeModel(text("""{"route": 1, "slots": ["the weather is nice today"]}""")), MemRoutes(route), null)).run("Write the weather is nice today in Notes")
         }
         return main.requests.first().flatMap { it.parts }.filterIsInstance<Part.Text>().map { it.text }.single { "following a way that worked before" in it || "earlier way of doing this" in it }
     }

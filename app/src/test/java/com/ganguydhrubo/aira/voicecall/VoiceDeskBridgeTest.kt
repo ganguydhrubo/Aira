@@ -49,7 +49,7 @@ class VoiceDeskBridgeTest {
 
     private fun dispatch(words: String, note: String? = null) = buildJsonObject {
         put("words", words)
-        put("title", words.take(8))
+        put("title", words.take(com.ganguydhrubo.aira.core.frontdesk.DESK_LINE_MAX_CHARS))
         note?.let { put("note", it) }
     }
 

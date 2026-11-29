@@ -91,15 +91,15 @@ class GroundingClaimsTest {
         val answer = "Currently selected: “Standard delivery” “Selected”, shipping $12\nBasis: the delivery method row"
         val crit = Criteria(listOf("The answer gives the currently selected delivery method"), "read", fallback = false)
         val ok = """{"checks": [{"criterion": "The answer gives the currently selected delivery method", "status": "met", "quote": "Standard delivery"}], "verdict": "pass", "reason": "The screenshot shows standard delivery is selected"}"""
-        val v = Verifier(FakeModel(reply(ok)), FakeModel(reply(ok))).verify("Which delivery is selected now", crit, answer, screen(shown, shot = byteArrayOf(1)))
+        val v = Verifier(FakeModel(reply(ok)), FakeModel(reply(ok))).verify("Which delivery is chosen now", crit, answer, screen(shown, shot = byteArrayOf(1)))
         assertEquals(Verdict.Pass, v.verdict)
         assertEquals(Verifier.IMAGE, v.groundedBy)
         assertEquals(listOf("Selected"), v.notFound)
         // No screenshot: the same answer cannot be verified
-        val noImage = Verifier(FakeModel(reply(ok)), null).verify("Which delivery is selected now", crit, answer, screen(shown))
+        val noImage = Verifier(FakeModel(reply(ok)), null).verify("Which delivery is chosen now", crit, answer, screen(shown))
         assertEquals(Verdict.CannotVerify, noImage.verdict)
         // When the text matches completely it is verified by text, as usual
-        val plain = Verifier(FakeModel(reply(ok)), FakeModel(reply(ok))).verify("Which delivery is selected now", crit, "Selected: “Standard delivery”\nBasis: the delivery method row", screen(shown, byteArrayOf(1)))
+        val plain = Verifier(FakeModel(reply(ok)), FakeModel(reply(ok))).verify("Which delivery is chosen now", crit, "Selected: “Standard delivery”\nBasis: the delivery method row", screen(shown, byteArrayOf(1)))
         assertEquals(null, plain.groundedBy)
     }
 

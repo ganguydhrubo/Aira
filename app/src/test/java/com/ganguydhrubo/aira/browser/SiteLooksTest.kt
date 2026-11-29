@@ -46,7 +46,7 @@ class SiteLooksTest {
         assertEquals("Shopping" to SiteNames.RANK_DECLARED, SiteNames.pick("Shopping", "Whatever - other", false))
         assertEquals("Shopping" to SiteNames.RANK_HOME_TITLE, SiteNames.pick(null, "Shopping - good things are all here", true))
         assertEquals("Shopping" to SiteNames.RANK_DECLARED, SiteNames.pick("Shopping", "Sign in - Shopping", false))
-        assertEquals("12306-Railway" to SiteNames.RANK_HOME_TITLE, SiteNames.pick(null, "12306-Railway", true))
+        assertEquals("12306-Rail" to SiteNames.RANK_HOME_TITLE, SiteNames.pick(null, "12306-Rail", true))
         assertNull(SiteNames.pick(null, "  ", true))
         assertEquals(SiteNames.MAX_LEN, SiteNames.pick("ABCDEFGHIJKLMN", null, true)!!.first.length)
     }
