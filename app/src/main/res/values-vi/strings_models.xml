@@ -107,7 +107,7 @@
     </plurals>
     <string name="models_used_by">được dùng làm %1$s</string>
 
-    <!-- 用 ChatGPT 登录 -->
+    <!-- Sign in with ChatGPT -->
     <string name="chatgpt_use_plan_title">Dùng gói ChatGPT của bạn</string>
     <string name="chatgpt_use_plan_body">Hoàn thành các yêu cầu AI đủ điều kiện trong ứng dụng này bằng mức sử dụng đã bao gồm trong gói ChatGPT hoặc số dư tín dụng của bạn. Hoạt động với ChatGPT Plus và Pro. Bản thân Aira miễn phí; Aira không thu bất kỳ khoản phí nào.</string>
     <string name="chatgpt_continue">Tiếp tục với ChatGPT</string>

@@ -8,17 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 自绘/反自动化界面（微信、GitHub 客户端等）注入无效时的结局文案：要告诉用户「该应用不响应自动化」，
- * 而不是只说「读不到控件」这种症状。
+ * End-of-task wording when injection does not work on custom-drawn / anti-automation UIs (some chat apps, the GitHub client and the like): it must tell the user "the app does not respond to automation",
+ * and not just state the symptom "controls cannot be read".
  */
 class StopRulesTest {
     @Test fun treeBlindNoProgressSaysAppUnresponsive() {
         val v = GuardVerdict("no_progress", Severity.Stop, buildJsonObject { put("treeBlind", true) })
-        assertTrue(StopRules.guard(v).reason.contains("不响应"))
+        assertTrue(StopRules.guard(v).reason.contains("not respond"))
     }
 
     @Test fun plainNoProgressKeepsGenericMessage() {
         val v = GuardVerdict("no_progress", Severity.Stop, buildJsonObject { put("unchanged", 3) })
-        assertTrue(StopRules.guard(v).reason.contains("画面一直没有变化"))
+        assertTrue(StopRules.guard(v).reason.contains("did not change"))
     }
 }

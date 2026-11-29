@@ -7,8 +7,8 @@ import com.ganguydhrubo.aira.core.workspace.SandboxPaths
 import java.util.UUID
 
 /**
- * 外部 MCP 工具的长结果写进当前任务工作区,模型可以用 read_file 读。
- * 只写 `mcp-results/`,文件名里的 server/tool 只保留安全字符。
+ * Long results of external MCP tools are written into the current task workspace, and the model can read them with read_file.
+ * Written only to `mcp-results/`, and the server/tool in the file name keep only safe characters.
  */
 class ConversationMcpResultStore(
     private val dirs: SandboxDirs,

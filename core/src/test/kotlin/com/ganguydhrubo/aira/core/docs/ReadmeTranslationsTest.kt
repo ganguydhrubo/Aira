@@ -22,12 +22,12 @@ class ReadmeTranslationsTest {
         val stale = TRANSLATIONS.mapNotNull { name ->
             val marker = MARKER.find(File(root, name).readText())?.groupValues?.get(1)
             when (marker) {
-                null -> "$name 开头缺少 <!-- translated-from: README.md @ $current -->"
+                null -> "$name is missing <!-- translated-from: README.md @ $current --> at the top"
                 current -> null
-                else -> "$name 是从旧版 README.md($marker)翻译的;按 README.md 的改动更新译文,再把开头的 translated-from 改成 $current"
+                else -> "$name was translated from an older README.md ($marker); update the translation to match the changes in README.md, then change the translated-from at the top to $current"
             }
         }
-        assertTrue("README 译文过期了(README.md 现在的指纹是 $current):\n" + stale.joinToString("\n"), stale.isEmpty())
+        assertTrue("The README translations are out of date (the current fingerprint of README.md is $current):\n" + stale.joinToString("\n"), stale.isEmpty())
     }
 
     @Test fun translationsKeepStructure() {
@@ -36,11 +36,11 @@ class ReadmeTranslationsTest {
         val bad = TRANSLATIONS.flatMap { name ->
             val text = File(root, name).readText()
             listOfNotNull(
-                sections(text).takeIf { it != sections }?.let { "$name 有 $it 个 ## 小节,README.md 有 $sections 个" },
-                localImages(text, name).takeIf { it != images }?.let { "$name 的本地图片和 README.md 不一样:多了 ${it - images},少了 ${images - it}" },
+                sections(text).takeIf { it != sections }?.let { "$name has $it ## sections, README.md has $sections" },
+                localImages(text, name).takeIf { it != images }?.let { "The local images of $name differ from README.md: ${it - images} extra, ${images - it} missing" },
             )
         }
-        assertTrue("README 译文和 README.md 结构不一致:\n" + bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("The README translations are structurally different from README.md:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
     @Test fun translationsHaveNoGeneratedBlocks() {
@@ -49,21 +49,21 @@ class ReadmeTranslationsTest {
     }
 
     @Test fun fingerprintIgnoresGeneratedBlocksAndLineEndings() {
-        val a = "前\n${ReadmeSections.start("x")}\n旧\n${ReadmeSections.end("x")}\n后\n"
-        val b = "前\r\n${ReadmeSections.start("x")}\r\n新的清单\r\n${ReadmeSections.end("x")}\r\n后\r\n"
+        val a = "before\n${ReadmeSections.start("x")}\nold\n${ReadmeSections.end("x")}\nafter\n"
+        val b = "before\r\n${ReadmeSections.start("x")}\r\nnew list\r\n${ReadmeSections.end("x")}\r\nafter\r\n"
         assertEquals(fingerprint(a), fingerprint(b))
-        assertNotEquals(fingerprint(a), fingerprint(a.replace("后", "改了")))
+        assertNotEquals(fingerprint(a), fingerprint(a.replace("after", "changed")))
         assertEquals(12, fingerprint(a).length)
     }
 
     companion object {
-        /** 译文都在 docs/ 下,core/build.gradle.kts 里测试的 docsDir 输入已经盖住;放到别处要另加输入。 */
+        /** The translations are all under docs/, and the docsDir input of the test in core/build.gradle.kts already covers it; if placed elsewhere another input must be added. */
         val TRANSLATIONS =
             listOf("ja", "ko", "es").map { "docs/readme/README.$it.md" }
         private val MARKER = Regex("""<!-- translated-from: README\.md @ ([0-9a-f]+) -->""")
         private val GENERATED = Regex("""<!-- generated:([\w-]+):start -->.*?<!-- generated:\1:end -->""", RegexOption.DOT_MATCHES_ALL)
 
-        /** README.md 去掉生成段落(连同标记)、统一换行后的 SHA-256,取前 12 位十六进制。生成段落随代码变,不算译文要跟的改动。 */
+        /** The SHA-256 of README.md after removing the generated sections (together with their markers) and unifying line endings, the first 12 hex digits. The generated sections change with the code and are not a change the translations must follow. */
         fun fingerprint(readme: String): String {
             val text = GENERATED.replace(readme.replace("\r\n", "\n"), "")
             return MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
@@ -80,7 +80,7 @@ class ReadmeTranslationsTest {
 
         private val IMAGE = Regex("""<img\s[^>]*\bsrc="([^"]+)"|!\[[^\]]*]\(([^)\s]+)""")
 
-        /** [text] 里的本地图片,按所在文件 [path](相对仓库根目录)的目录解析成仓库里的路径,各语言的相对写法不同也能比。 */
+        /** The local images in [text], resolved by the directory of the file [path] it is in (relative to the repository root) into paths in the repository, so different relative spellings in each language can still be compared. */
         private fun localImages(text: String, path: String): Set<String> {
             val dir = File(path).parentFile
             return IMAGE.findAll(prose(text).joinToString("\n")).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }

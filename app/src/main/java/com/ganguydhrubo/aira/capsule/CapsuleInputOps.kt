@@ -27,22 +27,22 @@ import com.ganguydhrubo.aira.capsule.CapsuleController.Companion.TAG
 import com.ganguydhrubo.aira.capsule.CapsuleController.Companion.IME_GONE_MS
 import com.ganguydhrubo.aira.capsule.CapsuleController.Companion.IME_POLL_MS
 
-// 胶囊:输入框、发送与截屏附图
-/** 点了输入框:这时才让浮层能接收键盘,输入法对着它弹出。 */
+// Capsule: the input box, sending, and the screenshot attachment
+/** The input box was tapped: only now does the overlay accept the keyboard, and the keyboard comes up against it. */
 internal fun CapsuleController.openInput() {
     if (inputUi.open) return
     cardWindow?.setFocusable(true)
     inputUi = inputUi.copy(open = true)
 }
 
-/** 收起输入框,立刻把焦点还给下面的 App。 */
+/** Collapse the input box and give focus back to the App below right away. */
 internal fun CapsuleController.closeInput() {
     if (!inputUi.open) return
     inputUi = inputUi.copy(open = false)
     cardWindow?.setFocusable(false)
 }
 
-/** 返回键:先收起输入框,再关放大的画面,最后收起卡片。 */
+/** The back key: first collapse the input box, then close the enlarged picture, and finally collapse the card. */
 internal fun CapsuleController.back() {
     when {
         inputUi.open -> closeInput()
@@ -51,19 +51,19 @@ internal fun CapsuleController.back() {
     }
 }
 
-/** 放大或关掉画面;放大时卡片不能拖(没有标题栏)。 */
+/** Enlarge or close the picture; while enlarged the card cannot be dragged (there is no title bar). */
 internal fun CapsuleController.zoom(on: Boolean) {
     zoomed = on
     applyDrag()
 }
 
 /**
- * 发出输入框里的话,和在对话页里发的走同一条路(都记进那个对话):在跑、等条件时插话给它,
- * Aira 问你时作为回答,办完后在同一个对话里接着说,空闲时接着最近的对话或开新对话;后两种之后卡片跟着那个对话的任务看回答。
+ * Sends the words in the input box, going the same way as sending from the chat page (both are recorded into that conversation): while running or waiting on a condition it interjects into it,
+ * when Aira asks you it is an answer, after it finishes it continues in the same conversation, and when idle it continues the most recent conversation or opens a new one; after the last two, the card follows the task of that conversation to watch the answer.
  */
 internal fun CapsuleController.send() {
     val app = context.applicationContext as? com.ganguydhrubo.aira.AiraApp
-    // 暂停了 Aira:输入框里的话原样留着,不清掉、不发,恢复后还能接着发
+    // Aira is paused: the words in the input box are left as they are, not cleared and not sent, and can still be sent after resuming
     if (com.ganguydhrubo.aira.settings.AiraPause.get(context).paused()) {
         android.widget.Toast.makeText(context, com.ganguydhrubo.aira.i18n.tr(com.ganguydhrubo.aira.R.string.pause_blocked_task), android.widget.Toast.LENGTH_LONG).show()
         return
@@ -84,7 +84,7 @@ internal fun CapsuleController.send() {
     refresh()
 }
 
-/** 按输入框此刻交给谁([kind])发出 [text];开始说时进 [conversationId](为 null 时新开一个)。 */
+/** Sends [text] according to who the input box is handed to right now ([kind]); when starting to talk it goes into [conversationId] (a new one is opened when null). */
 internal fun CapsuleController.submit(c: CardView, kind: CardInputKind, text: String, conversationId: String?, mode: FollowUpMode = FollowUpMode.Steer) {
     val run = when (c) {
         is CardView.Detail -> c.run.run
@@ -106,8 +106,8 @@ internal fun CapsuleController.submit(c: CardView, kind: CardInputKind, text: St
 }
 
 /**
- * 截下的屏幕连同附言 [words] 发出:先存进这句话要去的那个对话(新对话这时就定下编号),
- * 再写成带屏幕的一句话([UserScreenMessage])照常发出;存不下就不发。
+ * Sends the captured screen together with the note [words]: first saves it into the conversation this sentence is going to (a new conversation gets its number fixed now),
+ * then writes it as a sentence with a screen ([UserScreenMessage]) and sends it as usual; if it cannot be saved it is not sent.
  */
 internal fun CapsuleController.deliver(c: CardView, kind: CardInputKind, shot: CapturedScreen, words: String, mode: FollowUpMode = FollowUpMode.Steer) {
     val access = (context.applicationContext as AiraApp).appAccess.current()
@@ -132,9 +132,9 @@ internal fun CapsuleController.deliver(c: CardView, kind: CardInputKind, shot: C
 }
 
 /**
- * 双击或读屏的截屏操作:展开单击会打开的那张卡片,把此刻的屏幕挂到现有输入框的预览上。
- * 这里只截屏和填 [PendingScreen],不保存进对话、不提交;用户检查预览后按现有发送键,才由 [send] 调 [deliver]。
- * 那张卡片没有输入框(要你接管、同意)时没有地方预览,就和单击一样只展开。
+ * The screenshot action by double tap or by a screen reader: expands the card a single tap would open, and attaches the current screen to the preview of the existing input box.
+ * This only captures the screen and fills [PendingScreen], and neither saves into the conversation nor submits; after the user checks the preview and presses the existing send key, [send] calls [deliver].
+ * When that card has no input box (needs take-over or approval) there is nowhere to preview, so it only expands, like a single tap.
  */
 internal fun CapsuleController.previewScreen() {
     val v = view ?: return
@@ -156,7 +156,7 @@ internal fun CapsuleController.previewScreen() {
     }
 }
 
-/** 卡片里的截屏按钮:截下来挂在输入框上面,补不补一句都行。 */
+/** The screenshot button in the card: capture it and hang it above the input box, and adding a line is optional. */
 internal fun CapsuleController.captureForCard() {
     if (capturing) return
     scope.launch {
@@ -167,8 +167,8 @@ internal fun CapsuleController.captureForCard() {
 }
 
 /**
- * 截下用户此刻的屏幕:输入框开着先收起(等输入法下去),浮层藏起来、真的从屏幕上下去了再截,截完马上出来、一颗上闪一下;
- * 再在后台整理屏上的字。前台是 Aira 自己、截不到时为 null。
+ * Captures the screen of the user right now: if the input box is open it is collapsed first (waiting for the keyboard to go down), the overlay is hidden, and only after it is really off the screen is the capture taken; once done it comes right back, with a flash on the dot;
+ * then the text on the screen is organized in the background. null when the foreground is Aira itself and the capture cannot be taken.
  */
 internal suspend fun CapsuleController.captureScreen(): CapturedScreen? {
     val service = windowOn ?: return null
@@ -180,7 +180,7 @@ internal suspend fun CapsuleController.captureScreen(): CapturedScreen? {
             closeInput()
             withTimeoutOrNull(IME_GONE_MS) { while (imeTop != null) delay(IME_POLL_MS) }
         }
-        // 空着的那个窗口(展开时一颗那个、收起时卡片那个)不画东西,不用等它
+        // The empty window (the dot one when expanded, the card one when collapsed) draws nothing, and there is no need to wait for it
         suspend fun <T> OverlayWindow.hidden(block: suspend () -> T): T = if (height > 0) hiddenWhile(block) else block()
         val store = (context.applicationContext as AiraApp).appAccess
         val sources = MainScreenCapture.sourcePackages(service) ?: return null
@@ -210,8 +210,8 @@ internal suspend fun CapsuleController.captureScreen(): CapturedScreen? {
 }
 
 /**
- * 在对话 [conversationId] 里开始说 [text];别的任务在跑时排上,不丢。卡片接着跟这个对话;
- * 空闲卡片也改成接着这个对话(新开的对话标题就是这句话)。
+ * Starts saying [text] in conversation [conversationId]; when another task is running it is queued and not lost. The card follows this conversation;
+ * the idle card also changes to follow this conversation (the title of a newly opened conversation is this sentence).
  */
 internal fun CapsuleController.startIn(conversationId: String, text: String) {
     TaskService.start(context, text, conversationId)

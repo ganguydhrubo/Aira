@@ -23,7 +23,7 @@ internal const val MENU_IN_MS = 200
 internal const val MENU_OUT_MS = 140
 internal val DrawerWidth = 360.dp
 
-/** 卡片先纵向缩短,轮廓在屏幕上仍保持圆弧,不把上下角压成椭圆。 */
+/** The card is shortened vertically first so its outline stays rounded on screen and the top and bottom corners are not squashed into ovals. */
 internal class DrawerCardShape(private val progress: Float) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val radius = with(density) { 32.dp.toPx() } * progress
@@ -35,7 +35,7 @@ internal class DrawerCardShape(private val progress: Float) : Shape {
 }
 internal val NavShape = AiraShapes.Chip
 internal val SectionText = AiraType.Hint.copy(fontWeight = FontWeight.Medium)
-// 标题用常规字重,一列看下来不发黑;只有当前对话加粗
+// Titles use the regular font weight so a column does not look heavy; only the current conversation is bold
 internal val ConversationTitle = AiraType.Body.copy(fontSize = 15.sp, letterSpacing = 0.1.sp)
 internal val ConversationTitleCurrent = ConversationTitle.copy(fontWeight = FontWeight.Medium)
 internal val ConversationTime = AiraType.Hint.copy(fontSize = 11.5.sp)

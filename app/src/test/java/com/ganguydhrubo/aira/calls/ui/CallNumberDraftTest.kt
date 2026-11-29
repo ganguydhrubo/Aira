@@ -6,7 +6,7 @@ import com.ganguydhrubo.aira.chat.ui.draft
 
 class CallNumberDraftTest {
     @Test fun bothTabsShareNumbersAndUseTheIncomingCallMatchingRules() {
-        val draft = CallNumberDraft("138 0013 8000，+86 13800138000;400-123-4567")
+        val draft = CallNumberDraft("138 0013 8000, +86 13800138000;400-123-4567")
         assertTrue(draft.valid)
         assertEquals(setOf("13800138000", "4001234567"), draft.selectedNumbers)
         assertEquals("400-123-4567", draft.toggle("008613800138000"))

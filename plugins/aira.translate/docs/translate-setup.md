@@ -1,51 +1,50 @@
-# 页面翻译：接口怎么配
+# Page translation: setting up the endpoint
 
-插件本身不带任何密钥。翻译走**你自己配的 OpenAI 兼容接口**，三个环境变量：
+The plugin carries no keys. Translation goes through **an OpenAI-compatible endpoint that you set up yourself**, using three environment variables:
 
-| 变量 | 必填 | 说明 | 例子 |
-|---|---|---|---|
-| `AIRA_TRANSLATE_BASE` | 是 | 完整的 chat/completions 地址 | `https://ark.cn-beijing.volces.com/api/v3/chat/completions` |
-| `AIRA_TRANSLATE_KEY` | 是 | 那个服务的 API Key | `ark-xxxx` |
-| `AIRA_TRANSLATE_MODEL` | 是 | 模型名（要能在上面那个地址调通） | `doubao-seed-2-0-mini-260428` |
+| Variable | Required | Description | Example |
+| --- | --- | --- | --- |
+| `AIRA_TRANSLATE_BASE` | Yes | The full chat/completions address | `https://api.openai.com/v1/chat/completions` |
+| `AIRA_TRANSLATE_KEY` | Yes | The API key of that service | `sk-xxxx` |
+| `AIRA_TRANSLATE_MODEL` | Yes | Model name (it must work at the address above) | `gpt-4o-mini` |
 
-## 在 Aira 里怎么设
+## How to set them in Aira
 
-1. 打开「设置 → 环境变量」。
-2. 依次新建上面三个变量，值原样填进去。
-3. 新建后**重启一次 Aira**，让 App 进程读到新环境。
-4. 回到浏览器打开一个外文页，跟 Aira 说「翻译这页」，它先调 `translate` 看通道通不通，再干活。
+1. Open "Settings → Environment variables".
+2. Create the three variables above one by one, entering the values as they are.
+3. After creating them, **restart Aira once** so the app process picks up the new environment.
+4. Go back to the browser and open a foreign-language page, then tell Aira "Translate this page". It first calls `translate` to check that the channel works, then does the work.
 
-## 没配也能用
+## It also works without setup
 
-`translate` 发现 `AIRA_TRANSLATE_BASE` 为空时不会报错，而是把正文按自然边界切成编号段落，
-标 `mode: segments` 交回来，由 Aira 用对话里当前的主模型自己翻。区别只有三点：
+When `AIRA_TRANSLATE_BASE` is empty, `translate` does not report an error. Instead it splits the page text at natural boundaries into numbered segments,
+marks them `mode: segments` and hands them back, and Aira translates them with the main model of the current conversation. There are only three differences:
 
-- 用你自己在用的模型，**页面正文会经过对话**（就是你平时聊天那个模型服务商）；
-- 长页面会更慢；
-- 质量取决于当前主模型。
+- It uses the model you are already using, and **the page text goes through the conversation** (that is, the model provider you normally chat with);
+- Long pages are slower;
+- Quality depends on the current main model.
 
-不想让正文离开你选的通道，就把三个变量配好。
+If you do not want the page text to leave through the channel you chose, set the three variables.
 
-## 常见服务的写法
+## Examples for common services
 
-| 服务 | BASE | MODEL |
-|---|---|---|
-| 火山方舟 Ark | `https://ark.cn-beijing.volces.com/api/v3/chat/completions` | `doubao-seed-2-0-mini-260428` |
-| DeepSeek | `https://api.deepseek.com/chat/completions` | `deepseek-chat` |
-| 通义千问（兼容模式） | `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions` | `qwen-plus` |
-| 智谱 | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | `glm-4-flash` |
-| 本地 Ollama | `http://127.0.0.1:11434/v1/chat/completions` | `qwen2.5` |
+| Service | BASE | MODEL |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1/chat/completions` | `gpt-4o-mini` |
+| Groq | `https://api.groq.com/openai/v1/chat/completions` | `llama-3.3-70b-versatile` |
+| Gemini (compatible mode) | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | `gemini-2.0-flash` |
+| Local Ollama | `http://127.0.0.1:11434/v1/chat/completions` | `qwen2.5` |
 
-## 出错了看什么
+## What to look at when something goes wrong
 
-`translate` 的返回里 `error` 字段：
+The `error` field in the return of `translate`:
 
-- `api_failed` + `message` 带 HTTP 状态码和服务端原话——多半是 Key 无效、模型名不对、余额不足；
-- `too_long`——一次超过 40 段，改用 `web_read_page` 的 `offset` 分页读、分两次翻；
-- `empty_text`——正文没传进来；
-- `mode: segments`——见上面「没配也能用」。
+- `api_failed` + `message` carries the HTTP status code and the server's own words: most likely the key is invalid, the model name is wrong, or the balance is used up;
+- `too_long`: more than 40 segments at once; read the page in pages with the `offset` of `web_read_page` and translate in two rounds;
+- `empty_text`: the page text was not passed in;
+- `mode: segments`: see "It also works without setup" above.
 
-## 隐私
+## Privacy
 
-配好变量后，页面上**被翻译的那些字**会发到你指定的那个接口。整页正文不会进 Aira 的对话记录，
-也不会发给 Aira 的主模型。
+Once the variables are set, **the text that is translated** is sent to the endpoint you named. The whole page text does not enter Aira's conversation record,
+and is not sent to Aira's main model either.

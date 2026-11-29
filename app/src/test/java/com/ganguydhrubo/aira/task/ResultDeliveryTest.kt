@@ -10,7 +10,7 @@ import com.ganguydhrubo.aira.core.run.Delivery
 import com.ganguydhrubo.aira.core.run.DeliveryState
 import com.ganguydhrubo.aira.core.run.Outbox
 import com.ganguydhrubo.aira.core.run.SendOutcome
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,13 +18,13 @@ import org.junit.Rule
 import org.junit.Test
 
 class ResultDeliveryTest {
-    @get:Rule val texts = ChineseTexts()
-    private val peer = ChannelPeer("wechat", "owner", "thread")
-    private val result = Delivery.Result("result:run", "thread", "完成")
+    @get:Rule val texts = PlainTexts()
+    private val peer = ChannelPeer("relaychat", "owner", "thread")
+    private val result = Delivery.Result("result:run", "thread", "Done")
     private fun file(name: String, id: Int) = SharedFile(name, 12L, "Download/Aira/$name", "content://downloads/$id", "a".repeat(64))
 
     private class RecordingChannel(override val supportsImages: Boolean = true, val outcome: (Delivery) -> SendOutcome = { SendOutcome.Delivered }) : Channel {
-        override val id = "wechat"
+        override val id = "relaychat"
         override val confirms = false
         val sent = mutableListOf<Delivery>()
         override fun start(sink: ChannelInputSink) = AutoCloseable {}
@@ -46,13 +46,13 @@ class ResultDeliveryTest {
     @Test fun scheduledFailureStreakIsSavedBeforeSending() = runTest {
         val outbox = Outbox()
         val channel = RecordingChannel()
-        val failure = TaskState.Failed("没有打开网页", FailKind.Environment)
+        val failure = TaskState.Failed("The web page did not open", FailKind.Environment)
         val result = TaskService.resultDelivery("result:plan", peer.threadId, failure, failureStreak = 3)
 
         ResultDelivery.prepare(outbox, channel, peer, result, emptyList())
         val saved = outbox.pendingRecovery().single().delivery as Delivery.Result
         assertEquals("Scheduled task failed 3 times in a row", saved.title)
-        assertEquals("没有打开网页\nYou can pause or change this plan on the Scheduled tasks page.", saved.text)
+        assertEquals("The web page did not open\nYou can pause or change this plan on the Scheduled tasks page.", saved.text)
         assertEquals(DeliveryState.Delivered, ResultDelivery.send(outbox, channel, peer, result))
         assertEquals(listOf(saved), channel.sent)
     }

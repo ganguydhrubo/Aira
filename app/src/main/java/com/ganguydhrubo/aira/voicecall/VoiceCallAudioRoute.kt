@@ -8,19 +8,19 @@ import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** 语音通话的出声设备。Speaker 外放;Earpiece/Wired/Bluetooth 都是「私密听音设备」(声音不外放)。 */
+/** The sound output device of a voice call. Speaker plays out loud; Earpiece/Wired/Bluetooth are all "private listening devices" (the sound does not play out loud). */
 enum class RouteDevice { Speaker, Earpiece, Wired, Bluetooth }
 
 /**
- * 免提路由决策,纯函数,全组合可测。
+ * Hands-free route decision, a pure function, testable in all combinations.
  *
- * 策略,三态 [speakerRequested]:
- * - `true`(用户要免提):扬声器在场就用,不在场退回私密最优。
- * - `false`(用户关免提):私密最优——有线 > 蓝牙 > 听筒,无私密设备才留扬声器(平板形态)。
- * - `null`(还没表态,自动):有线 > 蓝牙 > 扬声器——插着的耳机几乎总是用户刚接上的,直接接管;
- *   没人贴耳听助手说话,所以自动态跳过听筒。
- * 决策本身与 SDK 无关:[sdkInt] 只在落地层分流(API 31+ setCommunicationDevice,以下 speakerphone 开关),
- * 参数保留在签名里让调用点不必另写分流。
+ * Policy, three states of [speakerRequested]:
+ * - `true` (the user wants hands-free): use the speaker if present, and if absent fall back to the best private device.
+ * - `false` (the user turned hands-free off): the best private device - wired > Bluetooth > earpiece, and only when there is no private device does the speaker stay (tablet form).
+ * - `null` (not chosen yet, automatic): wired > Bluetooth > speaker - a plugged-in headset is almost always one the user just connected, so it takes over directly;
+ *   nobody holds the phone to the ear to hear the assistant, so the automatic state skips the earpiece.
+ * The decision itself does not depend on the SDK: [sdkInt] only splits at the landing layer (API 31+ setCommunicationDevice, below that the speakerphone switch),
+ * and the parameter is kept in the signature so call sites do not have to write another split.
  */
 fun chooseRoute(available: List<RouteDevice>, sdkInt: Int, speakerRequested: Boolean?): RouteDevice {
     val set = available.toSet()
@@ -38,28 +38,28 @@ fun chooseRoute(available: List<RouteDevice>, sdkInt: Int, speakerRequested: Boo
 }
 
 /**
- * 通话免提路由:把 [chooseRoute] 的决策落到系统音频上。
+ * Call hands-free routing: lands the decision of [chooseRoute] on the system audio.
  *
- * - API 31+:setCommunicationDevice 精确选中;挂断 clearCommunicationDevice 恢复默认。
- * - API 29–30:speakerphone 开关(私密设备的选择由系统按连接状态自动完成);挂断恢复通话前的开关状态。
- * - 选中态始终读系统实际通信设备([route] 只反映系统读数,不记账自己的意图)。
- * - AudioDeviceCallback 热插拔:设备增减时重新决策并应用。
+ * - API 31+: setCommunicationDevice selects precisely; on hang-up clearCommunicationDevice restores the default.
+ * - API 29-30: the speakerphone switch (the choice of private device is done automatically by the system by connection state); on hang-up the switch state before the call is restored.
+ * - The selected state always reads the system's actual communication device ([route] reflects only the system reading, and does not book its own intent).
+ * - AudioDeviceCallback hot plug: when devices are added or removed, the decision is made again and applied.
  *
- * 装配顺序:先让通话音频实现进入 MODE_IN_COMMUNICATION([VoiceCallAudio.requestCallAudio]),再 [begin];
- * 挂断先 [end] 恢复路由,再 abandonCallAudio 退模式。本类不碰音频模式与焦点(那是 VoiceCallAudio 的地盘)。
+ * Assembly order: first let the call audio implementation enter MODE_IN_COMMUNICATION ([VoiceCallAudio.requestCallAudio]), then [begin];
+ * on hang-up first [end] to restore the route, then abandonCallAudio to leave the mode. This class does not touch the audio mode and focus (that is VoiceCallAudio's territory).
  */
-// isSpeakerphoneOn/isWiredHeadsetOn/isBluetoothScoOn 已弃用,但它们是 API 29–30 的唯一落地路径,31+ 不走这里
+// isSpeakerphoneOn/isWiredHeadsetOn/isBluetoothScoOn are deprecated, but they are the only landing path for API 29-30, and 31+ does not go through here
 @Suppress("DEPRECATION")
 class VoiceCallAudioRoute(context: Context) {
     private val manager = context.applicationContext.getSystemService(AudioManager::class.java)
 
     private val _route = MutableStateFlow(RouteDevice.Speaker)
-    /** 当前生效的出声设备,读系统实际状态,不是「我们希望的状态」。 */
+    /** The sound output device currently in effect, read from the system's actual state, not "the state we hope for". */
     val route: StateFlow<RouteDevice> = _route
 
     private val lock = Any()
     private var active = false
-    private var speakerRequested: Boolean? = null // 没表态:自动——插着的耳机接管,否则外放(见 chooseRoute)
+    private var speakerRequested: Boolean? = null // Not chosen: automatic - a plugged-in headset takes over, otherwise out loud (see chooseRoute)
     private var legacySpeakerBefore = false
 
     private val hotPlug = object : AudioDeviceCallback() {
@@ -67,7 +67,7 @@ class VoiceCallAudioRoute(context: Context) {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = refresh()
     }
 
-    /** 通话开始:接管路由并注册热插拔监听。可重复调用(幂等);[speaker] 只由界面上的免提开关给。 */
+    /** Call start: takes over the route and registers the hot-plug listener. Can be called repeatedly (idempotent); [speaker] is given only by the hands-free switch on the UI. */
     fun begin(speaker: Boolean? = null) {
         synchronized(lock) {
             if (!active) {
@@ -80,13 +80,13 @@ class VoiceCallAudioRoute(context: Context) {
         refresh()
     }
 
-    /** 免提开关:请求外放或回到私密设备。 */
+    /** The hands-free switch: requests playing out loud or going back to a private device. */
     fun setSpeakerRequested(requested: Boolean) {
         synchronized(lock) { speakerRequested = requested }
         refresh()
     }
 
-    /** 挂断:恢复通话前的路由并摘掉热插拔监听。可重复调用(幂等)。 */
+    /** Hang-up: restores the route from before the call and removes the hot-plug listener. Can be called repeatedly (idempotent). */
     fun end() {
         synchronized(lock) {
             if (!active) return
@@ -102,7 +102,7 @@ class VoiceCallAudioRoute(context: Context) {
         }
     }
 
-    /** 热插拔或外部改变路由后:重新决策、应用、并把系统实际选中态刷进 [route]。 */
+    /** After a hot plug or an external route change: decide again, apply, and refresh the system's actual selected state into [route]. */
     private fun refresh() {
         val decision = synchronized(lock) {
             if (!active) return
@@ -118,7 +118,7 @@ class VoiceCallAudioRoute(context: Context) {
             if (routeOf(current) != desired) {
                 val target = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { routeOf(it) == desired }
                 if (target == null || !manager.setCommunicationDevice(target)) {
-                    // 目标设备刚被拔掉/系统拒选:留在系统默认上,选中态照实读
+                    // The target device was just unplugged / the system refused the selection: stay on the system default, and read the selected state as it is
                 }
             }
         } else {
@@ -130,7 +130,7 @@ class VoiceCallAudioRoute(context: Context) {
         _route.value = readSystemRoute(available)
     }
 
-    /** 系统当前实际通信设备;读不到通信设备时按可用集合推默认(听筒在场默认听筒,否则扬声器)。 */
+    /** The communication device the system currently has; when none can be read, the default is derived from the available set (the earpiece if present, otherwise the speaker). */
     private fun readSystemRoute(available: List<RouteDevice>): RouteDevice {
         if (Build.VERSION.SDK_INT >= 31) {
             routeOf(manager.communicationDevice)?.let { return it }

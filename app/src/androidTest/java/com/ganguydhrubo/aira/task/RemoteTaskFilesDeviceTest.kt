@@ -39,7 +39,7 @@ class RemoteTaskFilesDeviceTest {
         val conversation = "mcp-" + UUID.randomUUID()
         val model = ScriptedModel().apply { intent = "ACT" }
         val client = OkHttpClient()
-        val csv = "SKU,数量\n".repeat(40_000).toByteArray()
+        val csv = "SKU,Quantity\n".repeat(40_000).toByteArray()
         val args = InstrumentationRegistry.getArguments()
         val driverId = args.getString("browserDriver")?.let(UUID::fromString)
         val receipt = File(app.cacheDir, "desktop-file-test-$driverId")
@@ -72,13 +72,13 @@ class RemoteTaskFilesDeviceTest {
                 }
                 checkNotNull(submitted).also { usedConversation = it.conversation }.id
             } else {
-                val id = request("/uploads", JSONObject().put("size", csv.size).put("name", "清单.csv")).getString("upload_id")
+                val id = request("/uploads", JSONObject().put("size", csv.size).put("name", "list.csv")).getString("upload_id")
                 for (pos in csv.indices step PendingUploads.CHUNK_BYTES) {
                     val part = csv.copyOfRange(pos, minOf(csv.size, pos + PendingUploads.CHUNK_BYTES))
                     request("/uploads/$id", JSONObject().put("offset", pos).put("data", Base64.getEncoder().encodeToString(part)))
                 }
                 val requestId = UUID.randomUUID().toString()
-                val body = JSONObject().put("goal", "请导出附件").put("conversation", conversation)
+                val body = JSONObject().put("goal", "Please export the attachment").put("conversation", conversation)
                     .put("request_id", requestId).put("attachments", JSONArray().put(id))
                 val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
                 try {
@@ -106,10 +106,10 @@ class RemoteTaskFilesDeviceTest {
                 bitmap.recycle()
             }
             model.awaitCall()
-            model.feed("share_file", JSONObject().put("path", input).put("name", "核对结果.csv").toString())
+            model.feed("share_file", JSONObject().put("path", input).put("name", "check-result.csv").toString())
             val reply = model.awaitCall()
             assertTrue("share_file did not export: " + reply.messages.last(), app.remoteTasks.get(task)!!.files.isNotEmpty())
-            model.answer("文件已经导出")
+            model.answer("The file has been exported")
             ui.waitUntil(30_000) { request("/tasks/$task").getString("status") == "done" }
             val file = request("/tasks/$task").getJSONArray("files").getJSONObject(0)
             val result = ByteArrayOutputStream()

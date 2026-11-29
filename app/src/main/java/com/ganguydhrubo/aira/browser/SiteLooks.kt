@@ -15,35 +15,35 @@ import kotlinx.serialization.json.put
 import java.io.File
 
 /**
- * 一个网站在浏览器页上的样子:名字([name],读不到为 null)和它的来历([rank],见 [SiteNames]),
- * 网站图标存下的时间([iconAtMs],没有图标为 null;界面按它判断要不要重读图标文件)。
+ * How a site looks on the browser page: its name ([name], null if it cannot be read) and where the name came from ([rank], see [SiteNames]),
+ * and the time the site icon was saved ([iconAtMs], null when there is no icon; the UI uses it to decide whether to reread the icon file).
  */
 data class SiteLook(val name: String?, val rank: Int, val iconAtMs: Long?)
 
-/** 界面上画一个网站要的全部:名字、名字的第一个字、底色(没有图标时用)、图标文件和它的版本。 */
+/** Everything the UI needs to draw one site: the name, the first character of the name, the background colour (used when there is no icon), the icon file and its version. */
 data class SiteFace(val host: String, val name: String, val initial: String, val color: Long, val icon: File?, val iconAtMs: Long)
 
 /**
- * 网站的名字和图标:用户在浏览器页里打开网页时记下(名字取自页面,图标取自 WebView 收到的网站图标),给「常用网站」「最近打开」用。
- * 按主机名记;同时记到可注册域名上(那边还没有更好的时),同一网站别的子域名的页面也认得。
- * 名字存在 App 私有目录的一个 JSON 文件里,图标是旁边 icons 目录里的 PNG;文件坏了就从空表重新开始。
+ * Names and icons of sites: recorded when the user opens a page in the browser page (the name comes from the page, the icon from the site icon the WebView receives), used by "Favorites" and "Recently opened".
+ * Recorded by host name; also recorded on the registrable domain (when that has nothing better yet), so pages on other subdomains of the same site are recognised too.
+ * Names are kept in a JSON file in the App's private directory, and icons are PNGs in the icons directory beside it; a broken file restarts from an empty table.
  */
 class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMillis) {
     private val file = File(dir, FILE)
     private val iconDir = File(dir, ICONS)
     private val _entries = MutableStateFlow(load())
 
-    /** 主机名 → 样子。 */
+    /** Host name -> look. */
     val entries: StateFlow<Map<String, SiteLook>> = _entries.asStateFlow()
 
-    /** 记下页面给出的名字:来历不比已有的差才换。 */
+    /** Record the name the page gives: replaced only if its origin is no worse than the existing one. */
     @Synchronized
     fun named(host: String, name: String, rank: Int) {
         val n = name.trim().takeIf { it.isNotEmpty() } ?: return
         var map = _entries.value
         keys(host).forEachIndexed { i, h ->
             val cur = map[h]
-            // 主机名本身:同样可靠的新名字也换;可注册域名:只在更可靠时换(别的子域名的页面不抢首页的名字)
+            // The host name itself: an equally reliable new name also replaces; the registrable domain: replaced only when more reliable (pages on other subdomains must not take the home page's name)
             val replace = cur?.name == null || (if (i == 0) rank >= cur.rank else rank > cur.rank)
             if (replace && cur?.name != n) map = map + (h to SiteLook(n, rank, cur?.iconAtMs))
         }
@@ -51,8 +51,8 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
     }
 
     /**
-     * 图标写进 [iconFile] 之前先问这里:要存到哪些主机名上。主机名本身没有图标、或存了超过 [ICON_REFRESH_MS] 时存;
-     * 可注册域名还没有图标时也存一份。每打开一页都会收到图标,这样不会每次都重写。
+     * Ask here before writing an icon into [iconFile]: which host names to save it under. Saved when the host name itself has no icon or has one older than [ICON_REFRESH_MS];
+     * also saved once on the registrable domain when that has no icon yet. An icon arrives with every page opened, so this avoids rewriting each time.
      */
     @Synchronized
     fun iconTargets(host: String): List<String> = keys(host).filterIndexed { i, h ->
@@ -60,10 +60,10 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
         at == null || (i == 0 && clock() - at >= ICON_REFRESH_MS)
     }
 
-    /** 这个主机名的图标文件(可能还不存在)。 */
+    /** The icon file of this host name (may not exist yet). */
     fun iconFile(host: String): File = File(iconDir, "${host.lowercase()}.png")
 
-    /** 图标已经写进 [iconFile]。 */
+    /** The icon has been written into [iconFile]. */
     @Synchronized
     fun iconSaved(host: String) {
         val h = host.lowercase()
@@ -71,7 +71,7 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
         save(_entries.value + (h to SiteLook(cur?.name, cur?.rank ?: 0, clock())))
     }
 
-    /** 画这个网站要的样子:先找主机名本身,再找可注册域名;都没有时名字、底色按主机名推。 */
+    /** The look needed to draw this site: first look for the host name itself, then the registrable domain; when neither exists, the name and background colour are derived from the host name. */
     fun face(host: String): SiteFace = faceOf(host, _entries.value, ::iconFile)
 
     @Synchronized
@@ -86,7 +86,7 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
             (Json.parseToJsonElement(file.readText()) as? JsonObject)?.mapNotNull { (h, e) ->
                 val o = e as? JsonObject ?: return@mapNotNull null
                 val rank = (o["rank"] as? JsonPrimitive)?.intOrNull ?: 0
-                // 早先按别的页面的标题起的名字可能是错的(见 SiteNames):丢掉,等首页或声明的网站名重新起
+                // A name that was made earlier from another page's title may be wrong (see SiteNames): drop it and wait for the home page or the declared site name to make a new one
                 val name = (o["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { rank >= SiteNames.RANK_HOME_TITLE }
                 h to SiteLook(name, if (name == null) 0 else rank, (o["iconAt"] as? JsonPrimitive)?.longOrNull)
             }?.toMap().orEmpty()
@@ -105,7 +105,7 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
                 l.iconAtMs?.let { put("iconAt", it) }
             }
         }).toString()
-        // 先写临时文件再改名,写到一半被杀不会留下半个文件
+        // Write a temporary file first and then rename, so being killed half-way does not leave half a file
         val tmp = File(file.parentFile, "$FILE.tmp")
         tmp.writeText(json)
         if (!tmp.renameTo(file)) {
@@ -117,10 +117,10 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
     companion object {
         private const val FILE = "browser_sites.json"
         private const val ICONS = "browser_icons"
-        /** 同一主机名的图标隔这么久才重存一次(网站换了图标时跟上)。 */
+        /** The icon of the same host name is saved again only after this long (to keep up when a site changes its icon). */
         const val ICON_REFRESH_MS = 24L * 60 * 60 * 1000
 
-        /** 主机名本身,再加上它的可注册域名(不同时)。 */
+        /** The host name itself, plus its registrable domain (when different). */
         fun keys(host: String): List<String> {
             val h = host.trim().lowercase().removePrefix("www.")
             if (h.isEmpty()) return emptyList()
@@ -141,21 +141,21 @@ class SiteLooks(dir: File, private val clock: () -> Long = System::currentTimeMi
 }
 
 /**
- * 网站的名字从哪来,越可靠 [rank] 越大:页面声明的网站名(og:site_name、application-name)最可靠;
- * 首页的标题次之(多半以网站名开头)。别的页面的标题不拿来起名:里面哪一段是网站名说不准,登录、出错这类页面的标题
- * 末段常是「统一登录」之类的页面名,会把网站改错名。都没有时用主机名推一个。
+ * Where a site's name comes from; the more reliable, the larger [rank]: the site name declared by the page (og:site_name, application-name) is the most reliable;
+ * the title of the home page comes next (mostly it starts with the site name). Titles of other pages are not used to make a name: which part of them is the site name is uncertain, and the last part of the title of a sign-in or error page
+ * is often a page name such as "Unified sign-in", which would rename the site wrongly. When there is none, one is derived from the host name.
  */
 object SiteNames {
     const val RANK_DECLARED = 3
-    /** 来历低于它的名字(早先按别的页面的标题记下的)不再用,读进来时丢掉(见 [SiteLooks])。 */
+    /** A name of lower origin than this (recorded earlier from another page's title) is no longer used and is dropped when read in (see [SiteLooks]). */
     const val RANK_HOME_TITLE = 2
-    /** 名字太长时截到这么多字(网格里一格放不下更多)。 */
+    /** When a name is too long it is cut to this many characters (a cell in the grid cannot hold more). */
     const val MAX_LEN = 12
 
-    /** 标题里网站名和页面名之间常用的分隔:两边带空格的横线、冒号,或竖线、下划线、间隔号。 */
-    private val SEPARATORS = Regex("""\s+[-–—:：]\s+|\s*[|｜_·•]\s*""")
+    /** The separators often used between the site name and the page name in a title: a dash or colon with spaces on both sides, or a vertical bar, underscore or middle dot. */
+    private val SEPARATORS = Regex("""\s+[-–—:]\s+|\s*[|_·•]\s*""")
 
-    /** 从页面上读到的东西选一个名字和它的来历:声明的网站名,或首页标题的第一段;选不出为 null。 */
+    /** Pick a name and its origin from what was read on the page: the declared site name, or the first part of the home page title; null if none can be picked. */
     fun pick(declared: String?, title: String?, homePage: Boolean): Pair<String, Int>? {
         clean(declared)?.let { return it to RANK_DECLARED }
         if (!homePage) return null
@@ -163,11 +163,11 @@ object SiteNames {
         return first to RANK_HOME_TITLE
     }
 
-    /** 在页面主框架里读网站名和标题的只读脚本,结果是 {site, title} 的 JSON(经 evaluateJavascript 再包一层字符串)。 */
+    /** A read-only script that reads the site name and title in the page's main frame; the result is JSON of {site, title} (wrapped in one more string by evaluateJavascript). */
     val SCRIPT = """(function(){try{function m(s){var e=document.querySelector(s);return e&&e.content?String(e.content):'';}
 return JSON.stringify({site:m('meta[property="og:site_name"]')||m('meta[name="application-name"]')||m('meta[name="apple-mobile-web-app-title"]'),title:String(document.title||'')});}catch(x){return null;}})()"""
 
-    /** 解析 [SCRIPT] 的结果:(声明的网站名, 标题);读不出为 null。 */
+    /** Parse the result of [SCRIPT]: (declared site name, title); null if it cannot be read. */
     fun parse(raw: String?): Pair<String?, String?>? {
         val inner = runCatching { (Json.parseToJsonElement(raw ?: return null) as? JsonPrimitive)?.takeIf { it.isString }?.content }.getOrNull() ?: return null
         val o = runCatching { Json.parseToJsonElement(inner) as? JsonObject }.getOrNull() ?: return null
@@ -175,13 +175,13 @@ return JSON.stringify({site:m('meta[property="og:site_name"]')||m('meta[name="ap
         return str("site") to str("title")
     }
 
-    /** 路径是空或 / 时算首页。 */
+    /** A path that is empty or / counts as the home page. */
     fun isHomePage(url: String): Boolean {
         val path = runCatching { java.net.URI(url.trim()).rawPath }.getOrNull().orEmpty()
         return path.isEmpty() || path == "/"
     }
 
-    /** 没有读到名字时:可注册域名去掉后缀(shop.example.com → example);IP 等原样。 */
+    /** When no name was read: the registrable domain with the suffix removed (shop.example.com -> example); an IP and the like as is. */
     fun fallback(host: String): String {
         val h = host.trim().lowercase().removePrefix("www.")
         if ('.' !in h || h.startsWith("[") || h.all { it.isDigit() || it == '.' }) return h
@@ -189,7 +189,7 @@ return JSON.stringify({site:m('meta[property="og:site_name"]')||m('meta[name="ap
         return h.substringBeforeLast('.')
     }
 
-    /** 名字的第一个字(西文大写)。 */
+    /** The first character of the name (uppercased for Latin letters). */
     fun initial(name: String): String {
         val cp = name.trim().codePointAt0() ?: return "?"
         return String(Character.toChars(cp)).uppercase()
@@ -203,9 +203,9 @@ return JSON.stringify({site:m('meta[property="og:site_name"]')||m('meta[name="ap
     }
 }
 
-/** 没有图标时网站方块的底色:按主机名(不计 www)固定选一个,同一网站每次都一样。 */
+/** The background colour of the site tile when there is no icon: fixed by host name (www not counted), so the same site is always the same. */
 object SiteTiles {
-    /** 深浅色下都压得住白字的几种颜色(ARGB)。 */
+    /** A few colours that hold down white text in both light and dark (ARGB). */
     val PALETTE = listOf(
         0xFFE5533D, 0xFFF08A24, 0xFFC9A100, 0xFF2E9E5B, 0xFF16A0A0,
         0xFF2F7DE1, 0xFF5B5BD6, 0xFF9A4FD0, 0xFFD6457F, 0xFF6B7280,
@@ -213,7 +213,7 @@ object SiteTiles {
 
     fun color(host: String): Long {
         val key = host.trim().lowercase().removePrefix("www.")
-        // FNV-1a:相近的主机名也分得开,每次运行结果一样
+        // FNV-1a: even similar host names are told apart, and the result is the same every run
         var h = 0x811C9DC5.toInt()
         for (ch in key) h = (h xor ch.code) * 0x01000193
         return PALETTE[Math.floorMod(h, PALETTE.size)]

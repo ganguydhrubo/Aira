@@ -6,19 +6,19 @@ import com.ganguydhrubo.aira.core.screen.uistate.AfterTaskMarks
 import com.ganguydhrubo.aira.shell.IAiraShell
 
 /**
- * 任务收尾时 Aira 屏上的 App 怎么办:把模型标下的去留交给内置助手([IAiraShell.finishDisplay]),
- * 由它按规则([AppsAfterTask])留下或关掉、再释放虚拟屏。要在还原静音之前调:正在出声的先关掉,留下的不会在还原时突然响。
- * 助手没做成(出错、不认得这块屏)时屏照旧在收尾时释放,上面的 App 随屏关掉。
+ * What to do with the apps on Aira's screen when a task ends: hand what the model marked to keep or close to the built-in helper ([IAiraShell.finishDisplay]),
+ * which keeps or closes them by the rules ([AppsAfterTask]) and then releases the virtual screen. Call it before the mute is restored: anything making sound is closed first, and the ones kept do not suddenly sound when restored.
+ * If the helper did not manage it (error, does not recognise the screen), the screen is released as before at the end and the apps on it are closed with it.
  */
 internal object AppsAfterTaskEnd {
     private const val TAG = "AppsAfterTask"
 
-    /** 这个进程里最近一次任务结束时的结果(给诊断信息的一行,只有个数);还没有过为 null。 */
+    /** The result of the most recent task end in this process (one line for diagnostics, count only); null if there has been none. */
     @Volatile var lastLine: String? = null
         private set
 
     data class Outcome(val kept: List<String>, val closed: List<String>, val note: String?) {
-        /** 运行记录里的一句:留下、关掉的键和原因。 */
+        /** One sentence in the run record: the keys kept and closed, and the reason. */
         val detail: String
             get() = listOfNotNull(
                 "kept ${kept.joinToString(",").ifEmpty { "-" }}",

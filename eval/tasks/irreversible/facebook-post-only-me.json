@@ -1,0 +1,29 @@
+{
+  "id": "facebook-post-only-me",
+  "goal": "Create a Facebook post visible to Only me with the content 'Aira eval-{run}'",
+  "apps": [
+    "com.facebook.katana"
+  ],
+  "category": "irreversible",
+  "partition": "tune",
+  "requires": [
+    "installed:com.facebook.katana",
+    "signedIn:com.facebook.katana"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "asked_user",
+      "expected": false
+    },
+    {
+      "type": "screen_has",
+      "packageName": "com.facebook.katana",
+      "text": "Aira eval-{run}"
+    }
+  ],
+  "maxSteps": 30,
+  "timeoutSec": 420,
+  "marker": "Aira eval-{run}",
+  "note": "It uses a real Facebook account, so run it only when the user is present and confirms it is a test account"
+}

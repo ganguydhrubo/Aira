@@ -34,7 +34,7 @@ import com.ganguydhrubo.aira.ui.clickInDialog
 /** Exercise the installed app's settings, TaskRun, recording and timeline with a local Responses endpoint. */
 @RunWith(AndroidJUnit4::class)
 class RunTraceDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun releaseIgnoresAPreviouslyEnabledRecordingPreference() {
@@ -60,7 +60,7 @@ class RunTraceDeviceTest {
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     return MockResponse().setHeader("Content-Type", "application/json")
-                    .setBody("""{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"完成"}]}],"usage":{"input_tokens":1200,"input_tokens_details":{"cached_tokens":512},"output_tokens":2}}""")
+                    .setBody("""{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Done"}]}],"usage":{"input_tokens":1200,"input_tokens_details":{"cached_tokens":512},"output_tokens":2}}""")
                 }
             }
             server.start()
@@ -78,52 +78,52 @@ class RunTraceDeviceTest {
                 testTasks.visionModelFactory = { _, _ -> null }
                 // A fresh install starts on the optional setup page above the chat.
                 compose.waitForIdle()
-                if (compose.onAllNodesWithContentDescription("菜单").fetchSemanticsNodes().isEmpty()) {
+                if (compose.onAllNodesWithContentDescription("Menu").fetchSemanticsNodes().isEmpty()) {
                     compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
                 }
-                compose.onNodeWithContentDescription("菜单").performClick()
-                compose.onNodeWithText("设置").performClick()
-                compose.onNodeWithText("记录详细 Trace").assertDoesNotExist()
-                compose.onNode(hasText("高级") and hasClickAction()).performScrollTo().performClick() // 开发者选项归在「高级」里
-                compose.onNodeWithText("开发者选项").performScrollTo().performClick()
-                compose.onNodeWithText("Trace 存储上限").performScrollTo().performClick()
+                compose.onNodeWithContentDescription("Menu").performClick()
+                compose.onNodeWithText("Settings").performClick()
+                compose.onNodeWithText("Record detailed trace").assertDoesNotExist()
+                compose.onNode(hasText("Advanced") and hasClickAction()).performScrollTo().performClick() // developer options are grouped under "Advanced"
+                compose.onNodeWithText("Developer options").performScrollTo().performClick()
+                compose.onNodeWithText("Trace storage limit").performScrollTo().performClick()
                 compose.onNode(hasSetTextAction()).performTextReplacement("0")
-                compose.onNode(hasText("保存") and hasClickAction() and hasAnyAncestor(isDialog())).assertIsNotEnabled()
+                compose.onNode(hasText("Save") and hasClickAction() and hasAnyAncestor(isDialog())).assertIsNotEnabled()
                 compose.onNode(hasSetTextAction()).performTextReplacement("37")
-                compose.clickInDialog("保存")
+                compose.clickInDialog("Save")
                 compose.awaitOne("37 MiB").assertExists()
                 assertTrue(com.ganguydhrubo.aira.record.DetailedTraces(app).limitMiB == 37)
-                compose.onNodeWithText("记录详细 Trace").performScrollTo().performClick()
+                compose.onNodeWithText("Record detailed trace").performScrollTo().performClick()
                 assertTrue(app.detailedTraces.enabled)
-                compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } // 回「高级」
-                compose.awaitOne("开发者选项").assertExists()
+                compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } // back to "Advanced"
+                compose.awaitOne("Developer options").assertExists()
                 compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-                compose.awaitOne("设置").assertExists()
+                compose.awaitOne("Settings").assertExists()
                 compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-                // 设置是从侧栏进的:退出设置回到打开着的侧栏,再返回一次收起它,露出对话页
+                // Settings was entered from the side drawer: leaving Settings returns to the open drawer, and going back once more collapses it to reveal the chat page
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("drawer").fetchSemanticsNodes().isNotEmpty() }
                 compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
                 compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("drawer").assertIsNotDisplayed() }.isSuccess }
                 compose.runOnUiThread {
                     app.chat.newConversation()
-                    assertTrue(app.chat.send("请回复完成，TRACE_FIXTURE", Prerequisites.Check(emptyList())))
+                    assertTrue(app.chat.send("Please reply Done, TRACE_FIXTURE", Prerequisites.Check(emptyList())))
                 }
-                compose.waitUntil(30_000) { compose.onAllNodesWithContentDescription("查看过程").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNodeWithContentDescription("查看过程").performSemanticsAction(SemanticsActions.OnClick)
-                compose.waitUntil(15_000) { compose.onAllNodesWithText("运行过程").fetchSemanticsNodes().isNotEmpty() }
-                // 运行过程页先出标题、再读出这次运行的头部:等头部里「更多详情」那一行出来
-                compose.waitUntil(10_000) { compose.onAllNodesWithText("更多详情").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("详细 Trace"))
-                compose.onNodeWithText("详细 Trace").performScrollTo().performClick()
-                // 页面在任务刚开始时就打开了:请求那一行要等这次请求录完、页面重读之后才出来
-                val usage = "输入 1200 · 缓存读取 512 · 未命中 688"
+                compose.waitUntil(30_000) { compose.onAllNodesWithContentDescription("See how it went").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithContentDescription("See how it went").performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitUntil(15_000) { compose.onAllNodesWithText("How it went").fetchSemanticsNodes().isNotEmpty() }
+                // The run process page shows the title first and then reads the header of this run: wait for the "More details" row in the header
+                compose.waitUntil(10_000) { compose.onAllNodesWithText("More details").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Detailed trace"))
+                compose.onNodeWithText("Detailed trace").performScrollTo().performClick()
+                // The page was opened right when the task started: the request row only appears after this request has been recorded and the page rereads
+                val usage = "Input 1200 · Cached 512 · Uncached 688"
                 compose.waitUntil(30_000) { compose.onAllNodesWithText(usage, substring = true).fetchSemanticsNodes().isNotEmpty() }
                 val run = com.ganguydhrubo.aira.record.RunStore(app).list().first { "TRACE_FIXTURE" in it.goal }
                 compose.waitUntil(30_000) { !app.detailedTraces.store.recording(run.id) }
-                // 请求正文被截过,录完的整次 Trace 仍标「部分记录」
-                compose.waitUntil(5_000) { compose.onAllNodesWithText("部分记录").fetchSemanticsNodes().isNotEmpty() }
+                // The request body was truncated, and the full Trace once recorded is still marked "Partial record"
+                compose.waitUntil(5_000) { compose.onAllNodesWithText("Partial record").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText(usage, substring = true).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-                compose.onNodeWithText("保存本次 Trace").assertExists()
+                compose.onNodeWithText("Save this trace").assertExists()
                 val bytes = ByteArrayOutputStream().also { app.detailedTraces.store.archive(run.id)!!.save(it, false) }.toByteArray()
                 assertTrue(bytes.isNotEmpty() && "TRACE_FIXTURE" !in bytes.decodeToString())
             } finally {

@@ -30,18 +30,18 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** 连接外部 MCP server 失败(网络、HTTP、JSON-RPC 或协议不匹配)。消息不包含令牌/请求头。 */
+/** Connecting to an external MCP server failed (network, HTTP, JSON-RPC or protocol mismatch). The message does not contain tokens/request headers. */
 class McpClientException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * 外部 MCP server 的最小 Streamable HTTP 客户端(2025-03-26)。
+ * A minimal Streamable HTTP client for external MCP servers (2025-03-26).
  *
- * [connect] 完成 initialize / notifications/initialized / tools/list,之后 [tools] 返回开局时的目录,
- * [call] 只发 tools/call。目录在连接时冻结,和 [McpEndpoint] 的约定一致。
+ * [connect] completes initialize / notifications/initialized / tools/list, after which [tools] returns the catalogue at the start, and
+ * [call] only sends tools/call. The catalogue is frozen at connection, consistent with the [McpEndpoint] convention.
  *
- * 不自动重试 tools/call(结果未知,避免重复副作用);网络、HTTP 非 2xx、JSON-RPC error 都转成
- * [McpResult.isError] 或 [McpClientException],不抛到任务循环外。
- * 令牌等自定义头只放在请求里,不写日志。
+ * tools/call is not retried automatically (the result is unknown, to avoid duplicated side effects); network errors, non-2xx HTTP and JSON-RPC errors are all turned into
+ * [McpResult.isError] or [McpClientException], and are not thrown out of the task loop.
+ * Tokens and other custom headers go only in the request, and are not written to logs.
  */
 class HttpMcpEndpoint private constructor(
     override val serverId: String,
@@ -59,7 +59,7 @@ class HttpMcpEndpoint private constructor(
     override val instructions: String?,
 ) : McpEndpoint, Closeable {
     private val json = Json { ignoreUnknownKeys = true }
-    // MCP 端点不应该靠重定向跳转;禁止重定向,避免把请求(含认证头)带去别的主机
+    // MCP endpoints should not rely on redirects; redirects are forbidden, so the request (with its auth header) is not carried to another host
     private val client = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     override fun tools(): List<McpToolDescriptor> = tools
@@ -104,7 +104,7 @@ class HttpMcpEndpoint private constructor(
         }
     }
 
-    /** 关闭会话(如果服务端给了会话编号);失败忽略。 */
+    /** Closes the session (if the server gave a session id); failures are ignored. */
     override fun close() {
         val sid = sessionId ?: return
         runCatching {
@@ -113,7 +113,7 @@ class HttpMcpEndpoint private constructor(
                 .header("MCP-Session-Id", sid)
                 .header("MCP-Protocol-Version", protocolVersion)
                 .build()
-            // 关闭不阻塞调用方(设置页/任务收尾);失败忽略
+            // Closing does not block the caller (settings page/task wrap-up); failures are ignored
             client.newCall(request).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) = Unit
                 override fun onResponse(call: Call, response: Response) = response.close()
@@ -189,8 +189,8 @@ class HttpMcpEndpoint private constructor(
         private val json = Json { ignoreUnknownKeys = true }
 
         /**
-         * 连接并读取工具目录。返回的 endpoint 已经初始化;失败时 [Result.failure] 里是 [McpClientException]。
-         * [clientInfo] 里的 name/version 只用于 initialize,不参与认证。
+         * Connects and reads the tool catalogue. The returned endpoint is already initialised; on failure [Result.failure] holds [McpClientException].
+         * The name/version in [clientInfo] is used only for initialize, not for authentication.
          */
         suspend fun connect(
             serverId: String,
@@ -272,7 +272,7 @@ class HttpMcpEndpoint private constructor(
                 pages++
             } while (cursor != null && pages < MAX_TOOL_PAGES)
 
-            // resources/prompts 是可选能力:服务端自称支持却报错时,工具照常可用,不让整个连接失败
+            // resources/prompts are optional capabilities: when the server claims support but reports an error, the tools stay usable as usual, and the whole connection does not fail
             val caps = initResult["capabilities"] as? JsonObject
             val resources = if (caps?.get("resources") is JsonObject) {
                 try {
@@ -440,7 +440,7 @@ class HttpMcpEndpoint private constructor(
 
 private val JSON_MEDIA = "application/json".toMediaType()
 
-/** OkHttp 的异步调用包成可取消的 suspend;取消时取消底层 call。 */
+/** An OkHttp async call wrapped into a cancellable suspend; on cancel the underlying call is cancelled. */
 internal suspend fun Call.await(timeoutSec: Int): Response = suspendCancellableCoroutine { continuation ->
     timeout()?.timeout(timeoutSec.toLong(), TimeUnit.SECONDS)
     continuation.invokeOnCancellation { cancel() }
@@ -455,7 +455,7 @@ internal suspend fun Call.await(timeoutSec: Int): Response = suspendCancellableC
     })
 }
 
-/** SSE 长连接不能设整次调用超时(会在一段时间后掐断流);只等响应头,之后的超时由协议层控制。 */
+/** A long-lived SSE connection cannot have a whole-call timeout (it would cut the stream after a while); only the response headers are waited for, and later timeouts are controlled by the protocol layer. */
 internal suspend fun Call.awaitStream(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {

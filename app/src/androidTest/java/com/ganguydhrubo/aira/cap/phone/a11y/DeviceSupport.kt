@@ -14,7 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import com.ganguydhrubo.aira.a11y.AiraAccessibilityService
 
-/** 真机测试共用:shell 连接、无障碍服务、虚拟屏上的 AndroidScreen。需要内置助手在运行(已配对、无线调试开着)且 Aira 无障碍服务已开启。 */
+/** Shared by real-device tests: the shell connection, the accessibility service, and AndroidScreen on a virtual display. Needs the built-in helper running (paired, wireless debugging on) and Aira's accessibility service enabled. */
 object DeviceSupport {
     const val SETTINGS = "com.android.settings"
     const val TEST_PACKAGE = "com.ganguydhrubo.aira.test"
@@ -22,8 +22,8 @@ object DeviceSupport {
     private val phone get() = PhoneServices.of(InstrumentationRegistry.getInstrumentation().targetContext)
 
     /**
-     * 与 App 共用进程内的那条 shell 连接并一直占着:各自绑定再各自解绑会让先解绑的一方结束 shell 服务,
-     * 另一方手里的 binder 随之失效。
+     * Shares the in-process shell connection with the app and holds it all along: if each binds and then unbinds, the side that unbinds first ends the shell service,
+     * and the binder held by the other side becomes invalid.
      */
     @Synchronized
     fun shell(): IAiraShell {
@@ -34,15 +34,15 @@ object DeviceSupport {
         return awaitShell(c)
     }
 
-    /** 等连接拿到活着的助手;等不到就带着当前状态失败,提示先配对。助手被杀后看门狗重起要一会儿,断开回调到达前也可能还拿着已死的 binder。 */
+    /** Waits for the connection to get a live helper; if it never does it fails with the current state, prompting to pair first. After the helper is killed the watchdog needs a while to restart it, and before the disconnect callback arrives it may still hold a dead binder. */
     fun awaitShell(c: ShellBinding, timeoutMs: Long = 30_000): IAiraShell = runBlocking {
         withTimeoutOrNull(timeoutMs) { c.shell.filterNotNull().first { it.asBinder().pingBinder() } }
     } ?: error(
         "Aira's phone helper is not running (status=${phone.shellControl.status.value}): " +
-            "pair it once in Aira (设置手机操作) with Wireless debugging on, keep Wireless debugging on, then rerun",
+            "pair it once in Aira (Phone setup) with Wireless debugging on, keep Wireless debugging on, then rerun",
     )
 
-    /** 服务掉线(前面的测试结束了本进程的绑定等)时先促使系统重绑,再等它连上。 */
+    /** When the service has dropped (the earlier test ended this process's binding and so on) first prompt the system to rebind, then wait for it to connect. */
     fun service(): ScreenAccessibility {
         if (ScreenAccessibility.instance.value == null) rebindAccessibility()
         return runBlocking {
@@ -60,19 +60,19 @@ object DeviceSupport {
         return Agent(d, AndroidScreen(service(), shell, ready(d)))
     }
 
-    /** 已经建好的屏:测试自己先建屏(还可能先往上放 App),读屏不必等 phone_launch_app。 */
+    /** A display already built: the test builds the display itself first (and may also put an app on it first), so screen reading need not wait for phone_launch_app. */
     fun ready(d: AgentDisplay): LazyAgentDisplay = LazyAgentDisplay(d.width, d.height) { d }.also { runBlocking { it.get() } }
 
     /**
-     * 启动测试时系统会强停本 App,无障碍服务随之被记为已崩溃、不再自动重绑。
-     * 已开启时把它从开启列表里摘下再放回,促使系统重新绑定;没开启就不动。
+     * When the test is launched the system force-stops this app, so the accessibility service is recorded as crashed and is no longer rebound automatically.
+     * When it is already enabled it is taken off the enabled list and put back, prompting the system to bind again; when not enabled nothing is done.
      */
     private fun rebindAccessibility() {
         if (ScreenAccessibility.instance.value != null) return
         val key = "enabled_accessibility_services"
         val pkg = InstrumentationRegistry.getInstrumentation().targetContext.packageName
         val full = "$pkg/${AiraAccessibilityService::class.java.name}"
-        // 组件名有「包名/.类名」与完整类名两种写法;App 自己的恢复(PermissionCommands.accessibilityService)写的是短形式,两种都要认,不然重绑被跳过
+        // A component name has two notations, "package/.class" and the full class name; the app's own recovery (PermissionCommands.accessibilityService) writes the short form, so both must be recognised, otherwise the rebind is skipped
         val short = "$pkg/" + AiraAccessibilityService::class.java.name.removePrefix("$pkg.")
         val enabled = sh("settings get secure $key").trim().split(':')
         if (enabled.none { it == full || it == short }) return
@@ -85,21 +85,21 @@ object DeviceSupport {
     }
 
     fun sh(cmd: String): String {
-        // 不压制其他无障碍服务,否则 Aira 的服务会在测试期间被暂停
+        // Do not suppress other accessibility services, otherwise Aira's service would be paused during the test
         val ua = InstrumentationRegistry.getInstrumentation()
             .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         val pfd = ua.executeShellCommand(cmd)
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
-    /** 在虚拟屏上打开测试包里的页面(按类给,类名和清单里登记的一致)。 */
+    /** Opens a page from the test package on the virtual display (given by class, the class name matching the one registered in the manifest). */
     fun startTestActivity(displayId: Int, activity: Class<out android.app.Activity>) {
         sh("am start --display $displayId -n $TEST_PACKAGE/${activity.name}")
     }
 
     /**
-     * 主屏状态:系统的最上层焦点屏、0 号屏的焦点窗口与焦点 Activity、主屏最上面的任务。
-     * Agent 在虚拟屏上做任何事,这些都不应该变。
+     * Main screen state: the system's top focused display, the focused window and focused Activity of display 0, and the top task on the main screen.
+     * None of these should change when the agent does anything on the virtual display.
      */
     fun mainScreenState(shell: IAiraShell): String {
         val topDisplay = sh("dumpsys window").lines().map { it.trim() }

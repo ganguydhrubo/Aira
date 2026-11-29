@@ -35,7 +35,7 @@ class OnDeviceAutoTest {
     private fun installed(vararg ids: String): (VoicePackEntry) -> Boolean = { it.id in ids }
 
     @Test fun autoUsesRecommendedPack() {
-        // 两个都装了:按识别语言推荐的那个优先,不按清单顺序
+        // Both are installed: the one recommended for the recognition language takes priority, not the manifest order
         assertEquals("whisper", OnDeviceAuto.pick("tr-TR", AppLanguage.English, catalog, installed("sense", "whisper"))?.id)
         assertEquals("dolphin", OnDeviceAuto.pick("vi-VN", AppLanguage.English, catalog, installed("sense", "dolphin"))?.id)
     }
@@ -45,7 +45,7 @@ class OnDeviceAutoTest {
     }
 
     @Test fun autoFallsBackToAnyPack() {
-        // 推荐的(sense)没装:用清单里第一个装了的
+        // The recommended one (sense) is not installed: the first installed one in the manifest is used
         assertEquals("whisper", OnDeviceAuto.pick("en-US", AppLanguage.English, catalog, installed("dolphin", "whisper"))?.id)
     }
 

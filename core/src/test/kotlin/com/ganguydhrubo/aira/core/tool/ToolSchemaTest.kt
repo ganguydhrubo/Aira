@@ -11,8 +11,8 @@ class ToolSchemaTest {
         ToolSchema.normalizeObject(Json.parseToJsonElement(schema).jsonObject).props.getValue(prop)["type"]?.jsonPrimitive?.content
 
     @Test fun refWithPercentEncodedNonAsciiNameResolves() {
-        val schema = """{"type":"object","${'$'}defs":{"名字":{"type":"integer"}},
-            "properties":{"n":{"${'$'}ref":"#/${'$'}defs/%E5%90%8D%E5%AD%97"}}}"""
+        val schema = """{"type":"object","${'$'}defs":{"größe":{"type":"integer"}},
+        "properties":{"n":{"${'$'}ref":"#/${'$'}defs/gr%C3%B6%C3%9Fe"}}}"""
         assertEquals("integer", typeOf(schema, "n"))
     }
 

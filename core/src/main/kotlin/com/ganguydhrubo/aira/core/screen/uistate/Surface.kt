@@ -2,30 +2,30 @@ package com.ganguydhrubo.aira.core.screen.uistate
 
 
 /**
- * 一种屏幕(手机、网页……)的一套同名动词工具:名字是 `<id>_<动词>`,参数结构相同,说明与允许的取值各自给。
- * 有屏幕的能力各给一份;没接端口时工具照样登记(按名字查得到),只是不提供。
+ * A set of same-named verb tools for one kind of screen (phone, web, ...): names are `<id>_<verb>`, the parameter structure is the same, and the descriptions and allowed values are given by each.
+ * Every capability with a screen gives one; when no port is attached the tools are still registered (found by name), just not offered.
  */
 class ScreenFamily(
-    /** 能力的 id,也是这一套工具名字的前缀。 */
+    /** The capability id, also the prefix of this set's tool names. */
     val id: String,
-    /** 这块屏读屏编号的前缀;编号认不出属于哪块屏时按它判。 */
+    /** The prefix of this screen's read refs; used to decide which screen a ref belongs to when it cannot be recognised. */
     val snapshotPrefix: String,
-    /** 读屏结果里报「在哪」的字段。 */
+    /** The field in the read result that reports "where". */
     val placeKey: String = APP_PLACE,
-    /** press_key 能按的键;null 不限。 */
+    /** The keys press_key can press; null means no limit. */
     val keys: Set<Int>? = null,
-    /** [keys] 不允许时给模型的说明。 */
+    /** The note for the model when [keys] does not allow a key. */
     val keysHint: String? = null,
-    /** 经验路线记它的动作、回放它们。 */
+    /** The experience route records its actions and replays them. */
     val routable: Boolean = false,
-    /** 这一套里结果是文字的工具,沙箱里的 `aira phone` 能调。 */
+    /** The tools in this set whose result is text, callable by `aira phone` in the sandbox. */
     val sandboxCallable: Boolean = false,
-    /** 这些动词的说明用本屏自己的一份(prompts/tools/<id>_<动词>.md),其余用共用的模板。 */
+    /** The descriptions of these verbs use this screen's own copy (prompts/tools/<id>_<verb>.md), and the rest use the shared template. */
     val ownPrompts: Set<String> = emptySet(),
-    /** 这块屏上什么都还没打开时给模型的说明(反馈的键)。 */
+    /** The note for the model when nothing has been opened on this screen yet (the feedback key). */
     val emptyHint: String = "empty_screen",
 ) {
-    /** 这一套里做 [base] 动作的工具名。 */
+    /** The name of the tool that does the [base] action in this set. */
     fun tool(base: String) = "${id}_$base"
 
     companion object {
@@ -34,31 +34,31 @@ class ScreenFamily(
     }
 }
 
-/** 一块接上了端口的屏幕,由有屏幕的能力提供。 */
+/** A screen with a port attached, provided by a capability that has a screen. */
 class Surface(
     val family: ScreenFamily,
-    /** 这块屏的读屏与动作经它。 */
+    /** The reads and actions of this screen go through it. */
     val screen: ScreenPort,
-    /** 确认申报的 app 字段在这块屏上该怎么写:不对抛 ArgError,对了返回规范写法。 */
+    /** How the app field of a confirmation declaration should be written on this screen: if wrong, throw ArgError; if right, return the canonical form. */
     val declaredTarget: (String) -> String,
-    /** 确认申报的 app 字段在这块屏上写什么(工具参数说明里用)。 */
+    /** What the app field of a confirmation declaration is written as on this screen (used in the tool parameter description). */
     val targetNote: String,
-    /** 运行状态里写的这块屏此刻的版本(如网页的手机版、电脑版);没有为 null。 */
+    /** The version of this screen written in the run state right now (such as mobile or desktop version of a web page); null if none. */
     val mode: (suspend () -> String?)? = null,
 ) {
     val id: String get() = family.id
 }
 
 /**
- * 在操作哪块屏:一次调用进行中是它作用的那块([enter] 到 [leave]);没有调用在进行时是最近一次成功操作的那块,任务开始时是第一块。
- * 只用于不点名屏幕的地方取默认值(确认、接管、核查证据、等界面稳定);不转发任何调用。调用可以嵌套(页面脚本里的动作)。
+ * Which screen is being operated: during a call it is the one the call acts on ([enter] to [leave]); when no call is in progress it is the one last operated successfully, and at the start of a task the first one.
+ * Used only where the screen is not named, to get a default (confirmation, takeover, verification evidence, waiting for the UI to settle); it forwards no call. Calls can nest (an action inside a page script).
  */
 class SurfaceFocus(val surfaces: List<Surface>) {
     init {
         require(surfaces.isNotEmpty()) { "need at least one surface" }
     }
 
-    /** 最近一次成功操作的那块屏。 */
+    /** The screen last operated successfully. */
     @Volatile private var settled: Surface = surfaces.first()
     private val acting = ArrayDeque<Surface>()
 
@@ -66,13 +66,13 @@ class SurfaceFocus(val surfaces: List<Surface>) {
 
     operator fun get(id: String): Surface? = surfaces.firstOrNull { it.id == id }
 
-    /** 一次调用开始,作用在 [id] 那块屏上;不是屏或没给时沿用此刻那块。 */
+    /** A call starts, acting on the screen [id]; if it is not a screen or none is given, the current one stays. */
     fun enter(id: String?) {
         val s = id?.let(::get) ?: current
         synchronized(acting) { acting.addLast(s) }
     }
 
-    /** 那次调用结束;[succeeded] 时它那块屏成为最近操作的屏,失败的不算。 */
+    /** That call ends; when [succeeded] its screen becomes the most recently operated one, and a failed one does not count. */
     fun leave(succeeded: Boolean) {
         val s = synchronized(acting) { acting.removeLastOrNull() } ?: return
         if (succeeded) settled = s

@@ -27,10 +27,10 @@ class HistoryPrunerTest {
     )
     private fun shot(id: Int) = Message(Role.User, listOf(Part.Text("screen"), Part.Image("AAAA", "image/jpeg", 580, 1280, screenshotId = id)), Author.Aira)
 
-    /** [n] 次读屏往返。 */
+    /** [n] screen-read round trips. */
     private fun observations(n: Int) = listOf(task) + (1..n).flatMap { obs("c$it") }
     private fun results(ms: List<Message>) = ms.flatMap { it.parts }.filterIsInstance<Part.ToolResult>()
-    /** 线前留最近 2 次往返原样(压缩时用的线由 [ContextCompressor] 定,这里只测裁法)。 */
+    /** Keep the latest 2 round trips before the line as they were (the line used in compaction is decided by [ContextCompressor]; only the way of cutting is tested here). */
     private val cut = HistoryPruner.Cut(2)
     private fun full(ms: List<Message>) = results(ms).filter { "@e1" in it.content }.map { it.callId }
 
@@ -42,13 +42,13 @@ class HistoryPrunerTest {
     @Test fun beforeTheLineShrinksExceptLatestFullRead() {
         val h = observations(7)
         val out = HistoryPruner.prune(h, TOOLS, cut)
-        // 线在第 5 次之后:c1–c4 裁掉,线前最近的全量 c5 和线后的 c6、c7 原样
+        // The line is after the 5th: c1-c4 are cut, and the latest full c5 before the line and c6, c7 after the line are as they were
         assertEquals(listOf("c5", "c6", "c7"), full(out))
         val first = results(out).first { it.callId == "c1" }.content
         assertTrue(HistoryPruner.OMITTED in first && "\"snapshotId\":\"sc1\"" in first && "\"currentApp\":\"com.x\"" in first)
         assertEquals(h.size, out.size)
         assertEquals(results(h).map { it.callId }, results(out).map { it.callId })
-        // 原历史不变
+        // The original history is unchanged
         assertTrue("@e1" in results(h).first { it.callId == "c1" }.content)
     }
 
@@ -60,7 +60,7 @@ class HistoryPrunerTest {
                 """{"ok":true,"snapshotId":"old","elements":$big,"tree":[{"id":1,"nodes":[{"role":"TextView","text":"$long"}]}],"screenMap":{"rows":["$long"]}}""",
                 false)), Author.Aira),
         )
-        // c2 是线前保留的最近全屏,因此 structured 必须按旧界面缩短。
+        // c2 is the latest full screen kept before the line, so structured must be shortened as an old UI.
         val h = listOf(task) + structured + obs("c2") + (1..6).flatMap { tap("t$it") }
         val old = results(HistoryPruner.prune(h, TOOLS, cut)).single { it.callId == "structured" }.content
         assertTrue(old, "\"snapshotId\":\"old\"" in old && "\"ok\":true" in old)
@@ -101,12 +101,12 @@ class HistoryPrunerTest {
     @Test fun diffChainKeepsItsBase() {
         val h = listOf(task) + obs("c1") + (1..6).flatMap { act("a$it", "d$it") }
         val r = results(HistoryPruner.prune(h, TOOLS, cut))
-        // 线前最近的全量 c1 是差异的底,不裁;线前的差异裁掉(短字段留着),线后的原样
+        // The latest full c1 before the line is the base of the diffs and is not cut; the diffs before the line are cut (short fields kept), and those after the line are as they were
         assertTrue("@e1" in r.first { it.callId == "c1" }.content)
         val diffs = r.filter { it.callId.startsWith("a") }
         assertTrue(diffs.take(4).all { HistoryPruner.OMITTED in it.content && "@e1" !in it.content && "\"ok\":true" in it.content })
         assertTrue(diffs.drop(4).all { "@e1" in it.content })
-        // 全量的 screen 结果也算全量读屏:线前最近的全量是 f,c1 照常裁
+        // A result with a full screen also counts as a full screen read: the latest full one before the line is f, and c1 is cut as usual
         val withFull = listOf(task) + obs("c1") +
             listOf(Message(Role.Assistant, listOf(Part.ToolCall("f", "phone_back", "{}")), Author.Aira),
                 Message(Role.Tool, listOf(Part.ToolResult("f", """{"ok":true,"screen":{"snapshotId":"z","full":true,"elements":$big}}""", false)), Author.Aira)) +
@@ -116,24 +116,24 @@ class HistoryPrunerTest {
         assertTrue("@e1" in r2.first { it.callId == "f" }.content)
     }
 
-    // 压缩时线之前的图换占位;平常只有图的张数超过服务商上限时才换
+    // On compaction pictures before the line become placeholders; normally they are replaced only when the number of pictures exceeds the provider's limit
     @Test fun imagesDroppedBeforeTheLineAndAtTheProviderLimit() {
         val file = Message(Role.User, listOf(Part.Text("file"), Part.Image("BBBB", "image/jpeg")), Author.Aira)
         val h = listOf(task) + tap("t0") + file + (1..6).flatMap { tap("t$it") + shot(it) }
         fun ids(out: List<Message>) = out.flatMap { it.parts }.filterIsInstance<Part.Image>().map { it.screenshotId }
         assertEquals(h, HistoryPruner.limitImages(h, Int.MAX_VALUE))
-        // 压缩:线在第 6 次往返之后,画面 1–5 换成可回看的占位,读到的图片文件换成省略
+        // Compaction: the line is after the 6th round trip, pictures 1-5 become look-back placeholders, and image files that were read become omitted
         val tight = HistoryPruner.prune(h, TOOLS, HistoryPruner.LAST)
         assertEquals(listOf<Int?>(6), ids(tight))
         val texts = tight.flatMap { it.parts }.filterIsInstance<Part.Text>().map { it.text }
         assertTrue((1..5).all { HistoryPruner.olderImage(it) in texts } && HistoryPruner.OMITTED_IMAGE in texts)
-        // 服务商明确给出上限后,只从最早的助手画面开始换,留下最多 4 张
+        // Once the provider gives a clear limit, replacing starts only from the earliest assistant pictures, leaving at most 4
         assertEquals(listOf<Int?>(3, 4, 5, 6), ids(HistoryPruner.limitImages(h, 4)))
         val early = listOf(task) + tap("t0") + file + (1..5).flatMap { tap("t$it") + shot(it) }
         assertEquals(listOf<Int?>(2, 3, 4, 5), ids(HistoryPruner.limitImages(early, 4)))
     }
 
-    // 缩短按结果里读到的观察是什么样的东西,缩短后留着结局和观察编号
+    // Shortening goes by what the observation read in the result is like; after shortening the outcome and observation ids are kept
     @Test fun shrinksByObservationFormAndKeepsOutcomeAndObsIds() {
         fun round(id: String, tool: String, content: String, form: com.ganguydhrubo.aira.core.screen.observation.ObsForm, obsId: Int) = listOf(
             Message(Role.Assistant, listOf(Part.ToolCall(id, tool, "{}")), Author.Aira),
@@ -143,22 +143,22 @@ class HistoryPrunerTest {
         val h = listOf(task) +
             round("i", "phone_launch_app", """{"ok":true,"currentApp":"com.x","note":"${"y".repeat(400)}"}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.Interface, 1) +
             round("p", "web_read_page", """{"ok":true,"url":"https://a.example.com/","text":"$long"}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.Page, 2) +
-            round("s", "web_read_page", """{"ok":true,"url":"https://a.example.com/","text":"短的正文"}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.Page, 3) +
+            round("s", "web_read_page", """{"ok":true,"url":"https://a.example.com/","text":"short body"}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.Page, 3) +
             round("m", "memory_search", """{"ok":true,"memories":[{"content":"$long"}]}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.UserSaid, 4) +
-            round("c", "run_command", """{"ok":false,"error":"exit_nonzero","message":"命令失败","exitCode":2,"output":"$long"}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.Command, 5) +
+            round("c", "run_command", """{"ok":false,"error":"exit_nonzero","message":"command failed","exitCode":2,"output":"$long"}""", com.ganguydhrubo.aira.core.screen.observation.ObsForm.Command, 5) +
             (1..6).flatMap { tap("t$it") }
         val rs = results(HistoryPruner.prune(h, TOOLS, cut)).associateBy { it.callId }
-        // 界面状态一律缩短;页面、命令输出只在大时缩短;用户说的不缩
+        // UI state is always shortened; pages and command output are shortened only when big; what the user said is not shortened
         assertTrue(HistoryPruner.OMITTED in rs["i"]!!.content && "\"obsIds\":[1]" in rs["i"]!!.content && "\"currentApp\":\"com.x\"" in rs["i"]!!.content)
         assertTrue(HistoryPruner.OMITTED_READ in rs["p"]!!.content && "\"obsIds\":[2]" in rs["p"]!!.content && "https://a.example.com/" in rs["p"]!!.content)
-        assertTrue("短的正文" in rs["s"]!!.content && "obsIds" !in rs["s"]!!.content)
+        assertTrue("short body" in rs["s"]!!.content && "obsIds" !in rs["s"]!!.content)
         assertTrue(long in rs["m"]!!.content)
         val c = rs["c"]!!.content
-        assertTrue(c, "\"ok\":false" in c && "\"error\":\"exit_nonzero\"" in c && "命令失败" in c && "\"exitCode\":2" in c && "\"obsIds\":[5]" in c && long !in c)
+        assertTrue(c, "\"ok\":false" in c && "\"error\":\"exit_nonzero\"" in c && "command failed" in c && "\"exitCode\":2" in c && "\"obsIds\":[5]" in c && long !in c)
     }
 
     @Test fun userMessagesNeverPruned() {
-        val photo = Message(Role.User, listOf(Part.Text("就按这张图找"), Part.Image("CCCC", screenshotId = 9)), Author.User)
+        val photo = Message(Role.User, listOf(Part.Text("Find it by this picture"), Part.Image("CCCC", screenshotId = 9)), Author.User)
         val h = listOf(task) + tap("t0") + photo + (1..6).flatMap { tap("t$it") }
         assertTrue(photo in HistoryPruner.prune(h, TOOLS, cut))
         val withFrames = h + shot(10) + shot(11)

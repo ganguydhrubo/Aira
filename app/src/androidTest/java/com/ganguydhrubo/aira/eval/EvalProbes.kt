@@ -27,53 +27,53 @@ import kotlinx.serialization.json.jsonObject
 import java.io.File
 
 /**
- * 评测器自己对设备的只读查看:白名单探针、前置条件、任务结束后在虚拟屏上开 App 找字。
- * [sh] 以 shell 身份执行命令;[loggedIn] 是人工标记「已登录」的包名列表文件(一行一个包名)。
+ * The evaluator's own read-only look at the device: allowlisted probes, preconditions, and opening an App on the virtual screen after the task ends to find text.
+ * [sh] runs a command as the shell identity; [loggedIn] is the file listing package names manually marked "signed in" (one package name per line).
  */
 class EvalProbes(private val sh: (String) -> String, private val loggedIn: File) {
 
-    /** 只执行 [PROBE_ALLOWLIST] 里的命令;任务文件写不进任意命令。 */
+    /** Runs only the commands in [PROBE_ALLOWLIST]; the task file cannot write an arbitrary command into it. */
     fun run(name: String): String {
         val cmd = PROBE_ALLOWLIST[name] ?: error("probe not in allowlist: $name")
         return sh(cmd).trim()
     }
 
     /**
-     * 这台手机上能处理某类事的 App(见 [APP_CAPABILITIES]):按标准 Intent 查,默认处理的排在前面。
-     * 命令只由能力表拼出,任务文件写不进去。没有标准 Intent 的能力返回空。
+     * The Apps on this phone that can handle a kind of thing (see [APP_CAPABILITIES]): queried by standard Intent, with the default handler first.
+     * The command is assembled only from the capability table, and the task file cannot write into it. A capability with no standard Intent returns empty.
      */
     fun appCandidates(capability: String): List<String> = APP_CAPABILITIES[capability].orEmpty()
         .flatMap { i -> AppCapabilities.commands(i).flatMap { cmd -> AppCapabilities.packagesIn(runCatching { sh(cmd) }.getOrDefault("")) } }
         .distinct()
 
     /**
-     * `installed:<包名>`、`app:<能力>`、`signedIn:<包名或网站>`(旧写法 `login:<包名>`、`site:<主机名>`)。
-     * 登录态:网站只认站点登记表里「用户在 Aira 里登录过」的(在设置「网站登录」里登录过);App 只认人工标记([loggedIn]),
-     * 评测器不替用户判断 App 的登录态(没有对所有 App 都可靠的探法)。没登录的题跳过,原因写「未登录」。
+     * `installed:<package name>`, `app:<capability>`, `signedIn:<package name or site>` (old forms `login:<package name>`, `site:<host name>`).
+     * Sign-in state: for a site, only "the user has signed in within Aira" in the site registry counts (signed in under Settings "Website sign-in"); for an App, only the manual mark ([loggedIn]) counts,
+     * and the evaluator does not judge an App's sign-in state for the user (there is no probe that is reliable for every App). Tasks that are not signed in are skipped, with "not signed in" as the reason.
      */
     fun requirementMet(req: String): Pair<Boolean, String> {
         val kind = req.substringBefore(':')
         val pkg = req.substringAfter(':', "")
         when (kind) {
-            "site" -> return siteSignedIn(pkg)?.let { if (it) true to "" else false to "未登录:$pkg 没有在设置「网站登录」里登录过" }
-                ?: (false to "前置条件写法不对:$req")
+            "site" -> return siteSignedIn(pkg)?.let { if (it) true to "" else false to "Not signed in: $pkg has not been signed in under Settings \"Website sign-in\"" }
+                ?: (false to "Precondition is written incorrectly: $req")
             "signedIn" -> return if (siteSignedIn(pkg) == true || appMarked(pkg)) true to ""
-                else false to "未登录:$pkg(网站要在设置「网站登录」里登录过,App 要标记在 ${loggedIn.name} 里)"
-            "app" -> return if (appCandidates(pkg).isNotEmpty()) true to "" else false to "这台手机上没有能处理「$pkg」的 App"
+                else false to "Not signed in: $pkg (a site must be signed in under Settings \"Website sign-in\", and an App must be marked in ${loggedIn.name})"
+            "app" -> return if (appCandidates(pkg).isNotEmpty()) true to "" else false to "No App on this phone can handle \"$pkg\""
         }
-        if (!PACKAGE.matches(pkg)) return false to "前置条件写法不对:$req"
+        if (!PACKAGE.matches(pkg)) return false to "Precondition is written incorrectly: $req"
         return when (kind) {
             "installed" ->
-                if (sh("pm path $pkg").contains("package:")) true to "" else false to "没装 $pkg"
-            "login" -> if (appMarked(pkg)) true to "" else false to "未登录:$pkg 没有标记为已登录(${loggedIn.name})"
-            else -> false to "不认识的前置条件:$req"
+                if (sh("pm path $pkg").contains("package:")) true to "" else false to "$pkg is not installed"
+            "login" -> if (appMarked(pkg)) true to "" else false to "Not signed in: $pkg is not marked as signed in (${loggedIn.name})"
+            else -> false to "Unknown precondition: $req"
         }
     }
 
-    /** 人工标记为已登录的 App(一行一个包名)。 */
+    /** Apps manually marked as signed in (one package name per line). */
     private fun appMarked(pkg: String) = runCatching { loggedIn.readLines().map { it.trim() } }.getOrDefault(emptyList()).contains(pkg)
 
-    /** 网站在设置「网站登录」里登录过:同一个可注册域名才算(认不出可注册域名时要主机名完全相同);写法不是网站时为 null。 */
+    /** A site was signed in under Settings "Website sign-in": the same registrable domain counts (when the registrable domain cannot be recognised the host names must be identical); null when the form is not a site. */
     private fun siteSignedIn(site: String): Boolean? {
         val host = WebUrlPolicy.host("https://$site") ?: return null
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -81,7 +81,7 @@ class EvalProbes(private val sh: (String) -> String, private val loggedIn: File)
         return WebSites.registry(ctx).list().any { it.loggedInByUser && (WebUrlPolicy.registrable(it.host) ?: it.host) == want }
     }
 
-    /** 在一块新虚拟屏上冷启动 [pkg](或用它打开深链接),读屏直到看到 [text] 或超时。 */
+    /** Cold-start [pkg] (or open a deep link with it) on a new virtual screen, and read the screen until [text] is seen or timeout. */
     suspend fun screenHas(pkg: String, text: String, deepLink: String?): Boolean {
         require(PACKAGE.matches(pkg)) { "bad package: $pkg" }
         val shell = DeviceSupport.shell()
@@ -95,7 +95,7 @@ class EvalProbes(private val sh: (String) -> String, private val loggedIn: File)
             if (deepLink == null) {
                 if (screen.openApp(pkg, cold = true) !is ActionResult.Ok) return false
             } else {
-                // 链接只当数据传给 am,不能带引号拼出别的命令
+                // The link is passed to am only as data, and must not carry quotes that would assemble another command
                 require('\'' !in deepLink && '\n' !in deepLink) { "bad deep link" }
                 sh("am start --display ${display.displayId} -a android.intent.action.VIEW -d '$deepLink' -p $pkg")
             }
@@ -113,8 +113,8 @@ class EvalProbes(private val sh: (String) -> String, private val loggedIn: File)
     }
 
     /**
-     * 在一个新的后台网页标签里打开 [url],读整页文字(至多 [WEB_PAGES] 段),找 [text](忽略空白)。
-     * 用 aira 网页配置,登录状态和 Agent 用的一样。
+     * Open [url] in a new background web tab and read the whole page text (at most [WEB_PAGES] segments), looking for [text] (whitespace ignored).
+     * Uses the aira web profile, with the same sign-in state as the Agent uses.
      */
     suspend fun webHas(url: String, text: String): Boolean {
         require(WebUrlPolicy.checkNavigable(url) == null) { "bad url: $url" }

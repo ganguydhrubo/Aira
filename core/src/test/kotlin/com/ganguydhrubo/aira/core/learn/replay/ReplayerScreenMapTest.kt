@@ -19,10 +19,10 @@ import org.junit.Test
 
 class ReplayerScreenMapTest {
     private val graph = ScreenGraph("com.notes", mapOf(
-        "home" to ScreenNode("home", "com.notes", anchors = mapOf("备忘录" to 1, "全部笔记" to 1)),
-        "editor" to ScreenNode("editor", "com.notes", anchors = mapOf("新笔记" to 1, "完成" to 1)),
-        "settings" to ScreenNode("settings", "com.notes", anchors = mapOf("设置" to 1),
-            transitions = mapOf("s-h" to Transition("tap", "返回", TransitionEffect.NAVIGATED, "home", 1))),
+        "home" to ScreenNode("home", "com.notes", anchors = mapOf("Notes" to 1, "All notes" to 1)),
+        "editor" to ScreenNode("editor", "com.notes", anchors = mapOf("New note" to 1, "Done" to 1)),
+        "settings" to ScreenNode("settings", "com.notes", anchors = mapOf("Settings" to 1),
+            transitions = mapOf("s-h" to Transition("tap", "Back", TransitionEffect.NAVIGATED, "home", 1))),
     ))
 
     private fun replayer(s: ScreenPort, sink: RunSink = Events(), gate: suspend () -> Unit = {}) =
@@ -32,22 +32,22 @@ class ReplayerScreenMapTest {
 
     @Test fun completesWhenLandingOnExpectedScreen() = runTest {
         val s = Notes.screen()
-        val out = replayer(s).run(RouteChoice(Notes.route(), listOf("今天天气不错")))
+        val out = replayer(s).run(RouteChoice(Notes.route(), listOf("buy milk")))
         assertEquals(ReplayOutcome.Completed(3), out)
     }
 
     @Test fun divergesWhenLandingOnWrongScreenAfterRetry() = runTest {
         val s = Notes.screen()
-        // 点了「新建」却去了设置页（changed=true，但落错屏）
-        s.pages["settings"] = listOf(ui("@e1", "text", "设置", listOf(0, 0, 999, 60), clickable = false))
-        s.links["home" to "新建"] = "settings"
+        // Tapped "New" but landed on the settings page (changed=true, but the wrong screen)
+        s.pages["settings"] = listOf(ui("@e1", "text", "Settings", listOf(0, 0, 999, 60), clickable = false))
+        s.links["home" to "New"] = "settings"
         val out = replayer(s).run(RouteChoice(Notes.route(), listOf("x")))
         assertTrue(out is ReplayOutcome.Diverged)
         val d = out as ReplayOutcome.Diverged
-        assertEquals(1, d.done) // 第 2 步（点「新建」）对不上
-        assertTrue(d.executed) // 这一步真的执行过
+        assertEquals(1, d.done) // step 2 (tap "New") does not match
+        assertTrue(d.executed) // this step really was executed
         assertNotNull(d.screenMap)
-        assertTrue(d.screenMap!!.contains("设置"))
-        assertTrue(d.screenMap!!.contains("从这屏可走")) // 交还文案含「落在哪屏 + 从这走」
+        assertTrue(d.screenMap!!.contains("Settings"))
+        assertTrue(d.screenMap!!.contains("From this screen you can go")) // the hand-back text has "which screen it landed on + where to go from here"
     }
 }

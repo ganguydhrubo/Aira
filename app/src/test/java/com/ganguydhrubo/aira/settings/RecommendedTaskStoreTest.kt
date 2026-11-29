@@ -19,22 +19,22 @@ class RecommendedTaskStoreTest {
     @Test fun seedsOnceAndKeepsEditsAcrossReload() {
         val file = File(tmp.root, "recommended-tasks.json")
         val first = RecommendedTaskStore(file) { "id-${nextId++}" }
-        first.ensureLoaded { listOf("总结群消息" to "打开微信，总结今天的消息。", "  " to " ") }
-        assertEquals(listOf("总结群消息"), first.tasks.value.map { it.title })
-        assertNull(first.update("id-0", "总结", "打开微信，总结今天的消息。\n列出要回复的。"))
-        assertNull(first.add("另一条", "另一条提示词"))
+        first.ensureLoaded { listOf("Summarise group messages" to "Open the chat app and summarise today's messages.", "  " to " ") }
+        assertEquals(listOf("Summarise group messages"), first.tasks.value.map { it.title })
+        assertNull(first.update("id-0", "Summary", "Open the chat app and summarise today's messages.\nList what needs a reply."))
+        assertNull(first.add("Another one", "Another prompt"))
         assertNull(first.delete("id-0"))
 
-        val second = RecommendedTaskStore(file) { "新的" }
-        second.ensureLoaded { listOf("不该回来" to "不该回来") }
-        assertEquals(listOf("另一条" to "另一条提示词"), second.tasks.value.map { it.title to it.prompt })
-        assertFalse(file.readText().contains("不该回来"))
+        val second = RecommendedTaskStore(file) { "New" }
+        second.ensureLoaded { listOf("Should not come back" to "Should not come back") }
+        assertEquals(listOf("Another one" to "Another prompt"), second.tasks.value.map { it.title to it.prompt })
+        assertFalse(file.readText().contains("Should not come back"))
         assertFalse(File(tmp.root, "recommended-tasks.json.tmp").exists())
     }
 
     @Test fun reorderedTasksPersistAndStaleOrdersCannotLoseTasks() {
         val tasks = store()
-        tasks.ensureLoaded { listOf("一" to "提示一", "二" to "提示二", "三" to "提示三") }
+        tasks.ensureLoaded { listOf("One" to "Prompt one", "Two" to "Prompt two", "Three" to "Prompt three") }
         val original = tasks.tasks.value
         val order = original.map { it.id }.reversed()
         assertNull(tasks.reorder(order))
@@ -54,12 +54,12 @@ class RecommendedTaskStoreTest {
     @Test fun emptyListStaysEmpty() {
         val file = File(tmp.root, "recommended-tasks.json")
         val first = RecommendedTaskStore(file) { "id" }
-        first.ensureLoaded { listOf("默认" to "默认提示词") }
+        first.ensureLoaded { listOf("Default" to "Default prompt") }
         assertNull(first.delete("id"))
         assertEquals("[]", file.readText())
 
-        val second = RecommendedTaskStore(file) { "新的" }
-        second.ensureLoaded { listOf("默认" to "默认提示词") }
+        val second = RecommendedTaskStore(file) { "New" }
+        second.ensureLoaded { listOf("Default" to "Default prompt") }
         assertTrue(second.tasks.value.isEmpty())
         assertFalse(second.unreadable.value)
     }
@@ -67,10 +67,10 @@ class RecommendedTaskStoreTest {
     @Test fun trimsEndsButKeepsInternalSpacingAndDuplicateTitles() {
         val tasks = store()
         tasks.ensureLoaded { emptyList() }
-        assertNull(tasks.add("  总结  ", "  第一段\n\n第二段  "))
-        assertNull(tasks.add("总结", "另一段"))
-        assertEquals(listOf("总结" to "第一段\n\n第二段", "总结" to "另一段"), tasks.tasks.value.map { it.title to it.prompt })
-        val reloaded = RecommendedTaskStore(File(tmp.root, "recommended-tasks.json")) { "新的" }
+        assertNull(tasks.add("  Summary  ", "  First part\n\nSecond part  "))
+        assertNull(tasks.add("Summary", "Another part"))
+        assertEquals(listOf("Summary" to "First part\n\nSecond part", "Summary" to "Another part"), tasks.tasks.value.map { it.title to it.prompt })
+        val reloaded = RecommendedTaskStore(File(tmp.root, "recommended-tasks.json")) { "New" }
         reloaded.ensureLoaded { emptyList() }
         assertEquals(tasks.tasks.value, reloaded.tasks.value)
     }
@@ -78,96 +78,96 @@ class RecommendedTaskStoreTest {
     @Test fun rejectsBlankAndOverlongTextWithoutWriting() {
         val tasks = store()
         tasks.ensureLoaded { emptyList() }
-        assertEquals(RecommendedTaskError.BlankTitle, tasks.add("  ", "提示词"))
-        assertEquals(RecommendedTaskError.BlankPrompt, tasks.add("标题", " \n "))
-        assertEquals(RecommendedTaskError.TooLong, tasks.add("标".repeat(RecommendedTaskStore.TITLE_MAX + 1), "提示词"))
-        assertEquals(RecommendedTaskError.TooLong, tasks.add("😀".repeat(RecommendedTaskStore.TITLE_MAX + 1), "提示词"))
-        assertNull(tasks.add("😀".repeat(RecommendedTaskStore.TITLE_MAX), "短"))
-        assertEquals(RecommendedTaskError.TooLong, tasks.update("id-0", "标题", "字".repeat(RecommendedTaskStore.PROMPT_MAX + 1)))
-        assertEquals("短", tasks.tasks.value.single().prompt)
+        assertEquals(RecommendedTaskError.BlankTitle, tasks.add("  ", "Prompt"))
+        assertEquals(RecommendedTaskError.BlankPrompt, tasks.add("Title", " \n "))
+        assertEquals(RecommendedTaskError.TooLong, tasks.add("t".repeat(RecommendedTaskStore.TITLE_MAX + 1), "Prompt"))
+        assertEquals(RecommendedTaskError.TooLong, tasks.add("😀".repeat(RecommendedTaskStore.TITLE_MAX + 1), "Prompt"))
+        assertNull(tasks.add("😀".repeat(RecommendedTaskStore.TITLE_MAX), "Short"))
+        assertEquals(RecommendedTaskError.TooLong, tasks.update("id-0", "Title", "x".repeat(RecommendedTaskStore.PROMPT_MAX + 1)))
+        assertEquals("Short", tasks.tasks.value.single().prompt)
     }
 
     @Test fun stopsAtTheTaskLimit() {
         val tasks = store()
         tasks.ensureLoaded { emptyList() }
-        repeat(RecommendedTaskStore.MAX_TASKS) { assertNull(tasks.add("标题$it", "提示词$it")) }
-        assertEquals(RecommendedTaskError.TooMany, tasks.add("多一条", "多一条"))
+        repeat(RecommendedTaskStore.MAX_TASKS) { assertNull(tasks.add("Title$it", "Prompt$it")) }
+        assertEquals(RecommendedTaskError.TooMany, tasks.add("One more", "One more"))
         assertEquals(RecommendedTaskStore.MAX_TASKS, tasks.tasks.value.size)
     }
 
     @Test fun corruptFileIsKeptUntilTheUserDiscardsIt() {
         val file = File(tmp.root, "recommended-tasks.json")
-        file.writeText("{不是列表")
+        file.writeText("{not a list")
         val tasks = RecommendedTaskStore(file) { "id" }
-        tasks.ensureLoaded { listOf("默认" to "默认提示词") }
+        tasks.ensureLoaded { listOf("Default" to "Default prompt") }
         assertTrue(tasks.unreadable.value)
         assertTrue(tasks.tasks.value.isEmpty())
-        assertEquals(RecommendedTaskError.Unreadable, tasks.add("新的", "新的提示词"))
-        assertEquals("{不是列表", file.readText())
+        assertEquals(RecommendedTaskError.Unreadable, tasks.add("New", "New prompt"))
+        assertEquals("{not a list", file.readText())
 
         assertNull(tasks.discardUnreadable())
         assertFalse(tasks.unreadable.value)
         assertEquals("[]", file.readText())
-        val reloaded = RecommendedTaskStore(file) { "新的" }
-        reloaded.ensureLoaded { listOf("默认" to "默认提示词") }
+        val reloaded = RecommendedTaskStore(file) { "New" }
+        reloaded.ensureLoaded { listOf("Default" to "Default prompt") }
         assertTrue(reloaded.tasks.value.isEmpty())
     }
 
     @Test fun failedSaveLeavesThePreviousListUntouched() {
         val file = File(tmp.root, "recommended-tasks.json")
         val tasks = RecommendedTaskStore(file) { "id-${nextId++}" }
-        tasks.ensureLoaded { listOf("原来" to "原来的提示词") }
+        tasks.ensureLoaded { listOf("Original" to "Original prompt") }
         assertTrue(file.delete())
         assertTrue(file.mkdir())
-        assertEquals(RecommendedTaskError.SaveFailed, tasks.add("新的", "新的提示词"))
-        assertEquals(listOf("原来"), tasks.tasks.value.map { it.title })
+        assertEquals(RecommendedTaskError.SaveFailed, tasks.add("New", "New prompt"))
+        assertEquals(listOf("Original"), tasks.tasks.value.map { it.title })
     }
     @Test fun retiredSeedIsRemovedOnlyWhenUntouched() {
         val file = File(tmp.root, "recommended-tasks.json")
         file.writeText(
-            """[{"id":"a","title":"整理 PDF 摘要","prompt":"把发来的 PDF 整理成一段摘要"},""" +
-                """{"id":"b","title":"订几个闹钟","prompt":"帮我订明天早上9:40、9:50、10:00 的闹钟"},""" +
-                """{"id":"c","title":"我自己的任务","prompt":"把发来的 PDF 整理成一段摘要"}]""",
+            """[{"id":"a","title":"Summarise PDF","prompt":"Turn the PDF I send into a one-paragraph summary"},""" +
+                """{"id":"b","title":"Set a few alarms","prompt":"Set alarms for tomorrow morning at 9:40, 9:50 and 10:00"},""" +
+                """{"id":"c","title":"My own task","prompt":"Turn the PDF I send into a one-paragraph summary"}]""",
         )
-        val retired = listOf("整理 PDF 摘要" to "把发来的 PDF 整理成一段摘要")
+        val retired = listOf("Summarise PDF" to "Turn the PDF I send into a one-paragraph summary")
         val tasks = RecommendedTaskStore(file)
         tasks.ensureLoaded(seed = { emptyList() }, retired = { retired })
-        // 没动过的下线示例剔掉;同一个提示词但标题是用户自己写的,留着
-        assertEquals(listOf("订几个闹钟", "我自己的任务"), tasks.tasks.value.map { it.title })
-        // 用户加一条后写回文件,下线的也不会再出现在读取结果里
-        assertNull(tasks.add("新的", "新的提示词"))
+        // Retired examples that were not touched are removed; one with the same prompt but a title the user wrote is kept
+        assertEquals(listOf("Set a few alarms", "My own task"), tasks.tasks.value.map { it.title })
+        // After the user adds one and it is written back to the file, the retired ones no longer show up in what is read
+        assertNull(tasks.add("New", "New prompt"))
         val reopened = RecommendedTaskStore(file)
         reopened.ensureLoaded(seed = { emptyList() }, retired = { retired })
-        assertEquals(listOf("订几个闹钟", "我自己的任务", "新的"), reopened.tasks.value.map { it.title })
+        assertEquals(listOf("Set a few alarms", "My own task", "New"), reopened.tasks.value.map { it.title })
     }
 
     @Test fun legacyMarkersStayLiteralAndFillInOptInSurvivesReloadAndEdit() {
         val file = File(tmp.root, "tasks.json")
-        file.writeText("""[{"id":"old","title":"旧任务","prompt":"保留{{原样}}"}]""")
+        file.writeText("""[{"id":"old","title":"Old task","prompt":"Keep {{asis}}"}]""")
         val tasks = RecommendedTaskStore(file)
         tasks.ensureLoaded { emptyList() }
         assertFalse(tasks.tasks.value.single().fillIn)
-        assertNull(tasks.add("整理需求", "查看{{联系人}}", fillIn = true))
+        assertNull(tasks.add("Organise requests", "Check {{contact}}", fillIn = true))
         val id = tasks.tasks.value.last().id
-        assertNull(tasks.update(id, "整理新需求", "查看{{联系人}}的近期消息"))
+        assertNull(tasks.update(id, "Organise new requests", "Check recent messages from {{contact}}"))
         val reopened = RecommendedTaskStore(file).also { it.ensureLoaded { emptyList() } }
         assertFalse(reopened.tasks.value.first().fillIn)
         assertTrue(reopened.tasks.value.last().fillIn)
         assertEquals(tasks.tasks.value, reopened.tasks.value)
-        assertNull(reopened.update(id, "普通任务", "查看{{联系人}}", fillIn = false))
+        assertNull(reopened.update(id, "Ordinary task", "Check {{contact}}", fillIn = false))
         assertFalse(reopened.tasks.value.last().fillIn)
     }
 
     @Test fun tooManyFieldsDoNotOverwriteStoredTasks() {
         val tasks = store()
         tasks.ensureLoaded { emptyList() }
-        assertNull(tasks.add("已有", "{{联系人}}", fillIn = true))
+        assertNull(tasks.add("Existing", "{{contact}}", fillIn = true))
         val before = tasks.tasks.value
-        val prompt = (1..TaskTemplate.MAX_FIELDS + 1).joinToString { "{{字段$it}}" }
-        assertEquals(RecommendedTaskError.TooManyFields, tasks.add("新增", prompt, fillIn = true))
-        assertEquals(RecommendedTaskError.TooManyFields, tasks.update(before.single().id, "更改", prompt))
+        val prompt = (1..TaskTemplate.MAX_FIELDS + 1).joinToString { "{{field$it}}" }
+        assertEquals(RecommendedTaskError.TooManyFields, tasks.add("Added", prompt, fillIn = true))
+        assertEquals(RecommendedTaskError.TooManyFields, tasks.update(before.single().id, "Changed", prompt))
         assertEquals(before, tasks.tasks.value)
-        assertNull(tasks.add("普通文字", prompt))
+        assertNull(tasks.add("Plain text", prompt))
     }
 
 }

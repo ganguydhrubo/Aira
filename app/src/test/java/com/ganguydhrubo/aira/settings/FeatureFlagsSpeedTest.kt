@@ -14,11 +14,11 @@ class FeatureFlagsSpeedTest {
 
     @Test fun earlierUpgradeOnlyAddsReplayOnce() {
         val prefs = FeatureFlagsCapsuleTest.MemoryPrefs()
-        // 上一版升级过、用户又关掉了连续操作:这次只加上回放、大小模型分工和界面压表,不动别的
+        // Upgraded from a previous version and the user had turned off continuous operation: this time only replay, the big/small model split and screen compression are added, nothing else changes
         prefs.edit().putString("speed_flags", "inlineScreen,adaptiveVision").putBoolean("speed_defaults_applied_v2", true).commit()
         val flags = FeatureFlags(prefs)
         assertEquals(SpeedFlags(inlineScreen = true, adaptiveVision = true, replay = true, lightSteps = true, tablesAtBirth = true), flags.speedFlags())
-        // 升级之后用户手动关掉回放就保持关闭
+        // After the upgrade, if the user turns replay off by hand it stays off
         flags.setSpeed(flags.speedFlags().copy(replay = false))
         assertFalse(FeatureFlags(prefs).speedFlags().replay)
     }

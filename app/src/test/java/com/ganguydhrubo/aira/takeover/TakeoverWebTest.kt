@@ -13,13 +13,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 当前界面是网页时,接管把同一个网页标签拿到眼前,不挪 App 任务。 */
+/** When the current screen is a web page, the takeover brings the same web tab in front and does not move the app task. */
 class TakeoverWebTest {
     private class WebFake(val base: TakeoverControllerTest.FakePort = TakeoverControllerTest.FakePort()) : TakeoverPort by base {
         var web: Boolean? = true
         var busy = false
         override fun webBusy() = busy
-        var counts = HandoverActivity(3, "登录 - 示例商城")
+        var counts = HandoverActivity(3, "Sign in - Example Shop")
         val log get() = base.log
         val results get() = base.results
         override suspend fun showWeb(reason: String, key: Int): Boolean? {
@@ -35,7 +35,7 @@ class TakeoverWebTest {
 
     private val port = WebFake()
     private lateinit var takeover: Takeover
-    private val waiting = TaskState.WaitingTakeover("login", "请登录")
+    private val waiting = TaskState.WaitingTakeover("login", "Please sign in")
 
     private fun test(body: suspend TestScope.() -> Unit) = runTest {
         takeover = Takeover(port, backgroundScope) { testScheduler.currentTime }
@@ -59,7 +59,7 @@ class TakeoverWebTest {
         assertEquals(listOf("showWeb:login:1", "returnWeb:true", "resume:complete"), port.log)
         val r = port.results.single()
         assertEquals(3, r.inputCount)
-        assertEquals("登录 - 示例商城", r.stoppedAt)
+        assertEquals("Sign in - Example Shop", r.stoppedAt)
         assertEquals(5_000L, r.durationMs)
         assertEquals(Takeover.Stage.None, takeover.stage.value)
     }
@@ -156,7 +156,7 @@ class TakeoverWebTest {
         assertEquals(listOf("showWeb:login:1", "returnWeb:false", "cancel"), port.log)
     }
 
-    /** 并行的两个任务都要接管:同一时间只有排在最前的能把东西拿到主屏,网页的也一样。 */
+    /** When two tasks in parallel both need a takeover, only the one at the front can bring things to the main screen at a time, and the same holds for web pages. */
     @Test
     fun webTakeoverWaitsItsTurnInTheQueue() = runTest {
         val queue = TakeoverQueue()
@@ -164,7 +164,7 @@ class TakeoverWebTest {
         val first = Takeover(phoneRun, backgroundScope, queue) { testScheduler.currentTime }
         val webRun = WebFake()
         val second = Takeover(webRun, backgroundScope, queue) { testScheduler.currentTime }
-        first.onState(TaskState.WaitingTakeover("captcha", "滑块"))
+        first.onState(TaskState.WaitingTakeover("captcha", "Slider"))
         second.onState(waiting)
         assertFalse(second.handOver())
         assertTrue(webRun.log.none { it.startsWith("showWeb") })

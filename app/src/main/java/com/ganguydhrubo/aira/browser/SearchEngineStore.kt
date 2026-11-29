@@ -11,15 +11,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 
-/** 浏览器可选的搜索引擎:当前选的和用户自己加的。 */
+/** The search engines the browser can choose from: the current one and the ones the user added. */
 data class SearchEngineChoices(val selected: SearchEngineSpec, val custom: List<CustomSearchEngine>) {
-    /** 选择列表里的全部:内置在前,自定义在后。 */
+    /** Everything in the choice list: built-in first, custom after. */
     val all: List<SearchEngineSpec> get() = SearchEngine.entries + custom
 }
 
 /**
- * 用户在起始页选的搜索引擎和自定义的搜索引擎,下次打开还是这样。
- * 存在 App 私有目录的一个 JSON 文件里;文件不存在、坏了或认不出来时用 [SearchEngine.Bing]、没有自定义。
+ * The search engine the user chose on the start page and the custom search engines, kept the same the next time it is opened.
+ * Kept in a JSON file in the App's private directory; when the file does not exist, is broken or cannot be recognised, [SearchEngine.Bing] is used and there are no custom ones.
  */
 class SearchEngineStore(dir: File) {
     private val file = File(dir, FILE)
@@ -35,7 +35,7 @@ class SearchEngineStore(dir: File) {
         save(_choices.value)
     }
 
-    /** 加一个自定义搜索引擎并换成它;同一个 id 已经有了就不动。 */
+    /** Add a custom search engine and switch to it; if the same id already exists, leave it alone. */
     @Synchronized
     fun addCustom(engine: CustomSearchEngine) {
         val c = _choices.value
@@ -44,7 +44,7 @@ class SearchEngineStore(dir: File) {
         save(_choices.value)
     }
 
-    /** 删掉一个自定义搜索引擎;删的是当前选的就换回必应。 */
+    /** Delete a custom search engine; if the one deleted is the current choice, switch back to Bing. */
     @Synchronized
     fun removeCustom(id: String) {
         val c = _choices.value
@@ -89,7 +89,7 @@ class SearchEngineStore(dir: File) {
                     ),
                 )
             }.toString()
-            // 先写临时文件再改名,写到一半被杀不会留下半个文件
+            // Write a temporary file first and then rename, so being killed half-way does not leave half a file
             val tmp = File(file.parentFile, "$FILE.tmp")
             tmp.writeText(json)
             if (!tmp.renameTo(file)) {

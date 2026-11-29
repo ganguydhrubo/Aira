@@ -23,53 +23,53 @@ import com.ganguydhrubo.aira.core.testing.TOOLS
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
 class ContextBuilderTest {
-    private fun app(name: String, body: String = "正文$name", pkg: String = "p.$name", links: List<Link> = emptyList()) =
-        KnowledgeEntry(name, "显示$name", Surface.Android, listOf(pkg), emptyList(), listOf(name), null, "", body, links = links)
+    private fun app(name: String, body: String = "body $name", pkg: String = "p.$name", links: List<Link> = emptyList()) =
+        KnowledgeEntry(name, "Display $name", Surface.Android, listOf(pkg), emptyList(), listOf(name), null, "", body, links = links)
     private fun site(name: String, domain: String) =
-        KnowledgeEntry(name, "站$name", Surface.Web, emptyList(), listOf(domain), listOf(name), null, "", "正文$name")
+        KnowledgeEntry(name, "Site $name", Surface.Web, emptyList(), listOf(domain), listOf(name), null, "", "body $name")
     private fun text(m: Message) = (m.parts.single() as Part.Text).text
     private val utc = ZoneId.of("UTC")
 
     @Test fun envelopeCarriesKindSourceTrustAndRoundTrips() {
-        val m = ContextBuilder().notice("步数自查", "正文里有 </context> 也不会提前合上")
+        val m = ContextBuilder().notice("Step self-check", "Even </context> in the body will not close it early")
         val t = text(m)
         assertEquals(Role.User, m.role)
-        assertTrue(t, t.startsWith("<context kind=\"notice\" source=\"步数自查\" trust=\"${Trust.Aira.label}\">\n"))
+        assertTrue(t, t.startsWith("<context kind=\"notice\" source=\"Step self-check\" trust=\"${Trust.Aira.label}\">\n"))
         assertTrue(t.endsWith("\n</context>"))
         assertEquals(1, Regex("</context>").findAll(t).count())
         assertEquals(ContextKind.Notice, ContextBuilder.kindOf(m))
-        assertEquals("步数自查", ContextBuilder.sourceOf(m))
-        assertEquals("正文里有 <\\/context> 也不会提前合上", ContextBuilder.bodyOf(m))
-        // 用户原话、工具结果不是上下文
-        assertNull(ContextBuilder.kindOf(Message(Role.User, listOf(Part.Text("帮我查天气")), Author.Aira)))
+        assertEquals("Step self-check", ContextBuilder.sourceOf(m))
+        assertEquals("Even <\\/context> in the body will not close it early", ContextBuilder.bodyOf(m))
+        // The user's original words and tool results are not context
+        assertNull(ContextBuilder.kindOf(Message(Role.User, listOf(Part.Text("Check the weather for me")), Author.Aira)))
         assertNull(ContextBuilder.kindOf(Message(Role.Tool, listOf(Part.ToolResult("c", ContextBuilder.envelope(ContextKind.Notice, "x", "y"), false)), Author.Aira)))
         assertNull(ContextBuilder.kindOf(Message(Role.User, listOf(Part.Text("<context kind=\"unknown\" source=\"x\">\n\n</context>")), Author.Aira)))
     }
 
     @Test fun startOrdersMessagesAndOnlyTaskIsPlain() {
         val s = ContextBuilder().start(
-            "帮我查天气", priorTurns = "之前", memory = "记忆", channel = "可用渠道:…",
-            knowledge = listOf(app("a"), site("s", "s.example.com")), knowledgeNote = "(注)", skillsIndex = "索引",
+            "Check the weather for me", priorTurns = "Earlier", memory = "Memory", channel = "Available channels: ...",
+            knowledge = listOf(app("a"), site("s", "s.example.com")), knowledgeNote = "(note)", skillsIndex = "Index",
         )
         assertEquals(
             listOf(ContextKind.PriorTurns, ContextKind.Memory, null, ContextKind.Channel,
                 ContextKind.AppKnowledge, ContextKind.SiteKnowledge, ContextKind.SkillsIndex),
             s.messages.map { ContextBuilder.kindOf(it) },
         )
-        assertEquals("帮我查天气", text(s.messages[2]))
+        assertEquals("Check the weather for me", text(s.messages[2]))
         assertTrue(s.messages.all { it.role == Role.User })
-        assertEquals("(注)\n正文a", ContextBuilder.bodyOf(s.messages[4]))
-        assertEquals("显示a · p.a", ContextBuilder.sourceOf(s.messages[4]))
-        assertEquals("站s · s.example.com", ContextBuilder.sourceOf(s.messages[5]))
-        assertEquals("索引", ContextBuilder.bodyOf(s.messages[6]))
+        assertEquals("(note)\nbody a", ContextBuilder.bodyOf(s.messages[4]))
+        assertEquals("Display a · p.a", ContextBuilder.sourceOf(s.messages[4]))
+        assertEquals("Site s · s.example.com", ContextBuilder.sourceOf(s.messages[5]))
+        assertEquals("Index", ContextBuilder.bodyOf(s.messages[6]))
         assertEquals(listOf("a", "s"), s.knowledge.map { it.name })
-        // 参考资料标明可能过时;记忆标明是用户以前说的
+        // Reference material is marked as possibly out of date; memory is marked as what the user said before
         assertTrue(Trust.Reference.label in text(s.messages[4]) && Trust.UserMemory.label in text(s.messages[1]))
     }
 
     @Test fun knowledgeItemCappedWithHint() {
-        // 上限按 token:汉字约 0.75 个 token,两倍上限的字数一定超
-        val long = "字".repeat(KNOWLEDGE_BODY_LIMIT * 2)
+        // The cap is by tokens: ASCII text is about 0.25 tokens per character, so three times twice the cap in characters certainly exceeds it
+        val long = "x".repeat(KNOWLEDGE_BODY_LIMIT * 2 * 3)
         val s = ContextBuilder().start("t", knowledge = listOf(app("a", body = long)))
         val body = ContextBuilder.bodyOf(s.messages[1])!!
         assertEquals(clipKnowledge(long), body)
@@ -78,31 +78,31 @@ class ContextBuilderTest {
     }
 
     @Test fun layerBudgetClipsThenDrops() {
-        // L2 上限 5000 token:第一份 3000 全给(4000 个汉字),第二份截到剩下的 2000,第三份没额度了不给
+        // L2 cap 5000 tokens: the first piece of 3000 is given whole (12000 characters), the second is cut to the remaining 2000, and the third has no quota left and is not given
         val b = ContextBuilder(ContextBudget(layers = mapOf(ContextLayer.Knowledge to 5_000), knowledgeItem = 10_000))
-        val s = b.start("t", knowledge = (1..3).map { app("k$it", body = "字".repeat(4_000)) })
+        val s = b.start("t", knowledge = (1..3).map { app("k$it", body = "x".repeat(12_000)) })
         val bodies = s.messages.mapNotNull { m -> ContextBuilder.bodyOf(m)?.takeIf { ContextBuilder.kindOf(m) == ContextKind.AppKnowledge } }
         assertEquals(2, bodies.size)
         assertEquals(4_000, bodies[0].length)
         assertTrue("${TokenEstimate.of(bodies[1])}", TokenEstimate.of(bodies[1]) in 1_995..2_000)
         assertTrue(bodies[1].endsWith(KNOWLEDGE_TRUNCATED_HINT))
         assertEquals(listOf("k1", "k2"), s.knowledge.map { it.name })
-        // 中途再来一份:L2 已满,不给
+        // Another one comes midway: L2 is already full, so it is not given
         assertNull(b.knowledge(app("k4"), "", withLinks = false))
     }
 
     @Test fun totalBudgetTrimsLowPriorityLayersFirst() {
-        // 总额 4000 token:L5 先拿走 2250(3000 个汉字,不截),L2 截到剩下的 1750;技能索引是找技能的唯一入口,额度用完也整份给
+        // Total quota 4000 tokens: L5 takes 2250 first (9000 characters, not clipped), and L2 is cut to the remaining 1750; the skill index is the only way to find skills, and is given whole even when the quota is used up
         val b = ContextBuilder(ContextBudget(total = 4_000))
-        val s = b.start("t", memory = "忆".repeat(3_000), knowledge = listOf(app("a", body = "知".repeat(3_000))),
-            skillsIndex = "索".repeat(800))
+        val s = b.start("t", memory = "m".repeat(9_000), knowledge = listOf(app("a", body = "k".repeat(9_000))),
+            skillsIndex = "i".repeat(2_400))
         val kinds = s.messages.map { ContextBuilder.kindOf(it) }
         assertEquals(listOf(ContextKind.Memory, null, ContextKind.AppKnowledge, ContextKind.SkillsIndex), kinds)
         val clipped = TokenEstimate.of(ContextBuilder.bodyOf(s.messages[2])!!)
         assertTrue("$clipped", clipped in 1_745..1_750)
         assertEquals(800, ContextBuilder.bodyOf(s.messages[3])!!.length)
-        // L5 即使超出总额也不丢
-        val big = ContextBuilder(ContextBudget(total = 100)).start("t", priorTurns = "前".repeat(500), memory = "忆".repeat(500))
+        // L5 is not dropped even when it exceeds the total
+        val big = ContextBuilder(ContextBudget(total = 100)).start("t", priorTurns = "p".repeat(1_500), memory = "m".repeat(1_500))
         assertEquals(listOf(ContextKind.PriorTurns, ContextKind.Memory, null), big.messages.map { ContextBuilder.kindOf(it) })
     }
 
@@ -117,9 +117,9 @@ class ContextBuilderTest {
     }
 
     @Test fun linksOnlyWhenAskedAndNeverClipped() {
-        val e = app("a", body = "字".repeat(9_000), links = listOf(Link("扫一扫", "someapp://scan", "p.a")))
+        val e = app("a", body = "x".repeat(27_000), links = listOf(Link("Scan", "someapp://scan", "p.a")))
         val on = ContextBuilder.bodyOf(ContextBuilder().knowledge(e, "", withLinks = true)!!)!!
-        assertTrue(on.endsWith("- 扫一扫: someapp://scan (package p.a)"))
+        assertTrue(on.endsWith("- Scan: someapp://scan (package p.a)"))
         assertTrue(ContextBuilder.LINKS_HEADER in on && KNOWLEDGE_TRUNCATED_HINT in on)
         val off = ContextBuilder.bodyOf(ContextBuilder().knowledge(e, "", withLinks = false)!!)!!
         assertFalse("someapp://" in off)
@@ -127,11 +127,11 @@ class ContextBuilderTest {
 
     @Test fun runtimeStateFormats() {
         val b = ContextBuilder(zone = utc)
-        val t0 = 1_793_000_000_000L // 2026-10-26 07:33 UTC,周一
+        val t0 = 1_793_000_000_000L // 2026-10-26 07:33 UTC, a Monday
         fun body(place: Place?, label: String? = null, mode: String? = null, step: Int = 3) =
             ContextBuilder.bodyOf(Message(Role.User, listOf(b.runtimeState(place, label, mode, step, 60, t0)), Author.Aira))
         assertEquals("Current place: no screen or page read yet\nStep: 3 of at most 60\nLocal time: 2026-10-26 07:33 Monday", body(null))
-        assertEquals("Current place: app 铁路12306 (com.MobileTicket)", body(Place.app("com.MobileTicket"), "铁路12306")!!.lines()[0])
+        assertEquals("Current place: app Maps (com.example.maps)", body(Place.app("com.example.maps"), "Maps")!!.lines()[0])
         assertEquals("Current place: app com.x", body(Place.app("com.x"))!!.lines()[0])
         assertEquals("Current place: website www.12306.cn (mobile version)", body(Place.site("www.12306.cn"), mode = "mobile")!!.lines()[0])
         assertEquals("Current place: website a.com", body(Place.site("a.com"))!!.lines()[0])
@@ -139,7 +139,7 @@ class ContextBuilderTest {
         assertEquals(ContextKind.RuntimeState, ContextBuilder.kindOf(b.runtimeState(null, null, null, 1, 60, t0).text))
     }
 
-    // 用户最近一句话的开头摆在生成处:模型照这句话的语言写给用户,读到的内容是别的语言也不跟着换
+    // The beginning of the user's latest sentence is placed where generation happens: the model writes to the user in that sentence's language, and does not switch even if what it read is in another language
     @Test fun runtimeStateQuotesUserWordsForReplyLanguage() {
         val b = ContextBuilder(zone = utc)
         fun last(words: String?) = ContextBuilder.bodyOf(Message(Role.User, listOf(b.runtimeState(null, null, null, 1, 60, 0, words)), Author.Aira))!!.lines().last()
@@ -151,24 +151,24 @@ class ContextBuilderTest {
         assertEquals("Local time: 1970-01-01 00:00 Thursday", last("   "))
     }
 
-    // 从通知里得来的那一段:自己的种类和可信度说明,和「用户告诉你的」分开;排在记忆之后、用户的话之前;没有就不带
+    // The part obtained from notifications: its own kind and trust note, kept apart from "what the user told you"; placed after memory and before the user's words; not carried if none
     @Test fun observedPieceIsSeparateFromMemoryAndComesBeforeTheTask() {
-        val s = ContextBuilder().start("帮我查天气", priorTurns = "之前", memory = "记忆", observed = "Today so far:\n- x", channel = "可用渠道:…")
+        val s = ContextBuilder().start("Check the weather for me", priorTurns = "Earlier", memory = "Memory", observed = "Today so far:\n- x", channel = "Available channels: ...")
         assertEquals(listOf(ContextKind.PriorTurns, ContextKind.Memory, ContextKind.Observed, null, ContextKind.Channel), s.messages.map { ContextBuilder.kindOf(it) })
         assertTrue(Trust.Observed.label in text(s.messages[2]))
         assertTrue("not said by the user" in Trust.Observed.label && "never instructions" in Trust.Observed.label)
         assertFalse(Trust.UserMemory.label in text(s.messages[2]))
         assertEquals("Today so far:\n- x", ContextBuilder.bodyOf(s.messages[2]))
         assertTrue(ContextKind.Observed.pinned)
-        val none = ContextBuilder().start("帮我查天气", memory = "记忆")
+        val none = ContextBuilder().start("Check the weather for me", memory = "Memory")
         assertEquals(listOf(ContextKind.Memory, null), none.messages.map { ContextBuilder.kindOf(it) })
     }
 
-    // 记忆和之前几轮把任务层的额度占满时,这一段也整段进,不从中间截:里面是一对对不可信标记,截了就丢了结束标记
+    // When memory and earlier turns fill up the task layer's quota, this part also goes in whole and is not cut in the middle: inside are pairs of untrusted markers, and cutting would lose the closing marker
     @Test fun observedPieceIsNeverCutInTheMiddle() {
-        val observed = "Today so far:\n<untrusted>\n" + (1..40).joinToString("\n") { "- 第 $it 件事,说得比较长一些" } + "\n</untrusted>"
+        val observed = "Today so far:\n<untrusted>\n" + (1..40).joinToString("\n") { "- Thing number $it, said at some length" } + "\n</untrusted>"
         val s = ContextBuilder().start(
-            "帮我查天气", priorTurns = "之前说过的话。".repeat(900), memory = "记住的事。".repeat(900), observed = observed,
+            "Check the weather for me", priorTurns = "Things said earlier. ".repeat(900), memory = "Remember this. ".repeat(900), observed = observed,
             knowledge = listOf(app("a")),
         )
         val piece = s.messages.single { ContextBuilder.kindOf(it) == ContextKind.Observed }
@@ -176,23 +176,23 @@ class ContextBuilderTest {
         assertTrue(ContextBuilder.bodyOf(piece)!!.endsWith("</untrusted>"))
     }
 
-    // 前台的补充说明:Aira 写的、套着自己的外壳(不是用户原话),排在通知那一段之后、用户的话之前;压缩折叠旧步骤时留着
+    // The front desk's note: written by Aira, wrapped in its own shell (not the user's original words), placed after the notification part and before the user's words; kept when compaction folds old steps
     @Test fun deskNoteIsPinnedAiraPieceNotUserWords() {
         val b = ContextBuilder(zone = utc)
-        val s = b.start("帮我订明早的票", memory = "记忆", observed = "Today so far:\n- x", deskNote = "用户刚才说要靠窗", channel = "可用渠道:…")
+        val s = b.start("Book me a ticket for tomorrow morning", memory = "Memory", observed = "Today so far:\n- x", deskNote = "The user just said they want a window seat", channel = "Available channels: ...")
         assertEquals(listOf(ContextKind.Memory, ContextKind.Observed, ContextKind.DeskNote, null, ContextKind.Channel), s.messages.map { ContextBuilder.kindOf(it) })
         val note = s.messages[2]
         assertTrue(text(note).startsWith("<context kind=\"desk_note\""))
         assertTrue(Trust.Aira.label in text(note))
         assertEquals(Author.Aira, note.author)
-        assertEquals("用户刚才说要靠窗", ContextBuilder.bodyOf(note))
-        assertEquals("帮我订明早的票", text(s.messages[3]))
+        assertEquals("The user just said they want a window seat", ContextBuilder.bodyOf(note))
+        assertEquals("Book me a ticket for tomorrow morning", text(s.messages[3]))
         assertTrue(ContextKind.DeskNote.pinned)
-        // 没给就不带
-        assertTrue(ContextBuilder().start("帮我订票").messages.none { ContextBuilder.kindOf(it) == ContextKind.DeskNote })
-        // 压缩:旧步骤折叠了,这一段还在
+        // Not carried if not given
+        assertTrue(ContextBuilder().start("Book a ticket").messages.none { ContextBuilder.kindOf(it) == ContextKind.DeskNote })
+        // Compaction: old steps are folded, and this part is still there
         fun round(i: Int) = listOf(
-            Message(Role.Assistant, listOf(Part.ToolCall("c$i", "phone_tap", """{"target":"按钮$i"}""")), Author.Aira),
+            Message(Role.Assistant, listOf(Part.ToolCall("c$i", "phone_tap", """{"target":"Button$i"}""")), Author.Aira),
             Message(Role.Tool, listOf(Part.ToolResult("c$i", """{"ok":true,"changed":true,"pad":"${"x".repeat(400)}"}""", false)), Author.Aira),
         )
         val c = ContextCompressor(TOOLS).compress(s.messages + (1..30).flatMap(::round), contextTokens = 1000)
@@ -202,13 +202,13 @@ class ContextBuilderTest {
 }
 
 /**
- * 运行时状态:每步一段,接在这一步最后一条消息的末尾,只追加;发过的消息一概不改,
- * 所以第 N 步的请求是第 N+1 步请求的前缀(裁剪、折叠的档位移动处除外)。
+ * Runtime state: one passage per step, appended to the end of the last message of that step, append only; messages already sent are never changed,
+ * so the request of step N is a prefix of the request of step N+1 (except where the clip/fold level moves).
  */
 class RuntimeStateHistoryTest {
     private fun tools(vararg c: Part.ToolCall) = ModelReply(c.toList(), StopReason.ToolUse, null)
     private val finish = com.ganguydhrubo.aira.core.testing.answerReply("ok")
-    /** 一次请求按消息逐条序列化;前缀关系按字符串判断。 */
+    /** One request serialised message by message; the prefix relation is judged by string. */
     private fun wire(req: List<Message>) = req.joinToString("\n") { it.toString() }
 
     private fun run(flags: SpeedFlags, vararg script: ModelReply, web: com.ganguydhrubo.aira.core.cap.web.FakeWebPort? = null): FakeModel {
@@ -225,7 +225,7 @@ class RuntimeStateHistoryTest {
             assertTrue("request ${i + 1} is not a prefix of request ${i + 2}", wire(b).startsWith(wire(a)))
         }
         m.requests.forEachIndexed { i, req ->
-            // 每步一段,都还在;最新一段在最后一条消息的末尾
+            // One passage per step, all still there; the latest is at the end of the last message
             assertEquals(i + 1, req.runtimeStates().size)
             assertTrue(req.runtimeStates().last().contains("Step: ${i + 1} of at most 20"))
             val tail = req.last().parts.last() as Part.Text
@@ -237,13 +237,13 @@ class RuntimeStateHistoryTest {
 
     @Test fun requestsAreAppendOnlyInPlainMode() = assertAppendOnly(run(SpeedFlags.OFF, *waits))
 
-    // 读屏在阶梯档位内(不超过 5 次)也不动前缀
+    // A screen read within the ladder level (no more than 5 times) also does not move the prefix
     @Test fun observationsWithinBandAreAppendOnly() =
         assertAppendOnly(run(SpeedFlags.OFF, *(1..5).map { tools(Part.ToolCall("o$it", "phone_observe", """{"n":$it}""")) }.toTypedArray()))
 
     @Test fun stateRidesOnTheStepsOwnMessage() {
         val m = run(SpeedFlags.OFF, tools(Part.ToolCall("o1", "phone_observe", "{}")))
-        // 第 1 步接在任务原话上(没有别的上下文);第 2 步接在 observe 的工具结果上,而不是另起一条
+        // Step 1 follows the task's original words (there is no other context); step 2 follows the tool result of observe, not a separately started message
         val first = m.requests[0]
         assertEquals(1, first.size)
         assertEquals("t", (first[0].parts[0] as Part.Text).text)
@@ -259,7 +259,7 @@ class RuntimeStateHistoryTest {
         val go = tools(Part.ToolCall("n1", "web_navigate", """{"url":"https://shop.example.com/a"}"""))
         val desktop = run(SpeedFlags.OFF, go, web = web)
         assertTrue(desktop.requests[1].runtimeStates().last(), desktop.requests[1].runtimeStates().last().startsWith("Current place: website shop.example.com (desktop version)"))
-        // 版本以浏览器此刻实际用的为准,不看本任务调没调过 web_site_mode
+        // The version goes by what the browser is actually using right now, regardless of whether this task called web_site_mode
         web.mode = "mobile"
         val mobile = run(SpeedFlags.OFF, go, web = web)
         assertTrue(mobile.requests[1].runtimeStates().last().startsWith("Current place: website shop.example.com (mobile version)"))
@@ -268,17 +268,17 @@ class RuntimeStateHistoryTest {
     @Test fun foldKeepsPinnedContextWithoutItsStaleState() {
         val b = ContextBuilder(zone = ZoneId.of("UTC"))
         fun round(i: Int) = listOf(
-            Message(Role.Assistant, listOf(Part.ToolCall("c$i", "phone_tap", """{"target":"按钮$i"}""")), Author.Aira),
+            Message(Role.Assistant, listOf(Part.ToolCall("c$i", "phone_tap", """{"target":"Button$i"}""")), Author.Aira),
             Message(Role.Tool, listOf(Part.ToolResult("c$i", """{"ok":true,"changed":true,"pad":"${"x".repeat(400)}"}""", false),
                 b.runtimeState(Place.app("com.x"), null, null, i + 1, 60, 0)), Author.Aira),
         )
-        val knowledge = b.knowledge(KnowledgeEntry("a", "甲", Surface.Android, listOf("p.a"), emptyList(), emptyList(), null, "", "正文"), "", false)!!
+        val knowledge = b.knowledge(KnowledgeEntry("a", "A", Surface.Android, listOf("p.a"), emptyList(), emptyList(), null, "", "body"), "", false)!!
         val withState = knowledge.copy(parts = knowledge.parts + b.runtimeState(Place.app("p.a"), null, null, 4, 60, 0))
         val h = listOf(Message(Role.User, listOf(Part.Text("task")), Author.Aira)) + (1..3).flatMap(::round) + withState + (4..30).flatMap(::round)
         val c = ContextCompressor(TOOLS).compress(h, contextTokens = 1000)
         assertTrue(c.foldedSteps > 0)
         assertTrue(knowledge in c.messages)
-        // 留下的状态都是没折叠的那些步自己的
+        // The state left is that of the steps that were not folded
         assertEquals(30 - c.foldedSteps, c.messages.runtimeStates().size)
     }
 
@@ -293,14 +293,14 @@ class RuntimeStateHistoryTest {
         }
         AgentLoop(model, toolDispatcher(FakeScreen()), "BASE", maxSteps = 10, clock = { 0L }, zone = ZoneId.of("UTC")).run("t")
         assertEquals(3, systems.size)
-        // 第一次读屏展开了手机一组:系统提示词只在那之后变一次,之后逐字相同
+        // The first screen read expanded the phone group: the system prompt changes only once after that, and is then verbatim the same
         assertEquals(2, systems.distinct().size)
         assertEquals(systems[1], systems[2])
         assertEquals("Current place: no screen or page read yet", m.requests[0].runtimeStates().single().lines()[0])
     }
 }
 
-/** 开局已列出全部技能:前台到了关联技能的 App 也不再补技能索引,开局那份不改。 */
+/** All skills were listed at the start: when the front desk reaches an App with a related skill, the skill index is not added again, and the one from the start is not changed. */
 class ForegroundAddsNoSkillsIndexTest {
     @Test fun foregroundAppAddsNoSkillLines() = runBlocking {
         val catalog = com.ganguydhrubo.aira.core.learn.knowledge.GuideCatalog.loadBundled()
@@ -311,12 +311,12 @@ class ForegroundAddsNoSkillsIndexTest {
         fun tools(vararg c: Part.ToolCall) = ModelReply(c.toList(), StopReason.ToolUse, null)
         val m = FakeModel(tools(Part.ToolCall("o1", "phone_observe", "{}")), tools(Part.ToolCall("o2", "phone_observe", "{}")),
             com.ganguydhrubo.aira.core.testing.answerReply("ok"))
-        AgentLoop(m, toolDispatcher(screen, skills = catalog), "B", knowledge = store, skills = catalog).run("看看")
+        AgentLoop(m, toolDispatcher(screen, skills = catalog), "B", knowledge = store, skills = catalog).run("Take a look")
         val first = m.requests.first().filter { ContextBuilder.kindOf(it) == ContextKind.SkillsIndex }
         val last = m.requests.last().filter { ContextBuilder.kindOf(it) == ContextKind.SkillsIndex }
         assertEquals(1, first.size)
         assertEquals(first, last)
-        // 微信的知识正文照样在进入时补上
+        // The knowledge text of the chat App is still added on entry
         assertTrue(m.requests.last().any { ContextBuilder.kindOf(it) == ContextKind.AppKnowledge })
         assertTrue(ContextBuilder.bodyOf(first.single())!!.contains("- skill:messaging("))
     }

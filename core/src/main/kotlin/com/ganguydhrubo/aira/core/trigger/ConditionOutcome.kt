@@ -7,9 +7,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
-/** 条件检查的机器结果；无法解析和执行失败都不能当成条件不成立。 */
+/** Machine result of a condition check; an unparsable result or a failed run must never be treated as "condition not met". */
 sealed interface ConditionOutcome {
-    /** [value] 是下次拿来比的关键值(如「最低 ¥620」),检查没给时为 null。 */
+    /** [value] is the key value to compare against next time (for example "Lowest 620"); null if the check did not give one. */
     data class Checked(val met: Boolean, val evidence: String?, val value: String? = null) : ConditionOutcome
     data class Error(val reason: String) : ConditionOutcome
 
@@ -20,22 +20,22 @@ sealed interface ConditionOutcome {
         fun parse(answer: String): ConditionOutcome {
             val raw = answer.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val body = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
-                ?: return Error("条件检查没有返回可读取的结果")
+                ?: return Error("The condition check did not return a readable result")
             val met = (body["met"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
-                ?: return Error("条件检查结果缺少 met 状态")
+                ?: return Error("The condition check result is missing the met status")
             val evidence = text(body["evidence"])?.take(EVIDENCE_MAX)
             val value = text(body["value"])?.let(::normalize)?.ifEmpty { null }
             return Checked(met, evidence, value)
         }
 
-        /** 字符串、数字、布尔照原样取;JSON null、对象、数组当作没有。 */
+        /** Strings, numbers and booleans are taken as they are; JSON null, objects and arrays count as missing. */
         private fun text(e: JsonElement?): String? = (e as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
 
         private val FORMAT = Regex("\\p{Cf}")
-        // 安卓的正则(ICU)不认 (?U) 这类内联标记;用 \p{Z} 收全角空格、不换行空格和行/段分隔符
+        // Android regex (ICU) does not accept inline flags such as (?U); use \p{Z} to cover full-width spaces, non-breaking spaces and line/paragraph separators
         private val BLANK = Regex("[\\s\\p{Cc}\\p{Z}]+")
 
-        /** 观测值会进计划页和下一次的检查指令:去掉格式字符,空白与控制字符合成一个空格,按字符(码点)截到 [VALUE_MAX]。 */
+    /** The observed value goes into the plan page and the next check prompt: format characters are removed, whitespace and control characters collapse into one space, and it is cut by character (code point) to [VALUE_MAX]. */
         private fun normalize(raw: String): String {
             val flat = raw.replace(FORMAT, "").replace(BLANK, " ").trim()
             if (flat.codePointCount(0, flat.length) <= VALUE_MAX) return flat

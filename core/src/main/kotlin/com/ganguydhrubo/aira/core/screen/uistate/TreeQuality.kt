@@ -1,34 +1,34 @@
 package com.ganguydhrubo.aira.core.screen.uistate
 
 /**
- * 这一屏的无障碍树够不够用;不够用时写进读屏结果的 treeQuality。
- * [Partial]:树缺了一块(控件大多没名字,或屏上有不少字树里没有);[Unusable]:树里几乎读不到东西;
- * [Protected]:防截屏页面,画面也看不到(照旧按 protected 处理)。
+ * Whether the accessibility tree of this screen is adequate; when inadequate it is written into the read result's treeQuality.
+ * [Partial]: the tree is missing a piece (most controls have no name, or there is a lot of on-screen text not in the tree); [Unusable]: almost nothing can be read from the tree;
+ * [Protected]: a screenshot-protected page, the picture cannot be seen either (still handled as protected as before).
  */
 internal enum class TreeQuality(val wire: String) {
     Adequate("adequate"), Partial("partial"), Unusable("unusable"), Protected("protected"),
 }
 
-/** 一次判断。[quality] 为 null:光看树判不准,要读屏上文字再定(读不到字就一直是 null);[reason] 是不够用的原因,附画面时就是 imageReason。 */
+/** One judgement. [quality] null: the tree alone cannot decide, and on-screen text must be read to decide (stays null if no text can be read); [reason] is why it is inadequate, and when a picture is attached it is the imageReason. */
 internal data class TreeCheck(val quality: TreeQuality?, val reason: String? = null) {
-    /** 树缺东西或不能用:模型要靠画面或屏上文字补。 */
+    /** The tree is missing something or unusable: the model must fill in with the picture or on-screen text. */
     val poor: Boolean get() = quality == TreeQuality.Partial || quality == TreeQuality.Unusable
 }
 
 /**
- * 先用便宜的树判,判不准再读屏上文字(OCR)比一比。树「明显够用」才不读字:有名字的元素够多、控件大多有名字、
- * App 窗口里没有一大块一个字也没有的区域(画布、地图、图片、读不到内容的网页)。其余拿不准的一律读字,宁可多读一次。
+ * Use the cheap tree judgement first, and when unsure read the on-screen text (OCR) and compare. Only when the tree is "clearly adequate" is no text read: enough named elements, most controls named,
+ * and no large region in the app window without a single character (canvas, map, image, a web page whose content cannot be read). Everything else unsure is read, preferring one extra read.
  */
 internal object TreeAdequacy {
-    /** 有名字的元素少于这个数就拿不准:只有几个字的简单页面和树缺了一大块看起来一样。 */
+    /** Fewer named elements than this is unsure: a simple page with only a few words looks the same as a tree missing a large piece. */
     private const val ENOUGH_NAMED = 6
-    /** 有名字的元素达到这个数,树文字已明显够用:即便可点控件名字不全,也不判「缺一块」,不因此转 OCR。 */
+    /** At this many named elements the tree text is clearly adequate: even if the names of tappable controls are incomplete, it is not judged "missing a piece" and does not switch to OCR because of that. */
     private const val RICH_NAMED = 20
-    /** 子树里一个字也没有的节点占屏幕这么大(0–1)就是一块盲区。 */
+    /** A node whose subtree has not a single character and takes this much of the screen (0-1) is a blind area. */
     private const val BLIND_AREA = 0.2
-    /** 有这么多个有名字的元素落在里面的,只是垫在下面的底板(背景图、容器),不算盲区。 */
+    /** An element with this many named elements inside it is only a backing plate underneath (background image, container), and is not a blind area. */
     private const val NAMED_INSIDE = 3
-    /** OCR 补出这么多行树里没有的字,就算树缺了一块。 */
+    /** If OCR supplements this many lines not in the tree, the tree counts as missing a piece. */
     private const val MISSING_LINES = 3
     private const val APPLICATION = "application"
 
@@ -39,9 +39,9 @@ internal object TreeAdequacy {
         if (s.elements.isEmpty()) return TreeCheck(TreeQuality.Unusable, "empty_elements")
         val named = s.elements.filter { it.name.isNotBlank() }
         val controls = s.elements.filter { it.clickable || it.editable }
-        // resourceId 常是开发者内部编号,不能当成用户能认出的控件名称。
+        // resourceId is often an internal developer id and cannot be taken as a control name the user can recognise.
         val namedControls = controls.count { it.name.isNotBlank() || !it.placeholder.isNullOrBlank() }
-        // 树里已经有足够多有名字的元素:页面文字丰富,模型能按 ref 理解并操作,不因少数无名控件判「缺一块」
+        // The tree already has enough named elements: the page text is rich, the model can understand and operate by ref, and a few unnamed controls do not make it "missing a piece"
         val richNamed = named.size >= RICH_NAMED
         if (!richNamed && controls.isNotEmpty() && (namedControls == 0 || (controls.size >= 4 && namedControls * 3 <= controls.size)))
             return TreeCheck(if (named.isEmpty()) TreeQuality.Unusable else TreeQuality.Partial, "unlabeled_controls")
@@ -50,16 +50,16 @@ internal object TreeAdequacy {
         return TreeCheck(TreeQuality.Adequate)
     }
 
-    /** 树判不准时按 OCR 补出的、树里没有的字([missing],已去掉认错的行)定下来;没读到字([missing] 为 null)照旧判不准。 */
+    /** When the tree cannot decide, settle by the OCR text not in the tree ([missing], misrecognised lines already removed); if no text was read ([missing] is null) it stays undecided as before. */
     fun withText(tree: TreeCheck, missing: List<VisibleTextLine>?): TreeCheck {
         if (tree.quality != null || missing == null) return tree
         return if (missing.size >= MISSING_LINES) TreeCheck(TreeQuality.Partial, "text_outside_tree") else TreeCheck(TreeQuality.Adequate)
     }
 
-    /** App 窗口里有一块盲区:子树一个字也没有、够大,而且不是垫在有名字的元素下面的底板。 */
+    /** The app window has a blind area: a subtree without a single character, large enough, and not a backing plate under named elements. */
     private fun blindArea(s: ScreenSnapshot, named: List<UiElement>): Boolean {
         var found = false
-        // 返回这棵子树里有没有字;一遍走完,每个节点只看一次
+        // Return whether this subtree has any text; done in one pass, each node looked at once
         fun visit(node: UiTreeNode): Boolean {
             var text = !node.text.isNullOrBlank() || !node.description.isNullOrBlank() || !node.hintText.isNullOrBlank()
             for (child in node.children) if (visit(child)) text = true

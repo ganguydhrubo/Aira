@@ -1,0 +1,21 @@
+{
+  "id": "reddit-popular-titles",
+  "goal": "Open the Popular page on Reddit and tell me the titles of the first three posts. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.reddit.frontpage"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.reddit.frontpage"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

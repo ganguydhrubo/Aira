@@ -3,42 +3,42 @@ package com.ganguydhrubo.aira.core.frontdesk
 import com.ganguydhrubo.aira.core.agent.TaskState
 import kotlinx.coroutines.flow.StateFlow
 
-/** 前台能对后台任务做的几件事;任务编号就是这件任务的子会话编号。 */
+/** The things the front desk can do to a background task; a task id is that task's child conversation id. */
 interface DeskTaskPort {
-    /** 派一件新任务:[words] 是用户原话,[note] 是前台补的说明(两者分开交给后台),挂在 [parentConversation] 下。 */
+    /** Dispatch a new task: [words] is the user's original words, [note] is the note the front desk added (the two are handed to the background separately), attached under [parentConversation]. */
     fun dispatch(words: String, note: String, parentConversation: String): DispatchOutcome
 
     /**
-     * 派一件要带文件的新任务(用户在输入框带着附件发来的一句):先开好子会话(挂在 [parentConversation] 下),
-     * [prepare] 把文件放进子会话的工作区,给出交给后台的原话(用户的话后面接上文件行);它返回 null(文件没放进去)
-     * 或出错时删掉子会话、不派。没有说明:这一句不经前台模型。不支持带文件的端口回 Failed。
+     * Dispatch a new task that carries files (a message the user sent from the input box with attachments): first open the child conversation (attached under [parentConversation]),
+     * [prepare] puts the files into the child conversation's workspace and gives the original words handed to the background (the user's words followed by file lines); if it returns null (the files were not placed)
+     * or fails, the child conversation is deleted and nothing is dispatched. No note: this message does not go through the front desk model. A port that does not support files returns Failed.
      */
     suspend fun dispatchWithFiles(parentConversation: String, prepare: suspend (child: String) -> String?): DispatchOutcome =
         DispatchOutcome.Failed("files_unsupported")
 
-    /** 这件任务的状态;不认识这个编号时为 null。 */
+    /** The state of this task; null when the id is not recognised. */
     fun state(taskId: String): StateFlow<TaskState>?
 
     /**
-     * 运行 [runKey] 是不是这个端口正跟着的那件任务的运行,是的话给出任务编号。一件任务的子会话里之后再开的运行
-     * 不算;端口不分运行时为 null。
+     * Whether run [runKey] is the run of the task this port is following; if so, gives the task id. Runs opened later in a task's child conversation
+     * do not count; null when the port does not distinguish runs.
      */
     fun followedTaskOf(runKey: String): String? = null
 
-    /** 还在开始队列里时排第几(从 1 起);已经开始或不认识时为 null。 */
+    /** Position in the start queue while still in it (from 1); null when already started or not recognised. */
     fun queuePosition(taskId: String): Int?
 
-    /** 给在做的任务补一句用户的话;没被接受时返回 false。 */
+    /** Add a sentence from the user to a running task; returns false when not accepted. */
     fun steer(taskId: String, words: String): Boolean
 
-    /** 回答任务正在问的问题;任务没在等回答时返回 false。 */
+    /** Answer the question the task is asking; returns false when the task is not waiting for an answer. */
     fun answer(taskId: String, words: String): Boolean
 
-    /** 取消任务;已经收尾或不认识时返回 false。 */
+    /** Cancel a task; returns false when it already finished or is not recognised. */
     fun cancel(taskId: String): Boolean
 }
 
-/** 派单的结果:开始了、排在后面([position] 从 1 起)、或者没派成。 */
+/** The result of dispatching: started, queued behind others ([position] from 1), or not dispatched. */
 sealed interface DispatchOutcome {
     data class Started(val taskId: String) : DispatchOutcome
     data class Queued(val taskId: String, val position: Int) : DispatchOutcome

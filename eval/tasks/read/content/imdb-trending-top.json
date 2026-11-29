@@ -1,0 +1,21 @@
+{
+  "id": "imdb-trending-top",
+  "goal": "Open IMDb and tell me the top three titles on the trending list. Look only; do not rate or add to the watchlist",
+  "apps": [
+    "com.imdb.mobile"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.imdb.mobile"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

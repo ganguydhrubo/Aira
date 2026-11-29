@@ -16,7 +16,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.file.Files
 
-/** 分支工作区只复制 `inbox/` 和生成的音频、图片、视频(`out/audio`、`out/images`、`out/video`)里的普通文件;符号链接、这些目录外的文件都不进去。纯 JVM,不依赖 Android。 */
+/** A branch workspace copies only regular files from `inbox/` and the generated audio, images and video (`out/audio`, `out/images`, `out/video`); symbolic links and files outside these directories do not go in. Pure JVM, independent of Android. */
 class ConversationBrancherTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -27,8 +27,8 @@ class ConversationBrancherTest {
         File(source, "inbox/a.txt").writeText("A")
         File(source, "inbox/nested/b.txt").writeText("BB")
         File(source, "out").mkdirs()
-        File(source, "out/result.txt").writeText("任务输出")
-        File(source, "note.txt").writeText("inbox 外")
+        File(source, "out/result.txt").writeText("Task output")
+        File(source, "note.txt").writeText("outside inbox")
 
         assertEquals(BranchCopyResult(copied = 2), copyInboxTree(source, target, maxBytes = 1024))
 
@@ -81,12 +81,12 @@ class ConversationBrancherTest {
         val source = tmp.newFolder("source")
         val target = tmp.newFolder("target")
         File(source, "inbox").mkdirs()
-        File(source, "inbox/a.txt").writeText("新的")
+        File(source, "inbox/a.txt").writeText("new one")
         File(target, "inbox").mkdirs()
-        File(target, "inbox/a.txt").writeText("旧的")
+        File(target, "inbox/a.txt").writeText("old one")
 
         assertEquals(BranchCopyResult(copied = 0, skipped = 1), copyInboxTree(source, target, maxBytes = 1024))
-        assertEquals("旧的", File(target, "inbox/a.txt").readText())
+        assertEquals("old one", File(target, "inbox/a.txt").readText())
     }
 
     @Test fun retryCopiesRequestedFirstAndContinuesAfterLimitAndMissing() {
@@ -165,10 +165,10 @@ class ConversationBrancherTest {
             if (id == "c1" || id == "c2") sharedKey else WorkspaceKey.Conversation(id)
         }
 
-        // 同项目内分支共享同一目录:不做自拷贝
+        // Branches within the same project share one directory: no self-copy
         assertNull(branchWorkspace.copyInbox("c1", "c2"))
 
-        // 跨工作区分支按各自解析结果复制到独立目录
+        // Branches across workspaces are copied into separate directories by their own resolution results
         assertEquals(BranchCopyResult(copied = 1), branchWorkspace.copyInbox("c1", "c-solo"))
         assertEquals("shared-content", File(dirs.workspace(WorkspaceKey.Conversation("c-solo")), "inbox/doc.txt").readText())
     }

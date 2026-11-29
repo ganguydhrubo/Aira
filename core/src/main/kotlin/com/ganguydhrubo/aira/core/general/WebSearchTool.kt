@@ -23,10 +23,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** 经用户配置的搜索端点直接查网页;失败时明确让模型退回浏览器,不暗中换服务。 */
+/** Searches the web directly through the search endpoint the user configured; on failure it tells the model plainly to fall back to the browser, and does not quietly switch services. */
 internal object WebSearchTool : AgentTool {
     override val verb = Verb.WebSearch
-    override val label = "搜索网页"
+    override val label = "Search the web"
     override val risk = Risk.Read
     override val offScreen = true
     override val concurrency = Concurrency.ParallelSafe

@@ -7,19 +7,19 @@ import com.ganguydhrubo.aira.core.remote.RunRecordExport
 import com.ganguydhrubo.aira.core.remote.RemoteTask
 import com.ganguydhrubo.aira.record.RunStore
 
-/** 电脑任务编号和它的运行记录怎么对上。只认 [RemoteTaskHub] 里登记过的任务。 */
+/** How a computer task ID matches its run record. Only recognises tasks registered in [RemoteTaskHub]. */
 interface RemoteRunIndex {
     fun scopeIndex(owner: String): RemoteRunIndex = this
     fun task(id: String): RemoteTask?
-    /** 运行记录编号;还没开记录时为 null。进行中的任务也会从还活着的那次运行上取。 */
+    /** Run record ID; null if the record has not been started. A task in progress also takes it from the run that is still alive. */
     fun rememberedRunId(taskId: String): String?
-    /** 这条运行记录属于哪个电脑任务;收件里没有对应,或对话已删,为 null。 */
+    /** Which computer task this run record belongs to; null if the inbox has no match or the conversation was deleted. */
     fun taskForRun(runId: String): RemoteTask?
 }
 
 /**
- * 给任务 API 的运行记录出口:按任务编号或运行记录编号读 [RunStore] 里已经落盘的 run.json 和 events.jsonl。
- * 手机上发起的运行不导出。不读截图文件。
+ * Run record exporter for the task API: reads the run.json and events.jsonl already on disk in [RunStore] by task ID or run record ID.
+ * Runs started on the phone are not exported. Screenshot files are not read.
  */
 class RemoteRunExport(
     private val index: RemoteRunIndex,
@@ -35,7 +35,7 @@ class RemoteRunExport(
         val runs = store()
         val summary = runs.summary(clean) ?: return RunExportLookup.Missing
         val known = index.taskForRun(clean) ?: return RunExportLookup.Missing
-        // origin 只是运行元数据,绝不是所有权索引;索引缺失时一律不可导出。
+        // origin is only run metadata and is never an ownership index; when the index is missing, nothing is ever exportable.
         return RunExportLookup.Found(RunExportRecord(known.id, known.conversation, clean, summary, runs.events(clean)))
     }
 

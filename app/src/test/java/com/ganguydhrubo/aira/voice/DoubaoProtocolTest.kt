@@ -48,7 +48,7 @@ class DoubaoProtocolTest {
 
     @Test fun readsUncompressedAndGzipFullSnapshots() {
         for (zip in listOf(false, true)) {
-            assertEquals(DoubaoProtocol.Response("你好", false), DoubaoProtocol.response(asrResponse("""{"result":{"text":"你好"}}""", gzip = zip)))
+            assertEquals(DoubaoProtocol.Response("Hello", false), DoubaoProtocol.response(asrResponse("""{"result":{"text":"Hello"}}""", gzip = zip)))
         }
         assertEquals(DoubaoProtocol.Response("AB", false), DoubaoProtocol.response(asrResponse("""{"result":[{"text":"A"},{"text":"B"}]}""")))
     }

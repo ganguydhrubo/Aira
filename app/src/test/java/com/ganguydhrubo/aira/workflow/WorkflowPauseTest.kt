@@ -11,7 +11,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import javax.crypto.KeyGenerator
 
-/** 暂停 Aira 时的工作流:不开始、不继续,在进行的到下一步就停下,恢复后不自动接着跑。 */
+/** The workflow when Aira is paused: it does not start or continue, one in progress stops at the next step, and after resuming it does not carry on by itself. */
 class WorkflowPauseTest {
     @get:Rule val tmp = TemporaryFolder()
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -46,7 +46,7 @@ class WorkflowPauseTest {
 
         assertEquals(1, launched.size)
         assertEquals(WorkflowPhase.Paused, store.data.value.runs.single { it.id == id }.phase)
-        // 暂停期间不能点继续;恢复后也不会自己跑,要用户点继续。
+        // Continue cannot be tapped during the pause; after resuming it does not run by itself either, and the user must tap continue.
         refused { runtime.resume(id) }
         paused = false
         runtime.retrySave()
@@ -66,7 +66,7 @@ class WorkflowPauseTest {
         val run = store.data.value.runs.single { it.id == id }
         assertEquals(WorkflowPhase.Review, run.phase)
         assertEquals(PauseFlag.REASON, run.current?.problem)
-        // 任务服务那边晚到的「因暂停没开始」不会再改它。
+        // A late "did not start because of the pause" from the task service side will not change it again.
         runtime.complete(launched.single().attemptId, false, "", PauseFlag.REASON)
         assertEquals(WorkflowPhase.Review, store.data.value.runs.single { it.id == id }.phase)
     }

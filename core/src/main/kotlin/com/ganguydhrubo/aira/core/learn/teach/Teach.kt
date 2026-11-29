@@ -17,14 +17,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * 一次人工示范。只在 [TeachPhase.Recording] 收下事件。
- * [Ready] 是用户已看过说明、还没点「开始示范」。
+ * One manual demonstration. Events are accepted only in [TeachPhase.Recording].
+ * [Ready] means the user has read the explanation and has not yet tapped "Start demonstration".
  */
 @Serializable
 enum class TeachPhase {
     Idle, Ready, Recording, Paused, Reviewing, Drafting, Interrupted, Saved;
 
-    /** 正在看用户操作，或暂停后还会继续看。这时不要另开任务。 */
+    /** Watching the user's actions, or will keep watching after a pause. Do not start another task now. */
     fun blocksTasks(): Boolean = this == Recording || this == Paused
 
     fun collects(): Boolean = this == Recording
@@ -36,8 +36,8 @@ enum class TeachEventKind { Click, LongClick, Text, Scroll, Window }
 enum class TeachKind { Click, LongClick, Type, Scroll, Window }
 
 /**
- * 无障碍回调当场抄下来的一份。 [text] 只在内存里用来判断敏不敏感，步骤里不保存。
- * [displayId] 0 是用户主屏。
+ * A copy taken on the spot from the accessibility callback. [text] is used only in memory to judge whether it is sensitive, and is not saved in the steps.
+ * [displayId] 0 is the user's main screen.
  */
 data class TeachObservation(
     val atMs: Long,
@@ -77,15 +77,15 @@ data class TeachSession(
     val truncated: Boolean = false,
     val draftId: String? = null,
     val updatedAt: Long = 0L,
-    /** 收下后展示给用户的技能名。旧会话没有这个字段。 */
+    /** The skill name shown to the user after it is accepted. Old sessions do not have this field. */
     val acceptedName: String? = null,
-    /** 整理时正文是模型写的（false 是按本机规则整理）；旧会话没有这个字段。 */
+    /** Whether the body was written by the model when organised (false means organised by this device's rules); old sessions do not have this field. */
     val byModel: Boolean? = null,
 ) {
     fun step(id: Int): TeachStep? = steps.find { it.id == id }
 }
 
-/** 用户主屏。别的屏（虚拟屏上的任务）不记。 */
+/** The user's main screen. Other screens (tasks on a virtual display) are not recorded. */
 const val TEACH_MAIN_DISPLAY = 0
 
 private const val MAX_STEPS = 24
@@ -97,7 +97,7 @@ private val GENERIC_CLASS = setOf(
     "FrameLayout", "LinearLayout", "RelativeLayout", "View", "ViewGroup", "DecorView", "PopupDecorView",
 )
 
-/** 目标能不能当作示范的题目。敏感内容直接拒绝，不落盘。 */
+/** Whether the goal can be used as the subject of a demonstration. Sensitive content is refused outright and not written to disk. */
 fun teachGoalAccepted(goal: String): Boolean {
     val t = goal.trim()
     return t.isNotEmpty() && t.length <= 200 && SensitiveFilter.hit(t) == null
@@ -105,7 +105,7 @@ fun teachGoalAccepted(goal: String): Boolean {
 
 object TeachTrace {
     /**
-     * 不在采集中、不是主屏、是 Aira 自己的界面、或没有包名：原样返回，不新增步骤。
+     * Not collecting, not the main screen, Aira's own interface, or no package name: returned as it is, no step added.
      */
     fun reduce(session: TeachSession, event: TeachObservation, ownPackage: String): TeachSession {
         if (!session.phase.collects()) return session
@@ -136,7 +136,7 @@ object TeachTrace {
     fun remove(session: TeachSession, id: Int): TeachSession =
         session.copy(steps = session.steps.filterNot { it.id == id })
 
-    /** 旧版可能把已标记为敏感的事件内容存成节点标签或窗口。 */
+    /** An old version may have stored the content of events already marked sensitive as a node label or window. */
     fun redactStored(session: TeachSession): TeachSession = session.copy(steps = session.steps.map { step ->
         if (!step.sensitiveOmitted) step else {
             val insufficient = step.kind != TeachKind.Scroll
@@ -145,7 +145,7 @@ object TeachTrace {
         }
     })
 
-    /** 订正或说明里有敏感内容则不改、不落盘。空白表示去掉。 */
+    /** If a correction or explanation has sensitive content it is not changed and not written to disk. Blank means removing it. */
     fun annotate(session: TeachSession, id: Int, correction: String?, explanation: String?): TeachEdit {
         val step = session.step(id) ?: return TeachEdit.Missing
         val nextCorrection = cleanNote(correction)
@@ -244,39 +244,39 @@ private fun specificClass(className: String?): String? {
     return simple
 }
 
-/** 给模型和草稿用的一句中文，不含输入的原文，也不含坐标。 */
+/** One sentence for the model and the draft, without the original typed text and without coordinates. */
 fun teachLine(step: TeachStep): String {
-    val where = listOfNotNull(step.window, step.packageName).joinToString(" · ").ifBlank { "未知界面" }
+    val where = listOfNotNull(step.window, step.packageName).joinToString(" · ").ifBlank { "unknown screen" }
     val target = step.nodeName ?: step.viewId
     val observed = when (step.kind) {
-        TeachKind.Click -> if (target != null) "点了「$target」" else "点了一下，没有可靠的界面节点"
-        TeachKind.LongClick -> if (target != null) "长按了「$target」" else "长按了一下，没有可靠的界面节点"
+        TeachKind.Click -> if (target != null) "Clicked \"$target\"" else "Clicked once, no reliable UI node"
+        TeachKind.LongClick -> if (target != null) "Long-pressed \"$target\"" else "Long-pressed once, no reliable UI node"
         TeachKind.Type -> when {
-            step.sensitiveOmitted -> "在受保护的输入位置输入了内容（未保存）"
-            target != null -> "在「$target」输入了文字（文字未保存）"
-            else -> "在没有名字的输入位置输入了文字（文字未保存）"
+            step.sensitiveOmitted -> "Typed content in a protected input (not saved)"
+            target != null -> "Typed text in \"$target\" (text not saved)"
+            else -> "Typed text in an unnamed input (text not saved)"
         }
-        TeachKind.Scroll -> "滚动"
-        TeachKind.Window -> if (step.window != null) "切到「${step.window}」" else "切换了界面，没有可靠的窗口信息"
+        TeachKind.Scroll -> "Scrolled"
+        TeachKind.Window -> if (step.window != null) "Switched to \"${step.window}\"" else "Switched screens, no reliable window information"
     }
     val place = if (step.kind == TeachKind.Window) step.packageName.orEmpty() else where
     return buildString {
-        append("[观察到] ").append(observed)
-        if (place.isNotBlank() && step.kind != TeachKind.Window) append("（").append(place).append("）")
-        if (step.kind == TeachKind.Window && place.isNotBlank()) append("（").append(place).append("）")
-        if (step.insufficient) append("。信息不足，不能写成坐标操作")
-        step.correction?.let { append("。[你改成] ").append(it) }
-        step.explanation?.let { append("。[你说明的] ").append(it) }
+        append("[Observed] ").append(observed)
+        if (place.isNotBlank() && step.kind != TeachKind.Window) append(" (").append(place).append(")")
+        if (step.kind == TeachKind.Window && place.isNotBlank()) append(" (").append(place).append(")")
+        if (step.insufficient) append(". Not enough information, cannot be written as a coordinate operation")
+        step.correction?.let { append(". [You changed it to] ").append(it) }
+        step.explanation?.let { append(". [You explained] ").append(it) }
     }
 }
 
 object TeachSkill {
     const val SOURCE = "demonstrated"
     const val PREFIX = "teach:"
-    const val NOT_TRIAL_RUN = "Aira 还没有试跑成功。"
-    const val NOT_ABSENT = "这次示范没走到的入口，不能据此认为那个入口不存在。"
-    const val STOP_IF_UNMATCHED = "当前界面看不出上面写的入口或前置条件时，停止套用这份技能，改用平常的查看和询问。"
-    /** 模型读到试用中的示范技能时加在正文前。 */
+    const val NOT_TRIAL_RUN = "Aira has not replayed this successfully yet."
+    const val NOT_ABSENT = "An entrance that was not used in this demonstration must not be taken as proof that it does not exist."
+    const val STOP_IF_UNMATCHED = "When the current screen does not show the entrance or preconditions written above, stop applying this skill and go back to normal viewing and asking."
+    /** Added before the body when the model reads a demonstrated skill that is on trial. */
     const val USE_NOTE =
         "[Demonstrated, not trial-run. Aira has not successfully replayed this. " +
             "Apply it only when the current screen matches the entrance and preconditions written below. " +
@@ -292,7 +292,7 @@ object TeachSkill {
         return FrontMatter.parse(skill.markdown).first["source"] == SOURCE
     }
 
-    /** 只有来源是示范、并且轨迹编号对得上，审核结束才删那份轨迹。别的技能不动它。 */
+    /** The trace is deleted at the end of review only when the source is a demonstration and the trace id matches. No other skill touches it. */
     fun retiresTrace(skill: PersonalSkill, traceId: String): Boolean =
         isDemonstrated(skill) && sessionId(skill.learnedFrom) == traceId
 
@@ -300,8 +300,8 @@ object TeachSkill {
 }
 
 /**
- * 采集或暂停时必须有一个不靠通知权限的可见控件，上面能暂停或结束。
- * 控件加不上就不能开始；控件中途消失就停止采集。
+ * While collecting or paused there must be a visible control that does not depend on the notification permission, on which one can pause or end.
+ * If the control cannot be added, it cannot start; if the control disappears midway, collection stops.
  */
 object TeachWatch {
     fun allowsCollecting(controlVisible: Boolean): Boolean = controlVisible
@@ -312,28 +312,28 @@ object TeachWatch {
     }
 }
 
-/** 发给模型的脱敏摘要，或本机直接整理出的草稿。 */
+/** A de-identified summary sent to the model, or a draft assembled directly on this device. */
 object TeachDraft {
-    /** 整理出来的技能，以及它是不是模型写的（不是就按本机规则整理）。 */
+    /** The assembled skill, and whether it was written by the model (if not, it was organised by this device's rules). */
     data class Result(val skill: PersonalSkill, val byModel: Boolean)
 
     fun request(session: TeachSession, route: TeachRoute): String = buildString {
-        appendLine("目标:${plain(session.goal)}")
-        appendLine("这是同一次人工示范折叠后的路线。回桌面、找图标、打开浏览器这类只因为人在做才有的动作已经省略。")
+        appendLine("Goal: ${plain(session.goal)}")
+        appendLine("This is the route of one manual demonstration after folding. Actions that only exist because a human was doing it (going to the home screen, looking for an icon, opening the browser) have been omitted.")
         route.apps.forEach { app ->
-            appendLine("App: ${app.label}(${app.packageName})${if (app.browser) "，是这台手机的默认浏览器" else ""}")
+            appendLine("App: ${app.label} (${app.packageName})${if (app.browser) ", the default browser of this phone" else ""}")
         }
-        if (route.folded.isNotEmpty()) appendLine("已按 Aira 的直达能力省掉:${route.folded.joinToString("；")}")
-        appendLine("整理规则:")
-        appendLine("- 回桌面、找图标、点开 App 只是人在做:Aira 直接打开 App,不要写桌面和图标。")
-        appendLine("- 打开浏览器、点地址栏、输入、点搜索:写成「直接打开 <链接>」或「在 <站点> 搜索」;链接和关键词由使用时的请求提供,示范里没有保存。")
-        appendLine("- 点输入框、输入、提交:合成一步「输入 <内容> 并提交」。")
-        appendLine("- 只写真正决定结果的入口、具体按钮、选项、判据和停手条件;等待、重复滚动、无意义返回不写。")
-        appendLine("输入的文字没有保存。不要编造坐标、密码、验证码或支付内容。")
-        appendLine("每一步都来自同一次示范。来源只有观察到的、你改成的、你说明的。没有写到的入口不能推断成不存在。")
-        if (session.truncated) appendLine("步骤较多，只保留了前 ${session.steps.size} 步。")
+        if (route.folded.isNotEmpty()) appendLine("Already omitted because Aira can open things directly: ${route.folded.joinToString("; ")}")
+        appendLine("Rules for organising:")
+        appendLine("- Going to the home screen, looking for an icon and opening an app is only what a human does: Aira opens the app directly, so do not write the home screen or icons.")
+        appendLine("- Opening the browser, tapping the address bar, typing, tapping search: write it as \"open <link> directly\" or \"search on <site>\"; the link and keywords come from the request when it is used, and were not saved in the demonstration.")
+        appendLine("- Tapping an input box, typing, submitting: combine into one step \"type <content> and submit\".")
+        appendLine("- Write only the entrances, specific buttons, options, criteria and stop conditions that really decide the result; do not write waiting, repeated scrolling or pointless going back.")
+        appendLine("The typed text was not saved. Do not invent coordinates, passwords, verification codes or payment content.")
+        appendLine("Every step comes from the same demonstration. The only sources are what was observed, what you changed it to and what you explained. An entrance that was not written cannot be inferred not to exist.")
+        if (session.truncated) appendLine("There are many steps; only the first ${session.steps.size} were kept.")
         route.steps.forEachIndexed { i, step -> appendLine("${i + 1}. ${step.text}") }
-        if (session.steps.none { it.needsClarification }) appendLine("没有需要用户另作说明的步骤。")
+        if (session.steps.none { it.needsClarification }) appendLine("There are no steps that need the user to explain further.")
     }
 
     fun assemble(session: TeachSession, route: TeachRoute, name: String): String {
@@ -341,36 +341,36 @@ object TeachDraft {
         val explained = session.steps.mapNotNull { it.explanation }
         val body = buildString {
             appendLine("## Entry")
-            appendLine("适用：${plain(session.goal)}")
+            appendLine("Applies to: ${plain(session.goal)}")
             val first = route.apps.firstOrNull()
-            if (first != null) appendLine("Aira 直接打开 ${first.label}（${first.packageName}）。只把这次真正出现过的界面当前置条件。")
-            else appendLine("这次没有留下可用的 App 入口。只把这次真正出现过的界面当前置条件。")
-            explained.forEach { appendLine("[你说明的] $it") }
-            appendLine("来源只分三种：观察到的、你说明的、以及标明为推测的。这份由本机按示范路线整理，没有另作推测。")
+            if (first != null) appendLine("Aira opens ${first.label} (${first.packageName}) directly. Treat only the screens that really appeared this time as preconditions.")
+            else appendLine("No usable app entrance was left this time. Treat only the screens that really appeared this time as preconditions.")
+            explained.forEach { appendLine("[You explained] $it") }
+            appendLine("There are only three kinds of sources: observed, explained by you, and marked as a guess. This one was assembled on this device from the demonstrated route, with no further guesses.")
             appendLine("## Steps")
-            if (route.steps.isEmpty()) appendLine("（没有留下可看的步骤）")
+            if (route.steps.isEmpty()) appendLine("(No steps to show were left)")
             route.steps.forEachIndexed { i, step -> appendLine("${i + 1}. ${step.text}") }
-            appendLine("这些是入口线索和操作策略，不是坐标宏。")
+            appendLine("These are entrance clues and an operating strategy, not a coordinate macro.")
             appendLine(TeachSkill.NOT_ABSENT)
             appendLine("## Common mistakes")
             val thin = session.steps.filter { it.insufficient }
-            if (thin.isEmpty()) appendLine("这次留下的步骤都有界面名字或窗口。")
-            else appendLine("有 ${thin.size} 步信息不足，不能改写成点击某个坐标。")
-            if (session.truncated) appendLine("后面的操作没有逐条留下。")
+            if (thin.isEmpty()) appendLine("All the steps left this time have a screen name or a window.")
+            else appendLine("${thin.size} steps lack information and cannot be rewritten as a tap at some coordinate.")
+            if (session.truncated) appendLine("The later operations were not kept one by one.")
             appendLine(TeachSkill.NOT_ABSENT)
             appendLine("## Done when (proof)")
             val last = session.steps.lastOrNull()
-            if (last != null) appendLine("[观察到] 示范结束时停在 ${last.packageName.orEmpty()} ${last.window.orEmpty()}。")
+            if (last != null) appendLine("[Observed] At the end of the demonstration it stayed on ${last.packageName.orEmpty()} ${last.window.orEmpty()}.")
             appendLine(TeachSkill.NOT_TRIAL_RUN)
             appendLine("## When to stop and hand over")
             appendLine(TeachSkill.STOP_IF_UNMATCHED)
-            appendLine("涉及付款、发送或下单时停下来交给用户。")
+            appendLine("Stop and hand over to the user when payment, sending or placing an order is involved.")
         }
         val md = buildString {
             appendLine("---")
             appendLine("name: $name")
-            appendLine("display: ${yaml(session.goal.ifBlank { "示范" }.take(24))}")
-            appendLine("description: ${yaml(session.goal.ifBlank { "从一次人工示范记下的入口和做法" }.take(80))}")
+            appendLine("display: ${yaml(session.goal.ifBlank { "Demonstration" }.take(24))}")
+            appendLine("description: ${yaml(session.goal.ifBlank { "Entrances and ways of doing recorded from one manual demonstration" }.take(80))}")
             appendLine("apps: [$apps]")
             appendLine("aliases: []")
             appendLine("source: ${TeachSkill.SOURCE}")
@@ -381,7 +381,7 @@ object TeachDraft {
         return ensureCaveats(md)
     }
 
-    /** 模型稿也补上这三句，并强制出处，避免把没走到的入口写成不存在或声称试跑成功。 */
+    /** The model draft also gets these three sentences, and the source is forced, to avoid writing an entrance that was not used as non-existent or claiming a successful trial run. */
     fun ensureCaveats(md: String): String {
         var text = md
         if (TeachSkill.NOT_ABSENT !in text) text = insertBefore(text, "Done when", TeachSkill.NOT_ABSENT)
@@ -390,15 +390,22 @@ object TeachDraft {
         return text
     }
 
+    /** A model draft that claims a successful trial run or replay. */
+    private val TRIAL_CLAIM = Regex(
+        "\\b(?:trial[- ]run|test[- ]run|replay(?:ed)?)\\s+(?:was\\s+|has\\s+been\\s+)?(?:a\\s+)?succe(?:ss|ssful|eded|ssfully)\\b|" +
+            "\\b(?:successful|successfully)\\s+(?:trial[- ]run|test[- ]run|replay(?:ed)?)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun acceptsModel(md: String): Boolean {
-        if ("试跑成功" in md && TeachSkill.NOT_TRIAL_RUN !in md) return false
+        if (TRIAL_CLAIM.containsMatchIn(md) && TeachSkill.NOT_TRIAL_RUN !in md) return false
         if (SensitiveFilter.hit(md) != null) return false
         return true
     }
 
     /**
-     * 有模型就先把脱敏摘要交给它；稿不可用或没有模型时，用本机整理的那份。
-     * 返回的技能始终是待确认，且标明来自示范；[Result.byModel] 说明这次正文是不是模型写的。
+     * With a model, the de-identified summary is first handed to it; when the draft is unusable or there is no model, the one organised on this device is used.
+     * The returned skill is always awaiting confirmation and marked as coming from a demonstration; [Result.byModel] says whether the body was written by the model this time.
      */
     suspend fun draft(
         session: TeachSession,
@@ -413,7 +420,7 @@ object TeachDraft {
         if (route.steps.none { it.kind != null } || !teachGoalAccepted(session.goal)) return null
         val fromModel = model?.let { ask(it, session, route) }?.let { raw ->
             val body = PersonalSkills.withoutField(SkillDrafter.stripFence(raw), "updates")
-            // 「试跑成功」要查模型原稿:先补上出处提示再查,那句话就被盖过去了,永远查不出来。
+            // The trial-run claim must be checked on the model's original draft: if the source note is added first and then checked, that sentence is covered over and can never be detected.
             if (!acceptsModel(body)) return@let null
             val caveated = ensureCaveats(body)
             caveated.takeIf { SkillDrafter.validate(caveated, toolNames, scriptTool, runnableScripts) == null }
@@ -483,7 +490,7 @@ object TeachCodec {
     fun decode(text: String): TeachSession = json.decodeFromString(TeachSession.serializer(), text)
 }
 
-/** 只允许放进待确认，不允许直接启用。 */
+/** Can only be put into the awaiting-confirmation list, never enabled directly. */
 object TeachPublish {
     fun toPending(store: PersonalSkills, id: String, skill: PersonalSkill) {
         require(skill.status == SkillStatus.pending) { "demonstrated skill must stay pending" }

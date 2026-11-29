@@ -51,8 +51,8 @@ import java.util.Collections
 import javax.crypto.KeyGenerator
 
 /**
- * 语音备援链和密钥池对着本地假服务真跑一遍:借用对话账号的语音模型和对话模型用同一个 [KeyPoolManager.shared] 池,
- * 429 记冷却换下一把;整个模型过载(5xx)才换链上的下一个模型。
+ * The voice fallback chain and key pool run for real against a local fake service: the voice model borrowing a chat account and the chat model share the same [KeyPoolManager.shared] pool,
+ * a 429 records a cooldown and switches to the next key; only when the whole model is overloaded (5xx) does it switch to the next model on the chain.
  */
 class VoiceFailoverSimulationTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -106,9 +106,9 @@ class VoiceFailoverSimulationTest {
 
         assertEquals("hello from backup", text)
         val primaryKeys = trace.filter { it.startsWith("primary:") }.map { it.substringAfter(':') }
-        assertEquals("先 k1 被限流,换 k2;k2 过载不是密钥的事,不再换密钥", listOf("k1", "k2"), primaryKeys.distinct())
+        assertEquals("k1 is rate limited first, so switch to k2; k2 being overloaded is not the key's fault, so keys are not switched again", listOf("k1", "k2"), primaryKeys.distinct())
         assertEquals("b1", trace.last().substringAfter(':'))
-        // 对话那边看到的是同一个池:k1 在冷却,只剩 k2 可用
+        // What the chat side sees is the same pool: k1 is in cooldown, and only k2 is usable
         val id = providerId(primary)
         assertEquals(1, KeyPoolManager.shared.activeKeyCount(id))
         assertEquals("k2", store.activeApiKey(id))
@@ -220,7 +220,7 @@ class VoiceFailoverSimulationTest {
         }
         assertSame(cut, thrown)
         assertEquals(1, parts.size)
-        assertEquals("已经开始播了不换模型", listOf("primary:stream:null"), calls)
+        assertEquals("once playback has started the model is not switched", listOf("primary:stream:null"), calls)
     }
 
     @Test fun `try and test paths build only the selected model, the speaker follows the chain`() {
@@ -228,11 +228,11 @@ class VoiceFailoverSimulationTest {
         catalog.setTtsSelection(refs[0])
         catalog.setFallback(VoiceCapability.TTS, 0, refs[1])
         assertEquals(listOf(refs[1]), env.tts.backupsFor(refs[0]))
-        assertEquals("不是朗读选中的模型就没有链", emptyList<VoiceModelRef>(), env.tts.backupsFor(refs[1]))
+        assertEquals("a model that is not the chosen read-aloud one has no chain", emptyList<VoiceModelRef>(), env.tts.backupsFor(refs[1]))
         assertFalse(env.tts.createTts(context, refs[0], TtsCapabilities()) is FallbackTtsModel)
     }
 
-    // ---- 本机语音包进备援链 ----
+    // ---- A local voice pack in the fallback chain ----
 
     private val packs by lazy { tmp.newFolder("voice-models") }
 
@@ -291,7 +291,7 @@ class VoiceFailoverSimulationTest {
 
         assertEquals("cloud", env.stt.transcribeChain(context, listOf(pack, backup), "zh-CN")(wav))
 
-        // 只有它时,交出去的是本机错误,不是网络错误
+        // With only it, what is handed out is a local error, not a network error
         val error = assertThrows(VoiceModelError.OnDeviceFailed::class.java) {
             runBlocking { env.stt.transcribeChain(context, listOf(pack), "zh-CN")(wav) }
         }
@@ -310,31 +310,31 @@ class VoiceFailoverSimulationTest {
                 return MockResponse().setResponseCode(503).setBody("""{"error":{"message":"overloaded"}}""")
             }
         }
-        val env = onDeviceEnv(FakeOnDeviceBackend(transcribe = { _, _ -> "本机接手" }), entry)
+        val env = onDeviceEnv(FakeOnDeviceBackend(transcribe = { _, _ -> "on-device takeover" }), entry)
         catalog.setSttSelection(SttSelection.Model(primary))
         assertTrue(catalog.setFallback(VoiceCapability.STT, 0, OnDeviceCatalog.ref("sense")))
 
         val text = env.stt.transcribeChain(context, listOf(primary) + env.stt.backupsFor(primary), "zh-CN")(wav)
-        assertEquals("本机接手", text)
+        assertEquals("on-device takeover", text)
         assertTrue(trace.any { it.startsWith("/primary/") })
     }
 
     @Test fun unreachableCloudHeadFailsOverToOnDeviceTail() = runBlocking {
         val entry = testPackEntry("sense")
         installTestPack(packs, entry)
-        // 连不上的地址(本机 9 号端口没人听),模拟没网时的云端链头
+        // An address that cannot be reached (nobody listens on local port 9), simulating the cloud chain head when there is no network
         val p = store.connect("dead", ProviderConfig.Kind.OpenAiCompat, "http://127.0.0.1:9/v1", "k1", emptyList())
         KeyPoolManager.shared.reset(p.id)
         val service = VoiceService("provider:${p.id}", "dead", VoiceAccount.ExistingProvider(p.id))
         catalog.upsertService(service)
         catalog.upsertModel(VoiceModel(service.id, "whisper-1", "whisper-1", stt = SttBinding(SttProtocol.AudioTranscriptions)))
         val primary = VoiceModelRef(service.id, "whisper-1", VoiceCapability.STT)
-        val env = onDeviceEnv(FakeOnDeviceBackend(transcribe = { _, _ -> "本机接手" }), entry)
+        val env = onDeviceEnv(FakeOnDeviceBackend(transcribe = { _, _ -> "on-device takeover" }), entry)
         catalog.setSttSelection(SttSelection.Model(primary))
         assertTrue(catalog.setFallback(VoiceCapability.STT, 0, OnDeviceCatalog.ref("sense")))
 
         val text = env.stt.transcribeChain(context, listOf(primary) + env.stt.backupsFor(primary), "zh-CN")(wav)
-        assertEquals("本机接手", text)
+        assertEquals("on-device takeover", text)
     }
 
     @Test fun emptyTextIsNotFailure() {
@@ -357,7 +357,7 @@ class VoiceFailoverSimulationTest {
         val events = runBlocking {
             withTimeout(5_000) { session.events.filter { it !is SpeechEvent.Level }.toList() }
         }
-        assertEquals("没听清照没听清处理,不换下一个", listOf(SpeechEvent.Converting, SpeechEvent.Final("")), events)
+        assertEquals("not understood is handled as not understood, and the next is not tried", listOf(SpeechEvent.Converting, SpeechEvent.Final("")), events)
         assertTrue(trace.isEmpty())
     }
 }

@@ -22,14 +22,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * 真机测试:任务结束后留下一页接着运行。一套不挂在任务上的网页([WebStack],和任务里一样建),打开本地的计时页,
- * 用 web_keep_open 那条路标下它,再「结束任务」([WebStack.close]):那一页不随任务关,交到进程里那一份 [PageKeeper],
- * 页面里的计时器和画面帧接着涨;没标的一页照常关;留新的一页顶掉旧的;最后经 [PageKeeper] 关掉。
- * 秒数可用 `-e keptRunSec N` 调(默认 5)。
+ * On-device test: after a task ends one page is kept running. A set of web pages not attached to a task ([WebStack], built like in a task) opens a local timer page,
+ * marks it by the web_keep_open path, then "ends the task" ([WebStack.close]): that page does not close with the task, and is handed to the per-process [PageKeeper],
+ * and the timer and picture frames in the page keep rising; a page not marked closes as usual; keeping a new page pushes out the old one; finally it is closed through [PageKeeper].
+ * The number of seconds can be adjusted with `-e keptRunSec N` (default 5).
  */
 @RunWith(AndroidJUnit4::class)
 class KeptPageDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     private val instr = InstrumentationRegistry.getInstrumentation()
     private val ctx = instr.targetContext
@@ -56,7 +56,7 @@ class KeptPageDeviceTest {
         instr.runOnMainSync {
             val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(instr.context)).build()
             s = WebStack.create(ctx, task, bounds.width(), bounds.height(), ctx.resources.displayMetrics.densityDpi, listOf(loader))
-            s.keepOrigin = { KeptOrigin("conv-$task", "run-$task", "打开计时页,挂着别关") }
+            s.keepOrigin = { KeptOrigin("conv-$task", "run-$task", "Open the timer page and keep it open") }
         }
         stacks += s
         return s
@@ -64,7 +64,7 @@ class KeptPageDeviceTest {
 
     private fun open(s: WebStack) = runBlocking { s.screen.navigate(TICKER, newTab = false) }.also { assertTrue("ticker loaded", it.loaded) }
 
-    /** 页面里此刻的计数(计时器, 画面帧)。 */
+    /** The counts in the page now (timer, picture frames). */
     private fun counts(tab: WebTab): Pair<Long, Long> {
         val latch = CountDownLatch(1)
         var raw = ""
@@ -74,7 +74,7 @@ class KeptPageDeviceTest {
         return a.toLong() to b.toLong()
     }
 
-    /** 任务结束(和 TaskRun 收尾一样在主线程上关)。 */
+    /** Task end (closed on the main thread like TaskRun wrap-up). */
     private fun endTask(s: WebStack) {
         instr.runOnMainSync { s.close() }
         stacks -= s
@@ -85,13 +85,13 @@ class KeptPageDeviceTest {
         val s = stack("keep-1")
         open(s)
         val tab = s.pool.current("keep-1")!!
-        val r = runBlocking { s.screen.keepOpen(true, "测试:接着运行") }!!
+        val r = runBlocking { s.screen.keepOpen(true, "Test: keep running") }!!
         assertTrue(r.keep)
         assertEquals("appassets.androidplatform.net", r.host)
         assertNull("nothing kept before", r.replaces)
         endTask(s)
 
-        // 任务的池关了,这一页没关:交到了 PageKeeper,还挂在它那块显示上
+        // The task's pool closed and this page did not close: it was handed to PageKeeper, and is still attached to its display
         assertFalse("kept tab not destroyed at task end", tab.destroyed)
         assertTrue(tab === keeper.keptTab())
         val page = keeper.page.value!!
@@ -100,16 +100,16 @@ class KeptPageDeviceTest {
         assertEquals("appassets.androidplatform.net" to null, keeper.recordFor("run-keep-1"))
         assertNotNull("still on its display", tab.view.parent)
 
-        // 页面接着跑:计时器、画面帧都在涨
+        // The page keeps running: the timer and picture frames both keep rising
         val before = counts(tab)
         Thread.sleep(seconds * 1_000)
         val after = counts(tab)
         assertTrue("timer advanced ${before.first} -> ${after.first}", after.first - before.first >= seconds * 5)
         assertTrue("frames advanced ${before.second} -> ${after.second}", after.second > before.second)
-        // 画中画同一来源的画面也有
+        // The picture from the same source as picture-in-picture is there too
         assertNotNull("live frame", runBlocking { keeper.frames().let { f -> kotlinx.coroutines.withTimeoutOrNull(5_000) { f.first { it != null } } } })
 
-        // 经 PageKeeper 关掉:标签销毁,记下原因
+        // Closed through PageKeeper: the tab is destroyed and the reason recorded
         instr.runOnMainSync { assertTrue(keeper.close(KeptPageClose.User)) }
         assertTrue(tab.destroyed)
         assertNull(keeper.page.value)
@@ -132,7 +132,7 @@ class KeptPageDeviceTest {
         open(s)
         val tab = s.pool.current("back")!!
         runBlocking { s.screen.keepOpen(true, "x") }
-        assertFalse(runBlocking { s.screen.keepOpen(false, "不用了") }!!.keep)
+        assertFalse(runBlocking { s.screen.keepOpen(false, "No longer needed") }!!.keep)
         endTask(s)
         assertTrue(tab.destroyed)
         assertNull(keeper.page.value)
@@ -147,7 +147,7 @@ class KeptPageDeviceTest {
         endTask(a)
         val b = stack("second")
         open(b)
-        // 已经留着一页:结果里说清会顶掉它
+        // A page is already kept: the result says plainly that it will push it out
         assertEquals("appassets.androidplatform.net", runBlocking { b.screen.keepOpen(true, "y") }!!.replaces)
         endTask(b)
         assertTrue("old kept page closed", first.destroyed)

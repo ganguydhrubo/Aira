@@ -5,9 +5,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 依赖方向:能力 → 核心;核心不引用任何能力,能力之间不互相引用;只有装配层同时认识几种能力。
- * 工具引擎(core/tool)不引用界面状态(core/screen/uistate):界面状态属于有界面的能力,引擎只经 SurfaceLayer 用到它。
- * App 里 cap/ 下各能力的目录同样互不引用(core 里对应能力的包除外)。按源码里的 import 和写全的名字查,整行注释不算。
+ * Dependency direction: capability -> core; the core references no capability, capabilities do not reference each other; only the assembly layer knows several capabilities at once.
+ * The tool engine (core/tool) does not reference UI state (core/screen/uistate): UI state belongs to capabilities that have a UI, and the engine uses it only through SurfaceLayer.
+ * The capability directories under cap/ in the App likewise do not reference each other (except the packages of the matching capability in core). Checked by imports and fully qualified names in the source; whole-line comments do not count.
  */
 class PackageDependencyTest {
     private val core = File("src/main/kotlin/com/ganguydhrubo/aira/core")
@@ -16,7 +16,7 @@ class PackageDependencyTest {
 
     private class Use(val file: File, val line: Int, val text: String, val target: String)
 
-    /** [root] 下源码里引用到的能力包与装配层([Use.target] 是 cap.<能力> 或 core.assembly 一类)。 */
+    /** The capability packages and the assembly layer referenced in the source under [root] ([Use.target] is something like cap.<capability> or core.assembly). */
     private fun uses(root: File): List<Use> = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
         f.readLines().asSequence().mapIndexedNotNull { i, line ->
             val t = line.trim()
@@ -26,7 +26,7 @@ class PackageDependencyTest {
         }.toList()
     }.toList()
 
-    /** [f] 所在的能力目录名;不在 cap/ 下为 null。 */
+    /** The capability directory name that [f] is in; null if not under cap/. */
     private fun capOf(root: File, f: File): String? {
         val rel = f.relativeTo(root).invariantSeparatorsPath
         return if (rel.startsWith("cap/")) rel.removePrefix("cap/").substringBefore('/') else null
@@ -35,7 +35,7 @@ class PackageDependencyTest {
     private fun report(bad: List<Use>, root: File) = bad.joinToString("\n") { "${it.file.relativeTo(root)}:${it.line}: ${it.text}" }
 
     @Test fun sourcesAreFound() {
-        assertTrue("找不到源码目录(工作目录应为 core/)", core.isDirectory && File(core, "cap").isDirectory)
+        assertTrue("Cannot find the source directory (the working directory should be core/)", core.isDirectory && File(core, "cap").isDirectory)
     }
 
     @Test fun coreDoesNotKnowCapabilities() {
@@ -43,12 +43,12 @@ class PackageDependencyTest {
             val rel = u.file.relativeTo(core).invariantSeparatorsPath
             !rel.startsWith("cap/") && !rel.startsWith("assembly/") && (u.target.startsWith("core.cap.") || u.target == "core.assembly")
         }
-        assertTrue("核心引用了能力或装配层:\n" + report(bad, core), bad.isEmpty())
+        assertTrue("The core references a capability or the assembly layer:\n" + report(bad, core), bad.isEmpty())
     }
 
     @Test fun toolEngineDoesNotKnowInterfaceState() {
         val bad = uses(core).filter { u -> u.file.relativeTo(core).invariantSeparatorsPath.startsWith("tool/") && u.target == "core.screen.uistate" }
-        assertTrue("工具引擎引用了界面状态:\n" + report(bad, core), bad.isEmpty())
+        assertTrue("The engine references UI state:\n" + report(bad, core), bad.isEmpty())
     }
 
     @Test fun capabilitiesDoNotKnowEachOther() {
@@ -56,7 +56,7 @@ class PackageDependencyTest {
             val own = capOf(core, u.file) ?: return@filter false
             u.target == "core.assembly" || (u.target.startsWith("core.cap.") && u.target != "core.cap.$own")
         }
-        assertTrue("能力之间互相引用,或引用了装配层:\n" + report(bad, core), bad.isEmpty())
+        assertTrue("Capabilities reference each other, or reference the assembly layer:\n" + report(bad, core), bad.isEmpty())
     }
 
     @Test fun appCapabilitiesDoNotKnowEachOther() {
@@ -66,6 +66,6 @@ class PackageDependencyTest {
             val other = u.target.removePrefix("core.").removePrefix("cap.")
             u.target.contains("cap.") && other != own
         }
-        assertTrue("App 里的能力目录互相引用:\n" + report(bad, app), bad.isEmpty())
+        assertTrue("App-level capability directories reference each other:\n" + report(bad, app), bad.isEmpty())
     }
 }

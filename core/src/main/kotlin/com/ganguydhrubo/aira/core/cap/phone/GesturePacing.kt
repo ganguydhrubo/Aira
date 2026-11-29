@@ -9,21 +9,21 @@ import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /**
- * 手机手势的节奏:手指落下前停一下、点按按住的时长有长有短、落点在元素中心附近略有偏差(始终在元素里)、
- * 滑动沿一小段弧线走、先加速后减速、时长在给定值上下浮动。所有时长与幅度都有上下限([Limits]),一次动作的总时长因此有界。
- * [Instant] 不加任何停顿、偏差和弧度,时长和以前一样(点按 [TAP_MS]、双击间隔 [DOUBLE_TAP_GAP_MS]、滑动按给定时长匀速走直线)。
+ * Pacing of phone gestures: a pause before the finger lands, the press time of a tap varies in length, the landing point is slightly off the element center (always within the element),
+ * a swipe follows a short arc, speeds up and then slows down, and its duration varies around the given value. All durations and amplitudes have lower and upper limits ([Limits]), so the total duration of one action is bounded.
+ * [Instant] adds no pause, offset or arc, and the durations are as before (tap [TAP_MS], double-tap gap [DOUBLE_TAP_GAP_MS], swipe a straight line at uniform speed for the given duration).
  */
 class GesturePacing(private val random: Random?, val limits: Limits = Limits()) {
     /**
-     * 上下限。时长单位毫秒,距离单位像素。
-     * [approachMs]:手指落下前的停顿;[pressMs]:单击按住;[doublePressMs] / [doubleGapMs]:双击每下按住、两下之间
-     * (系统认双击要两下间隔 40–300 毫秒);[jitterFraction] / [maxJitterPx] / [minJitterSpanPx]:点元素时落点偏离中心
-     * 不超过元素宽(高)的这一比例和这么多像素,比 [minJitterSpanPx] 窄(矮)的方向不偏;[pointJitterPx]:按坐标点时的偏差;
-     * [durationJitter]:滑动时长上下浮动的比例;[holdStretch]:原地按住(起终点几乎重合,如长按)只加长、不缩短,至多加这一比例;
-     * [stillPx]:起终点相距不到这么远算原地按住;[bowFraction] / [maxBowPx]:弧线偏离直线的最大幅度;
-     * [sampleMs]:手指移动时相邻两点的时间间隔;[maxPoints]:一笔最多这么多点;
-     * [dragMs]:不短于这个时长的滑动当慢拖,末尾减速到停、松手时不甩;更短的当快滑,松手时的速度为平均速度的 [flingEndSpeed] 倍
-     * (和以前匀速滑动的松手速度相当,滚动的远近不变)。
+     * Lower and upper limits. Durations in milliseconds, distances in pixels.
+     * [approachMs]: the pause before the finger lands; [pressMs]: the press time of a single tap; [doublePressMs] / [doubleGapMs]: the press time of each tap of a double-tap and the gap between the two
+     * (the system needs 40-300 ms between the two taps of a double-tap); [jitterFraction] / [maxJitterPx] / [minJitterSpanPx]: when tapping an element the landing point is off center
+     * by at most this fraction of the element width (height) and this many pixels, and a direction narrower (shorter) than [minJitterSpanPx] is not offset; [pointJitterPx]: the offset when tapping by coordinates;
+     * [durationJitter]: the fraction by which a swipe duration varies up and down; [holdStretch]: a press in place (start and end almost coincide, such as a long press) is only lengthened, never shortened, by at most this fraction;
+     * [stillPx]: start and end closer than this count as a press in place; [bowFraction] / [maxBowPx]: the largest deviation of the arc from the straight line;
+     * [sampleMs]: the time between adjacent points while the finger moves; [maxPoints]: at most this many points in one stroke;
+     * [dragMs]: a swipe at least this long is a slow drag, slowing to a stop at the end without fling on release; a shorter one is a quick swipe whose release speed is [flingEndSpeed] times the average speed
+     * (comparable with the release speed of the earlier uniform swipe, so scroll distance is unchanged).
      */
     data class Limits(
         val approachMs: LongRange = 30L..120L,
@@ -45,15 +45,15 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
         val flingEndSpeed: ClosedFloatingPointRange<Double> = 0.9..1.0,
     )
 
-    /** 一笔里的一个点:相对落下时刻 [t] 毫秒时手指在([x],[y])。 */
+    /** One point of a stroke: the finger is at ([x],[y]) at [t] milliseconds after touch-down. */
     data class Point(val x: Double, val y: Double, val t: Long)
 
-    /** 一笔:从按下到抬起的点(第一个 t 为 0,最后一个是抬起的时刻和位置)。 */
+    /** One stroke: the points from press to lift (the first t is 0, the last is the time and position of the lift). */
     data class Stroke(val points: List<Point>) {
         val durationMs: Long get() = points.last().t
     }
 
-    /** 有节奏(不是 [Instant])。 */
+    /** Has pacing (is not [Instant]). */
     val paced: Boolean get() = random != null
 
     fun approach(): Long = pick(limits.approachMs, 0L)
@@ -64,8 +64,8 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
     private fun pick(r: LongRange, instant: Long): Long = random?.let { Pace.pick(it, r) } ?: instant
 
     /**
-     * 点元素([left],[top])–([right],[bottom])(右、下不含)时的落点:中心(和 Rect.centerX/centerY 一样取整)附近,
-     * 偏离不超过宽(高)的 [Limits.jitterFraction] 与 [Limits.maxJitterPx],靠中心的更多;窄的方向不偏。落点总在元素里。
+     * Landing point when tapping the element ([left],[top])-([right],[bottom]) (right and bottom exclusive): near the center (rounded like Rect.centerX/centerY),
+     * off by no more than [Limits.jitterFraction] of the width (height) and [Limits.maxJitterPx], more often near the center; a narrow direction is not offset. The landing point is always inside the element.
      */
     fun within(left: Int, top: Int, right: Int, bottom: Int): Pair<Int, Int> {
         val cx = (left + right) shr 1
@@ -76,27 +76,27 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
             (cy + offset(r, reach(bottom - top))).coerceIn(top, maxOf(top, bottom - 1))
     }
 
-    /** 按坐标点时的落点:给定点附近 [Limits.pointJitterPx] 以内(不到 1dp,不会点偏到别的控件);坐标不小于 0。 */
+    /** Landing point when tapping by coordinates: within [Limits.pointJitterPx] of the given point (under 1dp, so it does not miss onto another control); coordinates not below 0. */
     fun near(x: Int, y: Int): Pair<Int, Int> {
         val r = random ?: return x to y
         return (x + offset(r, limits.pointJitterPx)).coerceAtLeast(0) to (y + offset(r, limits.pointJitterPx)).coerceAtLeast(0)
     }
 
-    // 两个均匀数之和(三角分布):落在中心附近的多,不超过 ±reach
+    // The sum of two uniform numbers (triangular distribution): more landing near the center, never more than +/-reach
     private fun offset(r: Random, reach: Int): Int =
         if (reach <= 0) 0 else ((r.nextDouble() + r.nextDouble() - 1.0) * reach).roundToInt().coerceIn(-reach, reach)
 
-    /** 几根手指一起动的手势(不经 [stroke] 排点)的时长:给定值上下浮动 [Limits.durationJitter]。 */
+    /** Duration of a gesture where several fingers move together (points not scheduled through [stroke]): the given value varies by [Limits.durationJitter] up and down. */
     fun duration(durationMs: Long): Long {
         val r = random ?: return durationMs
         return (durationMs * (1 + r.nextDouble(-limits.durationJitter, limits.durationJitter))).roundToLong().coerceAtLeast(1)
     }
 
     /**
-     * 一根手指沿 [path](至少两个点)走 [durationMs] 左右的一笔。起点、终点不变;[bow] 为 true 时两点之间走一小段弧线
-     * (只对两个点的路径,多点路径是调用方画好的,照着走)。[bounds] 给了(宽,高)时点都夹在屏内。
-     * 起终点几乎重合时是原地按住:只有起点和终点,时长只加长不缩短(长按仍然够长)。
-     * [Instant]:点就是 [path],按路径长短匀速分配时间,时长正是 [durationMs]。
+     * One finger stroke of about [durationMs] along [path] (at least two points). Start and end stay unchanged; when [bow] is true a short arc is taken between the two points
+     * (only for a two-point path; a multi-point path is drawn by the caller and is followed as is). When [bounds] (width, height) is given all points are clamped inside the screen.
+     * When start and end almost coincide it is a press in place: only start and end points, and the duration is only lengthened, never shortened (a long press is still long enough).
+     * [Instant]: the points are just [path], time is distributed at uniform speed by path length, and the duration is exactly [durationMs].
      */
     fun stroke(path: List<Pair<Double, Double>>, durationMs: Long, bow: Boolean = false, bounds: Pair<Int, Int>? = null): Stroke {
         require(path.size >= 2) { "a stroke needs at least two points" }
@@ -131,21 +131,21 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
     }
 
     companion object {
-        /** 不加节奏时点按按住的时长。 */
+        /** Press time of a tap without pacing. */
         const val TAP_MS = 50L
 
-        /** 弧线拆成这么多小段再按时间取点。 */
+        /** The arc is split into this many small segments and then points are taken by time. */
         private const val CURVE_SEGMENTS = 32
 
-        /** 不加停顿、偏差和弧度。 */
+        /** No pause, offset or arc. */
         val Instant = GesturePacing(null)
 
-        /** 像人手的节奏;[random] 可换成固定种子(测试)。 */
+        /** Pacing like a human hand; [random] can be replaced with a fixed seed (tests). */
         fun human(random: Random = Random.Default, limits: Limits = Limits()) = GesturePacing(random, limits)
 
         /**
-         * 时间走到 [u](0..1)时走过的路程比例:三次 Hermite,起步速度 0,收尾速度为平均速度的 [endSpeed] 倍(0..3 之间单调)。
-         * [endSpeed] 为 0 时两头慢中间快、停稳再抬手;为 1 时松手速度和匀速一样。
+         * The fraction of the distance covered when time reaches [u] (0..1): cubic Hermite, starting speed 0 and ending speed [endSpeed] times the average speed (monotonic between 0 and 3).
+         * With [endSpeed] 0 it is slow at both ends and fast in the middle, settling before lifting; with 1 the release speed equals uniform speed.
          */
         internal fun progress(u: Double, endSpeed: Double): Double {
             val u2 = u * u
@@ -161,7 +161,7 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
             return out
         }
 
-        /** 沿折线走过 [s] 时的位置。 */
+        /** Position after walking [s] along the polyline. */
         private fun at(path: List<Pair<Double, Double>>, cum: DoubleArray, s: Double): Pair<Double, Double> {
             var i = 1
             while (i < path.size - 1 && cum[i] < s) i++
@@ -172,7 +172,7 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
             return x0 + (x1 - x0) * f to y0 + (y1 - y0) * f
         }
 
-        /** 不加节奏时的一笔:就是给定的点,时间按路程匀速分配(和系统按一条路径匀速走的一样)。 */
+        /** One stroke without pacing: just the given points, time distributed at uniform speed by distance (same as the system moving uniformly along one path). */
         private fun uniform(path: List<Pair<Double, Double>>, total: Long): List<Point> {
             val cum = cumulative(path)
             val length = cum.last()

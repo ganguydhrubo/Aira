@@ -13,8 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 真机测试:在 Agent 虚拟屏上打开 [WheelPickerTestActivity],把原版数字滚轮从 0 转到 40,一次调用做完。
- * 「锁住」那个只能走无障碍滚动(一下一格,从 0 往回走 20 格最近);读屏时两个都标成滚轮。
+ * On-device test: opens [WheelPickerTestActivity] on the agent's virtual display and turns the stock number wheel from 0 to 40, done in one call.
+ * The "lock" one can only go by accessibility scrolling (one notch at a time, 20 notches back from 0 is the nearest); in screen reading both are marked as wheels.
  */
 @RunWith(AndroidJUnit4::class)
 class WheelPickerDeviceTest {
@@ -32,7 +32,7 @@ class WheelPickerDeviceTest {
         return s ?: error("wheel page never showed: ${runBlocking { screen.snapshot() }.elements.map { "${it.role}:${it.name}" }}")
     }
 
-    /** 原版数字滚轮在读屏里不带名字:按位置认,页面上左边是「分」、右边是「锁住」(见 [WheelPickerTestActivity])。 */
+    /** The stock number wheel has no name in screen reading: it is recognised by position, with "minutes" on the left and "lock" on the right on the page (see [WheelPickerTestActivity]). */
     private fun ScreenSnapshot.picker(label: String): UiElement {
         val pickers = elements.filter { it.role == "NumberPicker" }.sortedBy { it.centerX }
         check(pickers.size == 2) { "expected 2 NumberPickers, got ${pickers.map { it.centerX }}" }
@@ -42,7 +42,7 @@ class WheelPickerDeviceTest {
     private fun flatten(n: com.ganguydhrubo.aira.core.screen.uistate.UiTreeNode): List<com.ganguydhrubo.aira.core.screen.uistate.UiTreeNode> =
         listOf(n) + n.children.flatMap(::flatten)
 
-    /** 再让工具调到同一个值一次:滚轮真的已经停在那里,就一下都不用动、起点就是它。 */
+    /** Have the tool go to the same value once more: if the wheel is really already there, no move is needed at all and the start is it. */
     private suspend fun assertStaysAt(label: String, value: String) {
         val s = screen.snapshot()
         val again = screen.setWheel(s.picker(label).ref, s.snapshotId, value)
@@ -64,7 +64,7 @@ class WheelPickerDeviceTest {
         assertEquals("actions", o.method)
         assertEquals("00", o.from)
         assertTrue("$o", WheelMath.matches(o.value, "40"))
-        // 0 → 40 往回走 20 格最近;每格一下,读回不另算
+        // 0 -> 40 going back 20 notches is nearest; one scroll per notch, no separate computation on read-back
         assertTrue("$o", o.attempts in 20..24)
         assertStaysAt(WheelPickerTestActivity.LOCKED, "40")
     }
@@ -76,7 +76,7 @@ class WheelPickerDeviceTest {
         assertTrue("$o", o.reached)
         assertTrue("$o", o.method in setOf("text", "actions"))
         assertStaysAt(WheelPickerTestActivity.MINUTES, "40")
-        // 另一个滚轮没被动过
+        // The other wheel was not touched
         assertStaysAt(WheelPickerTestActivity.LOCKED, "0")
     }
 

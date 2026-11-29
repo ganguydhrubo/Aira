@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 真机走 App 的生产接线与真实文件:删历史不删计划,保留下来的提醒只写一段新历史。 */
+/** On a real device through the app production wiring and real files: deleting history does not delete the plan, and a kept reminder writes only a new piece of history. */
 @RunWith(AndroidJUnit4::class)
 class ConversationScheduleDeletionDeviceTest {
     @Test
@@ -27,15 +27,15 @@ class ConversationScheduleDeletionDeviceTest {
         val plan = TriggerDefinition(
             id = planId,
             threadId = conversationId,
-            goal = "定时提醒",
+            goal = "Scheduled reminder",
             nextAtMs = nextAt,
             intervalMs = 86_400_000,
-            reminderText = "新的提醒",
+            reminderText = "New reminder",
         )
         val notifications = app.getSystemService(NotificationManager::class.java)
         try {
-            app.conversations.append(conversationId, Turn("旧任务", "旧结果", "succeeded"))
-            app.conversations.setTitle(conversationId, "旧历史")
+            app.conversations.append(conversationId, Turn("Old task", "Old result", "succeeded"))
+            app.conversations.setTitle(conversationId, "Old history")
             TriggerRuntime.schedule(app, plan)
             assertEquals(1, app.conversationDeleter.impact(conversationId).schedules)
 
@@ -49,8 +49,8 @@ class ConversationScheduleDeletionDeviceTest {
 
             val turns = app.conversations.turns(conversationId)
             assertEquals(1, turns.size)
-            assertEquals("定时提醒", turns.single().userText)
-            assertEquals("新的提醒", turns.single().outcome)
+            assertEquals("Scheduled reminder", turns.single().userText)
+            assertEquals("New reminder", turns.single().outcome)
             assertTrue(turns.single().runId?.startsWith("reminder:$planId:") == true)
             assertEquals(nextAt, TriggerRuntime.list(app).single { it.id == planId }.nextAtMs)
         } finally {

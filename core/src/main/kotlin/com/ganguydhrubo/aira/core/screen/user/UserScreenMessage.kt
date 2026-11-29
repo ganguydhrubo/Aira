@@ -1,13 +1,13 @@
 package com.ganguydhrubo.aira.core.screen.user
 
 /**
- * 用户的一句话里带着他此刻的屏幕时怎么写:单独一行 `[[screen:<编号>]]`,其余各行是附言(可以没有)。
- * 这句话照常存进对话、交给任务、作为插话或回答;对话页、卡片据此画成截图气泡,给模型时据此换成说明(见 [UserScreenPrompt])。
+ * How a user's message carrying his current screen is written: a line on its own `[[screen:<number>]]`, and the other lines are the note (may be absent).
+ * The message is stored in the conversation, handed to the task, used as an interjection or an answer as usual; the conversation page and cards draw it as a screenshot bubble accordingly, and when given to the model it is replaced by a description (see [UserScreenPrompt]).
  */
 object UserScreenMessage {
     private val LINE = Regex("^\\[\\[screen:([A-Za-z0-9_-]{1,64})]]$")
 
-    /** 一句话拆开:[screens] 是里面带的屏幕编号(按出现先后),[words] 是附言(去掉首尾空白,没有为空串)。 */
+    /** Split a message: [screens] are the screen numbers it carries (in order of appearance), [words] is the note (trimmed at both ends, empty string if none). */
     data class Parsed(val screens: List<String>, val words: String) {
         val hasScreen: Boolean get() = screens.isNotEmpty()
     }
@@ -17,7 +17,7 @@ object UserScreenMessage {
         return "[[screen:$id]]"
     }
 
-    /** 屏幕那一行在前,附言在后;附言为空时只有那一行。 */
+    /** The screen line first, the note after; when the note is empty only that line. */
     fun compose(id: String, words: String): String = listOf(line(id), words.trim()).filter(String::isNotEmpty).joinToString("\n")
 
     fun parse(text: String): Parsed {

@@ -25,7 +25,7 @@ import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeUnit
 
-/** 真正启动 Go 网关,经 WebSocket 接到与 Android 完全相同的隧道与 MCP 入口。 */
+/** Actually starts the Go gateway and connects over a WebSocket to the tunnel and MCP entry identical to Android's. */
 class RelayGatewayIntegrationTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -98,10 +98,10 @@ class RelayGatewayIntegrationTest {
             assertTrue(cli("connect")["connected"]!!.jsonPrimitive.boolean)
             assertEquals("unverified", cli("doctor")["model_configuration"]!!.jsonPrimitive.content)
             assertEquals("done", cli("task", "status", "t1")["status"]!!.jsonPrimitive.content)
-            val created = cli("task", "run", "--goal", "远程 CLI \"任务\" 👋")
+            val created = cli("task", "run", "--goal", "Remote CLI \"task\" 👋")
             val id = created["task_id"]!!.jsonPrimitive.content
             tasks.set(id, TaskState.Running(1, "working"))
-            assertTrue(cli("task", "steer", id, "--text", "继续只读验证")["accepted"]!!.jsonPrimitive.boolean)
+            assertTrue(cli("task", "steer", id, "--text", "Keep verifying read-only")["accepted"]!!.jsonPrimitive.boolean)
             assertEquals(1, cli("task", "list", "--limit", "1")["tasks"]!!.jsonArray.size)
             tasks.set(id, TaskState.WaitingInput("Which?", listOf("one", "two")))
             assertTrue(cli("task", "answer", id, "--text", "one")["accepted"]!!.jsonPrimitive.boolean)

@@ -7,8 +7,8 @@ import com.ganguydhrubo.aira.cap.phone.PhoneServices
 import kotlinx.coroutines.launch
 
 /**
- * 开机广播。只有用户打开了「重启后自动恢复」、并且 Aira 还拿着修改系统设置的授权时才动手,
- * 其余情况什么都不做(判断在 [BuiltinShellRecovery.restoreAfterBoot])。
+ * The boot broadcast. It acts only when the user turned on "recover automatically after restart" and Aira still holds the authorisation to change system settings,
+ * and does nothing otherwise (the judgement is in [BuiltinShellRecovery.restoreAfterBoot]).
  */
 open class BootRestoreHandler : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

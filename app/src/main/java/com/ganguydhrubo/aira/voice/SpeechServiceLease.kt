@@ -10,15 +10,15 @@ import android.os.IBinder
 import android.speech.RecognitionService
 
 /**
- * 在识别期间保持一份公开的服务连接,让识别服务能够使用调用方的前台能力。
- * 这里只等连接通知,不调用服务的 Binder 协议;识别本身仍交给 SpeechRecognizer。
+ * Keeps a public service connection during recognition, so the recognition service can use the caller's foreground abilities.
+ * Here it only waits for the connection notification and does not call the service's Binder protocol; the recognition itself is still left to SpeechRecognizer.
  */
 internal class SpeechServiceLease(
     private val binder: Binder,
     private val onReady: () -> Unit,
     private val onUnavailable: () -> Unit,
 ) : AutoCloseable {
-    /** 平台连接的薄接口;生命周期可以不依赖系统对象测试。 */
+    /** A thin interface to the platform connection; the lifecycle can be tested without depending on system objects. */
     interface Binder {
         fun bind(onConnected: () -> Unit, onUnavailable: () -> Unit): Boolean
         fun unbind()
@@ -35,8 +35,8 @@ internal class SpeechServiceLease(
     private var pendingUnavailable = false
 
     /**
-     * 每份连接只发起一次。false 表示没有绑上,由调用方使用普通识别路径,这里不另发失效通知。
-     * bind 内同步到来的回调等它返回成功后再交给调用方,避免失败的绑定先启动识别。
+     * Each connection is initiated only once. false means it was not bound, and the caller uses the ordinary recognition path, with no separate invalidation notice here.
+     * A callback that arrives synchronously inside bind is handed to the caller only after it returns success, so a failed binding does not start recognition first.
      */
     fun start(): Boolean {
         synchronized(lock) {
@@ -74,7 +74,7 @@ internal class SpeechServiceLease(
             return@synchronized
         }
         ready = true
-        // 回调和 close 串行;调用方在回调里 close 也可以重入。
+        // Callbacks and close are serialised; the caller may also re-enter by calling close inside a callback.
         try {
             onReady()
         } catch (e: Exception) {
@@ -101,13 +101,13 @@ internal class SpeechServiceLease(
         val cleanup = synchronized(lock) {
             if (closed) return
             closed = true
-            // bind 还没返回时不能提前解绑:它可能尚未登记连接。返回后由 start 补做。
+            // Must not unbind early before bind has returned: it may not have registered the connection yet. After it returns, start does the rest.
             takeUnbind()
         }
         if (cleanup) unbindQuietly()
     }
 
-    /** 只在锁内调用;开始过的绑定即使返回 false 或抛错,也清一次连接登记。 */
+    /** Called only under the lock; even if a binding that was started returns false or throws, the connection registration is cleared once. */
     private fun takeUnbind(): Boolean {
         if (!started || binding || unbound) return false
         unbound = true
@@ -118,12 +118,12 @@ internal class SpeechServiceLease(
         try {
             binder.unbind()
         } catch (_: Exception) {
-            // 没有登记成功、服务已经消失等情形也算收拾完了,不重复解绑。
+            // Cases such as registration not succeeding or the service having disappeared also count as cleaned up, and it is not unbound again.
         }
     }
 
     companion object {
-        /** 仅给调用方本来就有权绑定的公开服务持有连接;不申请权限,不更改系统配置。 */
+        /** Holds the connection only for public services the caller was already entitled to bind; it requests no permission and changes no system configuration. */
         fun forService(
             context: Context,
             service: ComponentName,
@@ -163,7 +163,7 @@ internal class SpeechServiceLease(
         }
 
         override fun unbind() {
-            // 即使系统的解绑抛错,也不让迟到回调再持有会话。
+            // Even if the system's unbind throws, a late callback is not allowed to keep holding the session.
             connected = null
             unavailable = null
             context.unbindService(connection)

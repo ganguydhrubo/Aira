@@ -99,30 +99,30 @@ class CallPolicyTest {
     }
 
     @Test fun ownerRulesArePassedAsAnExplicitSectionOfTheBoundedCallPrompt() {
-        val ownerRules = "仅在来电者说包裹到了时，请对方留下取件地点。"
-        val prompt = CallPolicy.prompt("确认对方称呼。", CallDirection.INCOMING, ownerRules)
-        assertTrue(prompt.indexOf("不得索取或透露密码") in 0 until prompt.indexOf(ownerRules))
-        assertTrue(prompt.contains("机主明确保存的通话规则"))
-        assertTrue(prompt.contains("确认对方称呼。"))
-        assertFalse(CallPolicy.prompt("", CallDirection.INCOMING).contains("机主明确保存的通话规则"))
+        val ownerRules = "Only when the caller says a parcel has arrived, ask them to leave the pickup location."
+        val prompt = CallPolicy.prompt("Confirm how to address the other party.", CallDirection.INCOMING, ownerRules)
+        assertTrue(prompt.indexOf("Do not ask for or reveal passwords") in 0 until prompt.indexOf(ownerRules))
+        assertTrue(prompt.contains("Call rules the owner explicitly saved"))
+        assertTrue(prompt.contains("Confirm how to address the other party."))
+        assertFalse(CallPolicy.prompt("", CallDirection.INCOMING).contains("Call rules the owner explicitly saved"))
     }
 
     @Test fun legacyGreetingMigratesOnlyTheExactOldDefault() {
-        val legacyDefault = "您好，我是 Aira 的 AI 电话助手。请问有什么需要我转告？"
-        val customWithOldName = "您好，我是 Aira 的 AI 电话助手。请留下可回拨的时间。"
-        val currentDefault = "您好，我是 Aira AI 电话助手。请问有什么需要我转告？"
+        val legacyDefault = "Hello, I am Aira's AI phone assistant. Is there anything you would like me to pass on?"
+        val customWithOldName = "Hello, I am Aira's AI phone assistant. Please leave a time when I can call back."
+        val currentDefault = "Hello, I am the Aira AI phone assistant. Is there anything you would like me to pass on?"
         assertEquals(currentDefault, CallConfig().greeting)
         assertEquals(currentDefault, CallPolicy.migrateDefaultGreeting(legacyDefault))
         assertEquals(currentDefault, CallPolicy.spokenGreeting(legacyDefault, hasTask = false))
         assertEquals(customWithOldName, CallPolicy.migrateDefaultGreeting(customWithOldName))
         assertEquals(customWithOldName, CallPolicy.spokenGreeting(customWithOldName, hasTask = false))
-        assertEquals("您好，我是 Aira AI 电话助手。请问现在方便通话吗？",
+        assertEquals("Hello, I am the Aira AI phone assistant. Is now a good time to talk?",
             CallPolicy.spokenGreeting(currentDefault, hasTask = true))
     }
 
     @Test fun explicitGreetingIsUsedExactlyAndBlankMeansSilence() {
         for (hasTask in listOf(false, true)) {
-            assertEquals("你好", CallPolicy.spokenGreeting("你好", hasTask))
+            assertEquals("Hello", CallPolicy.spokenGreeting("Hello", hasTask))
             assertEquals("", CallPolicy.spokenGreeting("", hasTask))
             assertEquals("", CallPolicy.spokenGreeting(" \n\t", hasTask))
         }
@@ -130,13 +130,13 @@ class CallPolicyTest {
 
     @Test fun dialogueDoesNotDemandAnotherIntroductionAfterTheConfiguredGreeting() {
         for (direction in CallDirection.entries) {
-            val prompt = CallPolicy.prompt("你好", direction)
-            assertTrue(prompt.contains("你好"))
-            assertFalse(prompt.contains("通话开始时明确说明自己是 AI"))
+            val prompt = CallPolicy.prompt("Hello", direction)
+            assertTrue(prompt.contains("Hello"))
+            assertFalse(prompt.contains("state clearly at the start of the call that you are an AI"))
             assertFalse(prompt.contains("Flash phone"))
-            assertTrue(prompt.contains("只有对方直接问接话者的身份"))
-            assertTrue(prompt.contains("‘喂，能听到吗’，只答‘能听到，您说’"))
-            assertFalse(prompt.contains("你是 AI 电话助手"))
+            assertTrue(prompt.contains("only when the other party directly asks who the speaker is"))
+            assertTrue(prompt.contains("'hello, can you hear me', answer only 'I can hear you, go ahead'"))
+            assertFalse(prompt.contains("You are an AI phone assistant"))
         }
     }
 

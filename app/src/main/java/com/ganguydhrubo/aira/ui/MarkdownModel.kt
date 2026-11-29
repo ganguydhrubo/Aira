@@ -45,31 +45,31 @@ import com.ganguydhrubo.aira.ui.theme.LightColors
 import java.net.URLDecoder
 import com.ganguydhrubo.aira.ui.theme.AiraColors
 
-/** 回答里的 Markdown 解析成的显示模型:块级结构 + 带样式的行内文字。纯数据,不依赖界面。 */
+/** The display model that the Markdown in an answer is parsed into: block-level structure + styled inline text. Pure data, independent of the UI. */
 sealed interface MdBlock {
     data class Para(val text: AnnotatedString) : MdBlock
     data class Heading(val level: Int, val text: AnnotatedString) : MdBlock
     data class Code(val info: String, val code: String) : MdBlock {
-        /** 顶栏显示的语言标签:CommonMark info 串首个空白分隔词(如 `kotlin {1}` 取 `kotlin`),无则为空。 */
+        /** The language label shown in the top bar: the first whitespace-separated word of the CommonMark info string (for example `kotlin {1}` gives `kotlin`), empty if none. */
         val language: String get() = info.trim().takeWhile { !it.isWhitespace() }
     }
     data class Quote(val blocks: List<MdBlock>) : MdBlock
-    /** [start] 为 null 是无序列表;每个列表项是一组块。 */
+    /** A [start] of null means an unordered list; each list item is a group of blocks. */
     data class ListBlock(val start: Int?, val tight: Boolean, val items: List<List<MdBlock>>) : MdBlock
-    /** 每行的格数都补齐到表头的列数。 */
+    /** The number of cells in every row is padded to the number of columns in the header. */
     data class Table(val header: List<AnnotatedString>, val rows: List<List<AnnotatedString>>) : MdBlock
     data object Rule : MdBlock
 }
 
 object MarkdownModel {
-    /** 嵌套再深的引用、列表就按纯文字显示,免得递归太深。 */
+    /** Quotes and lists nested any deeper are shown as plain text, so the recursion does not go too deep. */
     private const val MAX_DEPTH = 12
     private val LINK_SCHEMES = setOf("http", "https", "mailto", "tel")
 
-    /** 行内代码和链接的样式;颜色跟着深浅色,由显示的地方按当前配色给。 */
+    /** Styles of inline code and links; colors follow light/dark, and are given by the place that displays them according to the current palette. */
     class Styles(
         val code: SpanStyle, val link: TextLinkStyles, val strong: FontWeight = FontWeight.SemiBold,
-        /** 加粗字的颜色;不指定时跟正文同色。 */
+        /** The color of bold text; when not specified it is the same color as the body. */
         val strongColor: Color = Color.Unspecified,
     ) {
         companion object {
@@ -88,7 +88,7 @@ object MarkdownModel {
         .extensions(listOf(TablesExtension.create(), StrikethroughExtension.create()))
         .build()
 
-    /** 解析失败(包括写到一半的流式文字导致的任何意外)时,整段按纯文字一段显示。 */
+    /** When parsing fails (including any surprise caused by half-written streaming text), the whole thing is shown as one paragraph of plain text. */
     fun parse(markdown: String, styles: Styles = Styles.Light): List<MdBlock> = try {
         blocks(parser.parse(markdown), 0, styles)
     } catch (e: Exception) {
@@ -97,19 +97,19 @@ object MarkdownModel {
         plain(markdown)
     }
 
-    /** 流式片段可停在语法中间；只在显示时补全尾部，不修改实际回答。 */
+    /** A streaming fragment may stop in the middle of syntax; the tail is completed only for display, and the actual answer is not modified. */
     fun parseStreaming(markdown: String, styles: Styles = Styles.Light): List<MdBlock> = parse(StreamingMarkdown.preview(markdown), styles)
 
     /**
-     * 回答去掉 Markdown 符号后的纯文字(复制、引用用):段落、标题、代码照原文,各块之间空一行;
-     * 列表每项一行,前面「• 」或「1. 」;引用每行前面「> 」;表格每行一行、格子之间用制表符;分隔线不要。
+     * The plain text of an answer with Markdown symbols removed (for copying and quoting): paragraphs, headings and code as in the original, a blank line between blocks;
+     * a list item on each line, preceded by "• " or "1. "; a quote line preceded by "> "; a table row per line with tabs between cells; dividers dropped.
      */
     fun toPlainText(markdown: String): String = blocksText(parse(markdown)).trim()
 
     /**
-     * 回复里 Markdown 图片 `![..]` 与链接 `[..]` 的地址中以 `/workspace` 开头者,按出现顺序去重返回。
-     * 地址里的百分号转义解出来(带空格、非 ASCII 的文件名按 CommonMark 要写成 `%20`、`%E6` 这样的形式);
-     * 解不了的非法序列原样保留,字面 `+` 也不是空格。
+     * Among the addresses of Markdown images `![..]` and links `[..]` in a reply, those starting with `/workspace` are returned in order of appearance, de-duplicated.
+     * Percent escapes in the address are decoded (file names with spaces or non-ASCII characters must be written in CommonMark as forms like `%20` and `%E6`);
+     * illegal sequences that cannot be decoded are kept as they are, and a literal `+` is not a space.
      */
     fun workspaceRefs(markdown: String): List<String> = try {
         val out = LinkedHashSet<String>()
@@ -131,7 +131,7 @@ object MarkdownModel {
         emptyList()
     }
 
-    /** 链接地址是按 URI 规则写的:合法 `%HH` 按 UTF-8 解;非法转义不动,`+` 是文件名里的字面加号,不当空格。 */
+    /** The link address is written by URI rules: a legal `%HH` is decoded as UTF-8; illegal escapes are left alone, and `+` is a literal plus sign in a file name, not a space. */
     private fun percentDecoded(dest: String): String =
         runCatching { URLDecoder.decode(dest.replace("+", "%2B"), "UTF-8") }.getOrDefault(dest)
 
@@ -200,7 +200,7 @@ object MarkdownModel {
             is StrongEmphasis -> withStyle(SpanStyle(fontWeight = s.strong, color = s.strongColor)) { appendInlines(n, s) }
             is Strikethrough -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInlines(n, s) }
             is Link -> link(n.destination, s) { appendInlines(n, s) }
-            // 聊天里不显示图片,只留替代文字(有可打开的地址就做成链接)
+            // Images are not shown in chat, only the alt text is kept (if there is an openable address it becomes a link)
             is Image -> link(n.destination, s) { if (n.firstChild != null) appendInlines(n, s) else append(n.destination.orEmpty()) }
             is HtmlInline -> append(n.literal)
             else -> appendInlines(n, s)

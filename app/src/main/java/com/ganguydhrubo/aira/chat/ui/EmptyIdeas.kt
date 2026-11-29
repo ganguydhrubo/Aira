@@ -18,12 +18,12 @@ import com.ganguydhrubo.aira.settings.RecommendedTask
 import com.ganguydhrubo.aira.ui.theme.AiraIcons
 
 /**
- * 一条空对话里的示例:点了把 [task] 的提示词填进输入框;[app] 是手机上对应 App 的图标,
- * 没有时看 [site](网站自带的标志),再没有用 [fallback]。
+ * An example in an empty conversation: tapping it fills the prompt of [task] into the input box; [app] is the icon of the matching app on the phone,
+ * and when there is none it looks at [site] (the website own logo), and if there is none either it uses [fallback].
  */
 internal data class Idea(val task: RecommendedTask, val app: ImageBitmap?, val fallback: ImageVector, val site: Int? = null, val blurb: String? = null)
 
-/** 内置的灵感示例:文字 + 用哪类系统动作找到接它的 App。找不到 App 的不显示。 */
+/** Built-in inspiration examples: text + which kind of system action is used to find an app that can take it. Ones with no app found are not shown. */
 private class Seed(val id: String, val text: Int, val intent: () -> Intent, val fallback: ImageVector)
 
 private val seeds = listOf(
@@ -38,15 +38,15 @@ private val seeds = listOf(
     Seed("meeting", R.string.chat_idea_meeting, { Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR) }, AiraIcons.Calendar),
 )
 
-/** 案例库里手机装了的少于这么多条,就拿系统动作的示例补上,免得滚动条太空。 */
+/** If the phone has fewer than this many entries from the example library installed, fill up with system action examples so the scrolling rows are not too empty. */
 private const val MIN_LIBRARY = 8
 
-/** 空对话的内容:上面轮播的几条推广示例,下面两条滚动的示例。 */
+/** Content of an empty conversation: a few promo examples rotating above, and two scrolling rows of examples below. */
 internal data class EmptyIdeas(val featured: List<Idea>, val rows: List<List<Idea>>)
 
 /**
- * 上面的推广卡是 [ChatCopy.promos] 写死的几条,按当前界面语言;下面两条滚动条来自 [IdeaLibrary] 案例库,
- * 只列手机上装了的 App。装得太少时用几条系统动作(地图、相机、日历……)补上。读 PackageManager,放在后台线程调用。
+ * The promo cards above are the few hard-coded in [ChatCopy.promos], by current UI language; the two scrolling rows below come from the [IdeaLibrary] example library,
+ * listing only apps installed on the phone. When too few are installed, a few system actions (maps, camera, calendar, ...) fill up. Reads PackageManager, so call it on a background thread.
  */
 internal fun loadEmptyIdeas(context: Context, random: Random): EmptyIdeas {
     val pm = context.packageManager
@@ -61,9 +61,8 @@ internal fun loadEmptyIdeas(context: Context, random: Random): EmptyIdeas {
     val featured = ChatCopy.promos.mapIndexed { i, p ->
         val (pkg, site) = when (p.kind) {
             ChatCopy.ExampleKind.Web -> null to R.drawable.ic_site_github
-            // 中文界面是小红书,其他语言是 X;没装 App 时 X 用自己的标志
-            ChatCopy.ExampleKind.Follow -> if (uiLocale().language == "zh") "com.xingin.xhs" to null else "com.twitter.android" to R.drawable.ic_site_x
-            ChatCopy.ExampleKind.GroupChat -> "com.tencent.mm" to null
+            // X is used for every language; when the app is not installed, X uses its own logo
+            ChatCopy.ExampleKind.Follow -> "com.twitter.android" to R.drawable.ic_site_x
             ChatCopy.ExampleKind.Share -> context.packageName to null
             else -> null to null
         }
@@ -82,7 +81,7 @@ internal fun loadEmptyIdeas(context: Context, random: Random): EmptyIdeas {
     return EmptyIdeas(featured, rows)
 }
 
-/** 已经画好的 App 图标,按包名;App 换了图标要等进程重启才更新,够用。 */
+/** App icons already drawn, by package name; after an app changes its icon it updates only after the process restarts, which is good enough. */
 private val icons = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
 
 private fun fallbackFor(kind: ChatCopy.ExampleKind): ImageVector = when (kind) {

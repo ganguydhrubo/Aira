@@ -12,54 +12,54 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
 /**
- * 去重:每个通知键记下见过的发出时间和见过的最新一条消息的时间,按最近使用留 [capacity] 个键。
- * 普通通知按(键, 发出时间)判断;会话样式的通知只有比上次见过的更新的消息才算新。
- * 只记时间,不记通知内容;键也不原样记:键里带着发通知的 App 自定的 tag(可能含会话标识),
- * 内存里和 [encode] 写出去的都只是键的 SHA-256 取前 [ID_HEX] 位十六进制([idOf]),落盘的东西倒推不出原来的键。
+ * Dedup: for each notification key remembers the seen post time and the time of the newest message seen, keeping [capacity] keys by most recent use.
+ * An ordinary notification is judged by (key, post time); a conversation-style notification counts as new only for a message newer than the last one seen.
+ * Only times are remembered, never notification content; keys are not stored verbatim either: a key carries a tag chosen by the posting app (may contain a conversation identifier),
+ * and what is in memory and what [encode] writes is only the first [ID_HEX] hex digits of the key's SHA-256 ([idOf]), so what is on disk cannot be reversed to the original key.
  *
- * 消息的时间是发通知的 App 填的,不能全信([trusted]):只看时间的话,填到将来的被原样记成水位,之后真的新消息永远比它「旧」;
- * 都填 0、几条挤在同一毫秒的,后面的也永远不算新。所以信不过的时间不进水位,而且有上回的内容可比时就比内容:
- * 这回的消息里有没有上回没见过的。每条消息的指纹只在内存里(不落盘:落盘的那份说好了只有时间),
- * 所以进程重启后头一回没得比,只能看时间——那一回时间又信不过的,算见过。
+ * A message's time is filled in by the posting app and cannot be fully trusted ([trusted]): if only time were looked at, one filled in with the future would be recorded as the watermark as is, and real new messages afterwards would always be "older";
+ * ones all filled with 0, or several crowded into the same millisecond, would also never count as new later on. So times that cannot be trusted do not enter the watermark, and when there is earlier content to compare, content is compared:
+ * whether this time's messages contain any not seen last time. The fingerprint of each message is only in memory (not stored: what is stored was promised to be times only),
+ * so the first time after a process restart there is nothing to compare, only time can be looked at — and if the time cannot be trusted that time either, it counts as seen.
  */
 class NoticeDedup(private val capacity: Int = DEFAULT_CAPACITY) {
-    /** [sigs] 是上次见到的那几条消息各自的指纹(只在内存里,读回来的没有)。 */
+    /** [sigs] are the fingerprints of the messages seen last time (in memory only, none when read back). */
     private data class Seen(val postedAtMs: Long, val lastMessageAtMs: Long, val sigs: Set<Long>? = null)
 
-    /** 收下的一条通知里这回才见到的消息(由旧到新);不是会话样式的为空。 */
+    /** The messages in the accepted notification seen for the first time now (oldest to newest); empty when it is not conversation-style. */
     class Admitted(val newMessages: List<NoticeMessage>)
 
     private val seen = object : LinkedHashMap<String, Seen>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Seen>) = size > capacity
     }
 
-    /** [record] 有没有新内容;有就记下,返回 true。 */
+    /** Whether [record] has new content; if so it is recorded and true is returned. */
     fun accept(record: NoticeRecord): Boolean = admit(record) != null
 
-    /** [record] 有新内容就记下,并说出里面哪几条消息是这回才见到的;没有新内容为 null。 */
+    /** If [record] has new content it is recorded, and says which of its messages were seen for the first time now; null when there is no new content. */
     @Synchronized fun admit(record: NoticeRecord): Admitted? {
         val id = idOf(record.key)
         val before = seen[id]
         if (!record.conversation || record.messages.isEmpty()) {
             val fresh = before == null || record.postedAtMs != before.postedAtMs
-            // 上回消息的指纹留着:这一回只是没带消息(或都是空的),下回带了还要有得比
+            // The fingerprints of last time's messages are kept: this time simply carried no messages (or all empty), and next time, if it carries some, there should still be something to compare
             if (fresh) seen[id] = Seen(record.postedAtMs, before?.lastMessageAtMs ?: Long.MIN_VALUE, before?.sigs)
             return if (fresh) Admitted(emptyList()) else null
         }
-        // 记着的水位比这条通知的发出时间还晚:不可能是真的,当没有
+        // The recorded watermark is later than this notification's post time: it cannot be real, treat it as none
         val mark = before?.lastMessageAtMs?.takeIf { trusted(it, record.postedAtMs) || it < 1 } ?: Long.MIN_VALUE
         val sigs = record.messages.map(::fingerprint)
         val known = before?.sigs
         val new = when {
             before == null -> record.messages
-            // 有上回的内容可比:这回的消息里上回没见过的(App 只是把最旧的几条挤出列表、时间填得不对,都不会算错)
+            // There is earlier content to compare: messages this time that were not seen last time (an app that only pushes the oldest few out of the list, or fills in wrong times, cannot cause an error)
             known != null -> record.messages.filterIndexed { i, _ -> sigs[i] !in known }
-            // 重启后头一回:只能看时间,而且只认信得过的时间
+            // First time after a restart: only time can be looked at, and only a trusted time counts
             else -> record.messages.filter { trusted(it.atMs, record.postedAtMs) && it.atMs > mark }
         }
         val newest = record.messages.filter { trusted(it.atMs, record.postedAtMs) }.maxOfOrNull { it.atMs }
         val fresh = before == null || new.isNotEmpty()
-        // 不算新的也把这回的内容记下:下回才有得比
+        // Even when not new, record this time's content: only then is there something to compare next time
         seen[id] = Seen(if (fresh) record.postedAtMs else before!!.postedAtMs, maxOf(newest ?: Long.MIN_VALUE, mark), sigs.toSet())
         return if (fresh) Admitted(new) else null
     }
@@ -68,7 +68,7 @@ class NoticeDedup(private val capacity: Int = DEFAULT_CAPACITY) {
 
     @Synchronized fun size(): Int = seen.size
 
-    /** `{"v":2,"seen":[[键的 id, 发出时间, 最新消息时间], …]}`,由旧到新。 */
+    /** `{"v":2,"seen":[[key id, post time, newest message time], …]}`, oldest to newest. */
     @Synchronized fun encode(): String = JsonObject(mapOf(
         "v" to JsonPrimitive(FORMAT),
         "seen" to JsonArray(seen.map { (id, v) ->
@@ -78,12 +78,12 @@ class NoticeDedup(private val capacity: Int = DEFAULT_CAPACITY) {
 
     companion object {
         const val DEFAULT_CAPACITY = 500
-        /** 存下来的格式版本;不是这个版本的读到就当空的。 */
+        /** The stored format version; one that is not this version is read as empty. */
         const val FORMAT = 2
         const val ID_HEX = 16
         private const val HEX = "0123456789abcdef"
 
-        /** 通知键的 id:UTF-8 的 SHA-256 取前 [ID_HEX] 位小写十六进制。手写十六进制,不用安卓 34 才有的 HexFormat。 */
+        /** The notification key's id: the first [ID_HEX] hex digits, lowercase, of the UTF-8 SHA-256. Hex is written by hand, not with HexFormat which only exists from Android 34. */
         fun idOf(key: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
             return buildString(ID_HEX) {
@@ -96,17 +96,17 @@ class NoticeDedup(private val capacity: Int = DEFAULT_CAPACITY) {
 
         private fun isId(s: String) = s.length == ID_HEX && s.all { it in HEX }
 
-        /** 消息的时间可以比通知的发出时间晚这么多:发消息的服务器的钟比手机快一点是常事。 */
+        /** A message's time may be this much later than the notification's post time: the posting server's clock being a bit ahead of the phone is common. */
         const val CLOCK_SKEW_MS = 2 * 60_000L
 
         /**
-         * 消息自己带的时间([atMs],发通知的 App 填的)信不信得过:得在 1 和系统记下的发出时间([postedAtMs])之间,
-         * 晚一点点([CLOCK_SKEW_MS])也算。没填的、填 0 的、比通知发出晚得多的(填错、故意填到将来)都信不过。
-         * 通知日志给条目定时间也用这一条。
+         * Whether the time carried by the message itself ([atMs], filled in by the posting app) can be trusted: it must be between 1 and the post time recorded by the system ([postedAtMs]),
+         * a little later ([CLOCK_SKEW_MS]) also counts. Ones not filled in, filled with 0, or much later than the post time (filled wrongly or deliberately set in the future) cannot be trusted.
+         * The notification log also uses this to time its entries.
          */
         fun trusted(atMs: Long, postedAtMs: Long): Boolean = atMs in 1..postedAtMs + CLOCK_SKEW_MS
 
-        /** 一条消息的指纹(谁说的、说了什么、几点):SHA-256 的前 8 个字节。只用来在内存里比「上回见没见过」。 */
+        /** A message's fingerprint (who said it, what, at what time): first 8 bytes of SHA-256. Used only to compare "seen last time or not" in memory. */
         private fun fingerprint(m: NoticeMessage): Long {
             val d = MessageDigest.getInstance("SHA-256").digest((m.sender.orEmpty() + "\u0000" + m.text + "\u0000" + m.atMs).toByteArray(Charsets.UTF_8))
             var out = 0L
@@ -114,7 +114,7 @@ class NoticeDedup(private val capacity: Int = DEFAULT_CAPACITY) {
             return out
         }
 
-        /** 读回 [encode] 的结果;读不懂的(损坏、别的格式版本、id 不像 id)当空的。 */
+        /** Reads back the result of [encode]; anything unreadable (corrupted, another format version, an id that does not look like an id) is read as empty. */
         fun decode(text: String?, capacity: Int = DEFAULT_CAPACITY): NoticeDedup {
             val d = NoticeDedup(capacity)
             if (text.isNullOrBlank()) return d

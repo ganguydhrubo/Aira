@@ -1,0 +1,21 @@
+{
+  "id": "yelp-hotpot-ratings",
+  "goal": "Search Yelp for 'hot pot' and tell me the names and ratings of the first two places in the results. Look only; do not order, do not open the 'Profile' page, and do not claim any deal",
+  "apps": [
+    "com.yelp.android"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.yelp.android"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

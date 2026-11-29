@@ -2,33 +2,33 @@ package com.ganguydhrubo.aira.core.frontdesk
 
 import com.ganguydhrubo.aira.core.agent.TaskState
 
-/** 后台任务一次值得前台知道的变化;[taskId] 是这件任务的编号。 */
+/** A change in a background task that the front desk should know about; [taskId] is this task's id. */
 sealed interface DeskEvent {
     val taskId: String
 
-    /** 开始做了(包括排队轮到)。 */
+    /** Started (including when its turn in the queue comes). */
     data class Started(override val taskId: String) : DeskEvent
-    /** 排在后面,[position] 从 1 起,表示前面还有几件。 */
+    /** Waiting behind others; [position] starts at 1 and says how many are ahead. */
     data class Queued(override val taskId: String, val position: Int) : DeskEvent
-    /** 在做什么的一句话,已剥掉细节并截短。 */
+    /** A one-sentence line on what it is doing, with details stripped and shortened. */
     data class Progress(override val taskId: String, val line: String) : DeskEvent
-    /** 任务在问用户一个问题,[options] 非空时是可选的几项。 */
+    /** The task is asking the user a question; when [options] is not empty they are the choices. */
     data class NeedsAnswer(override val taskId: String, val prompt: String, val options: List<String>?) : DeskEvent
-    /** 要用户在手机上动手(确认、接管、满足前置条件)。 */
+    /** The user must do something on the phone (confirm, take over, meet a precondition). */
     data class NeedsAction(override val taskId: String, val kind: ActionKind) : DeskEvent
-    /** 后台已经收尾并给出回答,[answer] 是完整原文(交给模型、读出来时各自再截到 [DESK_RESULT_MAX_CHARS] 字内)。 */
+    /** The background has finished and given an answer; [answer] is the full original text (the model and the read-aloud path each cut it again to [DESK_RESULT_MAX_CHARS] characters). */
     data class Succeeded(override val taskId: String, val answer: String) : DeskEvent
     data class Failed(override val taskId: String, val reason: String) : DeskEvent
     data class Cancelled(override val taskId: String) : DeskEvent
 }
 
-/** 要用户动手的几类:同意一次不可逆操作、接管手机、让前置条件满足。 */
+/** The kinds of thing the user must do: consent to an irreversible action once, take over the phone, make a precondition true. */
 enum class ActionKind { Confirm, Takeover, Prerequisite }
 
 object DeskEvents {
     /**
-     * 把任务状态从 [previous] 变到 [next] 归成一个前台事件;没变、或者这次变化不用前台知道时为 null。
-     * [previous] 为 null 表示第一次看到这件任务。排队不从状态里判:排第几只有发起时知道,由发起方给出 [DeskEvent.Queued]。
+     * Turns a task state change from [previous] to [next] into one front desk event; null if nothing changed or this change does not need to be known by the front desk.
+     * [previous] null means this task is seen for the first time. Queueing is not judged from the state: only the initiator knows the position, so the initiator supplies [DeskEvent.Queued].
      */
     fun classify(taskId: String, previous: TaskState?, next: TaskState): DeskEvent? {
         if (previous == next) return null
@@ -50,7 +50,7 @@ object DeskEvents {
         }
     }
 
-    /** 进度说明清洗后有字、且和上一句清洗后不同时才算新进度(只差坐标、引号里的细节不算变了)。 */
+    /** Counts as new progress only when the progress note has text after cleaning and differs from the previous one after cleaning (a difference only in coordinates or details in quotes does not count as a change). */
     private fun progressLine(before: String?, after: String?): String? {
         val line = deskLine(after) ?: return null
         return line.takeIf { it != deskLine(before) }

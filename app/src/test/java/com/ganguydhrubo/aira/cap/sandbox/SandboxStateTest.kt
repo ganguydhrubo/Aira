@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.cap.sandbox
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.workspace.SandboxTree
 import com.ganguydhrubo.aira.core.cap.sandbox.SandboxStatus
 import org.junit.Assert.assertEquals
@@ -13,7 +13,7 @@ import java.io.File
 import java.nio.file.Files
 
 class SandboxStateTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val tmp: File = Files.createTempDirectory("sandbox-state").toFile()
     private val dirs = SandboxDirs(File(tmp, "files/sandbox"), File(tmp, "cache/proot-tmp"), File(tmp, "lib"), JVM_GATE, SandboxTree())
@@ -38,7 +38,7 @@ class SandboxStateTest {
         val s = state()
         assertNull(s.completedStep())
         s.markStep(InstallStep.Extract)
-        // 进程在安装中途被杀:重新读取时不能是就绪
+        // The process was killed midway through install: when read again it must not be ready
         val again = state()
         assertEquals(InstallStep.Extract, again.completedStep())
         assertTrue(again.status.value is SandboxStatus.Broken)

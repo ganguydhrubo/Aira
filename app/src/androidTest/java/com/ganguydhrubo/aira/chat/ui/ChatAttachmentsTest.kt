@@ -62,14 +62,14 @@ import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** 对话页的附件:「＋」的回调、相册页、输入框上方待发的那一排、发出去的消息怎么画。 */
+/** Attachments on the chat page: the callback of the "+", the album page, the row waiting to be sent above the input box, and how a sent message is drawn. */
 @RunWith(AndroidJUnit4::class)
 class ChatAttachmentsTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    /** 假的图:每张都是一块 40×30 的空图,不读手机。 */
+    /** Fake images: each is an empty 40x30 block, nothing is read from the phone. */
     private val images = AttachImages { _, _ -> ImageBitmap(40, 30) }
 
     private fun composer(
@@ -103,9 +103,9 @@ class ChatAttachmentsTest {
             AttachmentFailure("photo.jpg", AttachmentFailureReason.LOW_DEVICE_SPACE),
             AttachmentFailure("notes.txt", AttachmentFailureReason.IO_ERROR),
         ))
-        compose.onNodeWithText("big.zip：超过", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("photo.jpg：手机存储空间不足", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("notes.txt：无法读取或复制", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("big.zip: exceeds", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("photo.jpg: not enough device storage", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("notes.txt: couldn’t read or copy the file", substring = true).assertIsDisplayed()
     }
 
     @Test fun plusOpensTheSheetThroughCallback() {
@@ -140,22 +140,22 @@ class ChatAttachmentsTest {
             listOf(
                 PendingAttachment("content://m/1", "a.jpg", 1000),
                 PendingAttachment("content://m/2", "b.png", 1000),
-                PendingAttachment("content://f/1", "租房合同.pdf", 1200 * 1024),
+                PendingAttachment("content://f/1", "Rental contract.pdf", 1200 * 1024),
             ),
             onSend = { sent++ },
         )
         compose.onAllNodesWithTag("tray-photo").assertCountEquals(2)
         compose.onAllNodesWithTag("tray-file").assertCountEquals(1)
-        compose.onNodeWithText("租房合同.pdf").assertIsDisplayed()
+        compose.onNodeWithText("Rental contract.pdf").assertIsDisplayed()
         compose.onNodeWithText("1.2 MB").assertIsDisplayed()
         compose.onNodeWithContentDescription(AttachCopy.remove("a.jpg")).assertIsDisplayed()
-        compose.onNodeWithContentDescription("发送").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
         assertEquals(1, sent)
     }
 
     @Test fun sendIsOffWithNothingToSend() {
         composer()
-        compose.onNodeWithContentDescription("发送").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
     }
 
     @Test fun removingFromTheTrayCallsBack() {
@@ -273,7 +273,7 @@ class ChatAttachmentsTest {
         compose.onNodeWithText(AttachCopy.CHANGE).assertIsDisplayed()
     }
 
-    /** 照片条:几张假照片加末尾的「更多」。[fontScale] 叠在系统字号上,[width] 是窄屏,[extra] 画在照片条下面。 */
+    /** The photo strip: a few fake photos plus "More" at the end. [fontScale] is stacked on the system font size, [width] is a narrow screen, [extra] is drawn below the strip. */
     private fun recentRow(
         recent: List<PendingAttachment> = (1..4).map { PendingAttachment("content://m/$it", "p$it.jpg", 1, photo = true) },
         selected: List<PendingAttachment> = emptyList(),
@@ -298,12 +298,12 @@ class ChatAttachmentsTest {
         }
     }
 
-    /** 一张 40×30 的真 PNG,给查看页解码。 */
+    /** A real 40x30 PNG, for the viewer page to decode. */
     private fun png(): ByteArray = ByteArrayOutputStream().also { out ->
         Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, out)
     }.toByteArray()
 
-    /** 一张放在 FileProvider 里的真照片,查看页能读。 */
+    /** A real photo placed in a FileProvider, which the viewer page can read. */
     private fun viewablePhoto(): Pair<File, PendingAttachment> {
         val context = compose.activity
         val file = File(context.cacheDir, "attach/viewing/recent-preview.png").apply { parentFile?.mkdirs(); writeBytes(png()) }
@@ -311,7 +311,7 @@ class ChatAttachmentsTest {
         return file to PendingAttachment(uri, "recent-preview.png", file.length(), photo = true)
     }
 
-    /** 等某个标签出现。查看页刚起步、两个界面都还没注册的一瞬间查不到任何界面,这时接着等。 */
+    /** Wait for a tag to appear. In the instant when the viewer has just started and neither UI is registered yet, no UI can be queried, so keep waiting. */
     private fun waitForKey(tag: String) = compose.waitUntil(5_000) {
         try {
             compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
@@ -321,9 +321,9 @@ class ChatAttachmentsTest {
     }
 
     @Test fun moreTileKeepsItsLabelOnOneLineWithLargeFonts() {
-        // 320dp 的窄屏加 1.3 倍字号:一句四个字的标签在这里放不下,修复前折成「全部照/片」
+        // A narrow 320dp screen with 1.3x font size: a longer label does not fit here; before the fix it wrapped onto two lines
         recentRow(fontScale = 1.3f) {
-            // 同样的字不限宽度再画一遍,用来比宽度:没被省略时两处一样宽
+            // Draw the same text again with no width limit, to compare widths: when not ellipsized, both are equally wide
             Text(AttachCopy.MORE, Modifier.testTag("unconstrained-label"), style = AiraType.Caption)
         }
         val label = compose.onNodeWithTag("plus-more-photos-label", useUnmergedTree = true)
@@ -351,17 +351,17 @@ class ChatAttachmentsTest {
         val previewed = mutableListOf<String>()
         recentRow(recent, selected = listOf(recent[0]), onToggle = { toggled += it.uri }, onPreview = { previewed += it.uri })
         val cells = compose.onAllNodesWithTag("recent-photo")
-        // 长按已选中的第 1 张:只预览,还是选中的、序号不变
+        // Long-press the selected 1st photo: preview only, it stays selected and its number is unchanged
         cells[0].performTouchInput { longClick() }
         assertEquals(listOf("content://m/1"), previewed)
         cells[0].assertIsSelected()
         compose.onNodeWithText("1").assertIsDisplayed()
-        // 长按没选的第 3 张:只预览,不会被选上
+        // Long-press the unselected 3rd photo: preview only, it is not selected
         cells[2].performTouchInput { longClick() }
         assertEquals(listOf("content://m/1", "content://m/3"), previewed)
         compose.onAllNodes(hasTestTag("recent-photo") and isSelected()).assertCountEquals(1)
         assertEquals(emptyList<String>(), toggled)
-        // 点一下仍然是选上或取消,不预览
+        // Tap once still selects or deselects, with no preview
         cells[1].performClick()
         assertEquals(listOf("content://m/2"), toggled)
         assertEquals(2, previewed.size)
@@ -392,7 +392,7 @@ class ChatAttachmentsTest {
     }
 
     @Test fun plusSheetGroupsIntoAttachTurnAndReuse() {
-        // 避免「首次打开弹照片权限」打断断言
+        // Avoid the "first open asks for photo permission" dialog interrupting the assertions
         RecentPhotos.markAsked(compose.activity)
         compose.setContent {
             AiraTheme {
@@ -413,18 +413,18 @@ class ChatAttachmentsTest {
                 )
             }
         }
-        // 第一排四个按钮,中间教 Aira 和技能,下面一行「常用」
+        // First row has four buttons, in the middle Teach Aira and Skills, and below one row "Saved"
         listOf("plus-camera", "plus-album", "plus-files", "plus-clipboard", "plus-teach", "plus-skills")
             .forEach { compose.onNodeWithTag(it).assertExists() }
-        compose.onNodeWithText("常用").assertExists()
-        // 浏览器、清单、流程不再直接列在面板上
-        compose.onAllNodesWithText("浏览器").assertCountEquals(0)
-        compose.onAllNodesWithText("已存清单").assertCountEquals(0)
-        // 「常用」里是常用说法,再往下是已存清单和流程
-        compose.onNodeWithText("常用").performClick()
-        compose.onNodeWithText("常用说法").assertExists()
-        compose.onNodeWithText("已存清单").assertExists()
-        compose.onNodeWithText("流程").assertExists()
+        compose.onNodeWithText("Saved").assertExists()
+        // Browser, checklists and multi-step tasks are no longer listed directly on the panel
+        compose.onAllNodesWithText("Browser").assertCountEquals(0)
+        compose.onAllNodesWithText("Saved checklists").assertCountEquals(0)
+        // Under "Saved" are the saved phrases, and further down the saved checklists and multi-step tasks
+        compose.onNodeWithText("Saved").performClick()
+        compose.onNodeWithText("Saved phrases").assertExists()
+        compose.onNodeWithText("Saved checklists").assertExists()
+        compose.onNodeWithText("Multi-step tasks").assertExists()
     }
 
     private fun bubble(text: String) = compose.setContent {
@@ -437,27 +437,27 @@ class ChatAttachmentsTest {
 
     @Test fun sentMessageShowsPhotosFilesAndWordsButNoPaths() {
         bubble(
-            "帮我看看这些\n附件:/workspace/inbox/a.jpg(1 KB)\n附件:/workspace/inbox/b.jpg(1 KB)\n" +
-                "附件:/workspace/inbox/c.webp(1 KB)\n附件:/workspace/inbox/租房合同 (1).pdf(48 KB)",
+            "Please look at these\n" + listOf("a.jpg", "b.jpg", "c.webp").joinToString("\n") { com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/$it", "1 KB") } + "\n" +
+                com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/Rental contract (1).pdf", "48 KB"),
         )
         compose.onAllNodesWithTag("sent-photo").assertCountEquals(3)
         compose.onAllNodesWithTag("sent-file").assertCountEquals(1)
-        compose.onNodeWithText("租房合同 (1).pdf").assertIsDisplayed()
+        compose.onNodeWithText("Rental contract (1).pdf").assertIsDisplayed()
         compose.onNodeWithText("48 KB").assertIsDisplayed()
-        compose.onNodeWithText("帮我看看这些").assertIsDisplayed()
+        compose.onNodeWithText("Please look at these").assertIsDisplayed()
         compose.onAllNodesWithText("/workspace", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("附件:", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Attachment:", substring = true).assertCountEquals(0)
     }
 
     @Test fun singlePhotoAloneHasNoWordsBubble() {
-        bubble("附件:/workspace/inbox/a.jpg(1 KB)")
+        bubble(com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/a.jpg", "1 KB"))
         compose.onAllNodesWithTag("sent-photo").assertCountEquals(1)
-        compose.onAllNodesWithText("附件", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Attachment", substring = true).assertCountEquals(0)
     }
 
     @Test fun plainMessageIsUnchanged() {
-        bubble("明天早上 8 点提醒我带伞")
-        compose.onNodeWithText("明天早上 8 点提醒我带伞").assertIsDisplayed()
+        bubble("Remind me to take an umbrella at 8 tomorrow morning")
+        compose.onNodeWithText("Remind me to take an umbrella at 8 tomorrow morning").assertIsDisplayed()
         compose.onAllNodesWithTag("sent-photo").assertCountEquals(0)
         compose.onAllNodesWithTag("sent-file").assertCountEquals(0)
     }

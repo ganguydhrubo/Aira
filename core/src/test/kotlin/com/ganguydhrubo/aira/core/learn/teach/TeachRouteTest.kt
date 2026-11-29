@@ -35,48 +35,48 @@ class TeachRouteTest {
 
     @Test fun foldsLauncherStepsIntoOneDirectLaunch() {
         val steps = listOf(
-            step(0, launcher, TeachKind.Window, title = "桌面"),
-            step(1, launcher, TeachKind.Click, node = "小红书"),
-            step(2, "com.xingin.xhs", TeachKind.Window, title = "首页"),
-            step(3, "com.xingin.xhs", TeachKind.Click, node = "搜索"),
+            step(0, launcher, TeachKind.Window, title = "Home screen"),
+            step(1, launcher, TeachKind.Click, node = "Example Feed"),
+            step(2, "com.example.feed", TeachKind.Window, title = "Home"),
+            step(3, "com.example.feed", TeachKind.Click, node = "Search"),
         )
         val route = fold(steps)
         assertEquals(2, route.steps.size)
-        assertTrue(route.steps[0].text.startsWith("启动"))
-        assertTrue(route.steps[1].text.contains("点了「搜索」"))
+        assertTrue(route.steps[0].text.startsWith("Launch"))
+        assertTrue(route.steps[1].text.contains("Clicked \"Search\""))
         assertEquals(2, route.folded.size)
-        assertTrue(route.folded.any { it.contains("小红书") })
-        assertEquals(listOf("com.xingin.xhs"), route.apps.map { it.packageName })
+        assertTrue(route.folded.any { it.contains("Example Feed") })
+        assertEquals(listOf("com.example.feed"), route.apps.map { it.packageName })
         assertFalse(route.apps.single().browser)
     }
 
     @Test fun appSwitchMidDemoBecomesOneSwitchStep() {
         val steps = listOf(
-            step(0, "com.a", TeachKind.Click, node = "首页"),
-            step(1, launcher, TeachKind.Window, title = "桌面"),
-            step(2, launcher, TeachKind.Click, node = "应用B"),
-            step(3, "com.b", TeachKind.Window, title = "首页"),
-            step(4, "com.b", TeachKind.Click, node = "开始"),
-            step(5, launcher, TeachKind.Window, title = "桌面"),
-            step(6, launcher, TeachKind.Click, node = "应用A"),
-            step(7, "com.a", TeachKind.Click, node = "返回"),
+            step(0, "com.a", TeachKind.Click, node = "Home"),
+            step(1, launcher, TeachKind.Window, title = "Home screen"),
+            step(2, launcher, TeachKind.Click, node = "App B"),
+            step(3, "com.b", TeachKind.Window, title = "Home"),
+            step(4, "com.b", TeachKind.Click, node = "Start"),
+            step(5, launcher, TeachKind.Window, title = "Home screen"),
+            step(6, launcher, TeachKind.Click, node = "App A"),
+            step(7, "com.a", TeachKind.Click, node = "Back"),
         )
         val route = TeachRoute.fold(steps, setOf(launcher), emptySet()) { if (it == "com.a") "A" else "B" }
         assertEquals(listOf("com.a", "com.b"), route.apps.map { it.packageName })
         assertEquals(5, route.steps.size)
-        assertTrue(route.steps[0].text.contains("点了「首页」"))
-        assertEquals("改用 B", route.steps[1].text)
-        assertTrue(route.steps[2].text.contains("点了「开始」"))
-        assertEquals("回到 A", route.steps[3].text)
-        assertTrue(route.steps[4].text.contains("点了「返回」"))
+        assertTrue(route.steps[0].text.contains("Clicked \"Home\""))
+        assertEquals("Switch to B", route.steps[1].text)
+        assertTrue(route.steps[2].text.contains("Clicked \"Start\""))
+        assertEquals("Return to A", route.steps[3].text)
+        assertTrue(route.steps[4].text.contains("Clicked \"Back\""))
         assertEquals(4, route.folded.size)
     }
 
     @Test fun unknownLauncherLeavesEveryStepUntouched() {
         val steps = listOf(
-            step(0, launcher, TeachKind.Window, title = "桌面"),
-            step(1, launcher, TeachKind.Click, node = "小红书"),
-            step(2, "com.xingin.xhs", TeachKind.Window, title = "首页"),
+            step(0, launcher, TeachKind.Window, title = "Home screen"),
+            step(1, launcher, TeachKind.Click, node = "Example Feed"),
+            step(2, "com.example.feed", TeachKind.Window, title = "Home"),
         )
         val route = fold(steps, launchers = emptySet())
         assertEquals(3, route.steps.size)
@@ -86,43 +86,43 @@ class TeachRouteTest {
 
     @Test fun demoStartedInsideAnAppDoesNotInventALaunchStep() {
         val steps = listOf(
-            step(0, "com.xingin.xhs", TeachKind.Window, title = "首页"),
-            step(1, "com.xingin.xhs", TeachKind.Click, node = "搜索"),
+            step(0, "com.example.feed", TeachKind.Window, title = "Home"),
+            step(1, "com.example.feed", TeachKind.Click, node = "Search"),
         )
         val route = fold(steps)
         assertEquals(1, route.steps.size)
         assertTrue(route.steps.none { it.kind == null })
-        assertTrue(route.steps.single().text.contains("点了「搜索」"))
+        assertTrue(route.steps.single().text.contains("Clicked \"Search\""))
         assertTrue(route.folded.isEmpty())
     }
 
     @Test fun windowOnlyPackagesDoNotBecomeTheEntryApp() {
         val steps = listOf(
-            step(0, launcher, TeachKind.Window, title = "桌面"),
-            step(1, launcher, TeachKind.Click, node = "小红书"),
-            step(2, "com.hihonor.hiboard", TeachKind.Window, title = "负一屏"),
-            step(3, "com.xingin.xhs", TeachKind.Window, title = "首页"),
-            step(4, "com.xingin.xhs", TeachKind.Click, node = "搜索"),
+            step(0, launcher, TeachKind.Window, title = "Home screen"),
+            step(1, launcher, TeachKind.Click, node = "Example Feed"),
+            step(2, "com.example.board", TeachKind.Window, title = "Leftmost screen"),
+            step(3, "com.example.feed", TeachKind.Window, title = "Home"),
+            step(4, "com.example.feed", TeachKind.Click, node = "Search"),
         )
         val route = fold(steps)
-        assertEquals(listOf("com.xingin.xhs"), route.apps.map { it.packageName })
+        assertEquals(listOf("com.example.feed"), route.apps.map { it.packageName })
         assertEquals(2, route.steps.size)
-        assertTrue(route.steps[0].text.startsWith("启动"))
-        assertTrue(route.steps[1].text.contains("点了「搜索」"))
+        assertTrue(route.steps[0].text.startsWith("Launch"))
+        assertTrue(route.steps[1].text.contains("Clicked \"Search\""))
     }
 
     @Test fun marksTheDefaultBrowserForThePrompt() {
-        val steps = listOf(step(0, "com.browser", TeachKind.Click, node = "搜索"))
+        val steps = listOf(step(0, "com.browser", TeachKind.Click, node = "Search"))
         val route = fold(steps, browsers = setOf("com.browser"))
         assertTrue(route.apps.single().browser)
     }
 
-    /** 只有窗口、没有点按的示范(浏览器整段收不到点击)折完没有任何真实操作,也不能凭空造出 App 入口。 */
+    /** A demonstration with only windows and no taps (the browser gave no clicks at all) folds to no real action, and must not invent an app entrance out of nothing. */
     @Test fun aWindowOnlyDemoFoldsToNoRealAction() {
         val steps = listOf(
-            step(0, launcher, TeachKind.Window, title = "桌面"),
-            step(1, "com.android.edge", TeachKind.Window, title = "新标签页"),
-            step(2, "com.android.edge", TeachKind.Window, title = "搜索结果"),
+            step(0, launcher, TeachKind.Window, title = "Home screen"),
+            step(1, "com.android.edge", TeachKind.Window, title = "New tab page"),
+            step(2, "com.android.edge", TeachKind.Window, title = "Search results"),
         )
         val route = fold(steps)
         assertTrue(route.steps.none { it.kind != null })

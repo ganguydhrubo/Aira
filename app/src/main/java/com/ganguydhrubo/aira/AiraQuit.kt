@@ -18,32 +18,32 @@ import com.ganguydhrubo.aira.task.TaskService
 import com.ganguydhrubo.aira.task.TriggerRuntime
 
 /**
- * 完全退出 Aira:用户滑掉界面、或进程被系统回收时,无障碍服务还开着,悬浮胶囊和后台任务会一直在。
- * 这里由用户明确点「退出」来做一次真正的退出:
- * 记下退出标记([FeatureFlags.quitRequested]),收起浮层,停掉任务、电脑连接和几个前台服务,收掉通知,最后结束进程。
- * 无障碍服务本身不关(那是用户自己的系统设置,下次打开 Aira 还要用);系统把它重新绑起来时,进程按退出标记安静地待着,
- * 不画胶囊、不补起电脑连接、也不替用户恢复,直到用户自己打开 Aira([resume])。
+ * Fully quit Aira: when the user swipes the UI away or the process is reclaimed by the system, the accessibility service is still on, and the floating capsule and background tasks would stay on.
+ * Here, when the user explicitly taps "Quit", a real quit is done:
+ * note the quit flag ([FeatureFlags.quitRequested]), fold away the overlays, stop tasks, the computer connection and a few foreground services, clear notifications, and finally end the process.
+ * The accessibility service itself is not turned off (that is the user's own system setting and is needed again the next time Aira is opened); when the system binds it again, the process stays quiet according to the quit flag,
+ * does not draw the capsule, does not bring the computer connection back up and does not restore anything for the user, until the user opens Aira themselves ([resume]).
  */
 object AiraQuit {
     private val handler = Handler(Looper.getMainLooper())
     private var exit: Runnable? = null
 
     /**
-     * 从这里退出。界面在前台时传 Activity(顺带关掉这一屏);悬浮胶囊等没有界面的地方传应用上下文。
-     * 先立刻收起胶囊、停服务,过 [EXIT_DELAY_MS] 再清一遍通知并结束进程,留一点时间让服务停下来的善后做完
-     * (任务服务销毁时会标中断、关掉留在后台的那一页)。
+     * Quit from here. Pass the Activity when the UI is in the foreground (which also closes this screen); pass the application context from places with no UI such as the floating capsule.
+     * First fold the capsule and stop services at once, then after [EXIT_DELAY_MS] clear notifications once more and end the process, leaving a little time for the wrap-up after services stop
+     * (when the task service is destroyed it marks the run interrupted and closes the page left in the background).
      */
     fun quit(context: Context) {
         val app = context.applicationContext as AiraApp
         FeatureFlags.get(app).setQuitRequested(true)
-        // 浮层挂在无障碍服务上,进程结束前也可能还活着:先当场拆掉,别等进程
+        // The overlay hangs on the accessibility service and may still be alive before the process ends: tear it down on the spot, do not wait for the process
         runCatching { app.capsule.stopNow() }
-        // 先撤掉系统闹钟和进程内的长任务,再停前台服务;服务被系统重交启动请求时也会按退出标记拒绝工作
+        // First withdraw the system alarms and the long tasks in the process, then stop foreground services; when the system redelivers a start request to a service it also refuses to work by the quit flag
         runCatching { TriggerRuntime.suspendAlarms(app) }
-        // 来电待命的周期检查一并撤掉;重新打开 Aira 时按原授权再排上
+        // The periodic check for incoming-call standby is withdrawn too; when Aira is reopened it is scheduled again under the original authorisation
         CallStandbyRecoveryJob.reconcile(app, authorized = false)
         runCatching { RuntimePreparer.stop(app) }
-        // 主动能力开着时不再读通知:请系统解绑监听,免得系统为了它把进程又拉起来
+        // When proactive capability is on, notifications are no longer read: ask the system to unbind the listener, so the system does not bring the process back up for it
         runCatching { if (FeatureFlags.get(app).proactive()) app.proactive.pause() }
         runCatching { app.mcp.stopServer() }
         runCatching { app.chatGptSignIn.cancel() }
@@ -57,8 +57,8 @@ object AiraQuit {
     }
 
     /**
-     * 用户又打开了 Aira:撤掉还没执行的退出,清掉退出标记,让胶囊和启动时略过的事(没结束的运行的善后、
-     * 运行环境准备)照常。进程已经被结束、系统重新拉起来时走的也是这里。
+     * The user opened Aira again: withdraw the quit that has not yet run, clear the quit flag, and let the capsule and the things skipped at start (cleanup of unfinished runs,
+     * runtime preparation) go on as usual. This is also the path taken when the process has been ended and the system starts it again.
      */
     fun resume(context: Context) {
         exit?.let(handler::removeCallbacks)
@@ -75,7 +75,7 @@ object AiraQuit {
         exit?.let(handler::removeCallbacks)
         val r = Runnable {
             exit = null
-            // 服务停下来时可能又发了一条「任务已中断」;收干净再走
+            // When the service stops it may send one more "task interrupted"; wait until it is all cleared before leaving
             app.getSystemService(NotificationManager::class.java)?.cancelAll()
             Process.killProcess(Process.myPid())
         }
@@ -83,6 +83,6 @@ object AiraQuit {
         handler.postDelayed(r, EXIT_DELAY_MS)
     }
 
-    /** 给停服务、写对话留一点时间;用户看上去是点了就退,不会有明显停顿。 */
+    /** Leave a little time for stopping services and writing the conversation; to the user it looks like a tap and out, with no noticeable pause. */
     private const val EXIT_DELAY_MS = 800L
 }

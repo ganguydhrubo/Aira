@@ -41,9 +41,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 电脑连接页中的主屏准备设置;[localTasks] 为 true 时变体为「任务运行」页的本机任务开关:
- * 组名/开关行/脚注换本机任务文案,绑定的是独立的 localEnabled 开关;凭据编辑区两个变体整段共用。
- * 新凭据不进可恢复状态,不显示旧凭据;编辑时禁止截屏。
+ * The main-screen preparation setting in the computer connection page; when [localTasks] is true the variant is the on-device task switch in the "task run" page:
+ * the group name / switch row / footnote change to the on-device task wording, and what is bound is the independent localEnabled switch; the credential editing area is shared whole by the two variants.
+ * The new credential does not go into recoverable state and the old credential is not shown; screenshots are disabled while editing.
  */
 @Composable
 fun DeviceAccessSection(settings: DeviceAccessSettings, localTasks: Boolean = false) {

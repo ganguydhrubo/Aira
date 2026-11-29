@@ -1,39 +1,37 @@
-# 语言怎么选
+# How to choose a language
 
-插件里没有「语言开关」这一层：**翻译成什么语言由你在对话里说**，Aira 把它当参数传给 `translate`。
-所以任何语言都能翻，不限于列表里的这几种。
+The plugin has no "language switch" layer: **you say in the conversation which language to translate into**, and Aira passes it to `translate` as a parameter.
+So any language can be translated, not only the few in the table below.
 
-## 怎么说
+## How to say it
 
-| 你想要 | 你就说 | Aira 传的 |
-|---|---|---|
-| 默认中文 | 「翻译这页」 | `target: 简体中文` |
-| 繁体 | 「翻成繁体」/「转成台湾用语」 | `target: 繁體中文（台灣用語）` |
-| 英文 | 「译成英文」 | `target: English` |
-| 日文 | 「翻成日文」 | `target: 日本語` |
-| 韩文 | 「这页翻成韩语」 | `target: 한국어` |
-| 其他任何语言 | 「翻成德语/法语/越南语/阿拉伯语…」 | `target: 德语` 等，用中文说也行，用原文拼写也行 |
+| You want | You say | What Aira passes |
+| --- | --- | --- |
+| Default (English) | "Translate this page" | `target: English` |
+| Japanese | "Translate it into Japanese" | `target: Japanese` |
+| Korean | "Translate this page into Korean" | `target: Korean` |
+| Any other language | "Translate it into German / French / Vietnamese / Arabic…" | `target: German` etc.; the language name can be in English or in its own spelling |
 
-## 「翻译这页」默认翻成什么
+## What "Translate this page" translates into by default
 
-默认 **简体中文**。想改成别的默认，在 [设置 → 环境变量](minis://settings/environments) 里新建：
+By default it translates into **English**. To change the default, create a variable in Settings → Environment variables:
 
-| 变量 | 作用 | 例子 |
-|---|---|---|
-| `AIRA_TRANSLATE_TARGET` | 默认目标语言 | `繁體中文`、`English`、`日本語` |
+| Variable | What it does | Example |
+| --- | --- | --- |
+| `AIRA_TRANSLATE_TARGET` | Default target language | `English`, `Japanese`, `Spanish` |
 
-设了以后，说「翻译这页」就按这个语言来；对话里明确说了语言，仍以说的为准。
+Once it is set, "Translate this page" uses that language; if you name a language in the conversation, what you said still wins.
 
-## 同一页翻两种语言
+## Two languages for the same page
 
-直接说就行：「先翻中文，再给我一份英文」——Aira 会对同一页调两次 `translate`，两次都用同一份正文。
+Just say it: "First translate to English, then give me a Spanish copy". Aira calls `translate` twice for the same page, using the same page text both times.
 
-## 原文是什么语言
+## What language the original is in
 
-不用管。`translate` 会自己判断；你要是不放心，可以补一句「原文是日文」，Aira 会作为 `source` 传进去，
-术语和专有名词的还原会更准。
+You do not need to say. `translate` works it out by itself; if you want to be sure, add "the original is in Japanese", and Aira passes it in as `source`,
+so terms and proper nouns are restored more accurately.
 
-## 双语对照
+## Side-by-side bilingual output
 
-想要原文和译文并排，说「对照着给我」。Aira 会把每段原文和译文成对列出，而不是只给译文。
-（默认只给译文——用户要的是看懂，不是练习翻译。）
+To get the original and the translation side by side, say "Show them side by side". Aira lists each original paragraph with its translation as a pair, instead of giving only the translation.
+(By default only the translation is given: the user wants to understand the page, not practice translating.)

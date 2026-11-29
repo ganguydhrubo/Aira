@@ -11,24 +11,24 @@ class LimitNoticeTest {
         web = WebInfo("https://www.example.com/", "t", "1", 200, dialog = dialog?.let { PageDialog(PageDialog.ALERT, it) }))
 
     @Test fun newShortLimitTextsAreFound() {
-        val before = screen("职位详情", "立即沟通")
-        for (t in listOf("今日沟通次数已用完", "您今天的打招呼次数已达上限，明天再来", "操作过于频繁，请稍后再试", "您已达到沟通上限", "超过每日投递上限",
+        val before = screen("Job details", "Contact now")
+        for (t in listOf("Daily contact limit reached", "You have reached your daily greeting limit, come back tomorrow", "Too many requests, please try again later", "You have reached the contact limit", "Exceeded the daily application limit",
             "You've reached your daily limit", "Too many requests. Try again tomorrow.")) {
-            assertEquals(t, t, LimitNotice.find(before, screen("职位详情", "立即沟通", t)))
+            assertEquals(t, t, LimitNotice.find(before, screen("Job details", "Contact now", t)))
         }
-        // 页面弹框的话也算
-        assertEquals("今日次数已用完", LimitNotice.find(before, screen("职位详情", dialog = "今日次数已用完")))
-        // 读不到动作前的一屏时,屏上的都算新出现的
-        assertEquals("次数已达上限", LimitNotice.find(null, screen("次数已达上限")))
+        // The words of a page dialog count too
+        assertEquals("Daily limit reached", LimitNotice.find(before, screen("Job details", dialog = "Daily limit reached")))
+        // When the screen before the action cannot be read, everything on the screen counts as newly appeared
+        assertEquals("Attempt limit reached", LimitNotice.find(null, screen("Attempt limit reached")))
     }
 
     @Test fun oldLongOrUnrelatedTextsAreNot() {
-        val faq = screen("帮助中心", "沟通次数已达上限怎么办?")
-        assertNull(LimitNotice.find(faq, screen("帮助中心", "沟通次数已达上限怎么办?", "展开")))
-        assertNull(LimitNotice.find(null, screen("已发送", "网络错误，请稍后再试", "继续沟通")))
-        assertNull(LimitNotice.find(null, screen("为什么每天的沟通次数有上限?" + "说明".repeat(80) + "已达上限")))
-        // 输入框里打的字不算
-        assertNull(LimitNotice.find(null, ScreenSnapshot("s", "x", listOf(el("明天再来", editable = true)), 1080, 2400)))
+        val faq = screen("Help centre", "What happens when I have reached the contact limit?")
+        assertNull(LimitNotice.find(faq, screen("Help centre", "What happens when I have reached the contact limit?", "Expand")))
+        assertNull(LimitNotice.find(null, screen("Sent", "Network error, please try again later", "Continue chat")))
+        assertNull(LimitNotice.find(null, screen("Why is there a daily limit on contacts?" + "Details ".repeat(80) + "limit reached")))
+        // Text typed in an input field does not count
+        assertNull(LimitNotice.find(null, ScreenSnapshot("s", "x", listOf(el("Come back tomorrow", editable = true)), 1080, 2400)))
         assertNull(LimitNotice.find(screen("a"), null))
     }
 }

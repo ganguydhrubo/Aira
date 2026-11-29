@@ -1,10 +1,10 @@
 package com.ganguydhrubo.aira.core.run.record
 
-/** 运行记录的接收方。实现方自己吞掉写盘错误:记录失败不能影响任务。 */
+/** Receiver of run records. The implementer swallows disk write errors itself: a failed record must not affect the task. */
 interface RunSink {
     fun event(e: RunEvent)
 
-    /** [png] 是第 [mediaId] 张存下的画面。 */
+    /** [png] is the [mediaId]-th saved frame. */
     fun media(mediaId: Int, png: ByteArray) {}
 
     companion object {

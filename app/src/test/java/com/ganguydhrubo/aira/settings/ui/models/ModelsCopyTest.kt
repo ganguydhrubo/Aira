@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.settings.ui.models
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.model.Capabilities
 import com.ganguydhrubo.aira.core.model.GroupMember
 import com.ganguydhrubo.aira.core.model.ListedModel
@@ -17,9 +17,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 模型页的文字:用途卡、服务商一行、删除提示,以及列表排序。 */
+/** Model page text: purpose cards, the provider row, delete hints, and list ordering. */
 class ModelsCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val caps = Capabilities(toolCalls = true, vision = false, contextTokens = 64_000, reasoning = false)
     private val ds = Provider("p1", "DeepSeek", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com",
@@ -38,7 +38,7 @@ class ModelsCopyTest {
         assertEquals(listOf("deepseek-reasoner", "deepseek-chat", "deepseek-coder"), u.sortedOptions(ds).map { it.id })
         assertEquals(listOf(ModelRole.Main, ModelRole.Vision, ModelRole.Light), u.rolesOf(ds.id, "deepseek-reasoner"))
         assertTrue(u.picked(ModelRole.Main, ds.id, "deepseek-reasoner"))
-        assertFalse("用主模型不算明确选了它", u.picked(ModelRole.Vision, ds.id, "deepseek-reasoner"))
+        assertFalse("Using the main model does not count as explicitly choosing it", u.picked(ModelRole.Vision, ds.id, "deepseek-reasoner"))
     }
 
     @Test fun pickerFixedChoicesPerRole() {
@@ -48,19 +48,19 @@ class ModelsCopyTest {
     }
 
     @Test fun groupRoleLineShowsMemberCount() {
-        val g = ModelGroup("g", "主力组", members = listOf(GroupMember("c1"), GroupMember("c2")))
+        val g = ModelGroup("g", "Main group", members = listOf(GroupMember("c1"), GroupMember("c2")))
         val u = ui(RoleChoices(mainGroup = "g"), groups = listOf(g))
         val line = ModelsCopy.roleLine(u, ModelRole.Main)
-        assertEquals("主力组", line.title)
+        assertEquals("Main group", line.title)
         assertEquals("2 models", line.subtitle)
     }
 
     @Test fun providerNameAddsNicknameThroughOneFormat() {
         assertEquals("DeepSeek", ModelsCopy.providerName(ds))
-        assertEquals("DeepSeek (工作)", ModelsCopy.providerName(ds.copy(nickname = "工作")))
+        assertEquals("DeepSeek (Work)", ModelsCopy.providerName(ds.copy(nickname = "Work")))
         val cf = Provider("p3", "Cloudflare Workers AI", ProviderConfig.Kind.OpenAiCompat,
             "https://api.cloudflare.com/client/v4/accounts/abcd1234efgh5678/ai/v1")
         assertEquals("Cloudflare Workers AI (abcd…5678)", ModelsCopy.providerName(cf))
-        assertEquals("Cloudflare Workers AI (个人)", ModelsCopy.providerName(cf.copy(nickname = "个人")))
+        assertEquals("Cloudflare Workers AI (Personal)", ModelsCopy.providerName(cf.copy(nickname = "Personal")))
     }
 }

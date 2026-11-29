@@ -2,32 +2,32 @@ package com.ganguydhrubo.aira.task.ui
 
 import com.ganguydhrubo.aira.settings.DeviceAccessConfig
 
-/** 系统给 Aira 的电池策略。受限时闹钟和前台服务都可能被拦,计划到点不一定能跑。 */
+/** The battery policy the system gives Aira. When restricted, both alarms and the foreground service may be blocked, and a plan may not run at its time. */
 internal enum class PlanBatteryPolicy { Restricted, Managed, Unrestricted, Unknown }
 
 /**
- * 锁屏时定时任务里的手机步骤能不能自己解锁(#852 的机制:定时任务本机或远程开关任一开着即可解锁,
- * 本机开关优先;都没开时手机步骤等用户解锁)。
+ * Whether the phone steps in a scheduled task can unlock by themselves on the lock screen (the mechanism of #852: a scheduled task can unlock if either the local or the remote switch is on,
+ * the local switch takes priority; when neither is on the phone steps wait for the user to unlock).
  */
 internal enum class PlanUnlockReadiness {
-    /** 开关开着;设了锁屏密码的也已存好凭据。 */
+    /** The switch is on; if a lock screen password is set, the credential is also saved. */
     Ready,
-    /** 开关开着,但设了锁屏密码却没存凭据:到点会解锁失败,转为等用户解锁。 */
+    /** The switch is on, but a lock screen password is set and no credential is saved: it will fail to unlock at the time and turn to waiting for the user to unlock. */
     NeedsCredential,
-    /** 上次解锁失败后停用,要用户重新核对凭据。 */
+    /** Disabled after the last unlock failure; the user must check the credential again. */
     Blocked,
-    /** 两个开关都没开:手机步骤等用户解锁,提醒、网页、沙箱步骤不受影响。 */
+    /** Neither switch is on: phone steps wait for the user to unlock; reminder, web and sandbox steps are not affected. */
     Off,
 }
 
-/** 熄屏时计划能不能按时跑的三项条件。只读系统与设置,不改任何东西。 */
+/** The three conditions for whether a plan can run on time with the screen off. It only reads the system and settings and changes nothing. */
 internal data class ScreenOffReadiness(
     val exactAlarm: Boolean,
     val battery: PlanBatteryPolicy,
     val unlock: PlanUnlockReadiness,
 )
 
-/** 按任务运行时实际走的分流判断:本机开关开着走本机,否则看远程开关(见 RunPhoneStage.assembleGate)。 */
+/** Judged by the routing actually used when the task runs: if the local switch is on use local, otherwise look at the remote switch (see RunPhoneStage.assembleGate). */
 internal fun unlockReadiness(config: DeviceAccessConfig, deviceSecure: Boolean): PlanUnlockReadiness {
     if (!config.localEnabled && !config.enabled) return PlanUnlockReadiness.Off
     val blocked = if (config.localEnabled) config.localBlocked else config.blocked

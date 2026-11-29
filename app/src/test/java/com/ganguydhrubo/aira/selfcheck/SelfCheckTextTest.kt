@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 自检认页面文字:读屏给的大小写、空白和页面上写的不一样时照样认得出,别的文字不认错。 */
+/** The self-check recognising page text: it still recognises text when the screen reader's case and whitespace differ from what is written on the page, and does not mistake other text. */
 class SelfCheckTextTest {
     @Test
     fun buttonTextReadBackInCapitalsStillMatches() {
@@ -26,7 +26,7 @@ class SelfCheckTextTest {
 
     @Test
     fun nonLatinTextMatchesAsIs() {
-        assertTrue(SelfCheckText.same("点我", "点我"))
+        assertTrue(SelfCheckText.same("Tap me", "Tap me"))
         assertTrue(SelfCheckText.same("НАЖМИ МЕНЯ", "Нажми меня"))
     }
 
@@ -49,14 +49,14 @@ class SelfCheckTextTest {
 
     @Test
     fun numberedTextWithWordsAfterTheNumber() {
-        val taps = SelfCheckText.Numbered("点了 987654321 次", "987654321")
-        assertTrue(taps.matches("点了 3 次"))
-        assertFalse(taps.matches("点了 3"))
+        val taps = SelfCheckText.Numbered("Tapped 987654321 times", "987654321")
+        assertTrue(taps.matches("Tapped 3 times"))
+        assertFalse(taps.matches("Tapped 3"))
     }
 
     @Test
     fun numberedTextMatchesArabicIndicDigits() {
-        // 阿拉伯语等语言里 %d 会被渲染成阿拉伯-印度数字,读屏报回的也是它。
+        // In languages such as Arabic, %d is rendered as Arabic-Indic digits, and the screen reader reports them back too.
         val taps = SelfCheckText.Numbered("النقرات: ٩٨٧٦٥٤٣٢١", "987654321")
         assertTrue(taps.matches("النقرات: ٠"))
         assertTrue(taps.matches("النقرات: ١٢"))

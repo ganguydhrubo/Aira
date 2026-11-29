@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.memory.ui
 
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.learn.memory.MemoryKind
 import com.ganguydhrubo.aira.core.learn.memory.MemorySource
 import com.ganguydhrubo.aira.settings.MemorySettings
@@ -24,16 +24,16 @@ import com.ganguydhrubo.aira.settings.ui.models.edit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MemoryViewModelTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @get:Rule val tmp = TemporaryFolder()
-    // 来历一行按本机时区显示日期:取本机时区那天的中午,在哪个时区跑都是 10 月 23 日
-    private val said = MemorySource("user_said", "以后点外卖都不要香菜", "c1", LocalDateTime.of(2025, 10, 23, 12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    // The source line shows the date in the device time zone: take noon of that day in the device time zone, so it is October 23 whichever time zone this runs in
+    private val said = MemorySource("user_said", "From now on never put coriander in my takeout", "c1", LocalDateTime.of(2025, 10, 23, 12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
     private val store = memoryStore().apply {
-        add(MemoryKind.fact, "用户住在张江", listOf("家"), MemorySource("manual", atMs = 1)).getOrThrow()
-        add(MemoryKind.preference, "用户点外卖不要香菜", listOf("外卖"), said).getOrThrow()
-        add(MemoryKind.preference, "用户喝咖啡不加糖", listOf("咖啡"), said).getOrThrow()
-        add(MemoryKind.procedure, "点外卖先比价", listOf("外卖"), said).getOrThrow()
+        add(MemoryKind.fact, "User lives in Springfield", listOf("home"), MemorySource("manual", atMs = 1)).getOrThrow()
+        add(MemoryKind.preference, "User wants no coriander in takeout", listOf("takeout"), said).getOrThrow()
+        add(MemoryKind.preference, "User drinks coffee without sugar", listOf("coffee"), said).getOrThrow()
+        add(MemoryKind.procedure, "Compare prices before ordering takeout", listOf("takeout"), said).getOrThrow()
     }
     private var wiped = 0
     private val broken = MutableStateFlow<String?>(null)
@@ -44,12 +44,12 @@ class MemoryViewModelTest {
         return MemoryViewModel(store, MemorySettings(settingsFile), null, backgroundScope, broken, wipe = { wiped++ }).also { runCurrent() }
     }
 
-    // Aira 自己归纳出来的那条:来历写明是它归纳的,引的是用户提要求的那句,不写成「你说的」
+    // The one Aira summarised itself: the source states that it is Aira's conclusion and cites the user's request sentence, and does not call it "what you said"
     @Test fun inferredMemoryShowsItWasAirasConclusion() = runTest {
-        store.add(MemoryKind.fact, "用户常在张江路一带活动", emptyList(), said.copy(type = com.ganguydhrubo.aira.core.learn.memory.MemoryContext.INFERRED, quote = "你自己总结几条写进记忆")).getOrThrow()
+        store.add(MemoryKind.fact, "User is often active around Springfield Road", emptyList(), said.copy(type = com.ganguydhrubo.aira.core.learn.memory.MemoryContext.INFERRED, quote = "Summarise a few things yourself and write them to memory")).getOrThrow()
         val vm = vm()
-        assertEquals("Aira's conclusion on Oct 23, at your request: “你自己总结几条写进记忆”", vm.ui.value.rows.first { it.content == "用户常在张江路一带活动" }.source)
-        // 开关默认关,打开后存得住
+        assertEquals("Aira's conclusion on Oct 23, at your request: “Summarise a few things yourself and write them to memory”", vm.ui.value.rows.first { it.content == "User is often active around Springfield Road" }.source)
+        // The switch is off by default, and stays saved once turned on
         assertFalse(vm.ui.value.switches.inferMemories)
         vm.setSwitches { it.copy(inferMemories = true) }
         runCurrent()
@@ -59,43 +59,43 @@ class MemoryViewModelTest {
     @Test fun memoriesListAllKindsWithKind() = runTest {
         val vm = vm()
         assertEquals(
-            setOf("用户住在张江", "用户点外卖不要香菜", "用户喝咖啡不加糖"),
+            setOf("User lives in Springfield", "User wants no coriander in takeout", "User drinks coffee without sugar"),
             vm.ui.value.rows.map { it.content }.toSet(),
         )
-        assertEquals(MemoryKind.fact, vm.ui.value.rows.first { it.content == "用户住在张江" }.kind)
-        assertEquals("Written by you", vm.ui.value.rows.first { it.content == "用户住在张江" }.source)
-        assertEquals("You said on Oct 23: “以后点外卖都不要香菜”", vm.ui.value.rows.first { it.kind == MemoryKind.preference }.source)
+        assertEquals(MemoryKind.fact, vm.ui.value.rows.first { it.content == "User lives in Springfield" }.kind)
+        assertEquals("Written by you", vm.ui.value.rows.first { it.content == "User lives in Springfield" }.source)
+        assertEquals("You said on Oct 23: “From now on never put coriander in my takeout”", vm.ui.value.rows.first { it.kind == MemoryKind.preference }.source)
     }
 
     @Test fun pendingCollectsProceduresAndCounts() = runTest {
         val vm = vm()
         vm.select(Segment.Pending); runCurrent()
-        assertEquals(listOf("点外卖先比价"), vm.ui.value.pending.map { it.content })
+        assertEquals(listOf("Compare prices before ordering takeout"), vm.ui.value.pending.map { it.content })
         assertEquals(1, vm.ui.value.pendingCount)
         assertEquals(3, vm.ui.value.rows.size)
         vm.approve(vm.ui.value.pending.single().id); runCurrent()
         assertTrue(vm.ui.value.pending.isEmpty())
         assertEquals(0, vm.ui.value.pendingCount)
-        assertTrue("点外卖先比价" in vm.ui.value.rows.map { it.content })
+        assertTrue("Compare prices before ordering takeout" in vm.ui.value.rows.map { it.content })
     }
 
     @Test fun searchUsesIndex() = runTest {
         val vm = vm()
-        vm.search("咖啡"); runCurrent()
-        assertEquals(listOf("用户喝咖啡不加糖"), vm.ui.value.rows.map { it.content })
+        vm.search("coffee"); runCurrent()
+        assertEquals(listOf("User drinks coffee without sugar"), vm.ui.value.rows.map { it.content })
         vm.search(""); runCurrent()
-        // 空查询按更新时间倒序
+        // An empty query sorts by update time, newest first
         assertEquals(3, vm.ui.value.rows.size)
     }
 
     @Test fun editPersists() = runTest {
         val vm = vm()
         val id = vm.ui.value.rows.first { it.kind == MemoryKind.fact }.id
-        vm.edit(id, "用户住在张江高科", listOf("家", "住址")); runCurrent()
+        vm.edit(id, "User lives in Springfield Heights", listOf("home", "address")); runCurrent()
         val row = vm.ui.value.rows.first { it.id == id }
-        assertEquals("用户住在张江高科", row.content)
-        assertEquals(listOf("家", "住址"), row.keywords)
-        assertEquals("用户住在张江", row.replaces)
+        assertEquals("User lives in Springfield Heights", row.content)
+        assertEquals(listOf("home", "address"), row.keywords)
+        assertEquals("User lives in Springfield", row.replaces)
         vm.setPinned(id, true); runCurrent()
         assertTrue(vm.ui.value.rows.first { it.id == id }.pinned)
         vm.delete(id); runCurrent()
@@ -104,13 +104,13 @@ class MemoryViewModelTest {
 
     @Test fun manualAddSensitiveShowsMessage() = runTest {
         val vm = vm()
-        vm.add(MemoryKind.fact, "我的支付密码是123456", emptyList()); runCurrent()
+        vm.add(MemoryKind.fact, "My payment password is 123456", emptyList()); runCurrent()
         assertEquals("I don’t remember this kind of information", vm.ui.value.message)
         assertEquals(3, vm.ui.value.rows.size)
         vm.dismissMessage()
-        vm.add(MemoryKind.fact, "用户的妈妈叫老妈", emptyList()); runCurrent()
+        vm.add(MemoryKind.fact, "User's mother is called Mum", emptyList()); runCurrent()
         assertEquals(4, vm.ui.value.rows.size)
-        assertEquals("Written by you", vm.ui.value.rows.first { it.content == "用户的妈妈叫老妈" }.source)
+        assertEquals("Written by you", vm.ui.value.rows.first { it.content == "User's mother is called Mum" }.source)
     }
 
     @Test fun clearAllNeedsTwoConfirms() = runTest {
@@ -143,8 +143,8 @@ class MemoryViewModelTest {
         assertFalse(reread.autoRemember); assertFalse(reread.learnSkills); assertTrue(reread.useMemory)
     }
 
-    private fun skillMd(name: String, body: String) = "---\nname: $name\ndisplay: 会议纪要整理\ndescription: 把会议记录整理成决定和待办\n---\n$body"
-    private fun fullMd(name: String, steps: String) = skillMd(name, "## Entry\n打开一份会议记录\n## Steps\n$steps\n## Common mistakes\n遗漏决定事项\n## Done when (proof)\n纪要包含决定和待办\n## When to stop and hand over\n要登录时")
+    private fun skillMd(name: String, body: String) = "---\nname: $name\ndisplay: Meeting notes tidy-up\ndescription: Turn meeting records into decisions and to-dos\n---\n$body"
+    private fun fullMd(name: String, steps: String) = skillMd(name, "## Entry\nOpen a meeting record\n## Steps\n$steps\n## Common mistakes\nMissing a decision\n## Done when (proof)\nThe notes contain decisions and to-dos\n## When to stop and hand over\nWhen a login is needed")
 
     private fun TestScope.skillsVm(skills: com.ganguydhrubo.aira.task.MapSkills, builtin: Set<String> = emptySet()): MemoryViewModel =
         MemoryViewModel(store, MemorySettings(File(tmp.newFolder(), "s.json")), skills, backgroundScope, builtinSkillNames = builtin)
@@ -152,37 +152,37 @@ class MemoryViewModelTest {
 
     @Test fun approveWithEdit() = runTest {
         val skills = com.ganguydhrubo.aira.task.MapSkills()
-        skills.putPending("d1", com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", skillMd("meeting-notes", "## Steps\n1. 点搜索"), com.ganguydhrubo.aira.core.learn.skills.SkillStatus.pending, "r1", null, 0, emptyList()))
+        skills.putPending("d1", com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", skillMd("meeting-notes", "## Steps\n1. Tap search"), com.ganguydhrubo.aira.core.learn.skills.SkillStatus.pending, "r1", null, 0, emptyList()))
         val vm = skillsVm(skills)
         assertEquals(listOf("d1"), vm.ui.value.skills.drafts.map { it.id })
-        // 改过的全文同样过校验:缺小节、带敏感信息、提到没有的工具都不收
-        vm.approveSkill("d1", skillMd("meeting-notes", "## Steps\n1. 点搜索框")); runCurrent()
+        // The edited full text goes through the same validation: missing sections, sensitive information, and mentioning a tool that does not exist are all rejected
+        vm.approveSkill("d1", skillMd("meeting-notes", "## Steps\n1. Tap the search box")); runCurrent()
         assertTrue(vm.ui.value.message!!.contains("five sections"))
         vm.dismissMessage()
-        vm.approveSkill("d1", fullMd("meeting-notes", "支付密码是123456")); runCurrent()
+        vm.approveSkill("d1", fullMd("meeting-notes", "The payment password is 123456")); runCurrent()
         assertEquals("I don’t remember this kind of information", vm.ui.value.message)
         vm.dismissMessage()
-        vm.approveSkill("d1", fullMd("meeting-notes", "用 `missing_tool` 打开")); runCurrent()
+        vm.approveSkill("d1", fullMd("meeting-notes", "Open it with `missing_tool`")); runCurrent()
         assertEquals("It mentions tools Aira doesn’t have", vm.ui.value.message)
         assertEquals(1, vm.ui.value.skills.drafts.size)
-        vm.approveSkill("d1", fullMd("renamed", "1. 用 `phone_tap` 点搜索框")); runCurrent()
+        vm.approveSkill("d1", fullMd("renamed", "1. Use `phone_tap` to tap the search box")); runCurrent()
         assertTrue(vm.ui.value.skills.drafts.isEmpty())
         val got = skills.get("meeting-notes")!!
-        assertTrue(got.markdown.contains("点搜索框"))
+        assertTrue(got.markdown.contains("Tap the search box"))
         assertTrue(got.markdown.startsWith("---\nname: meeting-notes\n"))
         assertEquals(listOf("meeting-notes"), vm.ui.value.skills.installed.map { it.name })
     }
 
     @Test fun updateDraftShowsChangedLines() = runTest {
-        val old = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", skillMd("meeting-notes", "## Steps\n1. 点搜索\n2. 整理待办"), com.ganguydhrubo.aira.core.learn.skills.SkillStatus.active, "r0", null, 0, emptyList())
+        val old = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", skillMd("meeting-notes", "## Steps\n1. Tap search\n2. Tidy up the to-dos"), com.ganguydhrubo.aira.core.learn.skills.SkillStatus.active, "r0", null, 0, emptyList())
         val skills = com.ganguydhrubo.aira.task.MapSkills(old)
-        skills.putPending("d2", old.copy(markdown = skillMd("meeting-notes", "## Steps\n1. 点搜索\n2. 补充负责人"), replacesDraftOf = "meeting-notes"))
+        skills.putPending("d2", old.copy(markdown = skillMd("meeting-notes", "## Steps\n1. Tap search\n2. Add the owner"), replacesDraftOf = "meeting-notes"))
         val vm = skillsVm(skills)
-        assertEquals(listOf("+ 2. 补充负责人", "- 2. 整理待办"), vm.ui.value.skills.drafts.single().changedLines)
+        assertEquals(listOf("+ 2. Add the owner", "- 2. Tidy up the to-dos"), vm.ui.value.skills.drafts.single().changedLines)
     }
 
     @Test fun restoreSuspended() = runTest {
-        val s = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", skillMd("meeting-notes", "## Steps\n1. 点搜索"), com.ganguydhrubo.aira.core.learn.skills.SkillStatus.suspended, "r0", null, 0, listOf("failed", "verified", "unverified"))
+        val s = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", skillMd("meeting-notes", "## Steps\n1. Tap search"), com.ganguydhrubo.aira.core.learn.skills.SkillStatus.suspended, "r0", null, 0, listOf("failed", "verified", "unverified"))
         val skills = com.ganguydhrubo.aira.task.MapSkills(s)
         val vm = skillsVm(skills)
         val row = vm.ui.value.skills.installed.single()
@@ -198,12 +198,12 @@ class MemoryViewModelTest {
         assertTrue(vm.ui.value.skills.installed.isEmpty())
     }
 
-    // ---- 导入别人分享的技能(#165) ----
+    // ---- Importing a skill shared by someone else (#165) ----
 
     @Test fun importedSkillWaitsInPendingThenTrial() = runTest {
         val skills = com.ganguydhrubo.aira.task.MapSkills()
         val vm = skillsVm(skills)
-        assertEquals(null, vm.importSkill(fullMd("meeting-notes", "1. 用 `phone_tap` 点搜索框"))); runCurrent()
+        assertEquals(null, vm.importSkill(fullMd("meeting-notes", "1. Use `phone_tap` to tap the search box"))); runCurrent()
         assertEquals(Segment.Pending, vm.ui.value.segment)
         assertEquals("Imported. Review it under “To review”.", vm.ui.value.message)
         val draft = vm.ui.value.skills.drafts.single()
@@ -217,24 +217,24 @@ class MemoryViewModelTest {
 
     @Test fun importRefusesBadOrClashingSkills() = runTest {
         val vm = skillsVm(com.ganguydhrubo.aira.task.MapSkills(), builtin = setOf("meeting-notes"))
-        assertEquals("A built-in skill already has this name. Rename it and try again.", vm.importSkill(fullMd("meeting-notes", "1. 点搜索框")))
-        assertTrue(vm.importSkill(skillMd("other", "## Steps\n1. 点搜索框"))!!.contains("five sections"))
-        // 原因由导入框自己显示,页面上不另弹提示
+        assertEquals("A built-in skill already has this name. Rename it and try again.", vm.importSkill(fullMd("meeting-notes", "1. Tap the search box")))
+        assertTrue(vm.importSkill(skillMd("other", "## Steps\n1. Tap the search box"))!!.contains("five sections"))
+        // The reason is shown by the import box itself, and the page does not pop up another hint
         assertEquals(null, vm.ui.value.message)
         assertTrue(vm.ui.value.skills.drafts.isEmpty())
     }
 
     @Test fun importedDraftIsCheckedEvenWhenNotEdited() = runTest {
         val skills = com.ganguydhrubo.aira.task.MapSkills()
-        val imported = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", fullMd("meeting-notes", "用 `missing_tool` 打开"),
+        val imported = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill("meeting-notes", fullMd("meeting-notes", "Open it with `missing_tool`"),
             com.ganguydhrubo.aira.core.learn.skills.SkillStatus.pending, null, null, 0, emptyList(), source = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill.SOURCE_IMPORTED)
         skills.putPending("d1", imported)
-        skills.putPending("d2", imported.copy(name = "learned", markdown = fullMd("learned", "用 `missing_tool` 打开"), learnedFrom = "r1", source = null))
+        skills.putPending("d2", imported.copy(name = "learned", markdown = fullMd("learned", "Open it with `missing_tool`"), learnedFrom = "r1", source = null))
         val vm = skillsVm(skills)
         vm.approveSkill("d1"); runCurrent()
         assertEquals("It mentions tools Aira doesn’t have", vm.ui.value.message)
         assertTrue(skills.get("meeting-notes") == null)
-        // 自学的草稿起草时已经按那次运行的工具查过,没改过就照旧收下
+        // A self-learned draft was already checked against that run's tools when drafted, so if unedited it is accepted as before
         vm.approveSkill("d2"); runCurrent()
         assertTrue(skills.get("learned") != null)
     }

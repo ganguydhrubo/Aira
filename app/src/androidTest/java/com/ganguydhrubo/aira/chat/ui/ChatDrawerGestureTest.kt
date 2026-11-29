@@ -62,10 +62,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import com.ganguydhrubo.aira.settings.ui.models.use
 
-/** 通过真实触摸验证推开聊天页、半程取消、横向滚动优先、窄窗口/RTL 和返回层级。 */
+/** Through real touches, verifies pushing the chat page aside, cancelling halfway, horizontal scrolling taking priority, narrow windows/RTL, and back levels. */
 @RunWith(AndroidJUnit4::class)
 class ChatDrawerGestureTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -97,7 +97,7 @@ class ChatDrawerGestureTest {
         readHistory: (() -> List<ConversationSummary>)? = null,
     ) {
         compose.runOnUiThread { compose.activity.systemBarsFor(dark = false) }
-        store.append("sample", Turn("侧拉交互验收", "这是一条本地测试对话", "succeeded"))
+        store.append("sample", Turn("Side-pull interaction check", "This is a local test conversation", "succeeded"))
         val vm = ChatViewModel(
             scope, MutableStateFlow(TaskState.Idle), MutableStateFlow(Takeover.Stage.None), actions, store,
             io = Dispatchers.Main.immediate,
@@ -123,14 +123,14 @@ class ChatDrawerGestureTest {
                                         reduceMotion = true, onOpenDrawer = open, openSettings = {},
                                     )
                                 } else {
-                                    Button(open, Modifier.testTag("open-drawer")) { Text("菜单") }
-                                    Text("聊天内容保持原有宽度")
+                                    Button(open, Modifier.testTag("open-drawer")) { Text("Menu") }
+                                    Text("Chat content keeps its original width")
                                 }
                                 if (scrollable && !realChat) {
                                     val scroll = rememberScrollState(200)
                                     scrollPosition = { scroll.value }
                                     Box(Modifier.width(360.dp).height(180.dp).horizontalScroll(scroll).testTag("wide-code")) {
-                                        Text("宽代码 ".repeat(100), Modifier.width(1500.dp).background(AiraTheme.colors.fill))
+                                        Text("Wide code ".repeat(100), Modifier.width(1500.dp).background(AiraTheme.colors.fill))
                                     }
                                 }
                             }
@@ -198,7 +198,7 @@ class ChatDrawerGestureTest {
         assertClosed()
     }
 
-    /** 停住后再松手以排除惯性,按实际拖出位置验证 40% 分界,并覆盖越过中点的情况。 */
+    /** Release after it comes to rest, to rule out inertia; verify the 40% dividing line by the actual dragged position, and also cover going past the midpoint. */
     @Test fun slowReleaseOpensAtFortyPercentAndRemainsMonotonic() {
         show()
         val drawerWidth = compose.onNodeWithTag("drawer").fetchSemanticsNode().size.width
@@ -394,14 +394,14 @@ class ChatDrawerGestureTest {
             bitmap.recycle()
         }
         capture("01-chat")
-        compose.onNodeWithContentDescription("菜单").performClick()
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.onNodeWithTag("drawer").assertIsDisplayed()
         capture("02-sidebar")
         back()
         compose.onNodeWithTag("composer-field").assertIsDisplayed()
         capture("03-returned")
         compose.runOnUiThread { dark.value = true; compose.activity.systemBarsFor(dark = true) }
-        compose.onNodeWithContentDescription("菜单").performClick()
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.onNodeWithTag("drawer").assertIsDisplayed()
         capture("04-dark-sidebar")
         back()

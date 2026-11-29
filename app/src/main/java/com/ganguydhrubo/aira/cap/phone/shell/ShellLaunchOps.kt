@@ -26,11 +26,11 @@ import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.TASK_INFO
 import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.USER_CURRENT
 import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.sameCopy
 
-// 助手服务:启动应用、分身与多用户、自家页面
+// Helper service: launching apps, cloned apps and multiple users, Aira's own pages
 /**
- * 在 [userId] 那份用户里启动 [packageName](见 [startApp]);占用只看这一份(包名 + 用户)。
- * [userId] 是 Aira 自己的用户时按原来的方式启动(USER_CURRENT、包管理器给的入口);别的用户先在那份用户里查启动入口,
- * 再以那份用户启动,接口不可用时退回 `am start --user`。
+ * Launches [packageName] in the copy of user [userId] (see [startApp]); occupancy looks only at this copy (package name + user).
+ * When [userId] is Aira's own user it launches as before (USER_CURRENT, the entry the package manager gives); for other users first look up the launch entry in that user,
+ * then launch as that user, and when the interface is unavailable fall back to `am start --user`.
  */
 internal fun ShellService.start(displayId: Int, packageName: String, userId: Int): Int = synchronized(launchLock) {
     if (!ownDisplay(displayId)) return START_ERROR
@@ -38,16 +38,16 @@ internal fun ShellService.start(displayId: Int, packageName: String, userId: Int
         if (inUseOnMainScreen(packageName, userId)) return START_IN_USE_ON_MAIN
         if (onOtherOwnDisplay(listOf(packageName), displayId, userId)) return START_IN_USE_BY_OTHER
     } catch (t: Throwable) {
-        // 看不清主屏状态时宁可不启动,也不冒险打扰用户
+        // When the main screen state cannot be seen clearly it is better not to launch than to risk disturbing the user
         Log.e(TAG, "cannot inspect main-screen tasks", t)
         return START_ERROR
     }
-    // 上次任务留下的那个任务还在主屏后面:整个挪回来,接着那一页做,不另开一个从头来
+    // The task left by the last task is still behind the main screen: move it all back and continue on that page, instead of opening a new one from scratch
     if (resumeKept(displayId, packageName, userId)) return START_OK
     val intent = launchIntent(packageName, userId) ?: return START_NOT_FOUND
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
-    // 另一份用户里的先走桌面打开图标的那条路:有的系统对程序启动的另一份先弹「用哪一个打开」,桌面这条路不弹
+    // For a copy in another user go first through the launcher's open-icon path: on some systems a copy launched by a program first asks "which one to open with", and the launcher path does not ask
     val component = intent.component
     if (userId != myUser && component != null && startAsLauncher(component, userId, options)) return START_OK
     val ok = try {
@@ -70,14 +70,14 @@ internal fun ShellService.start(displayId: Int, packageName: String, userId: Int
 }
 
 /**
- * 像桌面那样打开另一份用户 [userId] 里的启动页 [component]:ILauncherApps.startActivityAsUser(LauncherApps.startMainActivity
- * 背后的接口),带同样的 [options](启动到 Aira 的屏)。系统那边按调用方查能不能碰那份用户:shell 有跨用户的权限,
- * 包名也对得上自己的 uid。接口不在、或被拒(抛错)返回 false,调用方改走 startActivityAsUser。
+ * Opens the launch page [component] in another user's copy [userId] the way a launcher does: ILauncherApps.startActivityAsUser (the interface behind LauncherApps.startMainActivity),
+ * with the same [options] (launch onto Aira's display). The system there checks by the caller whether that user can be touched: shell has the cross-user permission,
+ * and the package name matches its own uid. Returns false when the interface is absent or refused (throws), and the caller switches to startActivityAsUser.
  */
 internal fun ShellService.startAsLauncher(component: ComponentName, userId: Int, options: Bundle): Boolean = try {
     val la = launcherApps ?: throw IllegalStateException("no launcherapps service")
     val user = UserHandle.getUserHandleForUid(userId * PER_USER_RANGE)
-    // 安卓 11 起:(caller, callingPackage, callingFeatureId, component, sourceBounds, opts, user);更早没有 callingFeatureId
+    // From Android 11: (caller, callingPackage, callingFeatureId, component, sourceBounds, opts, user); earlier ones have no callingFeatureId
     val m = la.javaClass.methods.first { it.name == "startActivityAsUser" && it.parameterTypes.size in 6..7 && ComponentName::class.java in it.parameterTypes }
     val args: Array<Any?> = if (m.parameterTypes.size == 7) arrayOf(null, ShellContext.SHELL_PACKAGE, null, component, null, options, user)
     else arrayOf(null, ShellContext.SHELL_PACKAGE, component, null, options, user)
@@ -89,8 +89,8 @@ internal fun ShellService.startAsLauncher(component: ComponentName, userId: Int,
 }
 
 /**
- * 打开 [packageName] 用的 intent:Aira 自己的用户里就是包管理器给的入口;别的用户里查那份用户的启动页
- * (隐藏接口 queryIntentActivitiesAsUser,不行改问 `cmd package query-activities --user`)。查不到为 null。
+ * The intent used to open [packageName]: in Aira's own user it is the entry the package manager gives; in other users look up that user's launch page
+ * (hidden interface queryIntentActivitiesAsUser, if that fails ask `cmd package query-activities --user`). Null if not found.
  */
 @SuppressLint("PrivateApi")
 internal fun ShellService.launchIntent(packageName: String, userId: Int): Intent? {
@@ -109,7 +109,7 @@ internal fun ShellService.launchIntent(packageName: String, userId: Int): Intent
     return Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName(pkg, cls))
 }
 
-/** 这些包里有在 Aira 另一块屏(不是 [displayId])上的任务:那是别的任务正在用的 App。[userId] 不为空时只看那份用户里的。 */
+/** Whether any of these packages has a task on Aira's other display (not [displayId]): that is an app another task is using. When [userId] is not null only the copy in that user is looked at. */
 internal fun ShellService.onOtherOwnDisplay(packages: Collection<String>, displayId: Int, userId: Int? = null): Boolean {
     val others = synchronized(displays) { displays.keys.toSet() } - displayId
     if (others.isEmpty()) return false
@@ -117,18 +117,18 @@ internal fun ShellService.onOtherOwnDisplay(packages: Collection<String>, displa
     return allTasks().any { t -> displayField.getInt(t) in others && packages.any { isCopy(t, it, userId) } }
 }
 
-/** 任务是 [packageName] 在 [userId] 那份用户里的那份(规则见 [sameCopy])。 */
+/** The task is [packageName]'s copy in user [userId] (rules in [sameCopy]). */
 internal fun ShellService.isCopy(task: Any, packageName: String, userId: Int?): Boolean =
     sameCopy(packagesOf(task), runCatching { TASK_INFO.getField("userId").getInt(task) }.getOrNull(), packageName, userId)
 
-/** [restartApp] 作用在 [userId] 那份用户里的那份:只看这一份的任务、只结束这份用户里的进程,装在别的用户里的另一份不动。 */
+/** [restartApp] acts on the copy in user [userId]: only this copy's tasks are looked at and only the processes in that user are ended; the other copy installed in other users is left alone. */
 internal fun ShellService.restart(displayId: Int, packageName: String, userId: Int): Int = synchronized(launchLock) {
-    // 不是自己建的屏(含主屏)一律不动,更不能先结束进程
+    // A display not built by us (the main screen included) is never touched, and the process is never ended first
     if (!ownDisplay(displayId)) return START_ERROR
     val decision = try {
-        // 别的任务正在 Aira 另一块屏上用它:绝不结束它的进程
+        // Another task is using it on Aira's other display: never end its process
         if (onOtherOwnDisplay(listOf(packageName), displayId, userId)) return START_IN_USE_BY_OTHER
-        // 要从头开:上次任务留在主屏后面的那份是 Aira 自己留下的,先关掉,不算用户的状态
+        // To start from scratch: the copy left behind the main screen by the last task is one Aira left itself, so close it first, it is not the user's state
         dropKept(packageName, userId)
         val displayField = TASK_INFO.getField("displayId")
         val taskDisplays = allTasks().filter { isCopy(it, packageName, userId) }.map { displayField.getInt(it) }
@@ -150,8 +150,8 @@ internal fun ShellService.restart(displayId: Int, packageName: String, userId: I
 }
 
 /**
- * 这台手机的用户,按安卓原版的 UserInfo / UserProperties 读(隐藏接口反射):标记、类型、资料组、是否在运行、安静模式、
- * 是否和当前用户共用媒体、是否对别的 App 隐藏。读不到用户列表为 null;单项读不到的留空(按不满足算,见 [AppCopies])。
+ * The users of this phone, read through stock Android's UserInfo / UserProperties (hidden interface by reflection): flags, type, profile group, whether running, quiet mode,
+ * whether sharing media with the current user, whether hidden from other apps. Null if the user list cannot be read; a single item that cannot be read is left empty (counted as not satisfied, see [AppCopies]).
  */
 @SuppressLint("PrivateApi")
 internal fun ShellService.users(): List<AppCopies.User>? {
@@ -160,7 +160,7 @@ internal fun ShellService.users(): List<AppCopies.User>? {
     val list = (runCatching { um.javaClass.getMethod("getAliveUsers").invoke(um) }.getOrNull()
         ?: runCatching { um.javaClass.getMethod("getUsers").invoke(um) }.getOrNull()) as? List<*> ?: return null
     val info = Class.forName("android.content.pm.UserInfo")
-    // 系统自己给标记起的名字(dumpsys user 用的同一个 UserInfo.flagsToString,含系统自定义的标记);反射不行时读 dumpsys user
+    // The names the system itself gives the flags (the same UserInfo.flagsToString dumpsys user uses, including system-defined flags); when reflection fails read dumpsys user
     val flagsToString = runCatching { info.getMethod("flagsToString", Int::class.javaPrimitiveType) }.getOrNull()
     val dumped by lazy { sh("dumpsys", "user").takeIf { it.first == 0 }?.second?.let(AppCopies::parseDumpsys).orEmpty() }
     return list.filterNotNull().map { u ->
@@ -184,26 +184,26 @@ internal fun ShellService.users(): List<AppCopies.User>? {
             mediaShared = prop("isMediaSharedWithParent") as? Boolean,
             hidden = (prop("getProfileApiVisibility") as? Int)?.let { it == PROFILE_API_VISIBILITY_HIDDEN },
             flagNames = names,
-            // dumpsys 里的 parentId 就是资料组(不是自己、也不是「不在组里」时才写);读到了一并带上
+            // parentId in dumpsys is the profile group (written only when it is neither itself nor "not in a group"); if read it is brought along
             parentId = group.takeIf { it != id && it != AppCopies.NO_PROFILE_GROUP } ?: if (flagsToString == null) dumped[id]?.parentId else null,
         )
     }
 }
 
-/** flagsToString 的结果(如 "CLONED_PROFILE|FULL|INITIALIZED",有的版本带花括号)拆成名字。 */
+/** The result of flagsToString (such as "CLONED_PROFILE|FULL|INITIALIZED", some versions carry curly braces) split into names. */
 internal fun ShellService.flagNames(s: String): List<String> = s.trim('{', '}', ' ').split('|', ' ', ',').map(String::trim).filter(String::isNotEmpty)
 
 /**
- * 以 shell 身份把 Aira 的兼容性自检页([SystemIntents.OWN_PAGE_CLASS])开到这块屏,和 [startApp] 同一条路
- * (startActivityAsUser 带 setLaunchDisplayId,不行退回 `am start --display`)。那一页只对持有 INTERACT_ACROSS_USERS_FULL 的
- * 调用方开放(shell 有,普通 App 没有);shell 启动不受后台启动页面的限制。包名必须是 Aira 自己的,别的组件一律不开。
+ * Opens Aira's compatibility self-check page ([SystemIntents.OWN_PAGE_CLASS]) onto this display with shell identity, the same path as [startApp]
+ * (startActivityAsUser with setLaunchDisplayId, falling back to `am start --display`). That page is open only to callers holding INTERACT_ACROSS_USERS_FULL
+ * (shell has it, ordinary apps do not); a shell launch is not subject to the background launch restriction. The package name must be Aira's own, and no other component is ever opened.
  */
 internal fun ShellService.startOwnPage(displayId: Int, intent: Intent): Int {
     val component = intent.component ?: return START_INVALID_LINK
     val mine = runCatching { context.packageManager.getPackagesForUid(allowedUid)?.toList() }.getOrNull().orEmpty()
-    // 只有 Aira 调得到这个服务;包名再核一次(查不到 Aira 的包名时只认类名)
+    // Only Aira can call this service; check the package name once more (when Aira's package name cannot be found only the class name is accepted)
     if (component.className != SystemIntents.OWN_PAGE_CLASS || (mine.isNotEmpty() && component.packageName !in mine)) return START_INVALID_LINK
-    // 每次都从头开一页:旧的那一页连同它的任务清掉,新的一定在 Aira 屏的最上面
+    // Open a fresh page every time: the old page is cleared together with its task, and the new one is certainly on top of Aira's display
     val page = Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
     val ok = try {
@@ -222,8 +222,8 @@ internal fun ShellService.startOwnPage(displayId: Int, intent: Intent): Int {
 }
 
 /**
- * 能接 [intent] 的页面,(包名, 完整类名)。系统接口在这一侧查不了时改问系统服务(见 [ActivityQuery]);都不行时为 null。
- * [type] 是 intent 的数据类型(命令里要单独给)。
+ * The pages that can take [intent], (package name, full class name). When the system interface cannot be queried on this side, ask the system service instead (see [ActivityQuery]); null if neither works.
+ * [type] is the data type of the intent (must be given separately in the command).
  */
 internal fun ShellService.activitiesFor(intent: Intent, type: String?): List<Pair<String, String>>? = try {
     context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName to it.activityInfo.name }

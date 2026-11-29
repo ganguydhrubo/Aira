@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.ui
 
 import com.ganguydhrubo.aira.core.search.WebSearchProvider
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.i18n.ResFileTexts
 import com.ganguydhrubo.aira.i18n.UiText
 import com.ganguydhrubo.aira.settings.GroundingStatus
@@ -13,7 +13,7 @@ import org.junit.Test
 import com.ganguydhrubo.aira.settings.ui.WebSearchCopy
 
 class WebSearchCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @Test fun googleSearchCopyReflectsGroundingAvailabilityAndPricing() {
         val prev = UiText.source

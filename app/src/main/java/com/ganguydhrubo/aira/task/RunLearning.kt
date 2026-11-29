@@ -44,58 +44,58 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ganguydhrubo.aira.core.tool.ToolIndex
 
-/** 一次运行结束后,学东西要用的全部材料;由 [TaskRun] 在任务收尾时交出。 */
+/** All the material needed for learning after a run ends; handed over by [TaskRun] when the task finishes. */
 data class RunAftermath(
     val conversationId: String,
     val runId: String?,
     val goal: String,
     val end: TaskState,
-    /** 用户本次说的话;记忆关着时为空。 */
+    /** What the user said this time; empty when memory is off. */
     val utterances: List<String>,
-    /** 任务中 memory_save / memory_edit 写下的变更。 */
+    /** Changes written by memory_save / memory_edit during the task. */
     val saved: List<Change>,
     val usedMemory: List<String>,
     val toolNames: Set<String>,
-    /** 按名字查工具做的动作。 */
+    /** Actions done, looked up by tool name. */
     val tools: ToolIndex,
-    /** 这次运行的事件(从运行记录读);读不到为空。 */
+    /** Events of this run (read from the run record); empty if they cannot be read. */
     val events: suspend () -> List<RunEvent>,
     val origin: RunOrigin = RunOrigin.Ui,
     val knowledge: KnowledgeStore? = null,
-    /** 交出回答后判的结局;只从办成的学([LearnGate])。没判成、没判过为 [RunOutcome.Unknown]。 */
+    /** The outcome judged after the answer was handed over; learning from successes ([LearnGate]) uses only this. [RunOutcome.Unknown] if not judged or never judged. */
     val outcome: RunOutcome = RunOutcome.Unknown,
     /**
-     * 这段对话里有通知提醒([com.ganguydhrubo.aira.core.agent.NoticeTurn]),或这次任务开工时带了从通知里得来的那一段
-     * ([com.ganguydhrubo.aira.core.proactive.ObservedContext]):用户在这里说的话多半是在回应别人写的通知
-     * (「好,就按他说的」),和读过网页的任务一样,不自动从里面提取记忆。用户明说要记的(memory_save)不受影响。
+     * This conversation has a notice reminder ([com.ganguydhrubo.aira.core.agent.NoticeTurn]), or this task started with a piece taken from notifications
+     * ([com.ganguydhrubo.aira.core.proactive.ObservedContext]): what the user says here is mostly a reply to a notice someone else wrote
+     * ("OK, do as he said"), so, like a task that read a web page, memory is not extracted from it automatically. What the user explicitly asks to remember (memory_save) is not affected.
      */
     val noticeTainted: Boolean = false,
 )
 
 /**
- * 任务结束后:记下用到的个人技能和试用中 App 知识的结果(可能自动停用、转正式或归档)、从用户的话里提取记忆、
- * 办成的任务起草技能;动过手的 App 从办成的、没办成的和磕磕绊绊的运行里起草知识补充的修订(见 [AppKnowledgeDrafter])。
- * 办成按交出回答后判的结局([RunAftermath.outcome])算,不按「交出了回答」,也不要求跑过最终核查([LearnGate])。
- * 全在结果通知发出之后的后台协程里做([launchAfter]);哪一步出错都不影响任务结局。
+ * After the task ends: record the result of the personal skills used and of app knowledge on trial (they may be disabled automatically, promoted to official, or archived), extract memory from what the user said,
+ * and draft skills from successful tasks; for apps that were operated, draft revisions to the knowledge from successful, unsuccessful and bumpy runs (see [AppKnowledgeDrafter]).
+ * Success is counted by the outcome judged after the answer was handed over ([RunAftermath.outcome]), not by "the answer was handed over", and the final check ([LearnGate]) need not have run.
+ * All of it runs in a background coroutine after the result notification is sent ([launchAfter]); an error in any step does not affect the task outcome.
  *
- * 不起草的情形另加一条:这次走的是回放的路线([RunEvent.Replay] 有对上的步)——路线已经记住了,
- * 再起草只会把同一条路线抄一遍。只走了几步批量(do_steps)的照常起草,那是模型自己规划的。
+ * One more case where no draft is made: this run followed a replayed route ([RunEvent.Replay] has matching steps), so the route is already remembered,
+ * and drafting again would only copy the same route. Ones that used only a few batched steps (do_steps) are drafted as usual, because the model planned those itself.
  */
 class RunLearning(
     private val switches: MemorySwitches,
-    /** 记忆总开关关着时为 null。 */
+    /** Null when the master memory switch is off. */
     private val store: MemoryStore?,
     private val skills: PersonalSkills,
     private val catalog: GuideCatalog,
     private val extractor: MemoryExtractor?,
     private val drafter: SkillDrafter?,
     private val ids: () -> String,
-    /** 评测钩子:草稿起好直接收下(训练轮)。 */
+    /** Evaluation hook: accept the draft as soon as it is made (the training round). */
     private val autoApprove: Boolean = false,
     private val yieldToForeground: suspend () -> Unit = {},
     private val appDrafter: AppKnowledgeDrafter? = null,
     private val appDrafts: AppKnowledgeDraftStore? = null,
-    /** 各 App 的屏图仓库;为 null 时收尾不长图。 */
+    /** Screenshot store for each app; when null, no pictures are built at the end. */
     private val screenMaps: ScreenMapStore? = null,
 ) {
     suspend fun learn(a: RunAftermath): RunNotes {
@@ -103,10 +103,10 @@ class RunLearning(
         val events = guarded(emptyList()) { a.events() }
         growGraphs(a, events)
         val used = events.filterIsInstance<RunEvent.SkillUsed>()
-        // 照着做了的技能(只读过的不算):记结果和要不要起草都看它
+        // Skills that were followed (ones only read do not count): both recording the result and whether to draft depend on this
         val followed = SkillFollow.followed(events, used, a.tools, catalog::skillPlaces)
         val skillNotes = recordOutcomes(followed, used, a.end, a.outcome).toMutableList()
-        // 试用中的 App 知识和个人技能按同一种结果算:取消的、没判成的不记
+        // App knowledge on trial and personal skills are counted by the same kind of result: cancelled and unjudged ones are not recorded
         val trial = SkillOutcomes.resultOf(a.end, a.outcome)?.takeIf { it != SkillResult.unreviewed }
         val trialNames = events.filterIsInstance<RunEvent.State>().filter { it.name == "knowledge_trial_used" }.map { it.detail }.distinct()
         if (trial != null) trialNames.forEach { name -> guarded(null) { appDrafts?.recordTrial(name, trial == SkillResult.verified) } }
@@ -114,12 +114,12 @@ class RunLearning(
         val changes = a.saved.toMutableList()
         val store = store
         val extractor = extractor
-        // 没有运行编号就没处挂提示,用户看不到也撤销不了:不提取
+        // With no run ID there is nowhere to attach the notice; the user could neither see it nor undo it: do not extract
         val learnable = a.origin == RunOrigin.Ui && a.end is TaskState.Succeeded
         val readWeb = events.filterIsInstance<RunEvent.Observed>().any { it.place?.kind in setOf(PlaceKind.Site, PlaceKind.Page) }
-        // 读过通知的任务和读过网页的一样:用户这次说的话多半是在回应别人写的东西,不自动提取
+        // A task that read notices is like one that read web pages: what the user says this time is mostly a reply to what someone else wrote, so do not extract automatically
         val readNotices = events.filterIsInstance<RunEvent.Activity>().any { it.label == NOTICES_READ }
-            // 开工时就带着从通知里得来的那一段的也一样(运行记录里有那一笔;记录读不到时还有 a.noticeTainted)
+            // Likewise if the task started with a piece taken from notifications (the run record has that entry; when the record cannot be read there is also a.noticeTainted)
             || events.filterIsInstance<RunEvent.State>().any { it.name == ObservedContext.RUN_STATE }
         if (learnable && !readWeb && !readNotices && !a.noticeTainted && a.runId != null && store != null && extractor != null && switches.autoRemember && a.utterances.isNotEmpty()) {
             val now = store.clock()
@@ -131,18 +131,18 @@ class RunLearning(
             }
         }
 
-        // 做法只从办成的学:回答如实说没办成、只办了一部分,或没判成的,不起草
+        // Methods are learned only from successes: if the answer honestly says it did not succeed, did only part of it, or was not judged, do not draft
         val done = learnable && LearnGate.done(a.end, a.outcome)
         if (done) draft(a, events, followed.toList())?.let(skillNotes::add)
-        // App 知识也从没办成、磕磕绊绊的运行里学(值不值得由 AppKnowledgeDrafter 按经过判)
+        // App knowledge also learns from unsuccessful and bumpy runs (whether it is worth it is judged by AppKnowledgeDrafter from what happened)
         if (a.origin == RunOrigin.Ui) skillNotes += draftApps(a, events)
         return RunNotes(a.conversationId, a.runId.orEmpty(), MemoryExtractor.notes(changes), a.usedMemory, skillNotes)
     }
 
     /**
-     * 每份技能单独读改写(和别的任务同时记结果也不丢);一份出错不影响别的。
-     * 结果只记到这次照着做了的技能上([followed],见 [SkillFollow]):只是读过的不记;
-     * 照着做了的不止一份时分不清结果归谁,一份也不记,免得没用上的技能跟着被记成没办成、被停用(#569)。
+     * Each skill is read, changed and written separately (so results recorded by other tasks at the same time are not lost); an error in one does not affect the others.
+     * The result is recorded only on the skill followed in this run ([followed], see [SkillFollow]): ones only read are not recorded;
+     * when more than one skill was followed the result cannot be attributed, so none is recorded, so that an unused skill is not recorded as failed and disabled (#569).
      */
     private suspend fun recordOutcomes(followed: Set<String>, used: List<RunEvent.SkillUsed>, end: TaskState, outcome: RunOutcome): List<SkillNote> {
         val result = SkillOutcomes.resultOf(end, outcome) ?: return emptyList()
@@ -164,7 +164,7 @@ class RunLearning(
         val runId = a.runId ?: return null
         if (!switches.learnSkills) return null
         if (events.any { it is RunEvent.Replay && it.matched }) return null
-        // 照着个人技能做成的只记一次结果,不再起草;只是读过、没照着做的不挡起草(这次是自己办成的)
+        // One that succeeded by following a personal skill records the result only once and is not drafted again; ones only read and not followed do not block drafting (this one succeeded on its own)
         val followed = used.firstOrNull().takeIf { SkillOutcomes.resultOf(a.end, a.outcome) == SkillResult.verified }
         val done = a.end as? TaskState.Succeeded
         if (Eligibility.check(events, followed, a.tools, done = LearnGate.done(a.end, a.outcome)) != null) return null
@@ -173,7 +173,7 @@ class RunLearning(
             d.draft(DraftInput(runId, a.goal, done?.answer.orEmpty(), done?.sources.orEmpty(), events, a.toolNames, a.tools), skills, catalog)
         }
         val draft = r as? DraftResult.Draft ?: return null
-        // 是对一份待确认草稿的更新:写回那份草稿,不另起一份
+        // This is an update to a draft awaiting confirmation: write back to that draft, do not start another
         val id = draft.replacesPending ?: ids()
         guarded(Unit) { skills.putPending(id, draft.skill) }
         if (autoApprove) {
@@ -184,7 +184,7 @@ class RunLearning(
         return SkillNote(tr(R.string.skill_learned, description), draftId = id)
     }
 
-    /** 这次动过手、有知识条目的每个 App 各判一次;同一个 App 已有待确认的修订就不再起草。 */
+    /** Judge once for each app that was operated and has knowledge entries; if the same app already has a revision awaiting confirmation, do not draft again. */
     private suspend fun draftApps(a: RunAftermath, events: List<RunEvent>): List<SkillNote> {
         val drafter = appDrafter ?: return emptyList()
         val drafts = appDrafts ?: return emptyList()
@@ -204,7 +204,7 @@ class RunLearning(
         }
     }
 
-    /** 学的每一步出错都不影响别的步骤;取消照常往外抛。 */
+    /** An error in any learning step does not affect the other steps; cancellation is thrown outward as usual. */
     private suspend fun <T> guarded(fallback: T, block: suspend () -> T): T = try {
         block()
     } catch (e: CancellationException) {
@@ -213,7 +213,7 @@ class RunLearning(
         fallback
     }
 
-    /** 收尾长图:重放本次 events 得到屏/边片段,按屏 id 并进已存图。失败只计数、不影响任务结局。 */
+    /** Build the end-of-run picture: replay this run's events to get screen/edge fragments and merge them into the stored picture by screen id. A failure is only counted and does not affect the task outcome. */
     private suspend fun growGraphs(a: RunAftermath, events: List<RunEvent>) {
         val store = screenMaps ?: return
         if (a.origin != RunOrigin.Ui) return
@@ -225,7 +225,7 @@ class RunLearning(
     }
 
     companion object {
-        /** 先发结果通知,再在后台学:用户先看到结果,学东西慢一点没关系。 */
+        /** Send the result notification first, then learn in the background: the user sees the result first, and it does not matter that learning is a bit slower. */
         suspend fun launchAfter(scope: CoroutineScope, notify: suspend () -> Unit, learn: suspend () -> Unit): Job {
             notify()
             return scope.launch { learn() }

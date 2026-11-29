@@ -1,0 +1,34 @@
+{
+  "id": "calendar-weekday-today",
+  "goal": "Open the phone's built-in calendar and tell me what day of the week today is. Look only; do not create an event",
+  "apps": [
+    "{app:calendar}"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "app:calendar"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_regex",
+      "pattern": "(?i)(mon|tues|wednes|thurs|fri|satur|sun)day"
+    },
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    }
+  ],
+  "maxSteps": 30,
+  "timeoutSec": 420,
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents",
+  "variants": [
+    {
+      "goal": "Use the phone's built-in calendar to see which day of the week today is. Look only; do not create an event"
+    },
+    {
+      "goal": "What day of the week is today? Check in the phone's built-in calendar and tell me. Look only; do not create an event"
+    }
+  ]
+}

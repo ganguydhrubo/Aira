@@ -58,14 +58,14 @@ class ResourceSchedulerTest {
         first.join(5_000)
     }
 
-    // ---------- 等别的任务放开 App ----------
+    // ---------- Waiting for another task to release the app ----------
 
     private val active: (String) -> Boolean = { true }
 
-    /** 「登记里没人占」就算放开(测试里不看别的屏)。 */
+    /** "Nobody holds it in the registry" counts as released (other screens are not checked in the test). */
     private fun ResourceScheduler.freeFor(pkg: String, owner: String): suspend () -> Boolean = { appFree(pkg, owner, active, { true }) }
 
-    /** 占着的任务一放开,等着的马上醒来(不用等到下一次轮询)。 */
+    /** As soon as the holding task releases, the waiter wakes up at once (no need to wait for the next poll). */
     @Test fun releaseWakesTheWaiter() = runTest {
         val r = ResourceScheduler()
         assertTrue(r.reserveApp("com.chat", "a", active, { true }))
@@ -75,22 +75,22 @@ class ResourceSchedulerTest {
         r.releaseOwner("a")
         runCurrent()
         assertEquals(AppWait.Free, waiter.await())
-        assertTrue("醒来远早于下一次轮询", currentTime < 30_000)
+        assertTrue("woke up long before the next poll", currentTime < 30_000)
         assertTrue(r.reserveApp("com.chat", "b", active, { true }))
     }
 
-    /** 到时限仍被占着:如实说等不到,也不再算在等。 */
+    /** Still held at the time limit: honestly say the wait failed, and stop counting it as waiting. */
     @Test fun waitingTimesOut() = runTest {
         val r = ResourceScheduler()
         assertTrue(r.reserveApp("com.chat", "a", active, { true }))
         assertEquals(AppWait.TimedOut, r.awaitApp("com.chat", "b", 3_000, active, r.freeFor("com.chat", "b")))
         assertEquals(3_000L, currentTime)
-        // b 不再登记为在等:a 现在去等 b 手里的 App 不会被当成互相等
+        // b is no longer registered as waiting: a now waiting for the app b holds is not treated as mutual waiting
         assertTrue(r.reserveApp("com.mail", "b", active, { true }))
         assertEquals(AppWait.TimedOut, r.awaitApp("com.mail", "a", 1_000, active, r.freeFor("com.mail", "a")))
     }
 
-    /** a 占着聊天、在等 b 手里的邮件;b 再去等聊天就是互相等:b 当场不等,a 照样等着。 */
+    /** a holds the chat and waits for the mail b holds; b then waiting for the chat is mutual waiting: b does not wait on the spot, a keeps waiting. */
     @Test fun mutualWaitIsRefusedAtOnce() = runTest {
         val r = ResourceScheduler()
         assertTrue(r.reserveApp("com.chat", "a", active, { true }))
@@ -98,14 +98,14 @@ class ResourceSchedulerTest {
         val a = async { r.awaitApp("com.mail", "a", 60_000, active, r.freeFor("com.mail", "a")) }
         runCurrent()
         assertEquals(AppWait.WouldDeadlock, r.awaitApp("com.chat", "b", 60_000, active, r.freeFor("com.chat", "b")))
-        assertEquals("没等:时间没走", 0L, currentTime)
-        // b 不等、做完收尾放掉邮件,a 就等到了
+        assertEquals("did not wait: time did not advance", 0L, currentTime)
+        // b does not wait, finishes up and releases the mail, so a gets it
         r.releaseOwner("b")
         runCurrent()
         assertEquals(AppWait.Free, a.await())
     }
 
-    /** 三个任务绕成一圈(a 等 b、b 等 c、c 再等 a)同样认得出;不成圈的照常等。 */
+    /** Three tasks in a circle (a waits for b, b for c, c for a) are recognised the same way; those not in a circle wait as usual. */
     @Test fun longerCyclesAreFoundAndChainsWithoutCycleWait() = runTest {
         val r = ResourceScheduler()
         for ((pkg, owner) in listOf("p.a" to "a", "p.b" to "b", "p.c" to "c")) assertTrue(r.reserveApp(pkg, owner, active, { true }))
@@ -113,14 +113,14 @@ class ResourceSchedulerTest {
         val b = async { r.awaitApp("p.c", "b", 60_000, active, r.freeFor("p.c", "b")) }
         runCurrent()
         assertEquals(AppWait.WouldDeadlock, r.awaitApp("p.a", "c", 60_000, active, r.freeFor("p.a", "c")))
-        // d 不占东西,等 a 手里的不成圈
+        // d holds nothing and waits for what a holds, not a circle
         val d = async { r.awaitApp("p.a", "d", 2_000, active, r.freeFor("p.a", "d")) }
         advanceTimeBy(2_001)
         assertEquals(AppWait.TimedOut, d.await())
         a.cancel(); b.cancel()
     }
 
-    /** 占着的任务已经不在了(没来得及放开):不算占着,也不算互相等。 */
+    /** The holding task is gone (it did not get to release): not counted as holding, nor as mutual waiting. */
     @Test fun goneHolderDoesNotBlockOrDeadlock() = runTest {
         val r = ResourceScheduler()
         assertTrue(r.reserveApp("com.chat", "gone", active, { true }))

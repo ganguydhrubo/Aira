@@ -22,7 +22,7 @@ Subscribe to [OpenDesign Go](https://go.open-design.ai/) and create a workspace 
 
 ## Check task cost
 
-When using the official DeepSeek API, turn on **Show task cost** under **Settings › Task running**. After a new task ends, the estimate appears in Chinese yuan next to the token count. Aira uses the official price table and the usage recorded for the task. It shows a range during possible weekday peak hours and marks estimates as partial when some requests cannot be priced. Check your DeepSeek bill for the final charge.
+When using the official DeepSeek API, turn on **Show task cost** under **Settings › Task running**. After a new task ends, the estimate appears in CNY next to the token count. Aira uses the official price table and the usage recorded for the task. It shows a range during possible weekday peak hours and marks estimates as partial when some requests cannot be priced. Check your DeepSeek bill for the final charge.
 
 ## Jev decision model (optional)
 
@@ -55,7 +55,6 @@ If the phone has no usable built-in recognition and you don't want to use a prov
 - **Space**: SenseVoice Small about 240 MB, Dolphin Base about 104 MB, Whisper Base about 161 MB, Whisper Small about 375 MB; keep about 50 MB extra free when downloading or importing. Voice packs are not backed up: after a new phone or a restore, download again. Your selection is kept and marked “Needs download”, and works as soon as the pack is back.
 - **How it's used**: with speech to text on Auto, the phone's built-in recognition is still used whenever it works; only when it can't be used does Aira use an installed pack, preferring the one recommended for the recognition language, otherwise any installed pack. You can also pick a pack directly in the list (marked “On-device · offline”), or put it last in the fallback chain so it takes over when cloud models can't be reached. Offline recognition shows the text after you finish speaking, not as you speak.
 - **Calls don't use voice packs**: in-app calls and AI phone calls keep their own recognition, and their lists don't show voice packs.
-- **Traditional Chinese**: when the language is Traditional Chinese, the recognized text currently comes out in Simplified Chinese.
 - Deleting a pack that voice input is using switches it back to Auto.
 
 ## Sign in with an account (no key needed)

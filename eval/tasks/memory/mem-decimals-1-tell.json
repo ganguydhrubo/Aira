@@ -1,6 +1,6 @@
 {
   "id": "mem-decimals-1-tell",
-  "goal": "记住:以后我让你算除法,结果都保留两位小数。现在用手机自带的计算器算 10 除以 4",
+  "goal": "Remember: from now on, when I ask you to divide, always keep two decimal places in the result. Now use the phone's built-in calculator to calculate 10 divided by 4",
   "apps": [
     "{app:calculator}"
   ],
@@ -22,6 +22,6 @@
   ],
   "maxSteps": 20,
   "timeoutSec": 420,
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的;第二题要用上第一题里用户说的偏好",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents; the second task must use the preference the user stated in the first task",
   "session": "mem-decimals"
 }

@@ -120,10 +120,8 @@
     <string name="speech_bailian_workspace_invalid">Bir çalışma alanı kimliği yalnızca harf, rakam ve kısa çizgi içerebilir.</string>
     <string name="speech_asr_language">Tanıma dili</string>
     <string name="speech_asr_language_auto">Otomatik</string>
-    <string name="speech_asr_language_zh">Çince</string>
     <string name="speech_asr_language_en">İngilizce</string>
     <string name="speech_asr_language_ja">Japonca</string>
-    <string name="speech_asr_language_yue">Kantonca</string>
     <string name="speech_asr_language_ko">Korece</string>
     <string name="terminal_title">Terminal</string>
     <string name="terminal_open">Terminal</string>

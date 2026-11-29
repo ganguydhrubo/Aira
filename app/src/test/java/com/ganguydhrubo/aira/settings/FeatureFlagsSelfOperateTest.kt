@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 「允许 Aira 操作自己的界面」默认关,只能用户改;它不在模型能改的设置白名单里。 */
+/** "Allow Aira to operate its own screen" is off by default and only the user can change it; it is not in the whitelist of settings the model can change. */
 class FeatureFlagsSelfOperateTest {
     @Test fun defaultsOffAndToggles() {
         val flags = FeatureFlags(FeatureFlagsCapsuleTest.MemoryPrefs())

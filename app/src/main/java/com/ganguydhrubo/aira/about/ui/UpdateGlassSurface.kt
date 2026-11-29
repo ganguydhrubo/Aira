@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.ganguydhrubo.aira.ui.components.GlassBackdrop
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 
-/** 由调样台导出的参数。网页像素在安卓布局里按 dp 使用。 */
+/** Parameters exported from the tuning page. Web pixels are used as dp in the Android layout. */
 internal enum class UpdateGlassMaterial(
     val width: Int,
     val height: Int,
@@ -134,7 +134,7 @@ private fun refractedEffect(
         RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)).asComposeRenderEffect()
 }
 
-// 采样本地聊天绘制层。圆角边缘向内折射，RGB 取不同偏移；中心只做轻微放大。
+// Sample the local chat drawing layer. Rounded edges refract inward, with RGB taken at different offsets; the centre is only slightly magnified.
 private const val GLASS_SHADER = """
     uniform shader image;
     uniform float2 extent;
@@ -168,7 +168,7 @@ private const val GLASS_SHADER = """
         );
         half gray = dot(rgb, half3(0.2126, 0.7152, 0.0722));
         half3 filtered = clamp(mix(half3(gray), rgb, half(filter.x)) * half(filter.y), 0.0, 1.0);
-        // 用对应主题的底色保持可读性，并保留真实聊天纹理和边缘折射。
+        // Use the base colour of the matching theme to stay readable, while keeping the real chat texture and edge refraction.
         return half4(mix(half3(backdropTone.rgb), filtered, half(backdropTone.a)), 1.0);
     }
 """

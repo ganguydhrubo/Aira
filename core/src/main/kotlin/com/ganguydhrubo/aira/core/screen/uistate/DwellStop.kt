@@ -8,17 +8,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** 这个网站本任务里看的页、这个 App 换的屏到了上限:不再换页、换屏(见 [PageLimitReached])。 */
+/** The pages looked at for this site in this task, or the screens changed in this app, reached the limit: no more page or screen changes (see [PageLimitReached]). */
 const val PAGE_LIMIT = "page_limit"
 
-/** 换页、换屏之前的停留没让这个动作做:调用方不做它,按 [code] 报(见 [dwellStopped])。网页([com.ganguydhrubo.aira.core.cap.web.PageDwell])和 App 里(手机能力的停留)共用。 */
+/** The dwell before a page or screen change did not let this action proceed: the caller does not do it and reports by [code] (see [dwellStopped]). Shared by the web ([com.ganguydhrubo.aira.core.cap.web.PageDwell]) and in-app (the phone capability's dwell). */
 internal sealed class DwellStop(message: String) : Exception(message) {
     abstract val code: String
-    /** 附在说明后面的细节;没有为 null。 */
+    /** Detail attached after the note; null if none. */
     open val detail: String? get() = null
 }
 
-/** 本任务里这个网站来的页、限制浏览快慢的这个 App 换的屏到了上限:不再换页、换屏,先回答或问用户。[site] 是网站主机名或 App 包名。 */
+/** The pages coming from this site in this task, or the screens changed in this app that limits browsing speed, reached the limit: no more page or screen changes, answer or ask the user first. [site] is the website host name or the app package name. */
 internal class PageLimitReached(val site: String, val pages: Int, val cap: Int, val scope: Scope) :
     DwellStop("Aira reached its per-task ${scope.label} budget for $site ($pages/$cap).") {
     enum class Scope(val wireName: String, val label: String) {
@@ -30,12 +30,12 @@ internal class PageLimitReached(val site: String, val pages: Int, val cap: Int, 
     override val detail get() = message
 }
 
-/** 停留中用户插了话:这次不做,先读那句话。 */
+/** The user chimed in during the dwell: this one is not done, read that message first. */
 internal class DwellInterrupted : DwellStop("The pause before this action was cut short by a new message from the user.") {
     override val code get() = SKIPPED_FOR_NEW_MESSAGE
 }
 
-/** 不做这个动作的工具结果:说明为什么停、接下来怎么办(到上限时附上这个网站、App 看了几页)。 */
+/** The tool result for not doing this action: says why it stopped and what to do next (at the limit, attaches how many pages this site or app was looked at). */
 internal fun dwellStopped(e: DwellStop): ToolExecution {
     val failure = fail(e.code, listOfNotNull(FAILURE_MESSAGES.getValue(e.code), e.detail).joinToString(" "))
     if (e !is PageLimitReached) return failure

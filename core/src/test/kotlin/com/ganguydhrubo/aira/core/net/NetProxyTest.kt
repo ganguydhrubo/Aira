@@ -28,14 +28,14 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URI
 
-/** Aira 自己连接用的网络代理:按设置走代理、本机和局域网直连、HTTP 代理的账号密码、出错时说清是代理的问题。 */
+/** The network proxy used by Aira's own connections: going through the proxy per settings, this machine and the LAN connecting directly, the username and password of an HTTP proxy, and making clear when an error is the proxy's problem. */
 class NetProxyTest {
     private lateinit var server: MockWebServer
 
     @Before fun setUp() { server = MockWebServer().also { it.start() } }
     @After fun tearDown() { server.shutdown() }
 
-    /** 一个肯定连不上的本机端口。 */
+    /** A local port that certainly cannot be connected to. */
     private fun closedPort(): Int = ServerSocket(0).use { it.localPort }
 
     @Test fun parsesAddressesAndNeverShowsCredentials() {
@@ -55,7 +55,7 @@ class NetProxyTest {
         assertEquals(Proxy.Type.SOCKS, v6.javaProxy().type())
         assertTrue(v6.forApp)
 
-        assertFalse("https 代理只有容器用得上", ProxyAddress.parse("https://proxy.example.com:443")!!.forApp)
+        assertFalse("An https proxy is usable only by the container", ProxyAddress.parse("https://proxy.example.com:443")!!.forApp)
         for (bad in listOf("", "127.0.0.1:7890", "ftp://h:21", "http://host", "http://h:80/path", "http://h :80")) assertNull(bad, ProxyAddress.parse(bad))
     }
 
@@ -67,7 +67,7 @@ class NetProxyTest {
         for (h in listOf("api.openai.com", "8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.0.1", "2001:db8::1", "generativelanguage.googleapis.com")) {
             assertFalse(h, LocalHosts.bypassesProxy(h))
         }
-        // 判断明文 http 安不安全用的那一套仍然严格:机器名、.lan 不算本机
+        // The set used to judge whether plain-text http is safe is still strict: machine names and .lan do not count as local
         assertFalse(LocalHosts.isLocal("nas"))
         assertFalse(LocalHosts.isLocal("box.lan"))
     }
@@ -80,12 +80,12 @@ class NetProxyTest {
         assertEquals(listOf(Proxy.NO_PROXY), net.selector.select(URI("http://192.168.1.20:11434/v1")))
         assertEquals(listOf(Proxy.NO_PROXY), net.selector.select(URI("http://localhost:1234/v1")))
 
-        // 改了设置马上按新的走
+        // A change in settings takes effect at once
         setting = "http://10.0.0.2:8080"
         assertEquals(Proxy.Type.HTTP, net.selector.select(URI("https://api.example.com/v1")).single().type())
         setting = ""
         assertEquals(listOf(Proxy.NO_PROXY), net.selector.select(URI("https://api.example.com/v1")))
-        // https 代理 Aira 自己的连接用不上:直连
+        // An https proxy is unusable for Aira's own connections: connect directly
         setting = "https://proxy.example.com:443"
         assertEquals(listOf(Proxy.NO_PROXY), net.selector.select(URI("https://api.example.com/v1")))
     }
@@ -119,7 +119,7 @@ class NetProxyTest {
     }
 
     @Test fun lanHostsBypassTheProxy() = runTest {
-        // 代理指向连不上的端口;本机的服务照样连得上
+        // The proxy points at a port that cannot be connected to; a local service can still be reached
         val net = NetProxy { "http://alice:pw@127.0.0.1:${closedPort()}" }
         server.enqueue(MockResponse().setBody("ok"))
         val raw = HttpSupport.execute(net.client(), Request.Builder().url(server.url("/v1/models")).build())
@@ -137,10 +137,10 @@ class NetProxyTest {
             fail("expected a proxy error")
         } catch (e: ModelError.Proxy) {
             assertEquals(ProxyFailure.AuthFailed, e.failure)
-            assertFalse("账号密码不对不重试", RetryPolicy.transient(e))
+            assertFalse("A wrong username or password is not retried", RetryPolicy.transient(e))
             assertEquals("proxy_auth", RetryPolicy.label(e))
         }
-        // 带过一次账号密码还被拒就不再试
+        // Once credentials were sent and it is still rejected, no more tries
         assertEquals(2, server.requestCount)
     }
 
@@ -154,7 +154,7 @@ class NetProxyTest {
             assertEquals(ProxyFailure.Unreachable, e.failure)
             assertTrue(RetryPolicy.transient(e))
         }
-        // 没走代理的连接失败照旧是网络错误
+        // A connection failure that did not go through the proxy is still a network error
         try {
             HttpSupport.execute(OkHttpClient(), Request.Builder().url("http://127.0.0.1:$port/v1").build())
             fail("expected a network error")
@@ -178,7 +178,7 @@ class NetProxyTest {
         assertEquals(ProxyFailure.Unreachable, NetProxy.classify(SocketException("Malformed reply from SOCKS server")))
         assertEquals(ProxyFailure.Unreachable, NetProxy.classify(ConnectException("Failed to connect to /127.0.0.1:7890")))
         assertEquals(ProxyFailure.Unreachable, NetProxy.classify(SocketTimeoutException("connect timed out")))
-        assertNull("读回复时超时不是代理的问题", NetProxy.classify(SocketTimeoutException("timeout")))
+        assertNull("A timeout while reading the reply is not a proxy problem", NetProxy.classify(SocketTimeoutException("timeout")))
         assertNull(NetProxy.classify(IOException("unexpected end of stream")))
     }
 
@@ -188,11 +188,11 @@ class NetProxyTest {
         val pa = net.socksCredentials("SOCKS5", "10.0.0.9", 1080)!!
         assertEquals("bob", pa.userName)
         assertEquals("pw", String(pa.password))
-        assertNull("别的主机不答", net.socksCredentials("SOCKS5", "10.0.0.8", 1080))
-        assertNull("别的端口不答", net.socksCredentials("SOCKS5", "10.0.0.9", 1081))
-        assertNull("不是 SOCKS 的询问不答", net.socksCredentials("http", "10.0.0.9", 1080))
+        assertNull("Another host gets no answer", net.socksCredentials("SOCKS5", "10.0.0.8", 1080))
+        assertNull("Another port gets no answer", net.socksCredentials("SOCKS5", "10.0.0.9", 1081))
+        assertNull("A query that is not SOCKS gets no answer", net.socksCredentials("http", "10.0.0.9", 1080))
         setting = "http://bob:pw@10.0.0.9:1080"
-        assertNull("HTTP 代理不经这里给", net.socksCredentials("SOCKS5", "10.0.0.9", 1080))
+        assertNull("An HTTP proxy is not given through here", net.socksCredentials("SOCKS5", "10.0.0.9", 1080))
     }
 
     @Test fun onlyClientsBuiltHereAreConsideredProxied() {

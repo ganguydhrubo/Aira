@@ -20,10 +20,10 @@ import com.ganguydhrubo.aira.chat.ui.ScreenRow
 import com.ganguydhrubo.aira.chat.ui.ScreensContent
 import com.ganguydhrubo.aira.chat.ui.ScreensCopy
 
-/** 「后台屏」那一页:空态、一块屏一行、点开小画面(只用假数据,不建真屏)。 */
+/** The "Background screens" page: the empty state, one row per screen, and opening the small preview (only fake data, no real screen is built). */
 @RunWith(AndroidJUnit4::class)
 class ScreensScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -36,32 +36,32 @@ class ScreensScreenTest {
     }
 
     private fun row(displayId: Int, key: String = "k$displayId") =
-        ScreenRow(key, "conv-$key", "打开设置看一下电池", displayId, TaskState.Running(1, "点了一下"), foreground = "设置")
+        ScreenRow(key, "conv-$key", "Open Settings and look at the battery", displayId, TaskState.Running(1, "Tapped once"), foreground = "Settings")
 
     @Test fun emptyPageSaysNoTaskIsRunning() {
         show(emptyList())
         compose.onNodeWithText(ScreensCopy.EMPTY).assertIsDisplayed()
     }
 
-    /** 一个任务一张卡:在做什么、在用哪个 App、状态都在;点那一行回到它所属的对话。 */
+    /** One card per task: what it is doing, which app it is using, and its state are all there; tapping that row goes back to the conversation it belongs to. */
     @Test fun oneCardPerTaskOpensItsConversation() {
         show(listOf(row(12), row(-1, "queued")))
-        compose.onNodeWithText("正在用设置").assertIsDisplayed()
-        compose.onNodeWithText("还没打开 App").assertIsDisplayed()
-        compose.onAllNodesWithText("打开设置看一下电池").assertCountEquals(2)
-        compose.onAllNodesWithText("正在执行").assertCountEquals(2)
-        compose.onNodeWithText("正在用设置").performClick()
+        compose.onNodeWithText("Using Settings").assertIsDisplayed()
+        compose.onNodeWithText("Hasn’t opened an app yet").assertIsDisplayed()
+        compose.onAllNodesWithText("Open Settings and look at the battery").assertCountEquals(2)
+        compose.onAllNodesWithText("Running").assertCountEquals(2)
+        compose.onNodeWithText("Using Settings").performClick()
         assertEquals(listOf("open conv-k12"), calls)
     }
 
-    /** 还没建屏的那块没有「看画面」:没有画面可看,不给一个点了没反应的入口。 */
+    /** A screen that is not built yet has no "Show the live screen": there is nothing to see, so no entry that does nothing when tapped is offered. */
     @Test fun aScreenThatIsNotBuiltYetHasNoPreview() {
         show(listOf(row(12), row(-1, "queued")))
         compose.onNodeWithTag("screens-preview-queued").assertDoesNotExist()
         compose.onNodeWithTag("screens-preview-k12").performScrollTo().assertIsDisplayed()
     }
 
-    /** 点一下展开、再点收起:按钮上的说法跟着换。 */
+    /** Tap once to expand, tap again to collapse: the wording on the button changes with it. */
     @Test fun previewToggles() {
         show(listOf(row(12)))
         compose.onNodeWithTag("screens-preview-k12").performScrollTo().performClick()

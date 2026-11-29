@@ -13,8 +13,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 
 /**
- * 分享前把工作区里的音频复制到「下载/Aira/share」:MediaStore 的 content URI 可以被对方 App 读取,
- * 不需要 FileProvider 或存储权限。复制出来的是独立的一份,任务结束、工作区被清理后对方仍能读。
+ * Before sharing, copy the audio in the workspace to "Download/Aira/share": the MediaStore content URI can be read by the other App,
+ * with no FileProvider or storage permission needed. What is copied out is an independent copy, which the other side can still read after the task ends and the workspace is cleaned up.
  */
 class AudioShareExporter(private val context: Context) {
     suspend fun save(bytes: ByteArray, mime: String, name: String): ShareableFile = withContext(Dispatchers.IO) {
@@ -48,7 +48,7 @@ class AudioShareExporter(private val context: Context) {
         ShareableFile(uri, mime)
     }
 
-    /** 删掉上次进程留下的、没写完的分享副本;启动时调用。 */
+    /** Delete the unfinished share copies left by the last process; called at start. */
     fun cleanPending() {
         val resolver = context.contentResolver
         val args = Bundle().apply {

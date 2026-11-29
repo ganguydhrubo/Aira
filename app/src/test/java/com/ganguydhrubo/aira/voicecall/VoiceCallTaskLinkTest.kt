@@ -8,28 +8,28 @@ import org.junit.Test
 
 class VoiceCallTaskLinkTest {
     private val saved = listOf(
-        ChatTurn("开设置", "开好了", "succeeded", runId = "run-1"),
-        ChatTurn("再看下蓝牙", "看了", "succeeded", runId = "run-2"),
-        ChatTurn("谢谢", "", "desk"),
+        ChatTurn("open settings", "opened", "succeeded", runId = "run-1"),
+        ChatTurn("check bluetooth too", "checked", "succeeded", runId = "run-2"),
+        ChatTurn("thanks", "", "desk"),
     )
 
-    @Test fun `在办的打开正在跑的那次`() {
+    @Test fun `an active task opens the run that is running`() {
         assertEquals("run-3", VoiceCallTaskLink.runFor(DeskTaskPhase.Running, "run-3") { saved })
         assertEquals("run-3", VoiceCallTaskLink.runFor(DeskTaskPhase.NeedsYou, "run-3") { saved })
     }
 
-    @Test fun `在办却还没起运行时不拿上一次的冒充`() {
+    @Test fun `an active task with no run yet does not pass off the previous one`() {
         assertNull(VoiceCallTaskLink.runFor(DeskTaskPhase.Running, null) { saved })
     }
 
-    @Test fun `排队的还没开跑,退回会话`() {
+    @Test fun `a queued task has not started running, so fall back to the session`() {
         assertNull(VoiceCallTaskLink.runFor(DeskTaskPhase.Queued, "run-3") { saved })
     }
 
-    @Test fun `办完的打开会话里最近一次运行`() {
+    @Test fun `a finished task opens the most recent run in the session`() {
         assertEquals("run-2", VoiceCallTaskLink.runFor(DeskTaskPhase.Done, null) { saved })
         assertEquals("run-2", VoiceCallTaskLink.runFor(DeskTaskPhase.Failed, null) { saved })
-        assertEquals("run-3", VoiceCallTaskLink.runFor(DeskTaskPhase.Cancelled, "run-3") { error("在跑的那次还在,不用读存储") })
+        assertEquals("run-3", VoiceCallTaskLink.runFor(DeskTaskPhase.Cancelled, "run-3") { error("the running one is still there, no need to read storage") })
         assertNull(VoiceCallTaskLink.runFor(DeskTaskPhase.Done, null) { emptyList() })
     }
 }

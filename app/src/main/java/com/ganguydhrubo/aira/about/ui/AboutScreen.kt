@@ -76,14 +76,14 @@ import com.ganguydhrubo.aira.memory.ui.Link
 import com.ganguydhrubo.aira.ui.DiagnosticsSheet
 import com.ganguydhrubo.aira.ui.MarkdownText
 
-/** 关于页上点开的底部面板。 */
+/** The bottom sheet opened from the About page. */
 private enum class AboutSheet { Update, Changelog, Feedback, Group, Diagnostics }
 
 /**
- * 关于 Aira:顶上图标、名字、一句话介绍、版本(Beta 标记、构建编号);下面是检查更新与更新记录、
- * 反馈问题、开源仓库与使用说明;一段数据说明;最底下许可证与作者。
- * 外部链接都交给 [onOpenUrl](系统浏览器);手动检查的结果到了([UpdateState.manualRounds] 变了)才提示。
- * [diagnostics] 写出诊断信息(反馈面板里「复制诊断信息」点开预览时在后台线程调)。
+ * About Aira: icon, name, one-line intro and version (Beta mark, build number) at the top; below, check for updates and the update log,
+ * feedback, the open-source repo and usage guide; a data note; and at the very bottom the licences and the author.
+ * External links all go to [onOpenUrl] (the system browser); a hint is shown only when the manual check's result arrives ([UpdateState.manualRounds] changed).
+ * [diagnostics] writes out the diagnostics (called on a background thread when "Copy diagnostics" is tapped in the feedback sheet to preview).
  */
 @Composable
 fun AboutScreen(
@@ -108,7 +108,7 @@ fun AboutScreen(
     val c = AiraTheme.colors
     val context = LocalContext.current
     var sheet by rememberSaveable { mutableStateOf<AboutSheet?>(null) }
-    // 点了「检查更新」后等这一轮结果:有新版直接弹出说明,没有就提示一句
+    // After "Check for updates" is tapped, wait for this round's result: if there is a new version, pop up the notes directly, otherwise show a one-line hint
     var waitingRound by remember { mutableIntStateOf(-1) }
     LaunchedEffect(update.manualRounds) {
         if (waitingRound >= 0 && update.manualRounds > waitingRound) {
@@ -243,7 +243,7 @@ private fun Hero(versionName: String, build: String, beta: Boolean) {
     }
 }
 
-/** 行尾的值:转圈、红点加文字,或一段普通的值。 */
+/** The value at the end of the row: a spinner, a red dot with text, or plain text. */
 @Composable
 internal fun RowScope.TrailingValue(v: AboutCopy.CheckValue) {
     if (v.spinner) {
@@ -254,14 +254,14 @@ internal fun RowScope.TrailingValue(v: AboutCopy.CheckValue) {
     v.text?.let { RowValue(it, if (v.highlight) ValueTone.Link else ValueTone.Plain) }
 }
 
-/** 有新版本时的小红点。 */
+/** The small red dot shown when there is a new version. */
 @Composable
 internal fun UpdateDot(modifier: Modifier = Modifier) {
     Box(modifier.size(8.dp).background(AiraTheme.colors.bad, CircleShape).testTag("update-dot"))
 }
 
 
-// ---------- 底部面板 ----------
+// ---------- Bottom sheet ----------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -273,7 +273,7 @@ private fun AboutSheetFrame(title: String, sub: String?, tag: String, onDismiss:
         containerColor = c.surface,
         shape = AiraShapes.SheetTop,
     ) {
-        // 面板内容太高(矮屏、大字号)时整体能滚,底下的按钮总够得着
+        // When the sheet content is too tall (short screen, large font) the whole thing scrolls, so the buttons below can always be reached
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag(tag),
@@ -285,7 +285,7 @@ private fun AboutSheetFrame(title: String, sub: String?, tag: String, onDismiss:
     }
 }
 
-/** 更新说明(Markdown),浅底、太长时在框里滚。 */
+/** Update notes (Markdown), on a light background, scrolling inside the box when too long. */
 @Composable
 private fun NotesBox(notes: String) {
     val c = AiraTheme.colors
@@ -346,7 +346,7 @@ private fun FeedbackOption(icon: ImageVector, title: String, sub: String, first:
 }
 
 /**
- * 联系作者面板:作者的微信二维码,长按或按钮存进相册。二维码最高占屏幕约三分之一,常见手机上不用滚就能看到按钮。
+ * Contact-author sheet: the author's contact QR code, saved to the gallery by long press or button. The QR code takes at most about a third of the screen height, so the button is visible without scrolling on common phones.
  */
 @Composable
 internal fun GroupSheet(onSave: () -> Unit, onDismiss: () -> Unit) {

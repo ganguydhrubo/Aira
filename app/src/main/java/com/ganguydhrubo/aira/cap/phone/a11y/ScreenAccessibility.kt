@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/** Aira 的无障碍服务:操作和事件转给当前已连接实例,任务持有旧实例时也能在重连后恢复。 */
+/** Aira's accessibility service: operations and events are forwarded to the currently connected instance, so a task holding an old instance can recover after a reconnect. */
 open class ScreenAccessibility : AccessibilityService() {
 
     private class DisplayEvent(val displayId: Int, val event: AccessibilityEvent)
@@ -33,8 +33,8 @@ open class ScreenAccessibility : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        // 不少 App 把显示结果的文字控件标成「对无障碍不重要」,不读它们就看不到结果;配置文件里已声明,
-        // 这里再按运行时补一次,防止系统沿用旧的服务配置
+        // Many apps mark the text controls that show results as "not important for accessibility", and not reading them hides the result; this is already declared in the config file,
+        // here it is added again at runtime to keep the system from reusing the old service config
         serviceInfo?.let { info ->
             if (info.flags and AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS == 0) {
                 info.flags = info.flags or AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
@@ -42,7 +42,7 @@ open class ScreenAccessibility : AccessibilityService() {
             }
         }
         _instance.value = this
-        // 配对时读码、引导页打勾都看它;连上和断开各记一句,排查「明明开着却当没开」
+        // Pairing code reading and the tick on the guide page both look at this; connect and disconnect each log a line, to investigate "clearly on but treated as off"
         Log.i(TAG, "accessibility service connected")
     }
 
@@ -65,12 +65,12 @@ open class ScreenAccessibility : AccessibilityService() {
 
     private var overlayHost: OverlayHost? = null
 
-    /** 在用户屏幕上画浮层用的宿主(只在主线程用);服务断开时它加的窗口一起拆掉。 */
+    /** The host used to draw overlays on the user's screen (main thread only); the windows it added are removed when the service disconnects. */
     fun overlays(): OverlayHost = overlayHost ?: OverlayHost(this).also { overlayHost = it }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (instance.value !== this) return
-        // 只数主屏上的用户交互,不留文字等内容;回锁义务据此判断用户有没有接着用手机
+        // Only counts user interactions on the main screen, keeps no text or other content; the re-lock duty uses it to judge whether the user kept using the phone
         if (event.eventType in MAIN_INTERACTIONS && displayOf(event) == Display.DEFAULT_DISPLAY) mainInteractions.incrementAndGet()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) windowChanges.tryEmit(Unit)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -97,21 +97,21 @@ open class ScreenAccessibility : AccessibilityService() {
             val text = listOfNotNull(title, body).joinToString(" ").ifBlank { event.text.joinToString(" ") }
             notifications.tryEmit(ScreenEvent("notification", event.packageName?.toString(), text.take(2_000)))
         }
-        // 没人订阅就不复制、不查屏号,事件很密
+        // Without subscribers do not copy or look up the display id, events are very dense
         if (events.subscriptionCount.value == 0) return
         val displayId = displayOf(event)
         if (displayId == Display.INVALID_DISPLAY) return
-        // API 33 以下系统会在回调返回后回收事件对象,订阅方异步读取前先复制一份
+        // Below API 33 the system recycles the event object after the callback returns, so copy it before the subscriber reads asynchronously
         val copy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) AccessibilityEvent(event) else @Suppress("DEPRECATION") AccessibilityEvent.obtain(event)
         events.tryEmit(DisplayEvent(displayId, copy))
     }
 
     override fun onInterrupt() = Unit
 
-    /** 指定屏上的窗口;该屏没有窗口(或不存在)时为空列表。 */
+    /** Windows on the given display; an empty list when that display has no windows (or does not exist). */
     fun windowsOn(displayId: Int): List<AccessibilityWindowInfo> {
         val service = instance.value ?: return emptyList()
-        // getWindowsOnAllDisplays 是安卓 11 起才有的;更早的系统只有主屏那一份 getWindows。
+        // getWindowsOnAllDisplays exists only from Android 11; earlier systems have only getWindows for the main screen.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return service.windowsOnAllDisplays[displayId].orEmpty()
         if (displayId != Display.DEFAULT_DISPLAY) return emptyList()
         @Suppress("DEPRECATION")
@@ -119,7 +119,7 @@ open class ScreenAccessibility : AccessibilityService() {
         return main.orEmpty()
     }
 
-    /** 在指定屏上沿 [path] 做一次单指手势;完成返回 true,被取消或无法下发返回 false。 */
+    /** Does a single-finger gesture along [path] on the given display; returns true when completed, false when cancelled or it cannot be dispatched. */
     suspend fun gesture(displayId: Int, path: Path, durationMs: Long): Boolean {
         return gesture(displayId, listOf(path), durationMs)
     }
@@ -127,7 +127,7 @@ open class ScreenAccessibility : AccessibilityService() {
     suspend fun gesture(displayId: Int, paths: List<Path>, durationMs: Long): Boolean =
         dispatch(displayId, paths.map { GestureDescription.StrokeDescription(it, 0, durationMs.coerceAtLeast(1)) })
 
-    /** 在同一点上连点 [count] 下(一次手势里先后几笔):每下按住 [holdMs],两下之间隔 [gapMs]。 */
+    /** Taps [count] times on the same point (several strokes in one gesture): each press held [holdMs], with [gapMs] between taps. */
     suspend fun taps(displayId: Int, x: Float, y: Float, count: Int, holdMs: Long, gapMs: Long): Boolean {
         val at = Path().apply { moveTo(x, y) }
         return dispatch(displayId, (0 until count).map { i -> GestureDescription.StrokeDescription(at, i * (holdMs + gapMs), holdMs.coerceAtLeast(1)) })
@@ -135,7 +135,7 @@ open class ScreenAccessibility : AccessibilityService() {
 
     private suspend fun dispatch(displayId: Int, strokes: List<GestureDescription.StrokeDescription>): Boolean {
         val service = instance.value ?: return false
-        // 手势指定屏要 Android 11;更早只能在主屏上做
+        // A gesture on a specified display needs Android 11; earlier only the main screen is possible
         val builder = GestureDescription.Builder()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) builder.setDisplayId(displayId)
         else if (displayId != Display.DEFAULT_DISPLAY) return false
@@ -154,11 +154,11 @@ open class ScreenAccessibility : AccessibilityService() {
             }
             if (!service.dispatchGesture(gesture, callback, null) && cont.isActive) cont.resume(false)
         }
-        // 注入是在用户屏幕上操作别的 App,不是操作 Aira 自己的浮层;所有单点、双击和拖动统一隔离
+        // Injection operates other apps on the user's screen, not Aira's own overlay; all single taps, double taps and drags are isolated uniformly
         return service.overlayHost?.passInjectedGesturesThrough { send() } ?: send()
     }
 
-    /** 截一张用户屏幕(主屏)的结果:画面,或屏上有防截屏窗口,或截不到(错误码)。 */
+    /** Result of capturing the user's screen (main screen): the picture, or a screenshot-protected window on screen, or it cannot be captured (error code). */
     sealed interface MainShot {
         class Ok(val bitmap: Bitmap) : MainShot
         data object Secure : MainShot
@@ -166,8 +166,8 @@ open class ScreenAccessibility : AccessibilityService() {
     }
 
     /**
-     * 截一张主屏(用户看着的那块屏,包括 Aira 自己的浮层:要不要藏起来由调用方定)。系统限制两次截图至少隔一会儿,
-     * 太快时等一秒再截一次。画面是软件位图(可以读像素、编码)。
+     * Captures the main screen (the one the user is looking at, including Aira's own overlay: whether to hide it is decided by the caller). The system requires some interval between two screenshots,
+     * and when too fast it waits a second and captures again. The picture is a software bitmap (pixels can be read and encoded).
      */
     suspend fun takeMainScreenshot(): MainShot {
         val first = screenshotOnce()
@@ -182,7 +182,7 @@ open class ScreenAccessibility : AccessibilityService() {
             cont.resume(MainShot.Failed(ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS))
             return@suspendCancellableCoroutine
         }
-        // takeScreenshot 是安卓 11 起才有的;更早的系统当作截不到,不让胶囊的截屏路径崩掉。
+        // takeScreenshot exists only from Android 11; earlier systems are treated as unable to capture, so the capsule's screenshot path does not crash
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             cont.resume(MainShot.Failed(ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR))
             return@suspendCancellableCoroutine
@@ -199,7 +199,7 @@ open class ScreenAccessibility : AccessibilityService() {
             }
 
             override fun onFailure(errorCode: Int) {
-                // 屏上有防截屏窗口:安卓 14 起有专门的错误码;更早的系统截出来是黑的,由调用方看画面判断
+                // A screenshot-protected window on screen: from Android 14 there is a dedicated error code; on earlier systems the capture is black and the caller judges from the picture
                 val secure = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && errorCode == ERROR_TAKE_SCREENSHOT_SECURE_WINDOW
                 if (cont.isActive) cont.resume(if (secure) MainShot.Secure else MainShot.Failed(errorCode))
             }
@@ -207,25 +207,25 @@ open class ScreenAccessibility : AccessibilityService() {
     }
 
     /**
-     * 发生在指定屏上的无障碍事件。通道跨实例保留,只有当前连接的服务发布事件。
+     * Accessibility events that happen on the given display. The channel is kept across instances, and only the currently connected service publishes events.
      */
     fun eventsFor(displayId: Int): Flow<AccessibilityEvent> =
         events.filter { it.displayId == displayId }.map { it.event }
 
     fun notificationEvents(): Flow<ScreenEvent> = notifications
 
-    /** 窗口变了的信号(见 [windowChanges]);通道跨服务实例保留。 */
+    /** Signal that windows changed (see [windowChanges]); the channel is kept across service instances. */
     fun windowChanges(): Flow<Unit> = windowChanges
 
     /**
-     * 事件所在的屏。API 33 起事件自带屏号;更早的系统按事件的窗口号去各屏窗口里找,
-     * 找不到(如没有窗口号的通知类事件)就丢弃。
+     * The display an event belongs to. From API 33 the event carries its display id; on earlier systems the event's window id is looked up in each display's windows,
+     * and when not found (such as notification events without a window id) it is dropped.
      */
     private fun displayOf(event: AccessibilityEvent): Int {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return event.displayId
         val windowId = event.windowId
         if (windowId == -1) return Display.INVALID_DISPLAY
-        // 安卓 11 起才有「各屏的窗口」;更早的系统只有主屏一份,只在主屏里找。
+        // "Windows per display" exists only from Android 11; earlier systems have only the main screen's, so only look in the main screen.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             @Suppress("DEPRECATION")
             val main = windows
@@ -240,23 +240,23 @@ open class ScreenAccessibility : AccessibilityService() {
 
     companion object {
         private const val EVENT_BUFFER = 64
-        /** 两次截图之间系统要求的间隔(安卓原版是一秒)。 */
+        /** The interval the system requires between two screenshots (a second on stock Android). */
         private const val SCREENSHOT_INTERVAL_MS = 1_000L
 
-        // 保持热流:调用方用 UNDISPATCHED 先订阅再操作,不要因服务切换引入异步订阅窗口。
-        // 事件只作观察用,订阅方处理不过来时丢最旧的,不阻塞系统回调
+        // Keep the hot flow: the caller subscribes first with UNDISPATCHED and then acts, so the service switch must not introduce an asynchronous subscription window.
+        // Events are for observation only; when the subscriber cannot keep up the oldest are dropped, and the system callback is not blocked
         private val events = MutableSharedFlow<DisplayEvent>(
             extraBufferCapacity = EVENT_BUFFER,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
-        /** 窗口变了(加上、拿掉、挪动,包括输入法弹出收起):只是个信号,订阅方自己去读窗口。 */
+        /** Windows changed (added, removed, moved, including the input method showing or hiding): only a signal, and the subscriber reads the windows itself. */
         private val windowChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private val windowGeneration = java.util.concurrent.atomic.AtomicLong()
 
-        /** 窗口每加上、拿掉、换页一次就加一(任何屏上的都算);只用来判断「窗口自上次以来变没变」,值本身没有含义。 */
+        /** Incremented each time a window is added, removed or changes page (on any display); used only to judge "whether the windows changed since last time", and the value itself has no meaning. */
         fun windowGeneration(): Long = windowGeneration.get()
 
-        /** 主屏上用户动过手的次数(点击、长按、滚动、改字、触摸开始);不留事件内容,只数次数。 */
+        /** The number of times the user acted on the main screen (tap, long press, scroll, text change, touch start); no event content is kept, only the count. */
         private val mainInteractions = java.util.concurrent.atomic.AtomicLong()
         private val MAIN_INTERACTIONS = setOf(
             AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED,
@@ -264,7 +264,7 @@ open class ScreenAccessibility : AccessibilityService() {
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_START,
         )
 
-        /** 主屏交互的当前计数;只用来判断「自上次以来用户动没动过主屏」,值本身没有含义。 */
+        /** The current count of main-screen interactions; used only to judge "whether the user touched the main screen since last time", and the value itself has no meaning. */
         fun mainInteractionCount(): Long = mainInteractions.get()
         private val notifications = MutableSharedFlow<ScreenEvent>(
             extraBufferCapacity = EVENT_BUFFER,
@@ -273,7 +273,7 @@ open class ScreenAccessibility : AccessibilityService() {
 
         private const val TAG = "AiraA11y"
         private val _instance = MutableStateFlow<ScreenAccessibility?>(null)
-        /** 已连接的服务实例;服务未开启或已断开时为 null。 */
+        /** The connected service instance; null when the service is not enabled or has disconnected. */
         val instance: StateFlow<ScreenAccessibility?> = _instance.asStateFlow()
     }
 }

@@ -24,7 +24,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** 前台派出去、此刻要你处理的每件任务([DeskTaskView.need] 不为空)在对话末尾一张问题卡;行 key 见 [needCardKey]。 */
+/** For each task sent out in the foreground that needs you right now ([DeskTaskView.need] is not empty), a question card at the end of the conversation; for the row key see [needCardKey]. */
 internal fun LazyListScope.deskNeedRows(
     tasks: List<DeskTaskView>, highlightKey: String?, reduceMotion: Boolean,
     answer: (taskId: String, words: String) -> Unit, cancel: (taskId: String) -> Unit, vm: ChatViewModel,
@@ -40,9 +40,9 @@ internal fun LazyListScope.deskNeedRows(
 }
 
 /**
- * 一件任务在等你:有选项时「要你选」(点一个直接回给这件事,都不是就在下面打字);只问不给选项时「要你回答」;
- * 要你接管、同意一次或先办好一件事时,就在这张卡片上办:和聊天页同一种按钮([NeedStatusCard]),只作用于这一件,
- * 不再跳去别的页面。这件事的状态一时读不到时只给「停止这件事」。
+ * A task is waiting for you: with options it is "Your choice" (tap one to reply to this task directly; if none fit, type below); asking without options is "Your answer";
+ * when you need to take over, approve once or get something done first, handle it on this card: the same buttons as the chat page ([NeedStatusCard]), affecting only this task,
+ * with no jump to another page. If the task's state cannot be read for the moment, only "Stop this task" is offered.
  */
 @Composable
 private fun DeskNeedCard(view: DeskTaskView, key: String, onAnswer: (String) -> Unit, onCancel: () -> Unit, vm: ChatViewModel) {

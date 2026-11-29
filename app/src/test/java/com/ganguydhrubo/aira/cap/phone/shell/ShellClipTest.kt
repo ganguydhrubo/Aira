@@ -6,12 +6,12 @@ import com.ganguydhrubo.aira.cap.phone.shell.ShellClip.Restore
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 粘贴输入换剪贴板、再还原:读不到绝不当成空的,剪贴板不是 Aira 的就不动。 */
+/** Paste input swaps the clipboard and then restores it: unreadable is never treated as empty, and if the clipboard is not Aira's it is left alone. */
 class ShellClipTest {
     @Test fun readDistinguishesEmptyFromUnreadable() {
         assertEquals(Read.Has, ShellClip.read(clipPresent = true, hasPrimaryClip = true, descriptionPresent = true))
         assertEquals(Read.Empty, ShellClip.read(clipPresent = false, hasPrimaryClip = false, descriptionPresent = false))
-        // 取到的是空,但系统说有内容:读不到,不是空的
+        // What was obtained is empty, but the system says there is content: unreadable, not empty
         assertEquals(Read.Unreadable, ShellClip.read(clipPresent = false, hasPrimaryClip = true, descriptionPresent = false))
         assertEquals(Read.Unreadable, ShellClip.read(clipPresent = false, hasPrimaryClip = false, descriptionPresent = true))
     }
@@ -19,7 +19,7 @@ class ShellClipTest {
     @Test fun restoreOnlyTouchesOursOrEmpty() {
         assertEquals(Restore.PutBack, ShellClip.restore(priorEmpty = false, now = Now.Ours))
         assertEquals(Restore.Clear, ShellClip.restore(priorEmpty = true, now = Now.Ours))
-        // 用户中途复制了别的、或此刻读不到:不动
+        // The user copied something else meanwhile, or it cannot be read now: left alone
         for (prior in listOf(true, false)) {
             assertEquals(Restore.Leave, ShellClip.restore(prior, Now.Other))
             assertEquals(Restore.Leave, ShellClip.restore(prior, Now.Unreadable))
@@ -27,7 +27,7 @@ class ShellClipTest {
     }
 
     @Test fun clearedByOthersGetsUsersClipBack() {
-        // Aira 的内容被别人清掉了(比如系统定时清空):原来有内容就放回去,原来是空的就不用管
+        // Aira's content was cleared by someone else (such as the system clearing on a timer): if there was content originally it is put back, and if it was empty originally nothing needs doing
         assertEquals(Restore.PutBack, ShellClip.restore(priorEmpty = false, now = Now.Empty))
         assertEquals(Restore.Leave, ShellClip.restore(priorEmpty = true, now = Now.Empty))
     }

@@ -14,18 +14,18 @@ import org.junit.Test
 
 class InterfaceUpdateTest {
     private var port = 0
-    /** 同名元素位置不变。 */
+    /** Same-named elements keep their position. */
     private fun shot(names: List<String>, pkg: String = "com.x") = ScreenSnapshot("p${++port}", pkg,
         names.mapIndexed { i, n -> UiElement("@e${i + 1}", "button", n, 500, 100 + 80 * n.hashCode().mod(20), listOf(0, 0, 10, 10), null, true, false, false) }, 1000, 2000)
     private fun JsonObject.full() = this["full"]!!.jsonPrimitive.boolean
-    private fun names(n: Int) = (1..n).map { "项$it" }
+    private fun names(n: Int) = (1..n).map { "Item $it" }
 
     @Test fun addedRemovedChangedCounted() {
         val st = RefStabilizer()
         val a = st.next(shot(names(10)))
-        // 去掉项2,加一个新的;项1 的 bounds 变了(位置不变,编号沿用)
-        val els = shot(names(10).filter { it != "项2" } + "新的").let { s ->
-            s.copy(elements = s.elements.map { if (it.name == "项1") it.copy(bounds = listOf(0, 0, 20, 20)) else it })
+        // Remove Item 2 and add a new one; Item 1's bounds changed (position the same, ref kept)
+        val els = shot(names(10).filter { it != "Item 2" } + "New").let { s ->
+            s.copy(elements = s.elements.map { if (it.name == "Item 1") it.copy(bounds = listOf(0, 0, 20, 20)) else it })
         }
         val b = st.next(els)
         val d = InterfaceUpdate.between(a, b, baseVisible = true)
@@ -33,12 +33,12 @@ class InterfaceUpdateTest {
         assertEquals("s2", d["snapshotId"]!!.jsonPrimitive.content)
         assertEquals("s1", d["base"]!!.jsonPrimitive.content)
         assertEquals("com.x", d["currentApp"]!!.jsonPrimitive.content)
-        assertEquals(listOf("新的"), d["added"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content })
-        assertEquals(listOf(a.elements.single { it.name == "项2" }.ref), d["removed"]!!.jsonArray.map { it.jsonObject["ref"]!!.jsonPrimitive.content })
-        assertEquals("项2", d["removed"]!!.jsonArray.single().jsonObject["name"]!!.jsonPrimitive.content)
+        assertEquals(listOf("New"), d["added"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content })
+        assertEquals(listOf(a.elements.single { it.name == "Item 2" }.ref), d["removed"]!!.jsonArray.map { it.jsonObject["ref"]!!.jsonPrimitive.content })
+        assertEquals("Item 2", d["removed"]!!.jsonArray.single().jsonObject["name"]!!.jsonPrimitive.content)
         val changed = d["changed"]!!.jsonArray.single().jsonObject
-        assertEquals("项1", changed["name"]!!.jsonPrimitive.content)
-        assertNull(changed["was"]) // 名字没变
+        assertEquals("Item 1", changed["name"]!!.jsonPrimitive.content)
+        assertNull(changed["was"]) // the name did not change
         assertEquals(8, d["unchanged"]!!.jsonPrimitive.int)
         assertNull(d["elements"])
     }
@@ -54,7 +54,7 @@ class InterfaceUpdateTest {
     @Test fun largeDiffSendsFull() {
         val st = RefStabilizer()
         val a = st.next(shot(names(10)))
-        val b = st.next(shot(names(4) + (1..6).map { "换了$it" }))
+        val b = st.next(shot(names(4) + (1..6).map { "Changed $it" }))
         val d = InterfaceUpdate.between(a, b, baseVisible = true)
         assertTrue(d.full()); assertEquals(10, d["elements"]!!.jsonArray.size)
         assertNull(d["added"])
@@ -78,11 +78,11 @@ class InterfaceUpdateTest {
     @Test fun diffUsesFullListsThenTruncates() {
         val st = RefStabilizer()
         val a = st.next(shot(names(10)))
-        // 只有第 10 个变了:按前 2 个比较会漏掉它
-        val b = st.next(shot(names(10)).let { s -> s.copy(elements = s.elements.map { if (it.name == "项10") it.copy(bounds = listOf(0, 0, 30, 30)) else it }) })
+        // Only the 10th changed: comparing by the first 2 would miss it
+        val b = st.next(shot(names(10)).let { s -> s.copy(elements = s.elements.map { if (it.name == "Item 10") it.copy(bounds = listOf(0, 0, 30, 30)) else it }) })
         val d = InterfaceUpdate.between(a, b, baseVisible = true, maxElements = 2)
         assertFalse(d.full())
-        assertEquals(listOf("项10"), d["changed"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content })
+        assertEquals(listOf("Item 10"), d["changed"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content })
         assertEquals(9, d["unchanged"]!!.jsonPrimitive.int)
         val f = InterfaceUpdate.between(null, b, baseVisible = true, maxElements = 2)
         assertEquals(2, f["elements"]!!.jsonArray.size); assertTrue(f["truncated"]!!.jsonPrimitive.boolean)

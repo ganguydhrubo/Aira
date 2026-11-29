@@ -1,5 +1,8 @@
 package com.ganguydhrubo.aira.chat.ui
 
+import com.ganguydhrubo.aira.core.agent.isSitePlace
+import com.ganguydhrubo.aira.core.agent.siteHost
+
 import com.ganguydhrubo.aira.core.run.record.RunEvent
 import com.ganguydhrubo.aira.record.RunStore
 import java.io.File
@@ -14,7 +17,7 @@ data class SourceEntry(
 
 data class SourceUi(val legacyText: String?, val entries: List<SourceEntry>)
 
-/** 从已保存的运行记录还原回答来源；旧记录没有 Sources 时保留最后一组截图。 */
+/** Restores answer sources from the saved run record; an old record without Sources keeps the last set of screenshots. */
 class SourceViewModel(
     private val store: RunStore,
     private val runId: String?,
@@ -48,7 +51,7 @@ class SourceViewModel(
 }
 
 private fun evidencePlace(place: String, appLabel: (String) -> String): String = when {
-    place.startsWith("网站 ") -> place.removePrefix("网站 ")
+    place.isSitePlace() -> place.siteHost()
     place.startsWith("http://") || place.startsWith("https://") -> runCatching { java.net.URI(place).host }.getOrNull() ?: place
     com.ganguydhrubo.aira.core.tool.PACKAGE_NAME_RE.matches(place) -> appLabel(place)
     else -> place

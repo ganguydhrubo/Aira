@@ -33,8 +33,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
 /**
- * 前台的一轮在对话里的几行(按原型):用户的话(汇报那一轮没有)、前台回的话(和别的回答一样的浅灰块,顶上可带一个工具小标签)。
- * 前台派出去的任务不在对话里画卡片,看输入框上方的进度条;要你处理时对话末尾一张问题卡。行 key 与 [chatItemKeys] 一致。
+ * The lines of a foreground turn in the conversation (per the prototype): the user's words (a report turn has none), and the foreground's reply (a light gray block like other replies, with a small tool label on top).
+ * Tasks sent out by the foreground draw no card in the conversation; see the progress bar above the input box; when you need to act, a question card appears at the end of the conversation. Row keys match [chatItemKeys].
  */
 internal fun LazyListScope.deskExchange(
     index: Int, ex: Exchange, conversationId: String?, reduceMotion: Boolean, highlightKey: String?,
@@ -49,8 +49,8 @@ internal fun LazyListScope.deskExchange(
 }
 
 /**
- * 前台回的话:浅灰块,短的贴字宽、长的铺满;在想时块里三个点加「在想」,边说边长(末尾带光标);
- * 没说出话就收尾的那一轮(只派了单)整行不画。
+ * The foreground's reply: a light gray block, short ones hug the text width, long ones fill the width; while thinking the block shows three dots plus "Thinking", and grows as it speaks (with a cursor at the end);
+ * a turn that ends without saying anything (it only dispatched tasks) draws no row at all.
  */
 @Composable
 private fun DeskReply(ex: Exchange, key: String, reduceMotion: Boolean, joinedAbove: Boolean, joinedBelow: Boolean) {
@@ -76,7 +76,7 @@ private fun DeskReply(ex: Exchange, key: String, reduceMotion: Boolean, joinedAb
     }
 }
 
-/** 还没开口:灰块里三个起伏的点加一句「在想」。 */
+/** Before it starts speaking: three bobbing dots plus "Thinking" in a gray block. */
 @Composable
 private fun Thinking(reduceMotion: Boolean) {
     val c = AiraTheme.colors
@@ -86,7 +86,7 @@ private fun Thinking(reduceMotion: Boolean) {
     }
 }
 
-/** 前台在想:三个依次起伏的小点;关了动画时静止。 */
+/** Foreground is thinking: three small dots bobbing in turn; still when animations are off. */
 @Composable
 private fun ThinkingDots(reduceMotion: Boolean) {
     val c = AiraTheme.colors

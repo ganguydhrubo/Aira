@@ -1,12 +1,12 @@
 package com.ganguydhrubo.aira.capsule
 
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
 class CapsuleControlsTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private fun tucked(kind: CapsuleKind = CapsuleKind.Idle, pill: Boolean = false, needs: Int = 0,
         expanded: Boolean = false, dragging: Boolean = false, talking: Boolean = false, note: Boolean = false,
@@ -41,13 +41,13 @@ class CapsuleControlsTest {
     }
 
     @Test fun tuckedWindowKeepsTheHalfCircleOnTheSafeEdge() {
-        // 窗口一直是一颗那么大(56),藏起来时整块往屏幕外挪出宽出来的 36,只留 20 的半圆贴在实边上
+        // The window stays one fixed size (56); when hidden the whole thing moves off screen by the extra 36, leaving only a 20 half circle against the solid edge
         val area = DockArea.of(com.ganguydhrubo.aira.cap.phone.a11y.OverlayArea(1000, 2000, insetLeft = 30, insetRight = 10), 12, 8, 8)
         val extra = 56 - 20
-        // 左:窗口左边在 -6(屏幕外),看得见的半圆仍从实边 30 起
+        // Left: the window's left edge is at -6 (off screen), and the visible half circle still starts at solid edge 30
         assertEquals(-6, CapsuleEdge.tuckedOffset(DockSide.Left, area, 8, extra))
         assertEquals(30, CapsuleEdge.tuckedOffset(DockSide.Left, area, 8, extra) + extra)
-        // 右:窗口右边在 1026(屏幕外),看得见的半圆到实边 990 为止
+        // Right: the window's right edge is at 1026 (off screen), and the visible half circle ends at solid edge 990
         assertEquals(-26, CapsuleEdge.tuckedOffset(DockSide.Right, area, 8, extra))
         assertEquals(1000 - 10, 1000 - CapsuleEdge.tuckedOffset(DockSide.Right, area, 8, extra) - extra)
     }

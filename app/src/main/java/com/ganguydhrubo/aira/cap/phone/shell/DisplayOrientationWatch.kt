@@ -9,9 +9,9 @@ import android.os.Parcel
 import android.util.Log
 
 /**
- * 只在有虚拟屏时监听任务方向、窗口大小变化;不读应用内容,不改变任务焦点。
- * 注册不上任务监听时退回每 [POLL_MS] 扫一次,只在 [active](还有 Aira 的屏)为真时扫;
- * 屏放完后由 [close] 停下,[active] 变假时轮询也自己停。
+ * Listens to task orientation and window size changes only when there is a virtual display; does not read app content and does not change task focus.
+ * When the task listener cannot be registered it falls back to scanning once every [POLL_MS], only while [active] (there is still an Aira display) is true;
+ * after the displays are released [close] stops it, and polling stops by itself when [active] turns false.
  */
 @SuppressLint("PrivateApi")
 internal class DisplayOrientationWatch(

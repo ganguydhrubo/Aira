@@ -33,10 +33,10 @@ import java.util.UUID
 import com.ganguydhrubo.aira.chat.ui.ChatViewModel
 import com.ganguydhrubo.aira.chat.ui.TaskActions
 
-/** 文件库多选:勾两行、底部计数、全选/取消、加入待发栏。复制用假实现,不碰真实工作区。 */
+/** File library multi-select: tick two rows, the bottom count, select all/deselect, add to the outbox. Copying uses a fake implementation and does not touch the real workspace. */
 @RunWith(AndroidJUnit4::class)
 class FileLibrarySelectTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -106,7 +106,7 @@ class FileLibrarySelectTest {
         compose.onNodeWithTag("file-library-select").performClick()
         compose.onAllNodesWithTag("file-library-row")[0].performClick()
         compose.onAllNodesWithTag("file-library-row")[1].performClick()
-        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("已选 2 个")
+        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("2 selected")
         compose.onNodeWithTag("file-library-add-selected").assertIsEnabled().performClick()
         compose.onNode(hasText("A conversation") and hasAnyAncestor(isDialog())).performClick()
         compose.waitForIdle()
@@ -120,12 +120,12 @@ class FileLibrarySelectTest {
         seed()
         show(fromDrawer = true)
         compose.onNodeWithTag("file-library-select").performClick()
-        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("选择文件")
+        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("Select files")
         compose.onNodeWithTag("file-library-add-selected").assertIsNotEnabled()
         compose.onNodeWithTag("file-library-select-all").performClick()
-        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("已选 2 个")
+        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("2 selected")
         compose.onNodeWithTag("file-library-select-all").performClick()
-        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("选择文件")
+        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("Select files")
         compose.onNodeWithTag("file-library-select-cancel").performClick()
         compose.onNodeWithTag("file-library-select-bar").assertDoesNotExist()
         compose.onNodeWithTag("file-library-select").assertExists()
@@ -138,13 +138,13 @@ class FileLibrarySelectTest {
         ))
         show(fromDrawer = false)
         compose.onNodeWithTag("file-library-type-filter").performClick()
-        compose.onNodeWithText("图片").performClick()
+        compose.onNodeWithText("Images").performClick()
         compose.onNodeWithText("photo.JPG").assertIsDisplayed()
         compose.onNodeWithText("report.pdf").assertDoesNotExist()
 
         compose.onNodeWithTag("file-library-select").performClick()
         compose.onNodeWithTag("file-library-select-all").performClick()
-        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("已选 1 个")
+        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("1 selected")
         compose.onNodeWithTag("file-library-share-selected").performClick()
         compose.waitForIdle()
         assertEquals(listOf(LibraryFileHandle.Workspace("a", "/workspace/photo.JPG")), shares.single())
@@ -173,7 +173,7 @@ class FileLibrarySelectTest {
         assertEquals(1, shares.size)
         assertEquals(2, shares.single().size)
         assertEquals(0, added.size)
-        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("已选 2 个")
+        compose.onNodeWithTag("file-library-selected-count").assertTextEquals("2 selected")
     }
 
     @Test fun sharePartialFailureShowsSummaryAndSkippedNames() {
@@ -185,7 +185,7 @@ class FileLibrarySelectTest {
         compose.onAllNodesWithTag("file-library-row")[1].performClick()
         compose.onNodeWithTag("file-library-share-selected").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("已分享 1 个 · 未能分享 1 个").assertExists()
-        compose.onNodeWithText("未能分享：b.txt").assertExists()
+        compose.onNodeWithText("Shared 1 · Could not share 1").assertExists()
+        compose.onNodeWithText("Could not share: b.txt").assertExists()
     }
 }

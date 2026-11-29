@@ -19,12 +19,12 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
-/** 一屏只有一个按钮(名字由用例给)和一个普通按钮;记下真的点了什么。 */
+/** A screen with only one button (named by the test case) and one ordinary button; records what was really tapped. */
 private class OneButton(label: String) : ScreenPort by FakeScreen() {
     val taps = mutableListOf<String>()
     private val shown = listOf(
         UiElement("@e1", "button", label, 900, 2300, listOf(800, 940, 999, 999), null, true, false, false),
-        UiElement("@e2", "button", "返回", 50, 50, listOf(0, 0, 100, 40), null, true, false, false),
+        UiElement("@e2", "button", "Back", 50, 50, listOf(0, 0, 100, 40), null, true, false, false),
     )
     override suspend fun snapshot() = ScreenSnapshot("s1", "com.chat", shown, 1080, 2400)
     override suspend fun peek() = snapshot()
@@ -32,8 +32,8 @@ private class OneButton(label: String) : ScreenPort by FakeScreen() {
 }
 
 /**
- * 同一个花钱的动作,无论从哪条路径来(模型单步、一次多步、页面脚本、经验回放),执行入口给出同样的结论、
- * 同样不执行,运行记录里的确认事件也一样;不花钱的动作(发送、删除、提交和普通点击)照常执行,记录形状只差来源字段。
+ * The same paid action, whichever path it comes from (single model step, multi-step, page script, experience replay), gets the same verdict from the execution entry,
+ * is equally not executed, and the confirmation event in the run record is the same; actions that cost no money (send, delete, submit and ordinary taps) run as usual, with the record shape differing only in the source field.
  */
 @RunWith(Parameterized::class)
 class ActionExecutorOriginsTest(private val label: String, private val action: IrrevAction, private val origin: Origin) {
@@ -54,10 +54,10 @@ class ActionExecutorOriginsTest(private val label: String, private val action: I
         assertEquals("confirmation_required", out.code)
         assertEquals(action, out.hit?.action)
         assertEquals(label, out.hit?.matched)
-        assertTrue("没有执行", screen.taps.isEmpty())
+        assertTrue("not executed", screen.taps.isEmpty())
         val confirmations = events.filterIsInstance<RunEvent.Confirmation>().map { it.copy(atMs = 0) }
         assertEquals(listOf(RunEvent.Confirmation(0, action.name, label, null, null, "required")), confirmations)
-        // 没执行的动作不记成执行结果;模型单步的拦下说明本身就是交给模型的结果,照常记一条
+        // An action that was not executed is not recorded as an execution result; the blocked explanation of a single model step is itself the result handed to the model, and is recorded as usual
         val results = events.filterIsInstance<RunEvent.ToolResult>()
         assertTrue(results.all { it.changed == null && it.callId == "c1" && "confirmation_required" in it.resultJson })
         assertEquals(if (origin.policy.recordsRefusal) 1 else 0, results.size)
@@ -74,7 +74,7 @@ class ActionExecutorOriginsTest(private val label: String, private val action: I
     }
 
     @Test fun outwardActionsThatSpendNoMoneyRunWithoutAsking() = runTest {
-        for (free in listOf("发送", "删除", "提交")) {
+        for (free in listOf("Send", "Delete", "Submit")) {
             val screen = OneButton(free)
             val tools = toolDispatcher(screen)
             tools.execute(Part.ToolCall("o", "phone_observe", "{}"))
@@ -99,7 +99,7 @@ class ActionExecutorOriginsTest(private val label: String, private val action: I
 
     companion object {
         private val ORIGINS = listOf(Origin.Model(3), Origin.Batch(3), Origin.Script(3), Origin.Replay)
-        private val ACTIONS = listOf("确认支付" to IrrevAction.pay, "提交订单" to IrrevAction.order)
+        private val ACTIONS = listOf("Pay now" to IrrevAction.pay, "Place order" to IrrevAction.order)
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0} via {2}")

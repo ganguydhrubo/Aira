@@ -21,7 +21,7 @@ window.Notification = class {
 def prepare(page):
     page.context.add_init_script(NOTIFICATIONS)
     page.reload()
-    expect(page.locator("#connection-line")).to_have_text("在线")
+    expect(page.locator("#connection-line")).to_have_text("Online")
     page.locator("#connection-details summary").click()
     return page.locator("#notifications")
 
@@ -66,8 +66,8 @@ class DeskNotificationsTest(unittest.TestCase):
             row = page.locator('.turn[data-id="first"]')
             expect(row).to_be_focused()
             expect(row).to_be_in_viewport()
-            expect(page.locator("#compose-mode")).to_contain_text("第 1 轮")
-            expect(page.locator("#goal")).to_have_attribute("placeholder", "回答 Aira 的问题…")
+            expect(page.locator("#compose-mode")).to_contain_text("Turn 1")
+            expect(page.locator("#goal")).to_have_attribute("placeholder", "Answer Aira’s question…")
             page.locator('[data-group="chat:elsewhere"]').click()
             expect(page.locator("#goal")).to_have_value("keep this draft")
 
@@ -82,12 +82,12 @@ class DeskNotificationsTest(unittest.TestCase):
             new_task = snapshot("third", "third", "New task", "failed", reason="Unavailable")
             tasks.insert(0, new_task)
             page.wait_for_function("() => notices.length === 5")
-            self.assertEqual(["Aira · 等你回答"] * 2 + ["Aira · 需手机接管", "Aira · 已返回结果", "Aira · 未能完成"],
+            self.assertEqual(["Aira · Needs your answer"] * 2 + ["Aira · Needs you on the phone", "Aira · Result returned", "Aira · Not completed"],
                              page.evaluate("notices.map(n => n.title)"))
             sibling.update(status="cancelled")
             page.locator("#connection-details summary").click()
             page.locator("#refresh").click()
-            expect(page.locator('.turn[data-id="second"]')).to_contain_text("已取消")
+            expect(page.locator('.turn[data-id="second"]')).to_contain_text("Cancelled")
             self.assertEqual(5, page.evaluate("notices.length"))
             self.assertEqual([], mutations(phone))
 
@@ -110,14 +110,14 @@ class DeskNotificationsTest(unittest.TestCase):
             # A change made while the previous owner is closing belongs to its successor.
             first.close()
             task.update(status="waiting_on_phone", waiting_for="hand_to_user")
-            second.wait_for_function("() => notices.some(n => n.title.endsWith('需手机接管'))")
+            second.wait_for_function("() => notices.some(n => n.title.endsWith('Needs you on the phone'))")
             self.assertEqual(1, second.evaluate("notices.length"))
             second.locator("#connection-details summary").click()
             second.locator("#notifications").uncheck()
             second.wait_for_function("async () => !(await navigator.locks.query()).held.length")
             task.update(status="failed")
             second.locator("#refresh").click()
-            expect(second.locator(".turn")).to_contain_text("未能完成")
+            expect(second.locator(".turn")).to_contain_text("Not completed")
             self.assertEqual(1, second.evaluate("notices.length"))
             task = snapshot("next", "chat", "Next turn", "running")
             tasks.insert(0, task)
@@ -133,7 +133,7 @@ class DeskNotificationsTest(unittest.TestCase):
             third = context.new_page()
             third.goto(launch)
             third.evaluate("Notification.permission = 'granted'; window.dispatchEvent(new Event('focus'))")
-            expect(third.locator('.turn[data-id="next"]')).to_contain_text("已返回结果")
+            expect(third.locator('.turn[data-id="next"]')).to_contain_text("Result returned")
             third.wait_for_function("async () => (await navigator.locks.query()).held.length === 1")
             self.assertEqual(0, third.evaluate("notices.length"))
             self.assertEqual([], mutations(phone))
@@ -148,10 +148,10 @@ class DeskNotificationsTest(unittest.TestCase):
             page.evaluate("Notification.requestPermission = async () => Notification.permission = 'denied'")
             toggle.click()
             expect(toggle).to_be_disabled()
-            expect(page.locator("#notification-hint")).to_contain_text("网站设置")
+            expect(page.locator("#notification-hint")).to_contain_text("site settings")
             page.add_init_script("delete window.Notification")
             page.reload()
-            expect(page.locator("#notification-hint")).to_have_text("此浏览器无法发送任务台提醒。")
+            expect(page.locator("#notification-hint")).to_have_text("Desk notifications are unavailable in this browser.")
             expect(toggle).to_be_disabled()
             self.assertFalse(page.evaluate("!!localStorage.getItem('airaDeskNotifications')"))
 
@@ -174,7 +174,7 @@ class DeskNotificationsTest(unittest.TestCase):
             page.locator('[data-group="chat:other"]').click()
             online = False
             page.locator("#refresh").click()
-            expect(page.locator("#connection-line")).to_have_text("未连接")
+            expect(page.locator("#connection-line")).to_have_text("Offline")
             self.assertEqual(0, page.evaluate("notices.length"))
             task.update(status="done", answer="Original result")
             online = True
@@ -191,7 +191,7 @@ class DeskNotificationsTest(unittest.TestCase):
             page.locator("#refresh").click()
             expect(page.locator('[data-group="chat:target"]')).to_have_count(0)
             page.evaluate("notices[0].onclick()")
-            expect(page.locator("#notice")).to_contain_text("手机已找不到")
+            expect(page.locator("#notice")).to_contain_text("The phone no longer knows")
             expect(page.locator("#goal")).to_be_disabled()
             self.assertEqual(1, page.evaluate("notices.length"))
             self.assertEqual([], mutations(phone))

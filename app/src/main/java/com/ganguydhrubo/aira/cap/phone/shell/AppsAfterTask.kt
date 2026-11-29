@@ -1,36 +1,36 @@
 package com.ganguydhrubo.aira.cap.phone.shell
 
 /**
- * 任务结束时 Aira 屏上的 App 怎么办(外壳一侧的规则,不碰系统接口,单元测试直接测)。
+ * What happens to the apps on Aira's display when a task ends (rules on the shell side, no system interfaces touched, directly unit-tested).
  *
- * 默认留下:挪到主屏、排在最后面,用户在最近任务里看得到它停在 Aira 做完的那一页,下次 Aira 打开它也接着这一页。
- * 此刻正在出声(播放音视频)的默认关掉,免得任务结束、静音还原时突然响起来。模型按用户的话标过的([keep] / [close])
- * 优先于默认。Aira 自己的页面、不是普通 App 页面的(桌面、最近任务一类)一律随屏关掉。
+ * By default kept: moved to the main screen and arranged at the very back, so the user can see in recents that it stays on the page where Aira finished, and the next time Aira opens it it continues on that page.
+ * Ones making sound now (playing audio or video) are closed by default, so they do not suddenly ring when muting is restored at task end. What the model marked per the user's words ([keep] / [close])
+ * takes priority over the default. Aira's own pages and pages that are not ordinary app pages (home, recents and the like) always close with the display.
  */
 object AppsAfterTask {
-    /** 一个任务的去留为什么这样定;[wire] 写进结果和运行记录。 */
+    /** Why a task's fate was decided this way; [wire] goes into the result and the run record. */
     enum class Why(val wire: String) {
-        /** 模型标过。 */
+        /** Marked by the model. */
         Marked("marked"),
-        /** 此刻正在出声。 */
+        /** Making sound now. */
         Playing("playing"),
-        /** 读不到在不在出声,而它正被 Aira 静着:还原静音时可能突然响,按出声算。 */
+        /** Whether it is making sound cannot be read, and Aira is muting it: restoring the mute might suddenly ring, so it is treated as making sound. */
         PlaybackUnknown("playback_unknown"),
-        /** 默认:留下。 */
+        /** Default: keep. */
         Default("default"),
-        /** Aira 自己的页面。 */
+        /** Aira's own page. */
         Own("aira"),
-        /** 不是普通 App 的页面。 */
+        /** Not an ordinary app page. */
         NotApp("not_app"),
-        /** 这台系统挪不了任务,照旧随屏关掉。 */
+        /** This system cannot move tasks, so it closes with the display as before. */
         MoveUnsupported("move_not_supported"),
-        /** 挪到主屏后等到超时还看得见:不能留在用户眼前,挪回 Aira 的屏随屏关掉。 */
+        /** After moving to the main screen it was still visible at the timeout: it cannot stay in front of the user, so it is moved back to Aira's display and closed with it. */
         StillInFront("still_in_front"),
     }
 
     /**
-     * 屏上的一个任务:[keys] 是它的页面所属的包换成的键(见 [keyOf]),[playing] 读不到时为 null,
-     * [muted] 是它此刻正被 Aira 静着(收尾时会还原)。
+     * A task on the display: [keys] is the key made from the package its page belongs to (see [keyOf]), [playing] is null when unreadable,
+     * [muted] means Aira is muting it now (restored at wrap-up).
      */
     data class Task(val id: Int, val keys: List<String>, val standard: Boolean, val own: Boolean, val playing: Boolean?, val muted: Boolean = false)
 
@@ -38,11 +38,11 @@ object AppsAfterTask {
         val key: String get() = task.keys.firstOrNull().orEmpty()
     }
 
-    /** 键:本来那份(Aira 所在的用户)就是包名,另一份是 包名@用户,和静音记录同一种写法([AppAudioKey])。 */
+    /** Key: the original copy (in Aira's user) is just the package name, another copy is package@user, the same notation as the mute records ([AppAudioKey]). */
     fun keyOf(packageName: String, userId: Int, myUser: Int): String =
         AppAudioKey.of(packageName, userId.takeIf { it != myUser && it >= 0 })
 
-    /** 模型标的键换成同一种写法:写成 Aira 所在用户的另一份等于本来那份;不合格式的丢掉。 */
+    /** The keys the model marked converted to the same notation: one written as another copy in Aira's user equals the original copy; ones in a bad format are dropped. */
     fun normalize(keys: Array<String>?, myUser: Int): Set<String> = keys.orEmpty().mapNotNull { k ->
         AppAudioKey.parse(k)?.let { (pkg, user) -> AppAudioKey.of(pkg, user?.takeIf { it != myUser }) }
     }.toSet()
@@ -54,21 +54,21 @@ object AppsAfterTask {
             t.keys.any { it in close } -> Fate(t, false, Why.Marked)
             t.keys.any { it in keep } -> Fate(t, true, Why.Marked)
             t.playing == true -> Fate(t, false, Why.Playing)
-            // 读不到在不在出声:没被静着的留下(它要出声早就有声了,收尾不改变什么);静着的按出声算,免得还原时突然响
+            // Cannot read whether it is making sound: ones not muted are kept (if it were to make sound it would already have, and wrap-up changes nothing); muted ones are treated as making sound, so they do not suddenly ring on restore
             t.playing == null && t.muted -> Fate(t, false, Why.PlaybackUnknown)
             else -> Fate(t, true, Why.Default)
         }
     }
 
     /**
-     * 挪过去之后再看一眼:没标过 keep、这会儿开始出声的,改成关掉(静音一还原就会响)。标过 keep 的照留。
+     * A second look after moving: ones not marked keep that start making sound now are changed to close (once the mute is restored they would ring). Ones marked keep stay.
      */
     fun recheck(fate: Fate, playingNow: Boolean?): Fate =
         if (fate.keep && fate.why != Why.Marked && playingNow == true) fate.copy(keep = false, why = Why.Playing) else fate
 
     /**
-     * `dumpsys audio` 里正在播放的那些 uid:每个播放器一行 `AudioPlaybackConfiguration piid:.. u/pid:<uid>/<pid> state:started ..`。
-     * 认不出是音频服务的输出(没有播放记录那一段)时为 null,调用方按「读不到」处理。
+     * The uids playing in `dumpsys audio`: one line per player `AudioPlaybackConfiguration piid:.. u/pid:<uid>/<pid> state:started ..`.
+     * Null when it cannot be recognised as the audio service's output (no playback records section), which the caller treats as "unreadable".
      */
     fun playingUids(dumpsys: String): Set<Int>? {
         if (!dumpsys.contains(PLAYBACK_SECTION)) return null
@@ -80,12 +80,12 @@ object AppsAfterTask {
             .toSet()
     }
 
-    /** 结果里关掉的那一项:键:原因。 */
+    /** The item closed in the result: key: reason. */
     fun closedEntry(f: Fate): String = "${f.key}:${f.why.wire}"
 
     /**
-     * 诊断信息里的一行:只数个数,不列包名(诊断信息不写装了什么、开过什么)。
-     * 如「kept 1, closed 1 (playing 1)」「closed 2 (move not supported)」「none」。
+     * One line of diagnostic info: only counts, no package names (diagnostics do not write what is installed or what was opened).
+     * Such as "kept 1, closed 1 (playing 1)", "closed 2 (move not supported)", "none".
      */
     fun diagnosticsLine(kept: Int, closed: List<String>, note: String?): String {
         if (kept == 0 && closed.isEmpty()) return note?.let { "none ($it)" } ?: "none"
@@ -98,19 +98,19 @@ object AppsAfterTask {
         return parts.joinToString(", ") + (note?.let { "; $it" } ?: "")
     }
 
-    // finishDisplay 的 Bundle
+    // Bundle of finishDisplay
     const val KEY_KEPT = "kept"
     const val KEY_CLOSED = "closed"
     const val KEY_NOTE = "note"
 
-    /** 挪不了时写进 note 的话。 */
+    /** The words written into note when moving is not possible. */
     const val NOTE_MOVE_UNSUPPORTED = "move not supported"
     const val NOTE_PLAYBACK_UNKNOWN = "playback unknown"
-    /** 有任务挪过去以后一直看得见,没留下。 */
+    /** After the move a task stayed visible and was not kept. */
     const val NOTE_STILL_IN_FRONT = "still visible on main, closed"
-    /** 前面带个数:挪过去了却没能取消隐藏,最近任务里看不见,下次打开同一份时挪回来补上。 */
+    /** Prefixed with a count: moved but unhiding did not succeed, not visible in recents, and the next time the same copy is opened it is moved back to complete it. */
     const val NOTE_LEFT_HIDDEN = "left hidden on main"
-    /** 读不了主屏的任务列表,没核对上留下的是不是已退到后面。 */
+    /** The main screen's task list cannot be read, so it was not verified whether what was kept has retreated to the back. */
     const val NOTE_SETTLE_UNKNOWN = "behind check unavailable"
 
     // AudioPlaybackConfiguration.PLAYER_STATE_STARTED

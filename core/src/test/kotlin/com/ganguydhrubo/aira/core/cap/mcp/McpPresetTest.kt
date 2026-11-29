@@ -12,7 +12,7 @@ class McpPresetTest {
 
         assertEquals(1, catalog.formatVersion)
         assertEquals(listOf("http", "stdio"), catalog.presets.map { it.id })
-        assertEquals("查询团队数据", catalog.presets[0].summary.resolve("zh-CN"))
+        assertEquals("Interroger les donnees de l'equipe", catalog.presets[0].summary.resolve("fr-FR"))
         assertEquals("Query team data", catalog.presets[0].summary.resolve("en"))
 
         val http = McpPresetResolver().resolve(
@@ -98,11 +98,11 @@ class McpPresetTest {
 
     @Test
     fun copyResolvesExactLanguageThenBaseThenDefault() {
-        val copy = McpCopy(mapOf("en" to "Default", "zh" to "中文", "zh-CN" to "简体中文"))
+        val copy = McpCopy(mapOf("en" to "Default", "fr" to "Francais", "fr-FR" to "Francais (France)"))
 
-        assertEquals("简体中文", copy.resolve("zh-CN"))
-        assertEquals("中文", copy.resolve("zh-TW"))
-        assertEquals("Default", copy.resolve("fr-FR"))
+        assertEquals("Francais (France)", copy.resolve("fr-FR"))
+        assertEquals("Francais", copy.resolve("fr-CA"))
+        assertEquals("Default", copy.resolve("de-DE"))
     }
 
     @Test
@@ -127,7 +127,7 @@ class McpPresetTest {
     private val validHttpPreset = """
         {
           "id": "http", "name": "Acme Data",
-          "summary": { "en": "Query team data", "zh-CN": "查询团队数据" },
+          "summary": { "en": "Query team data", "fr-FR": "Interroger les donnees de l'equipe" },
           "category": "data", "transport": "streamable-http", "auth": "fields",
           "endpoint": "https://api.example.com/{{tenant}}/mcp",
           "headers": { "X-Client": "aira" },
@@ -144,7 +144,7 @@ class McpPresetTest {
     private val validStdioPreset = """
         {
           "id": "stdio", "name": "Local Files",
-          "summary": { "en": "Read approved files", "zh-CN": "读取授权文件" },
+          "summary": { "en": "Read approved files", "fr-FR": "Lire les fichiers autorises" },
           "category": "local", "transport": "stdio", "auth": "fields",
           "command": ["--workspace", "{{workspace}}", "--readonly"],
           "fields": [

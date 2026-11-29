@@ -3,12 +3,12 @@ package com.ganguydhrubo.aira.task
 import com.ganguydhrubo.aira.R
 import com.ganguydhrubo.aira.i18n.tr
 
-/** 此刻最多能同时跑几个任务;[reason] 说明为什么只能一个(设置页显示),没有限制时为空。 */
+/** The most tasks that can run at the same time right now; [reason] says why only one is possible (shown on the settings page), empty when there is no limit. */
 data class ParallelLimit(val max: Int, val reason: String?)
 
 /**
- * 按设备能力决定并行几个任务:每块虚拟屏要有独立焦点(安卓 14+);低内存设备不并行;
- * 第二块屏这次运行里建失败过就不再尝试;其余按用户设定的上限,限定在 1–3。
+ * Decide how many tasks run in parallel by device capability: each virtual screen needs independent focus (Android 14+); low-memory devices do not run in parallel;
+ * if building a second screen failed in this run, do not try again; otherwise follow the user's limit, bounded to 1-3.
  */
 object ParallelCapability {
     const val MIN_SDK = 34

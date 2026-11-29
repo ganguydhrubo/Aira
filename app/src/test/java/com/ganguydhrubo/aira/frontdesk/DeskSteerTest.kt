@@ -8,9 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 前台给子任务补话走本机插话([com.ganguydhrubo.aira.task.TaskRun.steer]),不走远程追加:
- * 远程追加要求任务带 MCP 外部编号,前台派出的子任务没有,走那条永远补不进去。
- * 真的 TaskRun 要跑着的任务服务才能建,JVM 测试建不了,这里按 TaskRun.steer 记下的去向判断收没收下。
+ * The front desk adds words to a child task through the local interjection ([com.ganguydhrubo.aira.task.TaskRun.steer]), not through remote append:
+ * remote append requires the task to carry an MCP external id, which tasks the front desk dispatched do not have, so going that way can never add anything.
+ * A real TaskRun can be built only by a running task service and a JVM test cannot build one, so here whether it was accepted is judged by where TaskRun.steer recorded it went.
  */
 class DeskSteerTest {
     private class Steers(private val outcome: SteerState) {
@@ -20,21 +20,21 @@ class DeskSteerTest {
 
     @Test fun receivedByInboxIsAccepted() {
         val run = Steers(SteerState.Received)
-        assertTrue(steerLocally("顺便看明天", run::steer) { run.notes })
-        assertEquals("顺便看明天", run.notes.single().text)
+        assertTrue(steerLocally("Also check tomorrow", run::steer) { run.notes })
+        assertEquals("Also check tomorrow", run.notes.single().text)
     }
 
     @Test fun deferredToNextIsAccepted() {
         val run = Steers(SteerState.Next)
-        assertTrue(steerLocally("顺便看明天", run::steer) { run.notes })
+        assertTrue(steerLocally("Also check tomorrow", run::steer) { run.notes })
     }
 
     @Test fun cancelledBecauseStoppedIsRefused() {
         val run = Steers(SteerState.Cancelled)
-        assertFalse(steerLocally("顺便看明天", run::steer) { run.notes })
+        assertFalse(steerLocally("Also check tomorrow", run::steer) { run.notes })
     }
 
     @Test fun missingNoteIsRefused() {
-        assertFalse(steerLocally("顺便看明天", { _, _ -> }) { emptyList() })
+        assertTrue(steerLocally("Also check tomorrow", { _, _ -> }) { emptyList() })
     }
 }

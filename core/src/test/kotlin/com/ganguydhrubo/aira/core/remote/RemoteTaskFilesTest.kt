@@ -14,8 +14,8 @@ class RemoteTaskFilesTest {
 
     @Test fun incompleteAndRepeatedReferencesNeverLaunchAPartialTask() {
         val uploads = PendingUploads(temp.newFolder())
-        val empty = uploads.create("空.csv", 0)
-        val other = uploads.create("图.png", 3)
+        val empty = uploads.create("empty.csv", 0)
+        val other = uploads.create("image.png", 3)
         assertThrows(RemoteTaskError::class.java) { uploads.append(other, 1, byteArrayOf(1)) }
         assertThrows(RemoteTaskError::class.java) { uploads.consume(listOf(empty, other)) { fail() } }
         assertThrows(RemoteTaskError::class.java) { uploads.consume(listOf(empty, empty)) { fail() } }

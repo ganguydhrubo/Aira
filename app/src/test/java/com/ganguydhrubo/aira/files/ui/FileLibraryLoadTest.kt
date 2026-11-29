@@ -62,7 +62,7 @@ class FileLibraryLoadTest {
         assertFalse(recovered.partial)
     }
 
-    /** 归档状态和标题一起读出来,文件行据此标出「来自已归档对话」。 */
+    /** The archive state and the title are read out together, and the file row marks "From an archived conversation" accordingly. */
     @Test fun archivedConversationsAreReportedAlongsideTitles() {
         val store = ConversationStore(tmp.newFolder())
         store.append("kept", Turn("message", "", "succeeded"))
@@ -81,7 +81,7 @@ class FileLibraryLoadTest {
 
     @Test fun projectMembershipIsReturnedAndFormattedAlongsideTitles() {
         val store = ConversationStore(tmp.newFolder())
-        store.append("c1", Turn("设计评审", "", "succeeded"))
+        store.append("c1", Turn("Design review", "", "succeeded"))
         store.setProject("c1", "proj-1")
         val result = loadLibraryData(
             snapshot = { FileLibrary(store).snapshot() },
@@ -91,11 +91,11 @@ class FileLibraryLoadTest {
         )
         assertEquals(mapOf("c1" to "proj-1"), result.projectIds)
         assertEquals(
-            "工作区项目 / 设计评审",
-            libraryConversationDisplay("c1", result.titles, result.projectIds, mapOf("proj-1" to "工作区项目")),
+            "Workspace project / Design review",
+            libraryConversationDisplay("c1", result.titles, result.projectIds, mapOf("proj-1" to "Workspace project")),
         )
         assertEquals(
-            "设计评审",
+            "Design review",
             libraryConversationDisplay("c1", result.titles, result.projectIds, emptyMap()),
         )
     }

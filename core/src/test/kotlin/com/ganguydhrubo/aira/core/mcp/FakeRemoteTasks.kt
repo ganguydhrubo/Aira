@@ -6,7 +6,7 @@ import com.ganguydhrubo.aira.core.remote.RemoteTaskPage
 import com.ganguydhrubo.aira.core.remote.RemoteTasks
 import com.ganguydhrubo.aira.core.remote.StartOutcome
 
-/** 测试用任务出入口;和生产实现一样,HTTP/MCP 的归属视图不能互看任务。 */
+/** A task entry and exit for tests; like the production implementation, the ownership views of HTTP/MCP cannot see each other's tasks. */
 class FakeRemoteTasks : RemoteTasks {
     val tasks = LinkedHashMap<String, RemoteTask>()
     val answers = mutableListOf<Pair<String, String>>()

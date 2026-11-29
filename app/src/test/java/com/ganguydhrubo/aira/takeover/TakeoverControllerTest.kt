@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TakeoverControllerTest {
-    /** 虚拟屏是 9 号屏,主屏 0 号。任务 1 是 phone_launch_app 打开的 App,任务 2 是它另开的登录页。 */
+    /** The virtual display is display 9 and the main screen is display 0. Task 1 is the app opened by phone_launch_app, and task 2 is the login page it opened separately. */
     internal class FakePort : TakeoverPort {
         val log = mutableListOf<String>()
         val displays = mutableMapOf(1 to AGENT)
@@ -77,13 +77,13 @@ class TakeoverControllerTest {
     private val port = FakePort()
     private lateinit var takeover: Takeover
 
-    /** 每个用例在自己的测试调度器上建接管,计时用虚拟时间。 */
+    /** Each case builds the takeover on its own test scheduler, and timing uses virtual time. */
     private fun test(body: suspend TestScope.() -> Unit) = runTest {
         takeover = Takeover(port, backgroundScope) { testScheduler.currentTime }
         body()
     }
 
-    private val waiting = TaskState.WaitingTakeover("captcha", "请拖动滑块")
+    private val waiting = TaskState.WaitingTakeover("captcha", "Please drag the slider")
 
     @Test
     fun handOverMovesToMainAndRestoresSound() = test {
@@ -97,7 +97,7 @@ class TakeoverControllerTest {
 
     @Test
     fun handOverMovesTheTopTaskAndItsPackage() = test {
-        // 登录页由另一个 App 在新任务里打开,盖在上面
+        // The login page is opened by another app in a new task, covering the top
         port.displays[2] = AGENT
         port.packages[2] = "login.app"
         takeover.onState(waiting)
@@ -157,7 +157,7 @@ class TakeoverControllerTest {
         port.packages[2] = "a.app"
         takeover.onState(waiting)
         takeover.handOver()
-        // 用户在主屏把付款页办完,页面自己关掉了:任务 2 不在了
+        // The user finished the payment page on the main screen, and the page closed itself: task 2 is gone
         port.displays.remove(2)
         port.log.clear()
         assertTrue(takeover.handBack())
@@ -171,7 +171,7 @@ class TakeoverControllerTest {
         port.packages[2] = "a.app"
         takeover.onState(waiting)
         takeover.handOver()
-        // 页面关掉后,用户在主屏回到了这个 App 的原任务
+        // After the page closed, the user went back on the main screen to this app's original task
         port.displays.remove(2)
         port.displays[1] = 0
         port.log.clear()
@@ -191,7 +191,7 @@ class TakeoverControllerTest {
 
     @Test
     fun finishedMyselfWithoutHandOverResumesWithoutMoving() = test {
-        // 用户可能在别处(另一台设备、电脑)办完了,没点「我来处理」
+        // The user may have finished elsewhere (another device, a computer) without tapping "I'll handle it"
         takeover.onState(waiting)
         assertTrue(takeover.finishedMyself())
         assertEquals(listOf("resume:complete/finished"), port.log)
@@ -289,7 +289,7 @@ class TakeoverControllerTest {
         takeover.onState(TaskState.Running(1, "phone_observe"))
         restorePipSound(takeover) { phoneCalls++ }
         assertEquals(1, phoneCalls)
-        // 接管对象一直存在;即使正在等待用户,普通当前 App 仍走 phone/AppMuter
+        // The takeover object always exists; even while waiting for the user, the ordinary current app still goes through phone/AppMuter
         takeover.onState(waiting)
         restorePipSound(takeover) { phoneCalls++ }
         assertEquals(2, phoneCalls)
@@ -324,7 +324,7 @@ class TakeoverControllerTest {
     fun republishingTheAnsweredTakeoverDoesNotReArm() = test {
         takeover.onState(waiting)
         takeover.handBack()
-        // 循环还没把状态改成 Running 时,同一个等待状态可能被再次发布
+        // Before the loop changes the state to Running, the same waiting state may be published again
         takeover.onState(waiting)
         assertEquals(Takeover.Stage.None, takeover.stage.value)
         assertFalse(takeover.handBack())
@@ -335,8 +335,8 @@ class TakeoverControllerTest {
         takeover.onState(waiting)
         takeover.handBack()
         takeover.onState(TaskState.Running(5, "phone_observe"))
-        // 与上一次内容相同的新一次接管照常进入等待
-        takeover.onState(TaskState.WaitingTakeover("captcha", "请拖动滑块"))
+        // A new takeover with the same content as the last one enters waiting as usual
+        takeover.onState(TaskState.WaitingTakeover("captcha", "Please drag the slider"))
         assertEquals(Takeover.Stage.Waiting, takeover.stage.value)
         assertTrue(takeover.handBack())
     }
@@ -356,10 +356,10 @@ class TakeoverControllerTest {
         val first = takeover.waitKey
         assertTrue(takeover.skip(first))
         takeover.onState(TaskState.Running(3, "phone_tap"))
-        val second = TaskState.WaitingTakeover("login", "请登录")
+        val second = TaskState.WaitingTakeover("login", "Please sign in")
         takeover.onState(second)
         assertTrue(takeover.waitKey != first)
-        // 上一次等待遗留的点击:不动作
+        // A tap left over from the previous wait: no action
         assertFalse(takeover.handOver(first))
         assertFalse(takeover.skip(first))
         assertEquals(Takeover.Stage.Waiting, takeover.stage.value)
@@ -385,7 +385,7 @@ class TakeoverControllerTest {
         takeover.handOver()
         port.log.clear()
         port.moveBackOk = false
-        // 挪不回:保持原状,用户还在主屏上
+        // Cannot move back: keep it as it is, and the user is still on the main screen
         assertFalse(takeover.skip())
         assertEquals(listOf("back:1"), port.log)
         assertEquals(Takeover.Stage.HandedOver, takeover.stage.value)
@@ -406,10 +406,10 @@ class TakeoverControllerTest {
         takeover.onState(waiting)
         takeover.handOver()
         assertEquals("login.app", port.watching)
-        port.activity = HandoverActivity(3, "登录")
+        port.activity = HandoverActivity(3, "Sign in")
         testScheduler.advanceTimeBy(42_000)
         assertTrue(takeover.handBack())
-        assertEquals(HandBack(HandBackOutcome.complete, durationMs = 42_000, inputCount = 3, stoppedAt = "登录"), port.results.single())
+        assertEquals(HandBack(HandBackOutcome.complete, durationMs = 42_000, inputCount = 3, stoppedAt = "Sign in"), port.results.single())
         assertNull(port.watching)
     }
 

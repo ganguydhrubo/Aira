@@ -6,8 +6,8 @@ import com.ganguydhrubo.aira.core.prompt.PersonaPrompt
 import com.ganguydhrubo.aira.settings.FeatureFlags
 
 /**
- * 前台此刻用的人格,和后台任务取法一样(见 RunPrepStages):设置里选的在用的那一套,对所有对话一样;
- * 人格功能关着、或没选时是默认的称呼、没有人格层。聊天每一轮、通话每次接通时取一次。
+ * The persona the front desk uses now, taken the same way as for background tasks (see RunPrepStages): the one in use selected in settings, the same for all conversations;
+ * when the persona feature is off or none is selected it is the default name with no persona layer. Taken once per chat turn and once each time a call connects.
  */
 fun deskPersona(app: AiraApp): DeskPersona {
     val persona = if (FeatureFlags.get(app).persona()) app.personas.active() else null

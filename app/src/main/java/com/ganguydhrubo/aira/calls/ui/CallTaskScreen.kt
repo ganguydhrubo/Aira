@@ -192,7 +192,7 @@ internal fun CallTaskScreen(
         }
     }
 
-    // 三个可选项收在一行里;填过的草稿(例如从记录里复用)直接展开
+    // Three optional items are gathered in one row; a draft that was filled in (for example reused from a record) is expanded directly
     val anyExtra = draft.questions.isNotBlank() || draft.context.isNotBlank() || draft.constraints.isNotBlank()
     var extrasOpen by rememberSaveable { mutableStateOf(false) }
     val showExtras = extrasOpen || anyExtra
@@ -288,8 +288,8 @@ internal fun CallTaskScreen(
 }
 
 /**
- * 分组里的输入行:左边图标块,右边无边框的输入框(空时显示 [placeholder]),出错时下面一行红字。
- * 和同组的 [ListRow] 共用一条左边线。
+ * An input row in a group: an icon block on the left and a borderless input box on the right (showing [placeholder] when empty), with a line of red text below on error.
+ * It shares one left line with the [ListRow] of the same group.
  */
 @Composable
 private fun CallFieldRow(

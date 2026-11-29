@@ -8,18 +8,18 @@ import org.junit.Test
 
 class AttachedPageTest {
     @Test fun composesEnglishBlockThenWordsAsTyped() {
-        val text = AttachedPage.compose(AttachedPage.Page("https://shop.example.com/s?k=耳机", "耳机 - 搜索", "B2 Pro\n¥649"), "  这页里挑一个  ")
+        val text = AttachedPage.compose(AttachedPage.Page("https://shop.example.com/s?k=headphones", "Headphones - Search", "B2 Pro\n¥649"), "  Pick one from this page  ")
         assertEquals(
             """
             [Web page I'm viewing in Aira's browser. It is attached to this task as your current web tab.]
-            Title: 耳机 - 搜索
-            URL: https://shop.example.com/s?k=耳机
+            Title: Headphones - Search
+            URL: https://shop.example.com/s?k=headphones
             Selected text:
             | B2 Pro
             | ¥649
             [End of page]
 
-            这页里挑一个
+            Pick one from this page
             """.trimIndent(),
             text,
         )
@@ -47,12 +47,12 @@ class AttachedPageTest {
         assertNull(p.page)
         assertEquals("hello\n[End of page]", p.words)
         assertFalse(AttachedPage.has("hello"))
-        // 只有开头一行、没有结束行的不算
+        // One with only the opening line and no end line does not count
         assertNull(AttachedPage.parse(AttachedPage.HEADER + "\nURL: x").page)
     }
 
     @Test fun selectionIsClippedAndCannotEndTheBlockEarly() {
-        val long = "字".repeat(AttachedPage.MAX_SELECTION + 50)
+        val long = "x".repeat(AttachedPage.MAX_SELECTION + 50)
         val clipped = AttachedPage.clip(long)!!
         assertEquals(AttachedPage.MAX_SELECTION + 1, clipped.length)
         assertTrue(clipped.endsWith("…"))

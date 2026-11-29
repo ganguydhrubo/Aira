@@ -12,12 +12,12 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** 一行回复;[close] 为 true 时回完就断开连接。 */
+/** One line of reply; when [close] is true the connection is dropped after replying. */
 class BridgeReply(val json: String, val close: Boolean = false)
 
 /**
- * 沙箱里 `aira` 命令与 Aira 之间的协议:一行一个 JSON 请求 `{"token","method","params"}`,一行一个 JSON 回复。
- * 手机方法只转给当前任务的动作入口;命令进程不能直接接触虚拟屏。
+ * The protocol between the `aira` command in the sandbox and Aira: one JSON request per line `{"token","method","params"}`, one JSON reply per line.
+ * Phone methods are only forwarded to the current task's action entry; the command process cannot touch the virtual display directly.
  */
 object BridgeProtocol {
     const val MAX_REQUEST = 64 * 1024
@@ -29,7 +29,7 @@ object BridgeProtocol {
         data object End : Line
     }
 
-    /** 读一行(不含换行);超过 [max] 字节就不再读下去。末尾没有换行的半行算结束。 */
+    /** Reads one line (without the newline); beyond [max] bytes it reads no further. A half line at the end with no newline counts as the end. */
     fun readLine(input: InputStream, max: Int = MAX_REQUEST): Line {
         val buf = ByteArrayOutputStream()
         while (true) {
@@ -42,8 +42,8 @@ object BridgeProtocol {
     }
 
     /**
-     * [progress] 返回 false 表示这次被限流丢掉了;[share] 收到沙箱路径与可选的保存名,失败抛 [SandboxError];
-     * [info] 给出 Aira 版本、是否联网等。令牌不对、请求不是 JSON 对象或太大:回一个错误并断开。
+     * [progress] returns false to mean this one was dropped by rate limiting; [share] receives a sandbox path and an optional save name, and on failure throws [SandboxError];
+     * [info] gives the Aira version, whether it is online and so on. A wrong token, a request that is not a JSON object or is too large: replies with an error and disconnects.
      */
     suspend fun handle(
         line: String, token: String,
@@ -51,7 +51,7 @@ object BridgeProtocol {
         share: suspend (String, String?) -> String,
         info: () -> JsonObject,
         phone: (suspend (String, JsonObject) -> JsonObject)? = null,
-        /** 意外的失败交给 Aira 自己记日志;回给沙箱的只有错误码。 */
+        /** An unexpected failure is left to Aira itself to log; only an error code goes back to the sandbox. */
         onError: (Throwable) -> Unit = {},
     ): BridgeReply {
         if (line.toByteArray(Charsets.UTF_8).size > MAX_REQUEST) return error("too_large", close = true)
@@ -99,8 +99,8 @@ object BridgeProtocol {
     }
 
     /**
-     * 任务卡片上的一行字:去掉控制字符、格式字符(零宽字符、改写方向的字符等,能让显示的字和实际的字对不上)
-     * 和行/段分隔符,按码点截到 [MAX_PROGRESS] 个(不劈开代理对)。
+     * A line of text on the task card: control characters, format characters (zero-width characters, direction-overriding characters and the like, which can make the displayed text differ from the actual text)
+     * and line/paragraph separators are removed, and it is cut to [MAX_PROGRESS] code points (surrogate pairs not split).
      */
     internal fun cleanProgress(s: String): String {
         val out = StringBuilder()
@@ -123,7 +123,7 @@ object BridgeProtocol {
     }.toString(), close)
 }
 
-/** 每 [intervalMs] 最多放过一次进度,多余的丢弃。 */
+/** At most one progress is let through every [intervalMs], and the extra are dropped. */
 class ProgressGate(private val intervalMs: Long = 1_000, private val now: () -> Long = System::currentTimeMillis) {
     private var last = Long.MIN_VALUE
 

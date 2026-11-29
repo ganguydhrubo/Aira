@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">Rahasia API</string>
     <string name="voice_field_region">Wilayah</string>
-    <string name="voice_region_cn">Tiongkok daratan</string>
+    <string name="voice_region_cn">Endpoint daratan</string>
     <string name="voice_region_intl">Internasional</string>
     <string name="calls_voice_phone_lead">Pengenalan, suara, dan mode panggilan untuk telepon.</string>
     <string name="calls_voice_follow_settings">Ikuti pengaturan suara</string>

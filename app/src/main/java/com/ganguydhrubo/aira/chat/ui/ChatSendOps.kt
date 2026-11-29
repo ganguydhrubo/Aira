@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import com.ganguydhrubo.aira.chat.ui.ChatReduce.state
 import com.ganguydhrubo.aira.chat.ui.ChatReduce.withAttachments
 
-/** 发出去:交给前台、回答、带附件开任务、引用,排队条、停止、接管等任务按钮和画中画。 */
+/** Sending out: handing to the foreground, answering, starting a task with attachments, quoting, queue strip, stop, takeover and other task buttons, and picture-in-picture. */
 internal class ChatSendOps(private val vm: ChatViewModel, private val session: ChatSession) {
     private val _ui = session._ui
     private val libraryImports = session.libraryImports
@@ -46,7 +46,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     private val projectStore = vm.projectStore
     private val workspaceResolver = vm.workspaceResolver
 
-    /** 长按消息选了「引用」:引的内容放到输入框上方,随下一句话发出去(新任务、插话、回答都带)。空的不引。 */
+    /** "Quote" chosen after long-pressing a message: the quoted content goes above the input box and is sent with the next message (new task, interjection, answer all carry it). Empty is not quoted. */
     fun quote(from: QuoteMessage.From, text: String) {
         val t = text.trim()
         if (t.isNotEmpty()) {
@@ -58,10 +58,10 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     fun clearQuote() = _ui.update { it.copy(quote = null) }
 
     /**
-     * 发送输入框里的话;有引用时引用写在话的前面(见 [QuoteMessage]),发出去后清掉。返回 false 表示没发出去(条件不满足)。
-     * 去向按先后:通话在等主人回话时交给通话;任务在等回答时是回答;带附件时派成前台跟着的一件新任务(不经前台模型);
-     * 其余都交给这条会话的前台(前台在回话时照样能发,不变成「任务在跑」)。正在跟用户学习、或用户暂停了 Aira 时一律不发。
-     * 前台派出的子任务的对话不走前台(见 [ChatDesk.handles]):任务在跑时这句插给它,空着时开新的一件,带附件时随新任务开。
+     * Sends the text in the input box; when there is a quote it is written before the text (see [QuoteMessage]) and cleared after sending. Returns false when nothing was sent (conditions not met).
+     * Destination in order: while a call waits for the owner to reply it goes to the call; while a task waits for an answer it is the answer; with attachments it is dispatched as a new task followed by the foreground (not through the foreground model);
+     * everything else goes to the foreground of this session (the foreground can still send while replying, it does not become "task running"). Never sent while learning from the user or when the user paused Aira.
+     * The conversation of a subtask dispatched by the foreground does not go through the foreground (see [ChatDesk.handles]): while a task runs this message is interjected to it, when idle a new job is started, with attachments it starts with the new task.
      */
     fun send(text: String, check: Prerequisites.Check): Boolean {
         if (paused()) {
@@ -95,22 +95,22 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     private fun route(words: String, ui: ChatUi, check: Prerequisites.Check): Routed {
         val goal = QuoteMessage.compose(ui.quote, words)
         val desk = vm.deskFor(ui.conversationId)
-        // 通话里在等主人回话:这句就是回话,交给通话(它会记进这个对话);带着附件也先交给通话,附件留在输入框
+        // While a call waits for the owner to reply: this message is the reply, handed to the call (it records it into this conversation); with attachments it also goes to the call first, attachments stay in the input box
         if (words.isNotEmpty() && ui.conversationId?.let { vm.ownerAnswer(it, goal) } == true) return Routed.Sent
-        // 任务在等回答:这句就是回答
+        // A task waits for an answer: this message is the answer
         if (words.isNotEmpty() && ui.composer == ComposerMode.Answer) {
             act({ actions.answer(goal) }) { actions.answerIn(it, goal) }
             return Routed.Sent
         }
-        // 只有「没主模型」可以由本对话的有效选择补足；其余前置条件原样保留。
+        // Only "no main model" can be made up by the effective choice of this conversation; the other preconditions are kept as they are.
         val check = withConversationMainModel(check)
-        // 带附件:先复制进这条会话的工作区,再派成前台跟着的一件新任务(文件随它复制进子会话),有没有任务在跑都一样;
-        // 不走前台时照旧随新任务直接开,任务在跑时不发
+        // With attachments: first copy into the workspace of this session, then dispatch as a new task followed by the foreground (files are copied along into the child session), same whether or not a task is running;
+        // when not going through the foreground it starts directly with the new task as before, and is not sent while a task runs
         if (ui.attachments.isNotEmpty()) {
             if (desk == null && ui.composer != ComposerMode.Idle) return Routed.NotSent
             return if (sendWithAttachments(goal, ui.attachments, check)) Routed.Importing else Routed.NotSent
         }
-        // 只有引用、没写话时不发
+        // Only a quote and no words: not sent
         if (words.isEmpty()) return Routed.NotSent
         if (!check.canStartTask) {
             _ui.update { it.copy(blocked = check.blockers) }
@@ -127,7 +127,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
             }
             return if (accepted) Routed.Sent else Routed.NotSent
         }
-        // 不走前台:任务在跑时这句插给它(不另开),空着时照旧开新任务
+        // Not through the foreground: while a task runs this message is interjected to it (no separate start), when idle a new task starts as before
         if (ui.composer == ComposerMode.Busy) return if (steer(id, goal)) Routed.Sent else Routed.NotSent
         if (ui.composer != ComposerMode.Idle) return Routed.NotSent
         begin(goal, id)
@@ -135,8 +135,8 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     }
 
     /**
-     * 插话给这条会话正在跑的任务:挂在进行中的那一问下面(先显示「待送达」),交给服务。
-     * 任务还在等前一件让出服务(还没真正开始)时不发,话留在输入框里。
+     * Interject into the task running in this session: attached under the question in progress (first shown as "Pending delivery"), handed to the service.
+     * When the task is still waiting for the previous one to give up the service (not really started yet) it is not sent, the words stay in the input box.
      */
     private fun steer(id: String, text: String): Boolean {
         if (liveIndex !in _ui.value.exchanges.indices || pendingStart?.isActive == true) return false
@@ -151,7 +151,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         return true
     }
 
-    /** 发出去了:清掉输入框里这句话和引用;系统分享的草稿没有附件就整份丢掉,有附件只清文字。 */
+    /** Sent: clears this message and the quote in the input box; a system-share draft without attachments is dropped whole, with attachments only the text is cleared. */
     private fun clearSent(ui: ChatUi, text: String) {
         val shared = ui.sharedDraft
         if (shared != null) {
@@ -168,7 +168,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         }
     }
 
-    /** 这个对话的编号定下来了:绑上草稿时选的项目,告诉悬浮胶囊此刻在这个对话(新开的对话到这一刻才有编号)。 */
+    /** The id of this conversation is settled: binds the project chosen at draft time, and tells the floating pill that it is now in this conversation (a newly opened conversation only has an id from this moment). */
     private fun claim(id: String) {
         val boundProject = (_ui.value.projectId ?: store.projectId(id))?.takeIf { projectStore == null || projectStore.get(it) != null }
         if (boundProject != null && store.projectId(id) != boundProject) {
@@ -179,11 +179,11 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     }
 
     /**
-     * 带着附件发出去:先把附件复制进对话工作区的 inbox/(期间输入框上方显示正在添加),
-     * 全部复制成功后,把每个附件写成一行「附件:<路径>(<大小>)」接在话后面,交给前台派成一件新任务
-     * (见 [DeskChatOps.sendFiles]);没接前台时照旧在这条会话里开始任务。
-     * 有附件没收下时保留草稿并列出失败项,由用户重试或移除后再发送。
-     * 复制期间换了对话或开始了别的任务就不发了(复制进去的文件留在原对话的工作区里)。
+     * Sending with attachments: first copies the attachments into inbox/ of the conversation workspace (meanwhile the input box shows adding),
+     * after all copied successfully, writes each attachment as one attachment line (path and size) appended after the text, hands to the foreground to dispatch as a new task
+     * (see [DeskChatOps.sendFiles]); when no foreground is attached it starts a task in this session as before.
+     * When an attachment was not accepted the draft is kept and the failed items listed, for the user to retry or remove before sending again.
+     * If the conversation was switched or another task started during copying, it is not sent (the copied files stay in the workspace of the original conversation).
      */
     private fun sendWithAttachments(text: String, items: List<PendingAttachment>, check: Prerequisites.Check): Boolean {
         if (!check.canStartTask) {
@@ -248,7 +248,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
             val currentAttachments = now.attachments
             val draftReplaced = sharedDraftSerial != serialBefore
             val keepNewerAttachments = draftReplaced || currentAttachments != submitted.attachments
-            // 交给前台时不看有没有任务在跑;不走前台时照旧:复制期间开始了别的任务就不发了,草稿和附件留着
+            // When handing to the foreground, whether a task is running is not checked; when not through the foreground as before: if another task started during copying, it is not sent, draft and attachments stay
             val accepted = desk != null || now.composer == ComposerMode.Idle
             if (accepted && desk != null) {
                 if (!keepNewerAttachments) vm.drafting.discardSharedDraft()
@@ -274,19 +274,19 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         return true
     }
 
-    /** 带附件那件任务卡片上的标题:用户的话(不带引用);只发了文件时是文件名。 */
+    /** Title on the card of the task with attachments: the user words (without the quote); the file names when only files were sent. */
     private fun deskTitle(text: String, items: List<PendingAttachment>): String =
-        QuoteMessage.words(text).trim().ifBlank { items.joinToString("、") { it.name } }
+        QuoteMessage.words(text).trim().ifBlank { items.joinToString(", ") { it.name } }
 
-    /** 在对话 [id] 里开始新任务 [goal]:界面上加一问一答,交给服务(并行关着、服务还忙时排在它收尾后面)。 */
+    /** Starts new task [goal] in conversation [id]: adds a question and answer in the UI, hands to the service (with parallel off and the service busy, queued behind it when it finishes). */
     private fun begin(goal: String, id: String, clearDraftAttachments: Boolean = true) {
         lingerJob?.cancel()
-        // 真正开始任务后,草稿附件已在工作区,可以清掉私有暂存副本。
+        // After the task really starts, the draft attachments are already in the workspace, so the private staging copy can be cleared.
         if (clearDraftAttachments) vm.drafting.discardSharedDraft()
         claim(id)
-        // 上一个任务收尾时先撤屏再报结束,这里读到的就是新任务开始前的样子;
-        // 并行时那是别的对话的任务的屏,新任务还没有屏
-        // 新消息开始时不能继承上一次运行的屏；真正建好本次的屏后由 screenOpen 打开小窗。
+        // When the previous task finished it withdrew the screen before reporting the end, so what is read here is the state before the new task started;
+        // with parallel that is the screen of another conversation task, the new task has no screen yet
+        // A new message must not inherit the screen of the last run; after this one screen is really built, screenOpen opens the mini window.
         screenSeen = false
         pipClosed = false
         _ui.update {
@@ -299,37 +299,37 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
                 attachments = nextAttachments,
                 pip = session.gated(PipUi(visible = true)),
                 composer = ComposerMode.Busy,
-                // 这一句如果本来在排队条上乐观挂着、现在已经开始,就不能再显示一行
+                // If this one was optimistically hung on the queue strip and has now started, it must not show a line any more
                 queued = it.queued.filterNot { q -> q.text == goal },
             )
         }
-        // 并行时服务忙着(别的对话的任务在跑)也直接交给它
+        // With parallel, even when the service is busy (a task of another conversation is running) it is handed to it directly
         if (serviceBusy.value && !session.parallel()) {
-            // 等着的这段时间说清楚在等什么,不让它看着像卡住了;交给服务后由任务自己的状态接着写
+        // While waiting, say clearly what it is waiting for so it does not look stuck; after handing to the service the task own state continues writing
             _ui.update { ui ->
                 val exchanges = ui.exchanges.toMutableList()
                 exchanges[liveIndex] = exchanges[liveIndex].copy(line = tr(R.string.chat_wait_previous_task))
                 ui.copy(exchanges = exchanges)
             }
-            // 交过去时别处(定时、电脑)可能刚好先开始了一个:服务把它排在那个后面,不丢
+        // When handing over, something elsewhere (scheduled, computer) may have just started first: the service queues this one behind it, not lost
             pendingStart = scope.launch {
                 serviceBusy.first { !it }
                 pendingStart = null
                 actions.start(goal, id)
-                // 排队项早已持久化;原话任务收尾时服务按 FIFO 取出,不在这里重写或抢跑
+        // The queue item is already persisted; when the original task finishes the service takes it out in FIFO order, not rewritten or jumped ahead here
             }
         } else {
             actions.start(goal, id)
         }
     }
 
-    /** 当前没有任务在跑时,把排队的第一件开始(排队条上的「现在开始」)。 */
+    /** When no task is running now, starts the first queued item (the "Start now" on the queue strip). */
     fun startQueued() {
         val id = _ui.value.conversationId ?: return
         actions.drainFollowUps(id)
     }
 
-    /** 取消一条还没开始的持久排队;已经轮到了返回 false。 */
+    /** Cancels a persistent queue entry not yet started; returns false if its turn has already come. */
     fun cancelQueued(id: String): Boolean {
         val conversationId = _ui.value.conversationId ?: return false
         if (!actions.cancelFollowUp(conversationId, id)) return false
@@ -338,7 +338,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     }
 
     /**
-     * 取回一条排队:先取消,成功才把文字放回输入框(引用照旧解析)。带屏幕/页面标记的只能取消,不能编辑。
+     * Takes back a queued item: cancels first, and only on success puts the text back in the input box (quotes parsed as before). Ones with screen/page markers can only be cancelled, not edited.
      */
     fun editQueued(id: String): String? {
         val ui = _ui.value
@@ -375,7 +375,7 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
 
     fun dismissBlocked() = _ui.update { it.copy(blocked = null) }
 
-    /** 停止:任务连同还没交到它手里的插话一起作废(插话不再当成下一件事)。 */
+    /** Stop: the task is voided together with interjections not yet handed to it (interjections are no longer treated as the next job). */
     fun cancel() {
         _ui.update { ui ->
             val exchanges = ui.exchanges.toMutableList()
@@ -386,19 +386,19 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         }
         val pending = pendingStart
         if (pending == null || !pending.isActive) {
-            // 这个对话在服务里有任务(在跑或排着队)就只停它:不带编号的停止按服务显示中的任务算,
-            // 这条还排在别处开始的任务后面时,停掉的会是那个任务
+            // If this conversation has a task in the service (running or queued) only stop it: a stop without id counts by the task the service is showing,
+            // and when this one is still queued behind a task started elsewhere, the one stopped would be that task
             val id = _ui.value.conversationId
             if (id != null && id in activeConversations.value) actions.cancelIn(id) else act({ actions.cancel() }) { actions.cancelIn(it) }
             return
         }
-        // 任务还没交给服务:作废这次开始;服务里正在收尾的是上一个任务,不去碰它
+        // The task has not been handed to the service: voids this start; what the service is finishing is the previous task, not touched
         pending.cancel()
         pendingStart = null
         _ui.update { ui ->
             val exchanges = ui.exchanges.toMutableList()
             if (liveIndex in exchanges.indices) exchanges[liveIndex] = exchanges[liveIndex].copy(status = ExchangeStatus.Cancelled())
-            // 明确排队的下一件有独立持久生命周期,取消原话开始也不删它。
+            // The explicitly queued next item has its own persistent lifecycle; cancelling the original start does not delete it either.
             ui.copy(exchanges = exchanges, pip = PipUi(), composer = ComposerMode.Idle)
         }
         liveIndex = -1
@@ -421,8 +421,8 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
     fun decline(key: Int) = act({ actions.decline(key) }) { actions.declineIn(it, key) }
 
     /**
-     * 应用内的按钮:开关关着时作用于服务显示中的任务(M1);并行时带上按下那一刻屏上的对话,只作用于它的任务,
-     * 这个对话没有任务就不发。
+     * In-app buttons: with the switch off they act on the task the service is showing (M1); with parallel they carry the conversation on screen at the moment of the press and act only on its task,
+     * if this conversation has no task nothing is sent.
      */
     private inline fun act(serial: () -> Unit, scoped: (String) -> Unit) {
         if (!session.parallel()) return serial()
@@ -432,31 +432,31 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
 
     fun expandPip() = _ui.update { if (it.pip.visible) it.copy(pip = it.pip.copy(expanded = true)) else it }
 
-    /** 要你处理时点画中画:收起它,由界面滚到要你处理的那张卡片。 */
+    /** Tapping picture-in-picture when you are needed: collapses it, and the UI scrolls to the card that needs you. */
     fun attendPip() = collapsePip()
 
     fun collapsePip() = _ui.update { it.copy(pip = it.pip.copy(expanded = false)) }
 
-    /** 用户关掉这个任务的小画面:只留右下角的小按钮,这个任务结束前不再自己浮出来。 */
+    /** The user closed the mini view of this task: only the small button at the bottom right remains, it will not float out again by itself before this task ends. */
     fun closePip() {
         if (liveIndex < 0) return
         pipClosed = true
         _ui.update { it.copy(pip = session.gated(it.pip)) }
     }
 
-    /** 点小按钮:把这个任务的小画面再打开。 */
+    /** Tapping the small button: opens the mini view of this task again. */
     fun reopenPip() {
         pipClosed = false
         _ui.update { it.copy(pip = session.gated(it.pip)) }
     }
 
-    /** 浮层的声音开关:只发真实音频动作,方向由任务里的真实记录定,不在界面伪造开关状态。 */
+    /** Sound switch of the overlay: only sends real audio actions, the direction is decided by the real record in the task, the switch state is not faked in the UI. */
     fun togglePipSound() {
         val id = _ui.value.conversationId ?: return
         actions.togglePipSoundIn(id)
     }
 
-    /** 分享切走前,把仍在等串行服务空闲的原任务交给服务排队;只取消界面里的等待协程,不取消任务。 */
+    /** Before the share switches away, hands the original task still waiting for the serial service to become free to the service queue; only cancels the waiting coroutine in the UI, not the task. */
     fun handOffPendingStart() {
         val pending = pendingStart?.takeIf { it.isActive } ?: return
         val id = _ui.value.conversationId

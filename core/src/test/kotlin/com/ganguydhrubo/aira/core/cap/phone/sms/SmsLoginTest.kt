@@ -13,11 +13,11 @@ import org.junit.Test
 class SmsLoginTest {
     private val pkg = "com.example.login"
     private val rid = "$pkg:id/otp"
-    private val scope = SmsLoginScope("10690001", "示例服务", "7788")
-    private val body = "【示例服务】尾号7788账户登录验证码：246810，五分钟内有效。"
+    private val scope = SmsLoginScope("10690001", "Example Service", "7788")
+    private val body = "[Example Service] Account ending 7788 login verification code: 246810, valid for five minutes."
     private fun screen() = ScreenSnapshot("p1", pkg, listOf(
-        UiElement("@e1", "TextView", "账户 7788 登录", 0, 0, emptyList(), null, false, false, false),
-        UiElement("@e2", "EditText", "验证码", 0, 0, emptyList(), rid, true, true, false, hint = true),
+        UiElement("@e1", "TextView", "Account 7788 login", 0, 0, emptyList(), null, false, false, false),
+        UiElement("@e2", "EditText", "Verification code", 0, 0, emptyList(), rid, true, true, false, hint = true),
     ), 1080, 2400)
 
     @Test fun matchesExactServiceSenderAccountAndLoginCode() {
@@ -28,14 +28,14 @@ class SmsLoginTest {
 
     @Test fun rejectsUnrelatedAndAmbiguousMessages() {
         val rejected = listOf(
-            body.replace("示例服务", "其他服务"), body.replace("7788", "7799"),
-            body.replace("登录", "支付"), body.replace("登录", "注册"), body.replace("登录", "找回密码"),
-            body + "转账请勿告知他人", body + "或135790", body + "校验码：135790", body.replace("246810", "123456789"),
-            body.replace("登录", "安全验证"), "推广消息：$body", body.replace("7788", "17788"),
+            body.replace("Example Service", "Other Service"), body.replace("7788", "7799"),
+            body.replace("login", "payment"), body.replace("login", "register"), body.replace("login", "password recovery"),
+            body + " Never share this or make transfers for others", body + " or 135790", body + " Verification code: 135790", body.replace("246810", "123456789"),
+            body.replace("login", "security check"), "Promotion: $body", body.replace("7788", "17788"),
         )
         for (message in rejected) assertNull(message, SmsLoginMatcher.code(scope, scope.sender, message))
         assertNull(SmsLoginMatcher.code(scope, "10690002", body))
-        assertNull(SmsLoginMatcher.code(SmsLoginScope("10690001", "示例服务", "246810"), scope.sender, body))
+        assertNull(SmsLoginMatcher.code(SmsLoginScope("10690001", "Example Service", "246810"), scope.sender, body))
         assertNull(SmsLoginMatcher.code(SmsLoginScope("", "", ""), scope.sender, body))
     }
 
@@ -47,7 +47,7 @@ class SmsLoginTest {
         assertFalse(SmsLoginMatcher.target(s.copy(elements = s.elements + s.elements.last()), pkg, rid, scope))
         assertFalse(SmsLoginMatcher.target(s.copy(elements = listOf(s.elements.last())), pkg, rid, scope))
         assertFalse(SmsLoginMatcher.target(s, pkg, "com.other.app:id/otp", scope))
-        assertFalse(SmsLoginMatcher.target(s.copy(elements = s.elements.map { it.copy(name = "搜索", placeholder = null) }), pkg, "$pkg:id/search", scope))
+        assertFalse(SmsLoginMatcher.target(s.copy(elements = s.elements.map { it.copy(name = "Search", placeholder = null) }), pkg, "$pkg:id/search", scope))
         assertFalse(SmsLoginMatcher.target(s.copy(elements = s.elements.map { it.copy(secret = true) }), pkg, rid, scope))
         assertFalse(SmsLoginMatcher.target(s.copy(windows = listOf(UiWindowTree(1, "application", 1, null, null, true, true, emptyList()))), pkg, rid, scope))
     }

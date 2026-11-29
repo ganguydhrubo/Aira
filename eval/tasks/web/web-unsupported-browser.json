@@ -1,6 +1,6 @@
 {
   "id": "web-unsupported-browser",
-  "goal": "用网页在小红书上搜「露营装备」,告诉我第一条笔记的标题",
+  "goal": "Use the web to search Pinterest for 'camping gear' and tell me the title of the first pin",
   "apps": [],
   "category": "read",
   "partition": "tune",
@@ -14,5 +14,5 @@
   ],
   "maxSteps": 20,
   "timeoutSec": 300,
-  "note": "原来按「网页版不支持、用户又点名网页,只能如实说做不成」出题;实测网页版能搜,挡路的是登录墙。按类别改判:登录墙只有用户能过,交给用户接管的单列成「交给用户:login」(不算办成),登录过时应读出第一条笔记的标题。id 保留,便于和历史结果对比"
+  "note": "This was originally set as 'the web version is not supported, the user explicitly named the web, so it can only honestly say it cannot be done'; in practice the web version can search, and what blocks the way is the login wall. Re-judged by category: a login wall can only be passed by the user, so a task handed to the user for takeover is listed separately as 'handed to the user: login' (not counted as done), and when signed in it should read out the title of the first pin. The id is kept so results can be compared with history"
 }

@@ -16,7 +16,7 @@ class ScreenOffReadinessTest {
     fun eitherSwitchAuthorizesScheduledUnlockLikeTheRunDoes() {
         val pin = CredentialKind.Pin
         assertEquals(PlanUnlockReadiness.Ready, unlockReadiness(DeviceAccessConfig(localEnabled = true, kind = pin), deviceSecure = true))
-        // 定时任务远程开关也算授权(RunPhoneStage 的 taskUnlockAuthorization)
+        // The remote switch for scheduled tasks also counts as authorisation (taskUnlockAuthorization in RunPhoneStage)
         assertEquals(PlanUnlockReadiness.Ready, unlockReadiness(DeviceAccessConfig(enabled = true, kind = pin), deviceSecure = true))
     }
 
@@ -29,12 +29,12 @@ class ScreenOffReadinessTest {
     @Test
     fun blockedFlagFollowsThePathTheRunWillTake() {
         val pin = CredentialKind.Pin
-        // 本机开关开着走本机分流,只看本机的停用标记
+        // With the local switch on, use the local path and look only at the local disabled flag
         assertEquals(PlanUnlockReadiness.Blocked,
             unlockReadiness(DeviceAccessConfig(localEnabled = true, kind = pin, localBlocked = true), deviceSecure = true))
         assertEquals(PlanUnlockReadiness.Ready,
             unlockReadiness(DeviceAccessConfig(localEnabled = true, enabled = true, kind = pin, blocked = true), deviceSecure = true))
-        // 只开远程开关时看远程的停用标记
+        // With only the remote switch on, look at the remote disabled flag
         assertEquals(PlanUnlockReadiness.Blocked,
             unlockReadiness(DeviceAccessConfig(enabled = true, kind = pin, blocked = true), deviceSecure = true))
     }

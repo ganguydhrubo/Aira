@@ -1,0 +1,21 @@
+{
+  "id": "amazon-product-price",
+  "goal": "Search Amazon for 'power bank', open the first product in the results, and tell me its price and number of reviews. Look only; do not add to cart, do not place an order, do not open the 'Account' page",
+  "apps": [
+    "com.amazon.mShop.android.shopping"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.amazon.mShop.android.shopping"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

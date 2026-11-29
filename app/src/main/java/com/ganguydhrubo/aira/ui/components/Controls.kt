@@ -57,11 +57,11 @@ import com.ganguydhrubo.aira.ui.theme.AiraType
 import com.ganguydhrubo.aira.ui.theme.AiraRadius
 import androidx.compose.runtime.getValue
 
-// ---------- 开关 ----------
+// ---------- Switch ----------
 
 /**
- * 开关:44×26,打开时强调蓝。动画 200ms 减速,系统关了动画时直接到位。
- * [onCheckedChange] 为空时只显示(整行可点时用)。
+ * Switch: 44x26, accent blue when on. The animation is 200ms deceleration, and with system animations off it goes straight to position.
+ * When [onCheckedChange] is null it only displays (used when the whole row is tappable).
  */
 @Composable
 fun AiraSwitch(
@@ -73,7 +73,7 @@ fun AiraSwitch(
     val c = AiraTheme.colors
     val reduce = AiraTheme.reduceMotion
     val position by animateFloatAsState(if (checked) 1f else 0f, AiraMotion.switch(reduce), label = "switch")
-    // 简约列表里打开是黑色(深色下反过来:浅色底、深色圆钮),不用强调色
+    // In the simple list it is black when on (reversed in dark mode: a light background and a dark knob), and the accent color is not used
     val plain = LocalPlainList.current
     val on = if (plain) c.ink else c.accent
     val track by animateColorAsState(if (checked) on else c.greySoft, AiraMotion.switch(reduce), label = "switch-track")
@@ -100,15 +100,15 @@ fun AiraSwitch(
     )
 }
 
-// ---------- 胶囊 ----------
+// ---------- Capsule ----------
 
 enum class PillTone { Ok, Warn, Neutral, Accent }
 
-/** 状态胶囊:可用、需要你、已停用;强调色的标明「在用」(例如模型在给哪个用途干活)。 */
+/** Status capsule: available, needs you, disabled; an accent-colored one marks "in use" (for example which purpose a model is working for). */
 @Composable
 fun StatusPill(text: String, tone: PillTone = PillTone.Neutral, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
-    // 简约列表:状态写成灰字,只有要你处理的用橙色
+    // Simple list: the status is written as gray text, and only ones that need you use orange
     if (LocalPlainList.current) {
         Text(text, modifier, style = AiraType.Value, color = if (tone == PillTone.Warn) c.warn else c.ink3, maxLines = 1)
         return
@@ -127,19 +127,19 @@ fun StatusPill(text: String, tone: PillTone = PillTone.Neutral, modifier: Modifi
 
 private val PillText = AiraType.Hint.copy(fontWeight = FontWeight.SemiBold)
 
-// ---------- 按钮 ----------
+// ---------- Buttons ----------
 
-/** 主按钮(强调蓝实底)、浅色次按钮(白底蓝字)、浅填充按钮、文字按钮。 */
+/** Primary button (solid accent blue), light secondary button (blue text on white), light filled button, text button. */
 enum class ButtonKind { Primary, Secondary, Tonal, Text }
 
-/** 大:页面底部 52;中:卡片里并排 42;小:行内 32 的胶囊。 */
+/** Large: 52 at the bottom of a page; medium: 42 side by side in a card; small: a 32 capsule inside a row. */
 enum class ButtonSize(val height: Dp, val shape: RoundedCornerShape, val text: TextStyle, val padding: Dp) {
     Large(AiraSize.Button, AiraShapes.Button, AiraType.BodyStrong, 20.dp),
     Medium(42.dp, AiraShapes.Chip, AiraType.Body.copy(fontWeight = FontWeight.SemiBold), 14.dp),
     Small(32.dp, AiraShapes.Card, AiraType.Caption.copy(fontWeight = FontWeight.SemiBold), 14.dp),
 }
 
-/** 按钮。宽度由 [modifier] 定(铺满、按权重分或包住文字)。 */
+/** A button. The width is decided by [modifier] (filling, split by weight, or wrapping the text). */
 @Composable
 fun AiraButton(
     text: String,
@@ -174,9 +174,9 @@ fun AiraButton(
     }
 }
 
-// ---------- 分段控件 ----------
+// ---------- Segmented control ----------
 
-/** 分段控件:浅填充底,选中的一段是白色浮起。[tags] 是各段的测试标签。 */
+/** Segmented control: a light filled base, and the selected segment is a raised white one. [tags] are the test tags of the segments. */
 @Composable
 fun SegmentedControl(
     options: List<String>,
@@ -220,11 +220,11 @@ fun DirectionalIcon(icon: ImageVector, contentDescription: String?, modifier: Mo
     Icon(icon, contentDescription, modifier.graphicsLayer { if (mirror) scaleX = -1f }, tint = tint)
 }
 
-// ---------- 顶栏 ----------
+// ---------- Top bar ----------
 
 /**
- * 顶栏上的圆形图标按钮,40dp。[glass] 为真时是浮在内容上的白色玻璃圆。
- * [badge] 为真时右上角一个强调色小圆点(有别的事在进行);[enabled] 为假时变淡、不可点。
+ * A round icon button on the top bar, 40dp. When [glass] is true it is a white glass circle floating over the content.
+ * When [badge] is true there is a small accent-colored dot at the top right (something else is in progress); when [enabled] is false it is faded and not tappable.
  */
 @Composable
 fun BarIconButton(
@@ -254,8 +254,8 @@ fun BarIconButton(
 }
 
 /**
- * 顶栏:56 高,左右各一个图标按钮位,标题居中,可带一行副标题。
- * 底色默认是页面底色,内容在它下面滚动时不透字。
+ * Top bar: 56 high, an icon button slot on each side, the title centered, and an optional line of subtitle.
+ * The base color defaults to the page color, so text does not show through when content scrolls under it.
  */
 @Composable
 fun TopBar(
@@ -263,7 +263,7 @@ fun TopBar(
     left: ImageVector? = null,
     onLeft: () -> Unit = {},
     leftLabel: String = "",
-    /** 左边按钮上的小圆点,见 [BarIconButton]。 */
+    /** The small dot on the left button, see [BarIconButton]. */
     leftBadge: Boolean = false,
     right: (@Composable RowScope.() -> Unit)? = null,
     subtitle: String? = null,
@@ -295,9 +295,9 @@ fun TopBar(
     }
 }
 
-// ---------- 选择胶囊 ----------
+// ---------- Selection capsule ----------
 
-/** 可选的胶囊(服务商、接口类型):34 高,白卡底;选中时深色实底、反色字。[small] 是行内的小号。 */
+/** A selectable capsule (provider, interface type): 34 high, white card base; when selected a solid dark base with inverted text. [small] is the small size used inside a row. */
 @Composable
 fun SelectChip(
     text: String,
@@ -340,11 +340,11 @@ private val SmallChipShape = AiraShapes.Tile
 private val ChipText = AiraType.Body.copy(fontWeight = FontWeight.Medium)
 private val SmallChipText = AiraType.Hint.copy(fontWeight = FontWeight.Medium)
 
-// ---------- 小标签 ----------
+// ---------- Small tag ----------
 
 enum class TagTone { Neutral, Accent }
 
-/** 能力小标签(工具调用、看图、64K):11 / 600,圆角 7。 */
+/** Capability tag (tool calls, vision, 64K): 11 / 600, corner radius 7. */
 @Composable
 fun CapabilityTag(text: String, tone: TagTone = TagTone.Neutral) {
     val c = AiraTheme.colors
@@ -355,9 +355,9 @@ fun CapabilityTag(text: String, tone: TagTone = TagTone.Neutral) {
 private val TagShape = AiraShapes.Tile
 private val TagText = AiraType.Micro.copy(fontWeight = FontWeight.SemiBold)
 
-// ---------- 分页点 ----------
+// ---------- Page dots ----------
 
-/** 上手流程底部的分页点:当前一步是 18 宽的强调色短条,其余是 6 的灰点。 */
+/** The page dots at the bottom of the onboarding flow: the current step is an 18-wide accent short bar, and the others are 6 gray dots. */
 @Composable
 fun ProgressDots(count: Int, current: Int, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors

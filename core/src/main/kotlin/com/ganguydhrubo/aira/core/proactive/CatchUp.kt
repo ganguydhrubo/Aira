@@ -1,8 +1,8 @@
 package com.ganguydhrubo.aira.core.proactive
 
 /**
- * 解锁后补收:通知栏里还在的通知,只取锁屏之后(且在打开功能之后)发出的。
- * 锁屏前发出的在解锁状态下已经实时收过;打开功能之前就在的积压一条都不收。
+ * Catch-up after unlock: notifications still in the shade, taking only those posted after the lock (and after the feature was turned on).
+ * Ones posted before the lock were already received live while unlocked; the backlog from before the feature was turned on is never taken.
  */
 object CatchUp {
     fun select(active: List<NoticeRecord>, enabledAtMs: Long, lastLockedAtMs: Long): List<NoticeRecord> {

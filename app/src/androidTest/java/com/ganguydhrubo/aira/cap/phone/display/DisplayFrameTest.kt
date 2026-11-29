@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class DisplayFrameTest {
     @Test fun allFourRotationsRestorePixelsAndExcludeRowPadding() {
-        // 物理内容 2×3,每行末尾另有一个填充像素。
+        // Physical content 2x3, with one more padding pixel at the end of each row.
         val source = Bitmap.createBitmap(intArrayOf(
             Color.RED, Color.GREEN, Color.MAGENTA,
             Color.BLUE, Color.YELLOW, Color.MAGENTA,

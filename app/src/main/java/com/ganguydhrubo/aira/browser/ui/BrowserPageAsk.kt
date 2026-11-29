@@ -1,5 +1,7 @@
 package com.ganguydhrubo.aira.browser.ui
 
+import com.ganguydhrubo.aira.core.agent.isSitePlace
+
 import com.ganguydhrubo.aira.R
 import com.ganguydhrubo.aira.i18n.tr
 import android.content.Context
@@ -116,14 +118,13 @@ import com.ganguydhrubo.aira.chat.ui.ChatCopy
 import com.ganguydhrubo.aira.chat.ui.ChatViewModel
 import com.ganguydhrubo.aira.chat.ui.Exchange
 import com.ganguydhrubo.aira.chat.ui.ExchangeStatus
-import com.ganguydhrubo.aira.chat.ui.SITE_PREFIX
 import com.ganguydhrubo.aira.chat.ui.draft
 import com.ganguydhrubo.aira.chat.ui.exchange
 import com.ganguydhrubo.aira.settings.ui.models.Page
 import com.ganguydhrubo.aira.settings.ui.models.pick
 import com.ganguydhrubo.aira.ui.ToolLabels
 
-/** 浏览器页上「问 Aira」那一块的固定说法。 */
+/** Fixed wording for the "Ask Aira" block on the browser page. */
 object PageAskCopy {
     val HINT: String get() = tr(R.string.browser_ask_hint)
     val FROM_PAGE: String get() = tr(R.string.browser_ask_from_page)
@@ -142,11 +143,11 @@ object PageAskCopy {
 }
 
 /**
- * 浏览器页上对着这一页问 Aira 的状态:这一页接着哪个对话([conversationId],同一页或同一网站最近问过的,见 [PageConversations];
- * 选了「新对话」时 [fresh])、底部那一块开着没有([open])、输入框里的字和带上的选中文字;那个对话里此刻的任务([run]、[card])
- * 和对话的来回([thread],和悬浮胶囊的对话卡片同一套排法)。
- * 发出去的第一句带上这一页的说明([AttachedPage]),页面借给那个任务([UserBrowser.lend]);任务在跑时说的话是插话(回答提问时是回答),
- * 都走任务服务现有的入口。只在主线程用。
+ * State of asking Aira about this page on the browser page: which conversation this page continues ([conversationId], the one last asked about the same page or the same site, see [PageConversations];
+ * [fresh] when "New conversation" was chosen), whether the bottom block is open ([open]), the text in the input box and the selected text brought along; the task in that conversation right now ([run], [card])
+ * and the back-and-forth of the conversation ([thread], laid out the same way as the conversation card of the floating capsule).
+ * The first message sent carries a description of this page ([AttachedPage]) and the page is lent to that task ([UserBrowser.lend]); what is said while the task runs is an interjection (an answer when it is answering a question),
+ * all going through the task service's existing entry points. Use only on the main thread.
  */
 @Stable
 class PageChat(private val context: Context, private val browser: UserBrowser, private val scope: CoroutineScope) {
@@ -158,17 +159,17 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
 
     var conversationId by mutableStateOf<String?>(null)
         private set
-    /** 接着的那个对话的标题(给「接着「…」」那一行)。 */
+    /** The title of the conversation being continued (for the "Continuing ..." line). */
     var title by mutableStateOf<String?>(null)
         private set
-    /** 这一页上已经问过(这个对话是这次在这一页上开始或接上的),不再显示「接着 · 新对话」。 */
+    /** Already asked on this page (this conversation was started or picked up on this page this time), so "Continuing · New conversation" is no longer shown. */
     var started by mutableStateOf(false)
         private set
     var fresh by mutableStateOf(false)
     var open by mutableStateOf(false)
     var draft by mutableStateOf("")
     var selection by mutableStateOf<String?>(null)
-    /** 点了文字选择菜单里的「问 Aira」:输入框要拿焦点(每次加一)。 */
+    /** "Ask Aira" in the text-selection menu was tapped: the input box takes focus (incremented each time). */
     var focusAsk by mutableIntStateOf(0)
         private set
 
@@ -176,7 +177,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         private set
     var thread by mutableStateOf<ChatThread?>(null)
         private set
-    /** 此刻那件事的步骤在哪(「网页」「App」),和 [CardContent.Working] 的步骤一一对应。 */
+    /** Where that job's step is right now ("Web", "App"), matching one-to-one with the steps of [CardContent.Working]. */
     var stepTags by mutableStateOf<List<String?>>(emptyList())
         private set
     private var run: TaskRun? = null
@@ -191,7 +192,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
     val mode: PageAskMode get() = PageAskModel.mode(state?.takeIf { it.isActive() }, open)
     val target: String? get() = if (fresh) null else conversationId
 
-    /** 打开了一页(或换了一页):还没在这一页上问过时,按这一页找接着的对话。 */
+    /** A page was opened (or changed): if not yet asked on this page, find the conversation to continue by this page. */
     fun onPage(url: String?) {
         if (url == null) {
             reset()
@@ -205,7 +206,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         }
     }
 
-    /** 页面关了:回到什么都没有。 */
+    /** The page was closed: go back to nothing. */
     private fun reset() {
         started = false
         fresh = false
@@ -214,13 +215,13 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         follow(null, null)
     }
 
-    /** 选中的文字要问 Aira:带上它,输入框拿焦点。 */
+    /** The selected text is to be asked to Aira: bring it along and give the input box focus. */
     fun askAbout(text: String) {
         selection = AttachedPage.clip(text)
         focusAsk++
     }
 
-    /** 发出输入框里的话:那件事在跑时是插话(在问你时是回答),否则在这一页上开始(带上页面说明,借出页面)。 */
+    /** Send what is in the input box: while that job runs it is an interjection (an answer when it is asking you), otherwise start on this page (carrying the page description and lending the page). */
     fun send() {
         val words = draft.trim()
         val sel = selection
@@ -229,7 +230,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
             if (words.isEmpty() && sel == null) return
             if (live.state.value is TaskState.WaitingInput) TaskService.answer(context, words.ifEmpty { sel.orEmpty() }, live.key)
             else {
-                // 插话里带着新选中的字:和开头一样写成页面说明(这一页此刻的样子)
+                // An interjection carrying newly selected text: written as a page description like the opening one (how this page looks right now)
                 val text = sel?.let { browser.pageInfo()?.let { p -> AttachedPage.compose(p.copy(selection = it), words) } } ?: words
                 TaskService.start(context, text, live.conversationId, messageId = UUID.randomUUID().toString())
             }
@@ -252,7 +253,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         follow(id, title.takeIf { id == conversationId })
     }
 
-    /** 换成跟着对话 [id]:读它记下的轮次,盯着它此刻的任务。 */
+    /** Switch to following conversation [id]: read the turns it has recorded and watch its task right now. */
     private fun follow(id: String?, title: String?) {
         this.title = title
         if (id == conversationId && watching != null) return
@@ -287,7 +288,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
             val r = pair?.first
             if (r != null) run = r
             val c = pair?.second ?: card?.run?.takeIf { !it.state.isActive() } ?: run?.let { gone ->
-                // 任务已从列表里拿掉:按它最后的状态留着,等这一轮记进对话
+                // The task has been removed from the list: keep it in its last state until this turn is recorded into the conversation
                 CapsuleRun(gone.key, gone.conversationId, gone.state.value, Takeover.Stage.None, gone.goal, exchange, runId = gone.runId.value)
             }
             val next = c?.let(model::cardRunOf)
@@ -306,7 +307,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         return ChatViewModel.reduce(before.copy(activities = acts), s, ::appLabel, toolLabels::label).also { exchange = it }
     }
 
-    // 每一步在哪:那一步的活动对象是「网站 …」的是网页,是包名的是 App
+    // Where each step is: a step whose activity object is "Site ..." is on the web, and one that is a package name is an App
     private fun tagsOf(c: CardRun?): List<String?> {
         val ex = c?.run?.exchange ?: return emptyList()
         val content = CapsuleCards.content(c) as? CardContent.Working ?: return emptyList()
@@ -315,7 +316,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
             val row = rows.getOrNull(i) ?: return@mapIndexed null
             val target = ex.activities.lastOrNull { it.step == row.step }?.target?.trim().orEmpty()
             when {
-                target.startsWith(SITE_PREFIX) -> PageAskCopy.WEB
+                target.isSitePlace() -> PageAskCopy.WEB
                 PACKAGE_NAME_RE.matches(target) -> PageAskCopy.APP
                 else -> null
             }
@@ -347,7 +348,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
 
     private fun appLabel(pkg: String): String = appLabels.getOrPut(pkg) { ConfirmationNotifier.appLabel(context, pkg) }
 
-    /** 面板、小卡片上的按钮:都走任务服务现有的动作,带着那件事的编号。 */
+    /** The buttons on the panel and the small card: all go through the task service's existing actions, carrying that job's id. */
     val actions = object : CardActions {
         override fun collapse() { open = false }
         override fun stop(runKey: String) = TaskService.cancel(context, runKey)
@@ -375,7 +376,7 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         override fun dropScreen() = Unit
     }
 
-    /** 界面测试用:不跟任何任务,直接显示 [card] 和 [thread](对话 [id])。 */
+    /** For UI tests: follow no task and show [card] and [thread] (conversation [id]) directly. */
     @androidx.annotation.VisibleForTesting
     internal fun show(id: String?, card: CardRun?, thread: ChatThread?) {
         watching?.cancel()
@@ -387,26 +388,24 @@ class PageChat(private val context: Context, private val browser: UserBrowser, p
         lastState = card?.run?.state
     }
 
-    /** 交还接手的页面(「处理好了」)。 */
+    /** Hand back the page that was taken over ("Done"). */
     fun handBack() {
         val r = run ?: return
         TaskService.handBack(context, waitKey = r.takeover?.waitKey, runKey = r.key)
     }
 
-    /** 用户亲手摸了页面。 */
+    /** The user touched the page by hand. */
     fun touched() = browser.userTouched()
 
     private companion object {
         const val TAG = "AiraPageChat"
-        /** 运行记录里网页那一屏的对象写成「网站 <域名>」。 */
-        const val SITE_PREFIX = "网站 "
     }
 }
 
 /**
- * 网页视图的容器:手指一按下就告诉 [onTouch]。只有经窗口送来的真实触摸会经过这里;Aira 自己的输入(DevTools 的鼠标键盘直接进页面,
- * 原生触摸直接发给网页视图)不经过它,所以不会把自己的动作当成用户在操作。
- * 网页的文字选择菜单里加一项「问 Aira」([onAsk]),点了先读出选中的字,读完调它给的 done 收起菜单。
+ * The container of the web view: tells [onTouch] the moment a finger presses down. Only real touches sent in through the window pass through here; Aira's own input (the DevTools mouse and keyboard go straight into the page,
+ * and native touches go straight to the web view) does not pass through it, so it never mistakes its own actions for the user operating.
+ * Adds an "Ask Aira" item to the web page's text-selection menu ([onAsk]); when tapped, it first reads the selected text, then calls the done it was given to dismiss the menu.
  */
 class PageFrame(context: Context, private val onTouch: () -> Unit, private val onAsk: (done: () -> Unit) -> Unit) : FrameLayout(context) {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -420,12 +419,12 @@ class PageFrame(context: Context, private val onTouch: () -> Unit, private val o
     private inner class AskCallback(private val inner: ActionMode.Callback) : ActionMode.Callback2() {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = inner.onCreateActionMode(mode, menu).also { if (it) addAsk(menu) }
 
-        // 网页内核准备菜单时会清空重排:排完再加
+        // The web engine clears and rearranges the menu when it prepares it: add after it has been arranged
         override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = inner.onPrepareActionMode(mode, menu).also { addAsk(menu) }
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
             if (item.itemId != ASK_ID) return inner.onActionItemClicked(mode, item)
-            // 读出选中的字之后再收起菜单(收起时选中的字可能随之取消)
+            // Dismiss the menu after the selected text has been read (the selection may be cancelled when it is dismissed)
             onAsk { mode.finish() }
             return true
         }
@@ -447,8 +446,8 @@ class PageFrame(context: Context, private val onTouch: () -> Unit, private val o
 }
 
 /**
- * 盖在网页上的那几样(放在网页区域的 Box 里):干活时四周的光边;你在页面上动手、Aira 暂停时顶上一条「继续」;
- * 面板开着时下半截的对话面板([PagePanel]),收着、那件事还没结束时底部的小卡片([PageCard])。平时的输入条不在这里(在网页下面)。
+ * The things laid over the web page (placed in the Box of the web area): a glowing edge around it while working; a "Continue" bar at the top when you act on the page and Aira pauses;
+ * the conversation panel in the lower half when the panel is open ([PagePanel]), and the small card at the bottom when it is folded and that job has not ended ([PageCard]). The usual input bar is not here (it is under the web page).
  */
 @Composable
 fun BoxScope.PageAskOverlay(chat: PageChat, site: String, pageTitle: String) {
@@ -464,10 +463,10 @@ fun BoxScope.PageAskOverlay(chat: PageChat, site: String, pageTitle: String) {
     }
 }
 
-/** 对话面板占网页区域的高度比例:上面露出来的网页就是 Aira 在操作的那一页。 */
+/** The height ratio of the conversation panel to the web area: the web page showing above is the very page Aira is operating on. */
 private const val PANEL_SHARE = 0.58f
 
-/** 页面四周的一圈淡紫光边:Aira 正在这一页上干活。不挡触摸。 */
+/** A ring of pale purple glow around the page: Aira is working on this page. Does not block touches. */
 @Composable
 fun PageGlow(modifier: Modifier = Modifier) {
     Box(
@@ -486,12 +485,12 @@ fun PageGlow(modifier: Modifier = Modifier) {
 }
 
 private const val GLOW_LAYERS = 4
-/** Aira 在页面上干活时光边的颜色(淡紫,和页面本身的颜色分得开)。 */
+/** The colour of the glow when Aira is working on a page (pale purple, distinguishable from the page's own colours). */
 private val GlowColor = Color(0xFF7B5CFF)
 
 /**
- * 平时浏览器页底部那一条:「✦ 问问 Aira…」输入框;这一页有接着的对话时上面一行「接着「…」 · 新对话」;
- * 选中文字问的时候上面一条「选中的文字」和 ×。
+ * The bar usually at the bottom of the browser page: the "Ask Aira..." input box; when this page has a conversation to continue, a line above it "Continuing "..." · New conversation";
+ * when asking about selected text, a strip above it, "Selected text", with an ×.
  */
 @Composable
 fun PageAskBar(chat: PageChat, modifier: Modifier = Modifier) {
@@ -520,13 +519,13 @@ fun PageAskBar(chat: PageChat, modifier: Modifier = Modifier) {
 
 private const val TITLE_MAX = 16
 
-/** 卡片里「新对话」「接着上次聊」的说法(和悬浮胶囊同一套字)。 */
+/** The wording of "New conversation" and "Continue last chat" in the card (the same wording as the floating capsule). */
 private object CardCopyText {
     val NEW_CHAT: String get() = tr(R.string.chat_new)
     val CONTINUE_LAST: String get() = tr(R.string.card_continue_last)
 }
 
-/** 输入框上面带着的选中文字:淡色一条,右边 × 不带它。 */
+/** The selected text carried above the input box: a pale strip, and the × on the right does not bring it along. */
 @Composable
 private fun SelectionChip(text: String, onRemove: () -> Unit) {
     val c = AiraTheme.colors
@@ -547,7 +546,7 @@ private fun SelectionChip(text: String, onRemove: () -> Unit) {
     }
 }
 
-/** 输入框:左边 ✦,写了字(或带着选中的字)右边是发送;有 [stop] 时右边一直有停止键。 */
+/** The input box: ✦ on the left, and on the right a send button once there is text (or selected text is brought along); when [stop] is given, a stop key is always on the right. */
 @Composable
 private fun AskField(chat: PageChat, hint: String, stop: (() -> Unit)?) {
     val c = AiraTheme.colors
@@ -586,10 +585,10 @@ private val PanelShape = AiraShapes.SheetTop
 private val CardShape = AiraShapes.Card
 
 /**
- * 半屏对话面板:盖在网页下半截,上面露出来的网页就是 Aira 正在操作的那一页。顶上是网站名、「从这一页开始 · 页面标题」、
- * 「在聊天中打开」和收起;中间是这个对话的来回(和悬浮胶囊的对话卡片同一套排法);干活中下面是步骤,标出那一步在网页还是 App 上;
- * 要你点的按钮(回答的选项、同意、接手、继续)固定在下面;最下面是输入框:在跑时说的话是插话(右边停止键),Aira 问你时是回答,
- * 结束后是在这一页上接着问。页面在你手上(接手中)时是「处理好了」。
+ * The half-screen conversation panel: covers the lower half of the web page, and the web page showing above is the very page Aira is operating on. At the top are the site name, "Started from this page · page title",
+ * "Open in chat" and fold; in the middle is the back-and-forth of this conversation (laid out the same way as the conversation card of the floating capsule); while working, steps are below, marking whether that step is on the web or in an App;
+ * the buttons that need your tap (answer options, agree, take over, continue) are fixed at the bottom; at the very bottom is the input box: what is said while running is an interjection (stop key on the right), when Aira asks you it is an answer,
+ * and after the end it is a further question on this page. When the page is in your hands (taken over) it is "Done".
  */
 @Composable
 fun PagePanel(chat: PageChat, site: String, pageTitle: String, modifier: Modifier = Modifier) {
@@ -630,7 +629,7 @@ fun PagePanel(chat: PageChat, site: String, pageTitle: String, modifier: Modifie
             ) { Icon(AiraIcons.Close, null, Modifier.size(17.dp), tint = c.ink3) }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.hair))
-        // 步骤紧接在对话来回的最后一条(「网站 · 在干活」那一行)下面,和对话页一样跟着往下长,不压到面板底部
+        // The steps come right after the last item of the back-and-forth ("Site · working" line), and keep growing downward like the conversation page without pressing against the panel bottom
         val steps: (@Composable () -> Unit)? = if (content is CardContent.Working && content.steps.isNotEmpty()) {
             { Box(Modifier.padding(bottom = 6.dp)) { Steps(content.steps, StepsMax, chat.stepTags) } }
         } else null
@@ -662,7 +661,7 @@ fun PagePanel(chat: PageChat, site: String, pageTitle: String, modifier: Modifie
 private val StepsMax = 132.dp
 
 /**
- * 面板收起时底部的小卡片:那件事此刻在做什么,点一下展开。你在页面上动手而暂停时写「已暂停」和「继续」。
+ * The small card at the bottom when the panel is folded: what that job is doing right now, tap to expand. When you act on the page and it pauses, it shows "Paused" and "Continue".
  */
 @Composable
 fun PageCard(chat: PageChat, modifier: Modifier = Modifier) {
@@ -689,7 +688,7 @@ fun PageCard(chat: PageChat, modifier: Modifier = Modifier) {
     }
 }
 
-/** 你在页面上动手、Aira 停下时顶上那一条:「你在操作，Aira 已暂停 · 继续」。 */
+/** The bar at the top when you act on the page and Aira stops: "You are operating, Aira paused · Continue". */
 @Composable
 fun PausedBanner(onResume: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -708,7 +707,7 @@ fun PausedBanner(onResume: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** 对话页上那句话是在浏览器页上对着一页问的:气泡上面一小块「网页 · 网站」,带着选中的字时下面是那段字。 */
+/** On the conversation page, that sentence was asked on the browser page about a page: a small block "Web · Site" above the bubble, and with selected text, that text is below it. */
 @Composable
 internal fun SentPage(page: AttachedPage.Page, maxWidth: androidx.compose.ui.unit.Dp) {
     val c = AiraTheme.colors

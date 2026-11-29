@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.voice.ondevice
 
 import com.ganguydhrubo.aira.voice.Wav
 
-/** 本机识别的时间预算:一段录音给它音频时长的 [FACTOR] 倍,至少 [MIN_MS];加载模型另算 [LOAD_TIMEOUT_MS]。 */
+/** The time budget of local recognition: a recording is given [FACTOR] times the audio duration, at least [MIN_MS]; loading the model is counted separately as [LOAD_TIMEOUT_MS]. */
 object OnDeviceTimeout {
     const val MIN_MS = 30_000L
     const val FACTOR = 3

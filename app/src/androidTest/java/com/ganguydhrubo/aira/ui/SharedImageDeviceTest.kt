@@ -28,7 +28,7 @@ import com.ganguydhrubo.aira.settings.ui.models.use
 
 @RunWith(AndroidJUnit4::class)
 class SharedImageDeviceTest {
-    /** 走真实 ACTION_SEND、系统内容 URI 和生产 Activity,确认图片只进私有草稿,不自动启动任务。 */
+    /** Goes through a real ACTION_SEND, a system content URI and the production Activity, confirming the image goes only into a private draft and does not start a task automatically. */
     @Test
     fun imageShareBecomesPrivateDraftWithoutStartingTask() {
         val encoded = ByteArrayOutputStream()
@@ -36,18 +36,18 @@ class SharedImageDeviceTest {
         assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, encoded))
         bitmap.recycle()
         val bytes = encoded.toByteArray()
-        checkFileShare(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "photo.png", "image/png", bytes, "图片分享草稿验证", photo = true)
+        checkFileShare(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "photo.png", "image/png", bytes, "Image share draft check", photo = true)
     }
 
     @Test
     fun pdfSharedViaClipDataKeepsItsNameAndCaption() {
-        checkFileShare(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "会议记录.pdf", "application/pdf",
-            "%PDF-1.7\n%%EOF".toByteArray(), "请总结会议记录", clipOnly = true)
+        checkFileShare(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "meeting-notes.pdf", "application/pdf",
+            "%PDF-1.7\n%%EOF".toByteArray(), "Please summarize the meeting notes", clipOnly = true)
     }
 
     @Test
     fun plainTextFileWithoutCaptionIsAnAttachment() {
-        checkFileShare(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "清单.txt", "text/plain", "第一项".toByteArray(), "")
+        checkFileShare(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "checklist.txt", "text/plain", "Item one".toByteArray(), "")
     }
 
     @Test
@@ -82,7 +82,7 @@ class SharedImageDeviceTest {
             val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                 setPackage(target.packageName)
                 type = "*/*"
-                putExtra(Intent.EXTRA_TEXT, "一起整理这两份材料")
+                putExtra(Intent.EXTRA_TEXT, "Organize these two documents together")
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(photoUri, pdfUri))
                 clipData = ClipData.newRawUri(photoName, photoUri).apply { addItem(ClipData.Item(pdfUri)) }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -103,7 +103,7 @@ class SharedImageDeviceTest {
                 }
                 assertNotNull("The production activity did not save the multi-file draft", received)
                 val draft = requireNotNull(received)
-                assertEquals("一起整理这两份材料", draft.text)
+                assertEquals("Organize these two documents together", draft.text)
                 assertEquals(2, draft.attachments.size)
                 assertTrue(draft.attachments[0].photo)
                 assertEquals(false, draft.attachments[1].photo)
@@ -186,7 +186,7 @@ class SharedImageDeviceTest {
         }
     }
 
-    /** 界面已在后台存活时收到分享:空输入框直接填入当前会话,已有草稿时等待用户确认替换或取消。 */
+    /** A share received while the UI is already alive in the background: an empty input box is filled straight into the current conversation, and with an existing draft it waits for the user to confirm replacing or cancel. */
     @Test
     fun shareWhileActivityAliveTargetsCurrentConversationAndPromptsWhenDraftExists() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -202,7 +202,7 @@ class SharedImageDeviceTest {
             }
             instrumentation.waitForIdleSync()
 
-            val firstText = "后台分享直接进当前会话"
+            val firstText = "Background share goes straight into the current conversation"
             val firstShare = Intent(Intent.ACTION_SEND).apply {
                 setClassName(target.packageName, MainActivity::class.java.name)
                 type = "text/plain"
@@ -219,7 +219,7 @@ class SharedImageDeviceTest {
             assertEquals(firstText, app.chat.ui.value.input)
             assertNull(app.chat.ui.value.pendingSharedDraft)
 
-            val secondText = "后台分享需要确认替换"
+            val secondText = "Background share needs confirmation to replace"
             val secondShare = Intent(Intent.ACTION_SEND).apply {
                 setClassName(target.packageName, MainActivity::class.java.name)
                 type = "text/plain"

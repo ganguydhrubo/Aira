@@ -27,12 +27,12 @@ class SandboxPhoneCommandTest {
         runner.runCommand(Args(RunCommand.def, buildJsonObject { put("command", "aira phone query '{}'" ) }), "task", "parent", sub, index)
         val phone = sandbox.phoneHandler
         assertNotNull(phone)
-        val result = phone!!.call("query", buildJsonObject { put("text", "设置") })
+        val result = phone!!.call("query", buildJsonObject { put("text", "Settings") })
         assertEquals("true", result["ok"]!!.jsonPrimitive.content)
         assertEquals("from-screen", result["value"]!!.jsonPrimitive.content)
         assertEquals("phone_query", calls.single().name)
         assertEquals("parent.phone1", calls.single().id)
-        assertEquals("设置", (kotlinx.serialization.json.Json.parseToJsonElement(calls.single().argsJson) as JsonObject)["text"]!!.jsonPrimitive.content)
+        assertEquals("Settings", (kotlinx.serialization.json.Json.parseToJsonElement(calls.single().argsJson) as JsonObject)["text"]!!.jsonPrimitive.content)
 
         val denied = phone.call("outside_tool", JsonObject(emptyMap()))
         assertEquals("unknown_phone_command", denied["error"]!!.jsonPrimitive.content)

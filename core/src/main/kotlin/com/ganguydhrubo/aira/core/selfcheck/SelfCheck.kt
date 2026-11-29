@@ -1,40 +1,40 @@
 package com.ganguydhrubo.aira.core.selfcheck
 
 /**
- * 兼容性自检的一项。列的顺序就是跑的顺序;[needs] 里有一项没过(失败或被跳过)这一项就跳过,并写明是缺了哪一项。
- * [key] 是报告里的英文名,[timeoutMs] 是这一项最多跑多久(整次自检另有总时限,见 [SelfCheckRunner.TOTAL_BUDGET_MS])。
+ * One item of the compatibility self-check. The order of the entries is the order they run; if an item in [needs] did not pass (failed or skipped) this item is skipped, with a note of which one is missing.
+ * [key] is the English name in the report, [timeoutMs] is the longest this item may run (the whole self-check also has a total limit, see [SelfCheckRunner.TOTAL_BUDGET_MS]).
  */
 enum class SelfCheck(val key: String, val timeoutMs: Long) {
-    /** 机型、系统版本、处理器架构、内存、屏幕、有没有无线调试、Aira 的版本。 */
+    /** Device model, system version, processor architecture, memory, screen, whether wireless debugging exists, Aira's version. */
     DEVICE("device", 5_000),
-    /** 无障碍开着且已绑定、通知允许、电池不受限制。 */
+    /** Accessibility is on and bound, notifications allowed, battery not restricted. */
     PERMISSIONS("permissions", 5_000),
-    /** 内置助手在运行、怎么起来的、一次简单调用来回多久。 */
+    /** The built-in helper is running, how it was started, and how long a simple call takes round trip. */
     HELPER("helper", 15_000),
-    /** 能建 Aira 的虚拟屏;安卓 14 起它有没有自己的焦点。 */
+    /** Can create Aira's virtual display; whether it has its own focus from Android 14. */
     VIRTUAL_DISPLAY("virtual display", 10_000),
-    /** 在虚拟屏上打开 Aira 自己的自检页,再打开系统设置(只看不点),确认开在 Aira 的屏上、不在主屏。 */
+    /** Open Aira's own self-check page on the virtual display, then open system settings (look only, no tapping), and confirm they open on Aira's screen and not on the main screen. */
     APP_LAUNCH("app launch", 20_000),
-    /** 自检页的控件树读得到、要的控件都在;虚拟屏的截图不是一片黑或一片空。 */
+    /** The self-check page's control tree can be read and the needed controls are all there; the virtual display's screenshot is not all black or all blank. */
     SCREEN_READING("screen reading", 10_000),
-    /** 在自检页上点按、打英文和中文、滚动、返回,每一样都回读核对。 */
+    /** On the self-check page, tap, type English and a non-Latin script, scroll, go back, and read back each one to verify. */
     ACTIONS("actions", 20_000),
-    /** 自检页一直在动的十几秒里,虚拟屏的画面一直在变、控件树一直读得到。 */
+    /** During the dozen or so seconds the self-check page keeps moving, the virtual display's picture keeps changing and the control tree can still be read. */
     STAYS_ALIVE("stays alive", 25_000),
-    /** 主屏最上面的任务从头到尾没变。 */
+    /** The task at the top of the main screen did not change from start to end. */
     MAIN_SCREEN("main screen", 5_000),
-    /** 内置浏览器打开一页本地网页(不联网),读出文字、点一下按钮再核对。 */
+    /** The built-in browser opens a local web page (no network), reads the text, taps a button, and verifies. */
     BROWSER("browser", 15_000),
-    /** 沙箱里跑 `echo ok` 和一行 Python(只在 arm64 上;运行环境没准备好算部分可用,不现装)。 */
+    /** In the sandbox, run `echo ok` and a line of Python (arm64 only; a runtime that is not ready counts as partly usable and is not installed on the spot). */
     SANDBOX("sandbox", 20_000),
-    /** 能打开里面 App 的另一份用户(分身、工作资料)有几份;只数,不列 App,私密空间不算。 */
+    /** How many other user profiles (clone, work profile) can open apps inside them; counted only, apps not listed, private space not counted. */
     APP_COPIES("app copies", 10_000),
     ;
 
-    /** 报告里的编号,从 1 起。 */
+    /** The number in the report, starting from 1. */
     val number: Int get() = ordinal + 1
 
-    /** 先要过的几项。 */
+    /** The items that must pass first. */
     val needs: List<SelfCheck>
         get() = when (this) {
             DEVICE, PERMISSIONS, BROWSER, SANDBOX -> emptyList()
@@ -52,76 +52,76 @@ enum class SelfCheck(val key: String, val timeoutMs: Long) {
 enum class CheckStatus {
     Pending, Running, Pass, Partial, Fail, Skipped;
 
-    /** 过了:能用,或部分能用。依赖它的项照跑。 */
+    /** Passed: usable, or partly usable. Items that depend on it run as usual. */
     val passed: Boolean get() = this == Pass || this == Partial
 
-    /** 已经有结论(不再变)。 */
+    /** A conclusion has been reached (it will not change). */
     val final: Boolean get() = this != Pending && this != Running
 }
 
 /**
- * 给用户的一句话说的是哪种情况(界面按它取本地化的文字,报告里不写)。都是通用的说法:原因加上能做的下一步。
+ * Which situation the one-line message to the user describes (the UI takes localised text by it; the report does not write it). All are general wordings: the cause plus a next step that can be taken.
  */
 enum class Advice {
-    /** 系统版本低于安卓 12,手机操作用不了。 */
+    /** The system version is below Android 12, so phone operation cannot be used. */
     PhoneTooOld,
-    /** 系统里没有无线调试:改用电脑经 USB 启动。 */
+    /** The system has no wireless debugging: start from a computer over USB instead. */
     NoWirelessDebugging,
-    /** 这个环境里开发者选项和无线调试都没有,操作不了手机里的 App;聊天、网页、文件和计算照常可用。 */
+    /** This environment has neither developer options nor wireless debugging, so apps on the phone cannot be operated; chat, web, files and calculation work as usual. */
     PhoneControlUnavailable,
-    /** 无障碍没开。 */
+    /** Accessibility is not on. */
     TurnOnAccessibility,
-    /** 无障碍开着却没在运行:关掉再打开。 */
+    /** Accessibility is on but not running: turn it off and on again. */
     RestartAccessibility,
-    /** 通知没允许:看不到进度和「需要你」的提醒。 */
+    /** Notifications are not allowed: progress and "needs you" reminders cannot be seen. */
     AllowNotifications,
-    /** 电池受限制:后台可能被停掉。 */
+    /** Battery is restricted: it may be stopped in the background. */
     AllowBattery,
-    /** 内置助手没在运行:先完成手机操作的设置。 */
+    /** The built-in helper is not running: finish the phone operation setup first. */
     SetUpPhoneControl,
-    /** 建不了虚拟屏。 */
+    /** The virtual display cannot be created. */
     DisplayFailed,
-    /** 安卓 14 以下虚拟屏没有自己的焦点,后台操作时主屏的输入焦点可能短暂丢失。 */
+    /** Below Android 14 the virtual display has no focus of its own, so the main screen's input focus may be briefly lost during background operation. */
     FocusShared,
-    /** 页面没开到 Aira 的屏上。 */
+    /** The page did not open on Aira's screen. */
     LaunchFailed,
-    /** 系统设置开到了主屏上。 */
+    /** System settings opened on the main screen. */
     OpenedOnMainScreen,
-    /** 系统设置正在你的主屏上用着,这一步没去打开它。 */
+    /** System settings is in use on your main screen, so this step did not go and open it. */
     SettingsInUse,
-    /** 控件树读不到或缺控件。 */
+    /** The control tree cannot be read or controls are missing. */
     ReadFailed,
-    /** 截图是一片黑或一片空。 */
+    /** The screenshot is all black or all blank. */
     BlankFrames,
-    /** 点按、打字、滚动或返回没生效。 */
+    /** Tap, type, scroll or back did not take effect. */
     ActionFailed,
-    /** 虚拟屏的画面过一会儿就不动了。 */
+    /** The virtual display's picture stops moving after a while. */
     FramesStopped,
-    /** 主屏最上面的任务变了。 */
+    /** The task at the top of the main screen changed. */
     MainScreenChanged,
-    /** 系统里没有可用的 WebView。 */
+    /** There is no usable WebView in the system. */
     NoWebView,
-    /** 内置浏览器没读出或没点成。 */
+    /** The built-in browser did not read or did not tap successfully. */
     WebFailed,
-    /** 沙箱只在 arm64 手机上有。 */
+    /** The sandbox exists only on arm64 phones. */
     SandboxUnsupported,
-    /** 运行环境还没准备好。 */
+    /** The runtime is not ready yet. */
     SandboxNotPrepared,
-    /** 命令没跑出预期的结果。 */
+    /** The command did not produce the expected result. */
     SandboxFailed,
-    /** 这一项超时。 */
+    /** This item timed out. */
     TimedOut,
-    /** 这一项出错。 */
+    /** This item hit an error. */
     Error,
-    /** 整次自检的时间用完了。 */
+    /** The time for the whole self-check ran out. */
     OutOfTime,
-    /** 用户取消了。 */
+    /** The user cancelled. */
     Cancelled,
 }
 
 /**
- * 一项跑完的结论。[detail] 是写进报告的一行事实(英文,不含个人数据:不写账号、App 列表、用户的内容、序列号);
- * [advice] 让界面给一句本地化的大白话;通过时一般为空。
+ * The conclusion of one finished item. [detail] is a line of fact written into the report (English, with no personal data: no accounts, app lists, user content or serial numbers);
+ * [advice] lets the UI give a localised plain-language line; usually empty when passed.
  */
 data class CheckOutcome(val status: CheckStatus, val detail: String, val advice: Advice? = null) {
     companion object {
@@ -132,7 +132,7 @@ data class CheckOutcome(val status: CheckStatus, val detail: String, val advice:
     }
 }
 
-/** 一项此刻的状态:还没跑、在跑、或者结论;[blockedBy] 是因为它没过才跳过的那一项。 */
+/** The current state of one item: not run yet, running, or a conclusion; [blockedBy] is the item that did not pass, which caused this one to be skipped. */
 data class CheckResult(
     val check: SelfCheck,
     val status: CheckStatus = CheckStatus.Pending,
@@ -143,9 +143,9 @@ data class CheckResult(
 )
 
 /**
- * 报告抬头的设备事实,都来自系统公开的接口;不含序列号、账号这类能认出人的东西。
- * [wirelessDebugging] 系统里有没有无线调试这一项,读不准为 null;[developerOptionsPage] 系统里打不打得开开发者选项页,不知道为 null。
- * [phoneControlUnavailable] 是这个环境没有能起助手的路(和引导页同一个判断)。
+ * The device facts at the head of the report, all from public system interfaces; they contain nothing that can identify a person, such as serial numbers or accounts.
+ * [wirelessDebugging] whether the system has the wireless debugging item, null if it cannot be read reliably; [developerOptionsPage] whether the developer options page can be opened in the system, null if unknown.
+ * [phoneControlUnavailable] means this environment has no way to start the helper (the same judgement as the setup page).
  */
 data class DeviceFacts(
     val manufacturer: String,
@@ -162,31 +162,31 @@ data class DeviceFacts(
     val developerOptionsPage: Boolean? = null,
     val phoneControlUnavailable: Boolean = false,
 ) {
-    /** 机型:型号里已带厂商名时只写型号。 */
+    /** Model: when the model already carries the maker's name, write only the model. */
     val modelName: String get() = if (model.startsWith(manufacturer, ignoreCase = true)) model.trim() else "$manufacturer $model".trim()
 
     val arm64: Boolean get() = ARM64 in abis
 
     companion object {
         const val ARM64 = "arm64-v8a"
-        /** 手机操作的最低系统版本(安卓 12)。 */
+        /** Minimum system version for phone operation (Android 12). */
         const val MIN_PHONE_SDK = 31
-        /** 安卓 14 起虚拟屏能有自己的焦点。 */
+        /** From Android 14 the virtual display can have its own focus. */
         const val OWN_FOCUS_SDK = 34
     }
 }
 
 /**
- * 自检要的安卓能力。界面那边的实现在 app 里;单元测试换成假的。
- * 每一项都可能因超时或用户取消被打断,要能及时停下;出错可以直接抛,跑的那一边按失败记。
+ * The Android capabilities the self-check needs. The implementation on the UI side is in app; unit tests swap in a fake.
+ * Any item may be interrupted by a timeout or user cancel, so it must be able to stop promptly; errors may simply be thrown, and the running side records them as failures.
  */
 interface SelfCheckPort {
-    /** 第一项「设备」的事实(只读系统接口,很快)。 */
+    /** The facts of the first item "Device" (read-only system interfaces, fast). */
     suspend fun facts(): DeviceFacts
 
-    /** 跑一项([SelfCheck.DEVICE] 以外;那一项由 [facts] 判)。 */
+    /** Run one item (other than [SelfCheck.DEVICE]; that one is judged by [facts]). */
     suspend fun check(check: SelfCheck): CheckOutcome
 
-    /** 放掉跑的过程中占着的一切(虚拟屏、自检页、网页标签、助手连接)。跑完、取消、出错都会调,可能调不止一次。 */
+    /** Release everything held during the run (virtual display, self-check page, web tab, helper connection). Called after finishing, cancelling or an error, and may be called more than once. */
     suspend fun release()
 }

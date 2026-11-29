@@ -11,7 +11,7 @@ import org.junit.Test
 class TeachSummaryTest {
     private fun skill(name: String = "a") = PersonalSkill(
         name = name,
-        markdown = "---\nname: $name\n---\n正文",
+        markdown = "---\nname: $name\n---\nbody",
         status = SkillStatus.pending,
         learnedFrom = "teach:t-1",
         replacesDraftOf = null,
@@ -30,14 +30,14 @@ class TeachSummaryTest {
             newId = { "d1" },
         )
         assertEquals(TeachSummary.Outcome.Abandoned, outcome)
-        assertFalse("丢弃以后不能再写出一份没人认领的草稿", stored)
+        assertFalse("after discarding, a draft nobody claims must not be written", stored)
     }
 
     @Test fun aFailToBuildIsReportedNotThrown() = runBlocking {
         val outcome = TeachSummary.run(
             current = { true },
-            build = { error("模型服务挂了") },
-            store = { _, _ -> error("不该写盘") },
+            build = { error("the model service is down") },
+            store = { _, _ -> error("must not write to disk") },
             newId = { "d1" },
         )
         assertEquals(TeachSummary.Outcome.Failed, outcome)
@@ -47,8 +47,8 @@ class TeachSummaryTest {
         var live = true
         val outcome = TeachSummary.run(
             current = { live },
-            build = { live = false; error("模型服务挂了") },
-            store = { _, _ -> error("不该写盘") },
+            build = { live = false; error("the model service is down") },
+            store = { _, _ -> error("must not write to disk") },
             newId = { "d1" },
         )
         assertEquals(TeachSummary.Outcome.Abandoned, outcome)
@@ -63,7 +63,7 @@ class TeachSummaryTest {
         )
         val drafted = outcome as TeachSummary.Outcome.Drafted
         assertEquals("d1", drafted.draftId)
-        assertFalse("本机整理的稿不能被标成模型写的", drafted.byModel)
+        assertFalse("a draft organised on this device must not be marked as written by the model", drafted.byModel)
     }
 
     @Test fun theStoreSeesTheWholeDraft() = runBlocking {

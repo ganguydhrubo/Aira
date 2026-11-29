@@ -1,11 +1,11 @@
 package com.ganguydhrubo.aira.core.frontdesk
 
-/** 前台派出去的一件任务:[words] 是派单时的用户原话,[at] 是派单时刻。 */
+/** A task the front desk dispatched: [words] is the user's original words when it was dispatched, [at] is the time of dispatch. */
 data class DeskTaskEntry(val taskId: String, val title: String, val words: String, val at: Long)
 
-/** 这次对话里前台派过的任务,按派单先后;防重复派单、核对任务编号都看它。线程安全。 */
+/** The tasks the front desk dispatched in this conversation, in order of dispatch; it is consulted to prevent duplicate dispatch and to check task ids. Thread-safe. */
 class DeskLedger {
-    /** 每件和它的查重键(前台要的是哪件;默认就是原话)。 */
+    /** Each one with its dedup key (which one the front desk means; by default the original words). */
     private val entries = mutableListOf<Pair<DeskTaskEntry, String>>()
 
     @Synchronized
@@ -19,7 +19,7 @@ class DeskLedger {
     @Synchronized
     fun get(taskId: String): DeskTaskEntry? = entries.firstOrNull { it.first.taskId == taskId }?.first
 
-    /** [since] 及之后派过的、查重键相同(忽略首尾空白)的最近一件;没有时为 null。 */
+    /** The latest one dispatched at or after [since] with the same dedup key (ignoring leading and trailing whitespace); null if none. */
     @Synchronized
     fun find(asked: String, since: Long): DeskTaskEntry? {
         val key = asked.trim()

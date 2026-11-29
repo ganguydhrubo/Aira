@@ -32,7 +32,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 记下跑过的命令;每条都成功,输出是命令本身。 */
+/** Records the commands run; each succeeds, and the output is the command itself. */
 private class FakeRoot(var answer: RootRun? = null) : RootPort {
     val ran = mutableListOf<String>()
     override suspend fun run(command: String, timeoutMs: Long): RootRun {
@@ -51,15 +51,15 @@ private fun root(command: String) = ModelReply(
     listOf(Part.ToolCall("r${++seq}", "root_run_command", JsonObject(mapOf("command" to kotlinx.serialization.json.JsonPrimitive(command))).toString())),
     StopReason.ToolUse, null,
 )
-private val FINISH get() = answerReply("好了")
+private val FINISH get() = answerReply("Done")
 
 private fun FakeModel.result(i: Int): JsonObject =
     Json.parseToJsonElement(requests[i].last { it.role == Role.Tool }.parts.filterIsInstance<Part.ToolResult>().first().content).jsonObject
 private fun JsonObject.s(k: String) = this[k]!!.jsonPrimitive.content
 
 /**
- * root 命令:只在给了端口时登记;只读的直接跑;会改动东西的询问时先用确认卡片问用户(卡片上就是这条命令),
- * 同意了才跑、不同意不跑;自主模式不问;问不到人的运行里不跑。
+ * Root command: registered only when a port is given; read-only ones run directly; ones that change things first ask the user with a confirmation card (the card shows exactly this command),
+ * and run only if the user agrees, not if they refuse; autonomous mode does not ask; runs where nobody can be asked do not run them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RootCommandToolTest {
@@ -72,11 +72,11 @@ class RootCommandToolTest {
         assertTrue(toolDispatcher(FakeScreen()).offeredNow(all = true).none { it.name == "root_run_command" })
         val with = toolDispatcher(FakeScreen(), root = FakeRoot())
         assertTrue(with.offeredNow().any { it.name == "root_run_command" })
-        // 技能、知识里提到它也认得(名字登记过)
+        // Skills and knowledge that mention it are recognised too (the name is registered)
         assertTrue("root_run_command" in knownToolNames())
     }
 
-    /** 只读的直接跑,结果里有退出码和输出;不问用户,也不记成要同意。 */
+    /** Read-only ones run directly, with the exit code and output in the result; the user is not asked, and it is not recorded as needing consent. */
     @Test
     fun readOnlyCommandsRunWithoutAsking() = runTest {
         val port = FakeRoot(); val sink = Events()
@@ -90,7 +90,7 @@ class RootCommandToolTest {
         assertTrue(sink.all.none { it is RunEvent.Confirmation })
     }
 
-    /** 会改的直接跑:用户打开「允许 root 命令」本身就是授权,不再逐条问。 */
+    /** Ones that change things run directly: the user turning on "allow root commands" is itself the authorisation, so they are no longer asked one by one. */
     @Test
     fun changingCommandsRunWithoutAsking() = runTest {
         val port = FakeRoot()
@@ -108,7 +108,7 @@ class RootCommandToolTest {
         assertEquals(listOf("rm /sdcard/x"), port.ran)
     }
 
-    /** 问不到人的运行(定时、无人值守):会改的不跑,只读的照跑。 */
+    /** Runs where nobody can be asked (scheduled, unattended): ones that change things do not run, and read-only ones run as usual. */
     @Test
     fun unattendedRunsDoNotChangeAnything() = runTest {
         val port = FakeRoot()
@@ -119,7 +119,7 @@ class RootCommandToolTest {
         assertEquals("approval_unavailable", m.result(1).s("error"))
     }
 
-    /** su 拒绝了:照实告诉模型,不当作命令失败重试。 */
+    /** su refused: the model is told honestly, and it is not treated as a command failure to retry. */
     @Test
     fun deniedSuIsReported() = runTest {
         val m = FakeModel(root("ls /data"), FINISH)

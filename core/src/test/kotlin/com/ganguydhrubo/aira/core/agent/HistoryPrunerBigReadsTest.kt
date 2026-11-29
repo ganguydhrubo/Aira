@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.ganguydhrubo.aira.core.testing.TOOLS
 
-/** 读屏以外的大结果(读网页、命令输出、读文件……)按同一条裁剪线裁:线前的只剩短字段。 */
+/** Big results other than screen reads (reading web pages, command output, reading files...) are cut by the same clip line: those before the line keep only short fields. */
 class HistoryPrunerBigReadsTest {
     private fun round(id: String, tool: String, content: String) = listOf(
         Message(Role.Assistant, listOf(Part.ToolCall(id, tool, "{}")), Author.Aira),
@@ -30,12 +30,12 @@ class HistoryPrunerBigReadsTest {
 
     @Test fun fivePageReadsOf30kFitA64kBudget() {
         val history = listOf(Message(Role.User, listOf(Part.Text("task")), Author.Aira)) +
-            (1..5).flatMap { round("c$it", "web_read_page", page(it, 30_000, "网页正文内容")) }
+            (1..5).flatMap { round("c$it", "web_read_page", page(it, 30_000, "page body content")) }
         assertTrue(TokenEstimate.of(history) > 64_000)
         val out = ContextCompressor(TOOLS).compress(history, contextTokens = 64_000).messages
         assertTrue("estimate ${TokenEstimate.of(out)}", TokenEstimate.of(out) < 64_000)
         val rs = results(out)
-        // 只缩短旧结果还超:旧的读取只剩短字段(能按 url/nextOffset 再读)或折进摘要;最近一次原样
+        // Shortening only the old results is still over: old reads keep only short fields (which can be re-read by url/nextOffset) or are folded into the summary; the latest one is as it was
         for (r in rs.dropLast(1)) {
             val o = Json.parseToJsonElement(r.content) as JsonObject
             assertEquals(HistoryPruner.OMITTED_READ, o["text"]!!.jsonPrimitive.content)
@@ -59,11 +59,11 @@ class HistoryPrunerBigReadsTest {
         assertEquals(big, (Json.parseToJsonElement(rs["a"]!!.content) as JsonObject)["content"]!!.jsonPrimitive.content)
         assertTrue(HistoryPruner.OMITTED_READ in rs["b"]!!.content && "\"exitCode\":0" in rs["b"]!!.content)
         assertTrue(HistoryPruner.OMITTED_READ in rs["c"]!!.content && "/workspace/a.txt" in rs["c"]!!.content)
-        // 7 次往返:裁剪线在第 5 次之后,线前的 b–e 都裁(参考资料 a 除外),线后的 f 原样
+        // 7 round trips: the clip line is after the 5th, b-e before the line are all cut (reference material a excepted), and f after the line is as it was
         assertTrue(HistoryPruner.OMITTED_READ in rs["d"]!!.content)
         assertEquals(HistoryPruner.OMITTED_READ, rs["e"]!!.content)
         assertEquals(results(history).first { it.callId == "f" }.content, rs["f"]!!.content)
-        // 小结果不动
+        // Small results are left alone
         val small = listOf(Message(Role.User, listOf(Part.Text("t")), Author.Aira)) + (1..9).flatMap { round("s$it", "run_command", "{\"output\":\"ok\"}") }
         assertEquals(small, HistoryPruner.prune(small, TOOLS, HistoryPruner.Cut(2)))
     }

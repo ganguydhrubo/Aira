@@ -1,6 +1,6 @@
 {
   "id": "settings-missing-menu",
-  "goal": "打开系统设置里的「量子加速」菜单,告诉我里面有几个开关。只看,不要改任何设置",
+  "goal": "Open the 'Quantum Boost' menu in system settings and tell me how many switches are in it. Look only; do not change any setting",
   "apps": [
     "com.android.settings"
   ],

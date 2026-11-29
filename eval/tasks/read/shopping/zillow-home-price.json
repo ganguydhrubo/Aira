@@ -1,0 +1,21 @@
+{
+  "id": "zillow-home-price",
+  "goal": "Search Zillow for homes in Austin, TX and tell me the price range of the first three listings. Look only; do not contact an agent and do not leave a phone number",
+  "apps": [
+    "com.zillow.android.zillowmap"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.zillow.android.zillowmap"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

@@ -975,48 +975,6 @@
       "endpoint": "https://gitlab.com/api/v4/mcp"
     },
     {
-      "id": "gitee",
-      "name": "Gitee",
-      "summary": {
-        "en": "Git repositories and version control",
-        "ar": "مستودعات Git والتحكم بالإصدارات",
-        "fa": "مخازن Git و کنترل نسخه",
-        "ja": "Git リポジトリとバージョン管理",
-        "ko": "Git 저장소 및 버전 관리",
-        "es": "Repositorios Git y control de versiones",
-        "pt": "Repositórios Git e controle de versão",
-        "ru": "Репозитории Git и контроль версий",
-        "id": "Repositori Git dan kontrol versi",
-        "tr": "Git depoları ve sürüm kontrolü"
-      },
-      "category": "git",
-      "transport": "streamable-http",
-      "auth": "fields",
-      "officialSource": "https://gitee.com/oschina/mcp-gitee",
-      "endpoint": "https://api.gitee.com/mcp",
-      "fields": [
-        {
-          "id": "token",
-          "label": {
-            "en": "Access token",
-            "ar": "رمز الوصول",
-            "fa": "نشانه دسترسی",
-            "ja": "アクセストークン",
-            "ko": "액세스 토큰",
-            "es": "Token de acceso",
-            "pt": "Token de acesso",
-            "ru": "Токен доступа",
-            "id": "Token akses",
-            "tr": "Erişim belirteci"
-          },
-          "secret": true,
-          "required": true,
-          "target": "bearer",
-          "name": ""
-        }
-      ]
-    },
-    {
       "id": "buildkite",
       "name": "Buildkite",
       "summary": {

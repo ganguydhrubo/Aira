@@ -21,7 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.ganguydhrubo.aira.ui.MainActivity
 
-/** 第一次用 ChatGPT 登录成功后说明一次:Aira 里的用量走你的 ChatGPT 套餐。 */
+/** Explain once after the first successful ChatGPT sign-in: usage in Aira goes through your ChatGPT plan. */
 @Composable
 internal fun ChatGptWelcome(onDismiss: () -> Unit) {
     AiraDialog(
@@ -33,8 +33,8 @@ internal fun ChatGptWelcome(onDismiss: () -> Unit) {
 }
 
 /**
- * 登录要用的系统能力:授权页用系统浏览器打开;回调页(换完令牌之后才给出)写成功或失败的原因,再放一个回到 Aira 的链接(intent 链接,点了由浏览器打开 Aira);
- * 登录完(成功或失败)把 Aira 带回前台。安卓限制后台打开界面,带不回来时用户点回调页的链接或从最近任务回来。
+ * System capabilities needed for sign-in: the authorisation page opens in the system browser; the callback page (given only after the token exchange) writes success or the failure reason, and adds a link back to Aira (an intent link, the browser opens Aira when tapped);
+ * after sign-in (success or failure) bring Aira back to the foreground. Android restricts opening UI from the background; when it cannot bring it back, the user taps the link on the callback page or returns from recent tasks.
  */
 internal class AndroidSignInBrowser(private val context: Context) : SignInBrowser {
     override fun open(url: String) {
@@ -62,7 +62,7 @@ internal class AndroidSignInBrowser(private val context: Context) : SignInBrowse
     }
 }
 
-/** 回调后浏览器里那一页:一句话加一个回到 App 的按钮。文字转义后放进去。 */
+/** The page in the browser after the callback: one sentence and one button back to the app. The text is escaped before being put in. */
 internal object SignInPage {
     fun html(title: String, text: String, back: String, backUrl: String): String {
         fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")

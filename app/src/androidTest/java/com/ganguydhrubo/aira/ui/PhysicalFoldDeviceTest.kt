@@ -36,13 +36,13 @@ import com.ganguydhrubo.aira.chat.ui.draft
 import com.ganguydhrubo.aira.settings.ui.models.edit
 import com.ganguydhrubo.aira.settings.ui.models.use
 
-/** 人工配合的物理姿态验收；仅显式传入 -e physicalFold true 时执行，不模拟设备状态。 */
+/** Manually assisted physical posture acceptance; runs only when -e physicalFold true is passed explicitly, and does not simulate device state. */
 class PhysicalFoldDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val prefs = listOf("onboarding" to "model_setup_done", "phone_setup" to "guide_seen", "app_language" to "language_prompted")
     private var saved = emptyList<Boolean?>()
-    private val draft = "物理折叠回归测试：合屏、半折、展开后保留（未发送）"
+    private val draft = "Physical fold regression test: kept after closing, half-folding and unfolding (not sent)"
 
     @get:Rule(order = 0) val setup = object : ExternalResource() {
         override fun before() {

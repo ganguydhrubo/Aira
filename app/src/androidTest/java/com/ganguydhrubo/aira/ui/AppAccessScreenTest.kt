@@ -14,15 +14,15 @@ import com.ganguydhrubo.aira.settings.ui.AppAccessScreen
 
 @RunWith(AndroidJUnit4::class)
 class AppAccessScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
 
     @Test fun appAccessLoadsWithoutModelAndRecommendedCanBeCancelled() {
         compose.setContent { com.ganguydhrubo.aira.ui.theme.AiraTheme { AppAccessScreen(onBack = {}, classifyApps = false) } }
-        compose.onNodeWithText("应用访问").assertIsDisplayed()
-        compose.onNodeWithText("推荐禁用", substring = true).performScrollTo().performClick()
-        compose.onNodeWithText("推荐禁用金融交易应用").assertIsDisplayed()
-        compose.onNodeWithText("取消").performClick()
-        compose.onNodeWithText("全部允许").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("App access").assertIsDisplayed()
+        compose.onNodeWithText("Recommended to block", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Recommended to block: finance apps").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Allow all").performScrollTo().assertIsDisplayed()
     }
 }

@@ -90,12 +90,12 @@ class NetworkLedgerTest {
         l.onEvent("Network.requestWillBeSent", sent("m", "https://a.test/v.mp4", type = "Media"), 0)
         l.onEvent("Network.requestWillBeSent", sent("b", "https://a.test/beacon", type = "Ping"), 0)
         assertEquals(0, l.inFlight(10))
-        // 响应是事件流的请求也算长连接
+        // A request whose response is an event stream also counts as a long-lived connection
         l.onEvent("Network.requestWillBeSent", sent("sse", "https://a.test/sse"), 0)
         assertEquals(1, l.inFlight(10))
         l.onEvent("Network.responseReceived", resp("sse", mime = "text/event-stream"), 100)
         assertEquals(0, l.inFlight(110))
-        // 长轮询:超过 staleMs 还没回的不算在途
+        // Long polling: one still unanswered after more than staleMs does not count as in flight
         l.onEvent("Network.requestWillBeSent", sent("poll", "https://a.test/poll"), 1000)
         assertEquals(1, l.inFlight(5000))
         assertEquals(0, l.inFlight(11_001))
@@ -149,14 +149,14 @@ class NetworkLedgerTest {
             l.onEvent("Network.responseReceived", resp("$i"), 0)
             l.onEvent("Network.loadingFinished", finished("$i"), 0)
         }
-        l.putBody("1", Base64.getEncoder().encodeToString("{\"a\":\"中\"}".toByteArray()), base64Encoded = true)
-        assertEquals("{\"a\":\"中\"}", l.get("1")!!.body)
+        l.putBody("1", Base64.getEncoder().encodeToString("{\"a\":\"é\"}".toByteArray()), base64Encoded = true)
+        assertEquals("{\"a\":\"é\"}", l.get("1")!!.body)
         l.putBody("2", "x".repeat(150), base64Encoded = false)
         assertEquals(100, l.get("2")!!.body!!.length)
         assertTrue(l.get("2")!!.bodyTruncated)
         l.putBody("3", "y".repeat(90), base64Encoded = false)
         l.putBody("4", "z".repeat(90), base64Encoded = false)
-        // 总量超了:最早取到的正文先丢,丢了还能再取
+        // The total is exceeded: the body fetched earliest is dropped first, and one dropped can be fetched again
         assertNull(l.get("1")!!.body)
         assertEquals(NetworkLedger.BodyFetch("1", null), l.bodyToFetch("1"))
         assertTrue(l.totalBodyBytes() <= 250)

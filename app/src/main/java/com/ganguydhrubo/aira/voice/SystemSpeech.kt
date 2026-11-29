@@ -17,14 +17,14 @@ import com.ganguydhrubo.aira.i18n.AppLanguage
 import kotlinx.coroutines.flow.Flow
 import java.util.Locale
 
-/** 手机上登记的一个识别服务,见 [SystemSpeech.services]。[component] 是「包名/类名」的短写。 */
+/** A recognition service registered on the phone, see [SystemSpeech.services]. [component] is the short form of "package/class". */
 data class RecognizerService(val component: String, val open: Boolean, val permission: String?)
 
-/** 手机自带识别:能力检测、错误码怎么归类、识别用的语言。 */
+/** The phone's built-in recognition: capability detection, how error codes are classified, and the recognition language. */
 object SystemSpeech {
     /**
-     * 安卓 11 起要在清单里声明查询 RecognitionService,否则这里永远是不可用。
-     * [silent] 是之前试过、服务不响应的记号(见 [SpeechSettings.systemSilent]):系统只能说有没有,理不理要试了才知道。
+     * From Android 11 a query for RecognitionService must be declared in the manifest, otherwise this is always unavailable.
+     * [silent] marks a service that was tried before and did not respond (see [SpeechSettings.systemSilent]): the system can only say whether a service exists, whether it answers is known only by trying.
      */
     fun capability(context: Context, silent: Boolean = false): SystemCapability {
         val onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -34,8 +34,8 @@ object SystemSpeech {
     }
 
     /**
-     * 识别服务的错误码归到哪种失败;null 表示「这一段没听到话」(没匹配上、没开口),按着时重开、松开后照已有的给结果。
-     * 列表外的码(服务端错误、语言不支持等)按服务出了问题处理。
+     * Which kind of failure a recognition service error code maps to; null means "nothing was heard in this segment" (no match, no speech): reopen while held, and on release finish with what was already heard.
+     * Codes outside the list (server errors, unsupported language and so on) are treated as the service having a problem.
      */
     fun failureOf(code: Int): SpeechFailure? = when (code) {
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> null
@@ -48,18 +48,18 @@ object SystemSpeech {
         else -> SpeechFailure.Unavailable(SpeechEngineSpec.Why.SystemGone)
     }
 
-    /** 一个错误码到了之后怎么办:重开、按已听到的收尾、报失败。 */
+    /** What to do when an error code arrives: reopen, finish with what was heard, or report failure. */
     sealed interface Outcome {
         data object Retry : Outcome
-        /** 当前入口用不了,改试这次会话的下一个识别服务。 */
+        /** This entry cannot be used; try the next recognition service for this session. */
         data object NextService : Outcome
         data object Finish : Outcome
         data class Fail(val why: SpeechFailure) : Outcome
     }
 
     /**
-     * [holding] 是手还按着,[heard] 是已经听到过字。已经听到的字不丢:松开后、或按着时中途出错,都按听到的收尾。
-     * 松开后有的服务在 stopListening 之后报 ERROR_CLIENT,什么都没听到时那是没听清,不是麦克风坏了。
+     * [holding] means the button is still held, [heard] means words were already heard. Words already heard are not lost: after release, or on an error while held, the session finishes with what was heard.
+     * After release some services report ERROR_CLIENT after stopListening; when nothing was heard, that means nothing was understood, not that the microphone is broken.
      */
     fun afterError(code: Int, holding: Boolean, heard: Boolean, canTryNext: Boolean = false): Outcome {
         val failure = failureOf(code)
@@ -73,23 +73,23 @@ object SystemSpeech {
     }
 
     /**
-     * 开始听之后 [SystemSpeechSession.NO_RESPONSE_MS] 内识别服务一个回调都没给时怎么办。
-     * [answered] 是这个识别器之前回过话(说明服务是好的,只是这一段卡住了):按已听到的收尾,什么都没听到就是没听清。
-     * 从没回过话就是这台手机的识别服务不理第三方 App 的请求,再等也不会有字,报 [SpeechEngineSpec.Why.SystemNoResponse]。
+     * What to do when the recognition service gives no callback at all within [SystemSpeechSession.NO_RESPONSE_MS] after listening starts.
+     * [answered] means this recognizer replied before (the service works, this segment is just stuck): finish with what was heard, and if nothing was heard it is "not understood".
+     * If it never replied, this phone's recognition service ignores third-party app requests and waiting longer will not bring words; report [SpeechEngineSpec.Why.SystemNoResponse].
      */
     fun afterSilence(answered: Boolean): Outcome =
         if (answered) Outcome.Finish else Outcome.Fail(SpeechFailure.Unavailable(SpeechEngineSpec.Why.SystemNoResponse))
 
     /**
-     * 松开后再等 [SystemSpeechSession.FINAL_WAIT_MS] 仍没有最终结果时怎么收。
-     * 和 [afterSilence] 一样:回过话按已听到的收尾,从没回过话就是不响应。
-     * 不能因为没回过话就什么也不做,否则悬浮胶囊会停在「转文字…」。
+     * What to do when there is still no final result [SystemSpeechSession.FINAL_WAIT_MS] after release.
+     * Same as [afterSilence]: if it replied, finish with what was heard; if it never replied, it is not responding.
+     * It must not do nothing just because it never replied, or the floating capsule would stay on "Converting to text...".
      */
     fun afterReleaseWait(answered: Boolean): Outcome = afterSilence(answered)
 
     /**
-     * 手机上登记的识别服务(声明了 RecognitionService 的组件)。[RecognizerService.open] 是它对别的 App 开放(exported);
-     * [RecognizerService.permission] 是绑定它要的权限。给诊断信息和 [attempts] 用。
+     * Recognition services registered on the phone (components that declare RecognitionService). [RecognizerService.open] is whether it is open to other apps (exported);
+     * [RecognizerService.permission] is the permission needed to bind it. Used for diagnostics and [attempts].
      */
     fun services(context: Context): List<RecognizerService> = runCatching {
         context.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0).map { r ->
@@ -99,10 +99,10 @@ object SystemSpeech {
     }.getOrDefault(emptyList())
 
     /**
-     * 一次会话依次去试的识别服务,null 是系统默认的那个(不点名,由系统挑)。
-     * 之前点名试过、回了话的([remembered],还在手机上)排最前;默认的一个回调都不给时,再点名试其余的,对别的 App 开放的先试。
-     * 兼容模式下即使只登记了一个服务,也保留点名的候选:登记了服务不代表系统已选好默认的。
-     * 其他设备保持原有的候选规则;最多试 [MAX_ATTEMPTS] 个,免得按着的人干等。
+     * The recognition services one session tries in turn; null is the system default (not named, the system picks).
+     * A service tried by name before that replied ([remembered], still on the phone) goes first; when the default gives no callback at all, the others are tried by name, those open to other apps first.
+     * In compatibility mode the named candidates are kept even if only one service is registered: a registered service does not mean the system has chosen a default.
+     * Other devices keep the original candidate rules; at most [MAX_ATTEMPTS] are tried so the person holding does not wait forever.
      */
     fun attempts(services: List<RecognizerService>, remembered: String?, compatibility: Boolean = false): List<String?> {
         val known = remembered?.takeIf { r -> services.any { it.component == r } }
@@ -112,8 +112,8 @@ object SystemSpeech {
     }
 
     /**
-     * 只对已验证的设备系列启用识别服务兼容路径,不根据单个机型列白名单。
-     * 用公开的厂商和增量构建号识别,不读取或修改系统的默认识别设置;别的设备仍走原来的调用方式。
+     * The recognition-service compatibility path is enabled only for verified device families, not from a whitelist of single models.
+     * It is recognised from the public manufacturer and incremental build number, and does not read or change the system's default recognition settings; other devices keep the original call path.
      */
     fun serviceCompatibility(
         manufacturer: String = Build.MANUFACTURER,
@@ -122,34 +122,32 @@ object SystemSpeech {
     ): Boolean = sdk >= 34 && manufacturer.trim().lowercase(Locale.ROOT) in setOf("xiaomi", "redmi", "poco") &&
         Regex("""^OS[0-9]+\..*""").matches(incremental.trim())
 
-    /** 一次会话最多试几个识别服务(含默认的)。 */
+    /** The most recognition services one session tries (including the default). */
     const val MAX_ATTEMPTS = 3
 
-    /** 本机识别说这个语言用不了(没装语言包等):换成联网识别再试。 */
+    /** On-device recognition says this language cannot be used (language pack not installed and so on): retry with online recognition. */
     internal fun languageMissing(code: Int) = code == ERROR_LANGUAGE_NOT_SUPPORTED || code == ERROR_LANGUAGE_UNAVAILABLE
 
-    /** App 语言对应的识别语言(BCP-47);跟随系统时用系统的语言。选的语言和系统语言相同时(中文除外)沿用系统的地区。 */
+    /** The recognition language (BCP-47) for the app language; when following the system, the system language. When the chosen language equals the system language, the system region is kept. */
     fun speechTag(language: AppLanguage, system: Locale = Locale.getDefault()): String = when {
         language == AppLanguage.System -> languageRegion(system)
-        // 中文按选的简繁定地区,不跟系统
-        language.language == "zh" -> language.speechTag!!
-        // 系统也是这种语言时用系统的地区(英式英语、墨西哥西班牙语…),否则用这种语言最常见的地区。
-        // 在 App 里选了语言后进程的默认语言就是它、不带地区(en):这时没有地区可沿用,只送 en 识别服务不认
+        // When the system is also this language, use the system region (British English, Mexican Spanish...); otherwise use the most common region of this language.
+        // After a language is picked in the app, the process default language is it, without a region (en): there is no region to keep, and recognition services do not accept a bare en
         AppLanguage.modernCode(system.language) == language.language && system.country.isNotEmpty() -> languageRegion(system)
         else -> language.speechTag!!
     }
 
     /**
-     * 只留「语言-地区」:系统语言常带文字子标签(zh-Hans-CN),识别服务普遍只认 zh-CN 这样的写法,
-     * 多一段就可能当成不支持的语言。扩展、变体也一并去掉。
+     * Keeps only "language-region": the system language often carries a script subtag (sr-Latn-RS), and recognition services generally accept only forms like sr-RS;
+     * an extra part may be treated as an unsupported language. Extensions and variants are dropped too.
      */
     private fun languageRegion(locale: Locale): String =
         Locale.Builder().setLanguage(locale.language).setRegion(locale.country).build().toLanguageTag()
 
     /**
-     * 本机识别装了的语言([installed],来自 checkRecognitionSupport)里,和 [tag] 同一种语言、同一地区的那个写法;没有就是 null。
-     * 各家登记的写法不一:Pixel 的本机识别把台湾中文登记成 zh-Hant-TW 和 cmn-Hant-TW,送 zh-TW 它按「没装」报错。
-     * 比的时候不看文字子标签,cmn(普通话)当作 zh;[tag] 不带地区时同一种语言的就算。[tag] 本身装了就用它。
+     * Among the languages installed for on-device recognition ([installed], from checkRecognitionSupport), the spelling with the same language and region as [tag]; null if there is none.
+     * Vendors register different spellings (some add a script subtag), and sending the plain form may be reported as "not installed".
+     * The comparison ignores the script subtag; when [tag] has no region, any region of the same language counts. If [tag] itself is installed it is used.
      */
     fun installedTag(tag: String, installed: List<String>): String? {
         if (tag in installed) return tag
@@ -161,13 +159,13 @@ object SystemSpeech {
     private fun languageAndRegion(tag: String): Pair<String, String> {
         val locale = Locale.forLanguageTag(tag)
         val language = AppLanguage.modernCode(locale.language)
-        return (if (language == "cmn") "zh" else language) to locale.country
+        return language to locale.country
     }
 
-    /** 转写接口要的 ISO-639-1 语言代码。 */
+    /** The ISO-639-1 language code the transcription API needs. */
     fun isoCode(tag: String): String = Locale.forLanguageTag(tag).language
 
-    // 安卓 12 起才有的错误码;写成数值,低版本收不到也不影响
+    // Error code that exists only from Android 12; written as a number so lower versions that never receive it are unaffected
     private const val ERROR_TOO_MANY_REQUESTS = 10
     private const val ERROR_SERVER_DISCONNECTED = 11
     private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
@@ -175,14 +173,14 @@ object SystemSpeech {
 }
 
 /**
- * 手机自带识别的一次会话。[SpeechRecognizer] 只能在主线程建和调,所以这里所有对它的操作都投到主线程。
- * 按着期间识别服务自己结束一段(出最终结果或「没听到」)就立刻重开,各段由 [Segments] 拼起来;
- * 松开后 stopListening,最多等 [FINAL_WAIT_MS] 拿最终结果,等不到就用最后一次中间结果。
- * 每次 startListening 后 [NO_RESPONSE_MS] 内服务一个回调都没有:手还按着、[attempts] 里还有没试的服务,就换下一个去听;
- * 都试过了按 [SystemSpeech.afterSilence] 收尾。从没回过话时调 [onNoResponse],回过话时调一次 [onAnswered] 并带上回话的服务
- * (null 是系统默认的):设置据此数连着几次不响应,够了才记下,也记住点名试通的那个。
- * 本机识别报这个语言用不了时,先问它装了哪些语言:有同一种语言、只是写法不同的(见 [SystemSpeech.installedTag])
- * 就换那个写法接着用本机识别,没有才换联网识别。
+ * One session of the phone's built-in recognition. [SpeechRecognizer] can only be created and called on the main thread, so every operation on it is posted to the main thread here.
+ * While held, when the recognition service ends a segment by itself (final result or "nothing heard") it reopens at once, and [Segments] joins the segments;
+ * after release it calls stopListening and waits at most [FINAL_WAIT_MS] for the final result, falling back to the last partial result.
+ * If the service gives no callback within [NO_RESPONSE_MS] after each startListening: while the button is held and [attempts] has untried services, switch to the next one;
+ * once all were tried, finish per [SystemSpeech.afterSilence]. If it never replied, [onNoResponse] is called; if it replied, [onAnswered] is called once with the replying service
+ * (null is the system default): settings use this to count consecutive non-responses and only record it after enough, and to remember the service that worked when named.
+ * When on-device recognition says the language cannot be used, it first asks which languages are installed: if there is the same language in a different spelling (see [SystemSpeech.installedTag])
+ * it switches to that spelling and keeps using on-device recognition, and only otherwise switches to online recognition.
  */
 class SystemSpeechSession(
     context: Context,
@@ -190,13 +188,13 @@ class SystemSpeechSession(
     private val languageTag: String,
     private val onNoResponse: () -> Unit = {},
     private val onAnswered: (String?) -> Unit = {},
-    /** 依次去试的识别服务,见 [SystemSpeech.attempts];null 是系统默认的。 */
+    /** The recognition services to try in turn, see [SystemSpeech.attempts]; null is the system default. */
     private val attempts: List<String?> = listOf(null),
-    /** 默认关着:只由入口对已经确认需要兼容的设备开启。 */
+    /** Off by default: turned on only by the entry point for devices confirmed to need compatibility. */
     private val compatibility: Boolean = false,
     /**
-     * 识别服务说没有权限时问一句:是不是这次用的那个服务自己没有录音权限。给的是这次点名的服务的包名(没点名为 null)、
-     * 用的是不是本机识别;确定是它缺权限才返回它(见 [SpeechServiceMic.missing]),别的情况为 null。
+     * When the recognition service says permission is missing, ask: is it the service used this time that lacks the recording permission? What is passed is the package name of the service named this time (null if none was named),
+     * and whether on-device recognition was used; it returns the service only when it is sure it lacks the permission (see [SpeechServiceMic.missing]), otherwise null.
      */
     private val serviceWithoutMic: (String?, Boolean) -> SpeechServiceTarget? = { _, _ -> null },
 ) : SpeechSession {
@@ -207,36 +205,36 @@ class SystemSpeechSession(
     override val events: Flow<SpeechEvent> = out.flow
     override val live = true
 
-    // 下面这些只在主线程读写
+    // The following are read and written only on the main thread
     private var recognizer: SpeechRecognizer? = null
     private var serviceLease: SpeechServiceLease? = null
     private var bindingPending = false
-    /** 换识别器或结束时作废旧连接回调。 */
+    /** Invalidates the old connection callbacks when the recognizer is replaced or finished. */
     private var generation = 0L
     private var usingOnDevice = false
-    /** 这次送给识别服务的语言;本机识别装的是另一种写法时换成那个,见 [retag]。 */
+    /** The language sent to the recognition service this time; replaced by the other spelling when on-device recognition has one installed, see [retag]. */
     private var tag = languageTag
-    /** 这次会话已经问过本机识别装了哪些语言;只问一次。 */
+    /** Whether this session already asked on-device recognition which languages are installed; asked only once. */
     private var retagged = false
-    /** 正在等本机识别回答装了哪些语言。 */
+    /** Waiting for on-device recognition to answer which languages are installed. */
     private var asking = false
-    /** 正在试 [attempts] 里的第几个。 */
+    /** Which of [attempts] is being tried. */
     private var attempt = 0
     private var holding = true
     private val restarts = Restarts()
     private var restartPending = false
-    /** 当前识别器回过话没有(决定收尾方式);错误不据此记为下次优先使用的服务。 */
+    /** Whether the current recognizer has replied (decides how to finish); an error is not used to record it as the preferred service next time. */
     private var answered = false
-    /** 当前识别器已经报过 [onAnswered];每个识别器只报一次,切换后再记,免得每个音量回调都写设置。 */
+    /** The current recognizer has already reported [onAnswered]; reported once per recognizer, recorded again only after switching, so settings are not written on every volume callback. */
     private var reported = false
-    /** 这次会话已经因为不响应记过一次。松开后的等待和静默计时可能先后到,不能记成两次。 */
+    /** This session already recorded one non-response. The wait after release and the silence timer may fire one after the other and must not be recorded twice. */
     private var notedSilent = false
-    // 松开后再等 [FINAL_WAIT_MS]。回过话按已听到的收尾;一个回调都没有也要结束,不能停在「转文字…」
+    // After release, wait another [FINAL_WAIT_MS]. If it replied, finish with what was heard; even with no callback at all it must end, and not stay on "Converting to text..."
     private val timeout = Runnable { concludeRelease() }
     private val silence = Runnable {
         if (done()) return@Runnable
         if (!answered && holding && attempt + 1 < attempts.size) {
-            // 这个服务一个回调都没给:手还按着,换下一个服务接着听
+            // This service gave no callback: the button is still held, so switch to the next service and keep listening
             attempt++
             open(preferOnDevice = false)
             return@Runnable
@@ -244,7 +242,7 @@ class SystemSpeechSession(
         concludeSilence()
     }
 
-    /** 额外绑定也要有等待上限,取消/松开不能留下等连接的会话。 */
+    /** Extra binding also needs a wait limit; cancel or release must not leave a session waiting for a connection. */
     private val bindingTimeout = Runnable {
         if (!bindingPending || done()) return@Runnable
         bindingPending = false
@@ -254,7 +252,7 @@ class SystemSpeechSession(
         } else concludeSilence()
     }
 
-    /** 静默到点、且不再换下一个服务:按有没有回过话收尾。不响应同一次会话只记一次。 */
+    /** Silence timer fired and there is no next service to switch to: finish according to whether it ever replied. A non-response is recorded once per session. */
     private fun concludeSilence() {
         if (done()) return
         when (val o = SystemSpeech.afterSilence(answered)) {
@@ -265,7 +263,7 @@ class SystemSpeechSession(
             else -> finish(SpeechEvent.Final(segments.full()))
         }
     }
-    // 问本机识别装了哪些语言,到点没回答:不再等,换联网识别
+    // Asked on-device recognition which languages are installed and no answer by the deadline: stop waiting and switch to online recognition
     private val askTimeout = Runnable {
         if (!asking || done()) return@Runnable
         asking = false
@@ -277,7 +275,7 @@ class SystemSpeechSession(
         if (holding) listen() else concludeRelease()
     }
 
-    /** 松开后的等待到点,或重开时发现手指已经离开:一定结束这次会话。 */
+    /** The wait after release ran out, or on reopening the finger was found to be gone: this session must end. */
     private fun concludeRelease() {
         if (done()) return
         when (val o = SystemSpeech.afterReleaseWait(answered)) {
@@ -299,32 +297,32 @@ class SystemSpeechSession(
         if (!holding || done()) return@onMain
         holding = false
         if (bindingPending) {
-            // 还没连上,也就还没开始听:松开后不再突然打开录音。
+            // Not connected yet, so not listening yet: after release, the recording must not suddenly open
             finish(SpeechEvent.Final(segments.full()))
             return@onMain
         }
         if (restartPending) {
-            // 上一段已经结束、还没重开:没有在听的,直接按已听到的收尾
+            // The previous segment ended and has not reopened: nothing is listening, finish with what was heard
             finish(SpeechEvent.Final(segments.full()))
             return@onMain
         }
         try {
-            // 正在问本机识别装了哪些语言时没有在听的;问完重新听了再停,见 [afterSwitch]
+            // While asking on-device recognition which languages are installed nothing is listening; listen again once answered, then stop, see [afterSwitch]
             if (!asking) recognizer?.stopListening()
         } catch (_: RuntimeException) {
             handleError(SpeechRecognizer.ERROR_CLIENT)
         } finally {
-            // stopListening 里同步回调可能已经结束会话,也可能拆掉了等待;没结束就一定再排上
+            // A synchronous callback inside stopListening may already have ended the session, or torn down the wait; if not ended, schedule it again
             if (!done()) main.postDelayed(timeout, FINAL_WAIT_MS)
         }
     }
 
     override fun cancel() {
-        // 先关事件出口(任何线程都立刻生效),再到主线程收拾识别器
+        // Close the event output first (effective immediately on any thread), then clean up the recognizer on the main thread
         if (!out.cancel()) return
         onMain {
             try { recognizer?.cancel() } catch (_: RuntimeException) {
-                // 取消失败也必须释放额外绑定。
+                // A failed cancel must still release the extra binding.
             } finally { teardown() }
         }
     }
@@ -351,8 +349,8 @@ class SystemSpeechSession(
             val rec = runCatching { SpeechRecognizer.createSpeechRecognizer(context, named) }.getOrNull()
             if (rec == null) handleError(SpeechRecognizer.ERROR_CLIENT) else startRecognizer(rec)
         }
-        // 默认入口照旧由系统绑定。兼容路径点名的公开服务,在本次语音会话期间带上调用方已有的前台能力;
-        // 等连接建立才开始听,不改默认服务、不替用户授予权限,结束时由 teardown 一并解绑。
+        // The default entry is bound by the system as before. The compatibility path adds the named public service's foreground abilities already held by the caller for the duration of this voice session;
+        // listening starts only after the connection is made; it does not change the default service or grant permissions for the user, and teardown unbinds it at the end.
         val lease = if (compatibility && named != null) SpeechServiceLease.forService(context, named,
             onReady = {
                 if (generation == thisGeneration && !done() && bindingPending) {
@@ -392,7 +390,7 @@ class SystemSpeechSession(
         }
     }
 
-    /** 初始化失败可在兼容模式内换一个入口;已听到的字、松开后的收尾优先,绝不重新录音。 */
+    /** If initialisation fails, another entry can be tried in compatibility mode; words already heard and the finish after release come first, and it never records again. */
     private fun handleError(error: Int) {
         if (done()) return
         if (usingOnDevice && SystemSpeech.languageMissing(error) && segments.full().isEmpty()) {
@@ -407,7 +405,7 @@ class SystemSpeechSession(
             open(preferOnDevice = false)
             return
         }
-        // 仅有错误回调不能证明服务可用,不能据此把组件记成下次优先使用的服务。
+        // An error callback alone does not prove the service works, so the component must not be recorded as the preferred service next time.
         heard(remember = SystemSpeech.failureOf(error) == null)
         when (outcome) {
             SystemSpeech.Outcome.Retry -> emptySegment()
@@ -418,8 +416,8 @@ class SystemSpeechSession(
     }
 
     /**
-     * 识别服务说没有权限:Aira 的录音权限是开会话前查过的,所以多半是识别服务自己的没给。查得出来就照实说是它,
-     * 查不出来的照原来的说法。要在收拾识别器之前问:这次用的是哪个入口那时才知道。
+     * The recognition service says permission is missing: Aira's recording permission was checked before the session opened, so it is most likely the recognition service's own that is not granted. If this can be determined, say plainly that it is the service,
+     * otherwise keep the original wording. It must ask before the recognizer is cleaned up: only then is it known which entry was used this time.
      */
     private fun explained(why: SpeechFailure): SpeechFailure {
         if (why != SpeechFailure.NoPermission) return why
@@ -433,7 +431,7 @@ class SystemSpeechSession(
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            // 联网识别时:手机有本机识别能力就请服务尽量离线识别
+            // For online recognition: if the phone has on-device recognition ability, ask the service to recognise offline where possible
             if (!usingOnDevice && onDevice) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
 
@@ -449,8 +447,8 @@ class SystemSpeechSession(
     }
 
     /**
-     * 本机识别报这个语言用不了:问它装了哪些语言(安卓 13 起),有同一种语言、写法不同的就换那个写法再听。
-     * 返回 false 是问不了(系统太旧、这次会话问过了、调用失败),由调用方换联网识别。
+     * On-device recognition says this language cannot be used: ask which languages are installed (from Android 13), and if there is the same language in another spelling, switch to that spelling and listen again.
+     * Returning false means it cannot be asked (system too old, already asked this session, call failed), and the caller switches to online recognition.
      */
     private fun retag(): Boolean {
         val rec = recognizer ?: return false
@@ -479,14 +477,14 @@ class SystemSpeechSession(
         return asking
     }
 
-    /** 本机识别用不了这个语言:换联网识别,语言照原来的写法送。 */
+    /** On-device recognition cannot use this language: switch to online recognition, sending the language in its original spelling. */
     private fun toOnline() {
         tag = languageTag
         open(preferOnDevice = false)
         afterSwitch()
     }
 
-    /** 换了识别器或语言写法重新听之后:已经松开了就只收尾,等待上限重新算。 */
+    /** After switching recognizer or language spelling and listening again: if already released, just finish, and the wait limit is counted again. */
     private fun afterSwitch() {
         if (holding || done()) return
         recognizer?.stopListening()
@@ -500,7 +498,7 @@ class SystemSpeechSession(
         teardown()
     }
 
-    /** 按着时这一段空了:按 [Restarts] 决定隔多久重开,或者不再重开、按已听到的收尾。重开总是投到主线程稍后做,不在回调里直接开。 */
+    /** While held this segment was empty: [Restarts] decides how long to wait before reopening, or to stop reopening and finish with what was heard. A reopen is always posted to the main thread to run later, not started directly in the callback. */
     private fun emptySegment() {
         when (val d = restarts.onEmpty(android.os.SystemClock.elapsedRealtime())) {
             Restarts.Decision.GiveUp -> finish(SpeechEvent.Final(segments.full()))
@@ -511,7 +509,7 @@ class SystemSpeechSession(
         }
     }
 
-    /** 服务回了话:这一段不算没响应。 */
+    /** The service replied: this segment does not count as a non-response. */
     private fun heard(remember: Boolean = true) {
         answered = true
         main.removeCallbacks(silence)
@@ -533,7 +531,7 @@ class SystemSpeechSession(
         restartPending = false
         val rec = recognizer
         recognizer = null
-        // 先摘掉再 destroy:destroy 里可能同步回调 onError,这时不能再换引擎,否则会在失败处理里嵌套重开
+        // Detach first and then destroy: destroy may call onError synchronously, and the engine must not be switched again then, or a reopen would nest inside failure handling
         usingOnDevice = false
         rec?.let { runCatching { it.destroy() } }
         val lease = serviceLease
@@ -549,7 +547,7 @@ class SystemSpeechSession(
         results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
     private fun listenerFor(rec: SpeechRecognizer) = object : RecognitionListener {
-        // 一个默认入口可能连续回两个客户端错误;切换后的旧回调不能结束或污染新识别器。
+        // A default entry may report two client errors in a row; an old callback after a switch must not end or pollute the new recognizer.
         private fun current() = recognizer === rec && !done()
         override fun onReadyForSpeech(params: Bundle?) { if (current()) heard() }
         override fun onBeginningOfSpeech() { if (current()) heard() }
@@ -560,7 +558,7 @@ class SystemSpeechSession(
         override fun onRmsChanged(rmsdB: Float) {
             if (!current()) return
             heard()
-            // 识别服务给的大致在 -2..10 dB,压到 0..1 画波形
+            // What the recognition service gives is roughly -2..10 dB; compress to 0..1 to draw the waveform
             out.send(SpeechEvent.Level(((rmsdB + 2f) / 12f).coerceIn(0f, 1f)))
         }
 
@@ -579,7 +577,7 @@ class SystemSpeechSession(
             val text = firstText(results)
             segments.segmentDone(text)
             if (holding) {
-                // 识别服务觉得一句说完了,但手还按着:接着听下一段
+                // The recognition service thinks a sentence is finished but the button is still held: keep listening for the next segment
                 if (text.isBlank()) {
                     emptySegment()
                 } else {
@@ -599,18 +597,18 @@ class SystemSpeechSession(
         }
     }
 
-    // 放在所有属性之后:onMain 在主线程上是当场执行,open 用到的计时器等属性此时都已初始化
+    // Placed after all properties: onMain runs immediately on the main thread, and the timers that open uses are all initialised by now
     init {
         onMain { open(onDevice && attempts.firstOrNull() == null) }
     }
 
     companion object {
-        /** 松开后等最终结果的上限。 */
+        /** The limit for waiting for the final result after release. */
         const val FINAL_WAIT_MS = 2_000L
 
         /**
-         * 开始听之后等识别服务第一个回调(通常是 onReadyForSpeech,正常几百毫秒内到)的上限。
-         * 留出识别服务进程冷启动的时间;超过就当这一段没响应。
+         * The limit for waiting for the recognition service's first callback after listening starts (usually within a few hundred milliseconds, normally).
+         * Leaves time for the recognition service process to start cold; beyond it, this segment is treated as unresponsive.
          */
         const val NO_RESPONSE_MS = 3_000L
     }

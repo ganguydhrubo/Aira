@@ -31,8 +31,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
 /**
- * App 内统一的输入框:浅灰底、圆角、不描边;标签在框上方,说明和出错提示在框下方。
- * 参数和顺序照 Material 的 OutlinedTextField,调用方直接换名字即可。
+ * The unified input box across the app: light gray background, rounded corners, no outline; the label is above the box, help and error text below it.
+ * Parameters and their order follow Material's OutlinedTextField, so callers can just swap the name.
  */
 @Composable
 fun AiraTextField(
@@ -64,7 +64,7 @@ fun AiraTextField(
         singleLine, maxLines, minLines)
 }
 
-/** 带光标位置的版本(需要自己控制选区时用)。 */
+/** Version with cursor position (use it when you need to control the selection yourself). */
 @Composable
 fun AiraTextField(
     value: TextFieldValue,

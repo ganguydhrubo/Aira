@@ -56,10 +56,10 @@ class PluginScriptToolTest {
     private fun call(name: String, args: String) = Part.ToolCall("c1", name, args)
 
     @Test fun executesScriptAndParsesJsonResult() = runTest {
-        val runner = FakeRunner(ScriptResult(0, """{"ok":true,"translation":"你好"}""", "", false))
+        val runner = FakeRunner(ScriptResult(0, """{"ok":true,"translation":"Hello"}""", "", false))
         val d = toolDispatcher(FakeScreen(), pluginTools = listOf(spec()), pluginScriptRunner = runner)
         val r = d.execute(call("plugin_aira_translate_translate", """{"text":"hi"}"""), ActionPass()).content
-        assertEquals("你好", (r["translation"] as JsonPrimitive).content)
+        assertEquals("Hello", (r["translation"] as JsonPrimitive).content)
         assertEquals("true", (r["ok"] as JsonPrimitive).content)
     }
 

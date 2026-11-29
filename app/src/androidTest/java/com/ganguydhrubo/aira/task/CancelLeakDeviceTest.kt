@@ -18,8 +18,8 @@ import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 真机测试:任务刚开始建虚拟屏或网页显示就被取消,反复 20 次,收尾后系统里不留 Aira 的显示。
- * 取消的时机错开,落在建屏前后的不同位置。需要内置助手在运行、Aira 无障碍服务已开启。
+ * Device test: a task is cancelled right after it starts building a virtual screen or web display, repeated 20 times; after cleanup the system holds no Aira display.
+ * The cancel timing is staggered so it lands at different points around screen creation. Needs the built-in helper running and the Aira accessibility service enabled.
  */
 @RunWith(AndroidJUnit4::class)
 class CancelLeakDeviceTest {
@@ -51,9 +51,9 @@ class CancelLeakDeviceTest {
     fun quickCancelLeavesNoDisplay() {
         repeat(ROUNDS) { i ->
             val model = models[i]
-            TaskService.start(context, "测试任务 $i")
+            TaskService.start(context, "Test task $i")
             assertEquals(1, model.awaitCall().number)
-            // 轮流建虚拟屏、网页显示
+            // Alternate between building a virtual screen and a web display
             if (i % 2 == 0) model.feed("phone_launch_app", """{"package":"$SETTINGS"}""")
             else model.feed("web_navigate", """{"url":"https://example.com/"}""")
             Thread.sleep((i / 2 % 5) * 40L)

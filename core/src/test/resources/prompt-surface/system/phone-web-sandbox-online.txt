@@ -387,7 +387,7 @@ phone on the main screen at the same time.
   never act on its positions, observe first.
 - If a coordinate tap does not change the screen, do not repeat it unchanged.
   Observe and use an element, a clearer target, or a different route.
-- Enter a whole string with one phone_type_text call, especially for Chinese
+- Enter a whole string with one phone_type_text call, especially for non-Latin text
   text.
 - A search box often shows a preset word: a hot search, a suggestion or a
   placeholder (an element marked hint:true is showing placeholder text, not

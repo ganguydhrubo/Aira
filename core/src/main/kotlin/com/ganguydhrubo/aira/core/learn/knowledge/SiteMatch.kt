@@ -1,18 +1,18 @@
 package com.ganguydhrubo.aira.core.learn.knowledge
 
 /**
- * 主机名属于哪份站点知识:按条目的 domains,主机名等于某个域名或是它的子域名就算对上;
- * 几份都对上时取对上的域名最长的(最具体的,如 shop.example.com 胜过 example.com)。
- * 注入站点知识(KnowledgeStore.byDomain)和找站点命令(GuideCatalog.siteCommands)都用它,两边认的是同一份。
+ * Which site knowledge a hostname belongs to: by the entry's domains, it matches when the hostname equals a domain or is a subdomain of it;
+ * when several match, the one with the longest matching domain (the most specific, e.g. shop.example.com beats example.com) is taken.
+ * Injecting site knowledge (KnowledgeStore.byDomain) and finding site commands (GuideCatalog.siteCommands) both use it, so both sides recognise the same entry.
  */
 object SiteMatch {
-    /** [host] 对上 [domains] 里最长的那个域名的长度;对不上为 null。 */
+    /** The length of the longest domain in [domains] that matches [host]; null when none matches. */
     fun score(host: String, domains: List<String>): Int? {
         val h = host.lowercase().removePrefix("www.")
         return domains.map { it.lowercase() }.filter { h == it || h.endsWith(".$it") }.maxOfOrNull { it.length }
     }
 
-    /** [items] 里对上 [host] 最具体的那些(并列的都留,顺序不变);都对不上为空。 */
+    /** Those in [items] that match [host] most specifically (ties are all kept, order unchanged); empty when none matches. */
     fun <T> best(host: String, items: List<T>, domains: (T) -> List<String>): List<T> {
         val scored = items.mapNotNull { i -> score(host, domains(i))?.let { i to it } }
         val top = scored.maxOfOrNull { it.second } ?: return emptyList()

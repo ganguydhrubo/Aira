@@ -3,12 +3,12 @@ package com.ganguydhrubo.aira.voicecall
 import com.ganguydhrubo.aira.core.agent.Turn as ChatTurn
 import com.ganguydhrubo.aira.core.frontdesk.DeskTaskPhase
 
-/** 点通话页的任务卡时打开哪一次运行的「运行过程」;给不出就退回打开那件任务的会话。 */
+/** When a task card on the call page is tapped, which run's "run process" to open; when none can be given, fall back to opening that task's session. */
 object VoiceCallTaskLink {
     /**
-     * [liveRun] 是这件任务此刻在跑的那次运行,[savedTurns] 是它的会话里存下的轮次。
-     * 排队中的还没开跑,会话里存的是上一次的运行,不拿来冒充;在办的只认在跑的那次;
-     * 收尾了的认在跑的那次(刚结束还没撤下),否则是会话里最近一次记下的运行。
+     * [liveRun] is the run this task is running right now, and [savedTurns] are the turns saved in its session.
+     * A queued task has not started running, and what the session stores is the previous run, which is not passed off as it; an active task takes only the run that is running;
+     * a wrapped-up one takes the running run (just finished and not yet taken down), otherwise the most recently recorded run in the session.
      */
     fun runFor(phase: DeskTaskPhase, liveRun: String?, savedTurns: () -> List<ChatTurn>): String? = when (phase) {
         DeskTaskPhase.Queued -> null

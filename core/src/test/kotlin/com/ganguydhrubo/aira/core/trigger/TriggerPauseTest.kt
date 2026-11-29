@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 暂停期间到点的计划:记成「因暂停跳过」,恢复后不补跑;恢复只放行以后的时段。 */
+/** Plans due while paused: recorded as "skipped because paused" and not made up after resuming; resuming only lets later slots through. */
 class TriggerPauseTest {
     @Test fun dueWindowWhilePausedIsSkippedAndNotReplayedAfterResume() {
         val store = MemoryTriggerStore()
@@ -22,14 +22,14 @@ class TriggerPauseTest {
         assertTrue(skipped.all { it.state == TriggerWindowState.Skipped && it.reason == PauseFlag.REASON })
 
         paused = false
-        // 恢复后同一时刻再响一次(闹钟重排、进程重启后补 fire):跳过的时段不再派发
+        // After resuming, the same moment fires again (alarm rescheduled, or fire replayed after a process restart): the skipped slot is not dispatched again
         engine.fire(1_000)
         engine.fire(5_000)
         assertTrue(sent.isEmpty())
-        // 一次性计划的时段已经记过账,恢复也不会再跑
+        // A one-off plan's slot is already booked, so resuming will not run it again
         assertEquals(false, store.get("once")!!.enabled)
 
-        // 恢复以后的新时段照常跑
+        // A new slot after resuming runs as usual
         engine.fire(11_000)
         assertEquals(listOf("daily" to 11_000L), sent)
     }

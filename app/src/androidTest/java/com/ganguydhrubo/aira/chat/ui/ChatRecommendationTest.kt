@@ -25,10 +25,10 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.UUID
 
-/** 空输入框可直接填推荐任务;已有草稿时,误触只会询问,明确确认后才替换。 */
+/** An empty input box can be filled directly with a recommended task; with an existing draft, an accidental tap only asks, and replaces it only after explicit confirmation. */
 @RunWith(AndroidJUnit4::class)
 class ChatRecommendationTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -68,19 +68,19 @@ class ChatRecommendationTest {
         val recommendation = ChatCopy.examples.first()
         compose.onNodeWithText(recommendation.title).performClick()
         compose.onNodeWithTag("composer-field").assertTextEquals(recommendation.prompt)
-        compose.onNodeWithText("替换当前草稿？").assertDoesNotExist()
+        compose.onNodeWithText("Replace current draft?").assertDoesNotExist()
     }
 
     @Test fun nonemptyDraftIsReplacedOnlyAfterConfirmation() {
         show()
-        val original = "已经写好、还没发送的长草稿"
+        val original = "A long draft that is already written but not sent yet"
         val recommendation = ChatCopy.examples.first()
         compose.onNodeWithTag("composer-field").performTextInput(original)
 
         compose.onNodeWithText(recommendation.title).performClick()
-        compose.onNodeWithText("替换当前草稿？").assertExists()
+        compose.onNodeWithText("Replace current draft?").assertExists()
         compose.onNodeWithTag("composer-field").assertTextEquals(original)
-        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithTag("composer-field").assertTextEquals(original)
 
         compose.onNodeWithText(recommendation.title).performClick()

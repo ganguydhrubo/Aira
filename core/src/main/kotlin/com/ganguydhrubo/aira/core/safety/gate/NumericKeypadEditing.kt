@@ -1,6 +1,5 @@
 package com.ganguydhrubo.aira.core.safety.gate
 
-import com.ganguydhrubo.aira.core.screen.uistate.Hant
 import com.ganguydhrubo.aira.core.screen.uistate.ScreenSnapshot
 import com.ganguydhrubo.aira.core.screen.uistate.UiElement
 import com.ganguydhrubo.aira.core.screen.uistate.UiStates
@@ -9,9 +8,9 @@ import kotlin.math.abs
 /** Recognizes editing keys on a complete, spatially coherent decimal keypad. */
 internal object NumericKeypadEditing {
     private val keyNames = (0..9).map(Int::toString) + "."
-    private val backspaceNames = setOf("删除", "退格", "backspace", "delete")
-    private val confirmNames = setOf("确定", "完成", "ok", "confirm")
-    private val priceFieldNames = listOf("价格设置", "原价设置", "库存设置")
+    private val backspaceNames = setOf("backspace", "delete")
+    private val confirmNames = setOf("done", "ok", "confirm")
+    private val priceFieldNames = listOf("pricesetting", "originalpricesetting", "stocksetting")
 
     fun edits(target: UiElement, screen: ScreenSnapshot): Boolean {
         if (screen.changedDuringRead || screen.protected || !screen.hasWindow) return false
@@ -69,7 +68,7 @@ internal object NumericKeypadEditing {
         element.bounds[2] in (element.bounds[0] + 1)..999 &&
         element.bounds[3] in (element.bounds[1] + 1)..999
 
-    private fun name(element: UiElement): String = Hant.fold(element.name).filterNot(Char::isWhitespace).lowercase()
+    private fun name(element: UiElement): String = element.name.filterNot(Char::isWhitespace).lowercase()
     private fun x(element: UiElement): Int = (element.bounds[0] + element.bounds[2]) / 2
     private fun y(element: UiElement): Int = (element.bounds[1] + element.bounds[3]) / 2
 }

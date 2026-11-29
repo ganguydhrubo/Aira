@@ -4,7 +4,7 @@ import androidx.annotation.Keep
 import com.ganguydhrubo.aira.cap.phone.shell.ScreenInspect
 
 /**
- * 只读读屏的入口:电脑端 CLI(`aira screen`)的命令里写的是这个全名,不随内部重构改名;实现在手机能力里。
+ * The entry for read-only screen reading: the command of the computer-side CLI (`aira screen`) names this full name, and it is not renamed by internal refactors; the implementation is in the phone capability.
  * `CLASSPATH=<base.apk> app_process /system/bin com.ganguydhrubo.aira.shell.ScreenInspectMain`
  */
 @Keep

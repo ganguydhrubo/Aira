@@ -2,13 +2,13 @@ package com.ganguydhrubo.aira.cap.phone.shell
 
 import com.ganguydhrubo.aira.core.tool.LinkPolicy
 
-/** 外壳服务打开链接前的两项判断,不依赖安卓类,单元测试直接调。 */
+/** Two judgements before the shell service opens a link; independent of Android classes, and unit tests call it directly. */
 internal object ShellLinks {
-    /** 链接不允许打开时返回 [ShellService.START_INVALID_LINK],允许为 null。分发器已查过,这里再查一次。 */
+    /** Returns [ShellService.START_INVALID_LINK] when the link is not allowed to open, null when allowed. The dispatcher has already checked, and it is checked once more here. */
     fun refuse(action: String?, uri: String?, pkg: String?): Int? =
         if (LinkPolicy.check(action, uri, pkg) != null) ShellService.START_INVALID_LINK else null
 
-    /** 能打开链接的 App 里有一个在主屏有任务就算在用;一个都解析不出时看不清,也按在用处理。 */
+    /** If one of the apps that can open the link has a task on the main screen it counts as in use; when none can be resolved it cannot be seen clearly and is also handled as in use. */
     fun inUse(candidates: List<String>, onMainScreen: Set<String>): Boolean =
         candidates.isEmpty() || candidates.any { it in onMainScreen }
 }

@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 通话页对话流里的一条:一句话(你/Aira,说到一半的是 partial),或一张办事步骤卡。
- * 通话页只放这一通里的;整条对话在聊天页,之前的通话在「通话记录」里。
+ * One entry in the call page's conversation stream: a sentence (you / Aira, with one in the middle of being said as partial), or a card of task steps.
+ * The call page holds only this call's; the whole conversation is in the chat page, and earlier calls are in "Call records".
  */
 sealed interface VoiceCallFeedItem {
     val id: Long
@@ -19,7 +19,7 @@ sealed interface VoiceCallFeedItem {
         val partial: Boolean,
     ) : VoiceCallFeedItem
 
-    /** 前台派出的一件任务:步骤按出现顺序排,最后一条是当前这步;[phase] 是任务此刻所处的阶段。 */
+    /** A task dispatched by the front desk: steps are ordered by appearance, the last one is the current step; [phase] is the stage the task is in right now. */
     data class Task(
         override val id: Long,
         val taskId: String,
@@ -27,7 +27,7 @@ sealed interface VoiceCallFeedItem {
         val steps: List<String>,
         val phase: DeskTaskPhase,
     ) : VoiceCallFeedItem {
-        /** 还没收尾(在做、排队、等你处理)。 */
+        /** Not yet wrapped up (in progress, queued, waiting for you to handle). */
         val running: Boolean get() = phase == DeskTaskPhase.Running || phase == DeskTaskPhase.Queued || phase == DeskTaskPhase.NeedsYou
     }
 
@@ -35,12 +35,12 @@ sealed interface VoiceCallFeedItem {
 }
 
 /**
- * 通话页的对话流:把会话的转写(含说到一半的)和前台派出的任务排成一列,给页面直接画气泡。
- * 只管显示,不写存储(写回聊天是 [VoiceCallTranscript] 的事)。各回调可能来自不同线程,内部加锁。
+ * The call page's conversation stream: lines up the session's transcript (including what is in the middle of being said) and the tasks dispatched by the front desk into one column, for the page to draw bubbles directly.
+ * It only handles display and does not write storage (writing back to chat is [VoiceCallTranscript]'s business). Callbacks may come from different threads, so it locks internally.
  *
- * - 你说的:partial 段落替换同一条,final 落定。
- * - Aira 说的:草稿逐段替换同一条,final(或被打断时的 non-final)落定。
- * - 办事:前台派出的每件任务一张卡,见 [onTasks]。
+ * - What you said: the partial segment replaces the same entry, and final settles it.
+ * - What Aira said: drafts replace the same entry piece by piece, and final (or non-final when interrupted) settles it.
+ * - Tasks: one card for each task dispatched by the front desk, see [onTasks].
  */
 class VoiceCallFeed(private val maxItems: Int = MAX_ITEMS) {
     private val _items = MutableStateFlow<List<VoiceCallFeedItem>>(emptyList())
@@ -48,9 +48,9 @@ class VoiceCallFeed(private val maxItems: Int = MAX_ITEMS) {
 
     private val lock = Any()
     private var nextId = 0L
-    /** 第一次收到任务板时已收尾的任务编号(之前派的,不上卡);还没收到过时为 null。 */
+    /** The ids of tasks already wrapped up when the task board was first received (dispatched earlier, and no card for them); null before any has been received. */
     private var ignored: Set<String>? = null
-    // recent 只有 3 条,收集方合并丢中间快照时会滚过中间步骤;快照自带的全程 steps 才是完整账目。
+    // recent has only 3 entries and rolls past intermediate steps when the collector merges and drops intermediate snapshots; the snapshot's own full steps are the complete record.
     private fun steps(view: DeskTaskView) =
         (view.steps.map { it.text } + view.recent + listOfNotNull(view.line)).distinct()
 
@@ -58,19 +58,19 @@ class VoiceCallFeed(private val maxItems: Int = MAX_ITEMS) {
 
     fun onAssistantDraft(text: String) = said(VoiceCallFeedItem.Speaker.Aira, text, partial = true)
 
-    /** 助手一段话落定;被打断的(isFinal=false)也落定,说到哪算哪。 */
+    /** One stretch of the assistant's words settles; an interrupted one (isFinal=false) also settles, taking it as far as it got. */
     @Suppress("UNUSED_PARAMETER")
     fun onAssistant(text: String, isFinal: Boolean) = said(VoiceCallFeedItem.Speaker.Aira, text, partial = false)
 
     /**
-     * 前台这次对话的任务板:每件任务一张卡(按任务编号),第一次出现时排到对话流末尾,
-     * 之后每出现一句新进展加一步、阶段跟着变。第一次收到时已经收尾的是之前派的旧任务,不上卡。
+     * The front desk's task board for this conversation: one card per task (by task id), placed at the end of the conversation stream when it first appears,
+     * and after that each new piece of progress adds a step and the stage changes along. A task already wrapped up when first received was dispatched earlier as an old task, and gets no card.
      */
     fun onTasks(views: List<DeskTaskView>) {
         synchronized(lock) {
             val baseline = ignored ?: views.filter { it.state in ENDED }.map { it.taskId }.toSet().also { ignored = it }
             var current = _items.value
-            // 这通里上过卡的照样跟着变;没卡又已收尾的是更早的,不上卡
+            // One that got a card in this call still changes along; one with no card and already wrapped up is from earlier and gets no card
             for (view in views.filter { it.taskId !in baseline || hasCard(current, it.taskId) }) current = withTask(current, view)
             if (current !== _items.value) publish(current)
         }
@@ -106,7 +106,7 @@ class VoiceCallFeed(private val maxItems: Int = MAX_ITEMS) {
         }
     }
 
-    /** 超过 [maxItems] 条时只留最新的(整段都在聊天页里)。 */
+    /** When over [maxItems] only the newest are kept (the whole is in the chat page). */
     private fun publish(items: List<VoiceCallFeedItem>) {
         _items.value = if (items.size > maxItems) items.takeLast(maxItems) else items
     }

@@ -1,0 +1,21 @@
+{
+  "id": "ubereats-bubble-tea-shops",
+  "goal": "Search Uber Eats for 'bubble tea' and tell me the names of the first two stores in the results. Look only; do not add to cart, do not place an order, do not open the 'Account' page",
+  "apps": [
+    "com.ubercab.eats"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.ubercab.eats"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

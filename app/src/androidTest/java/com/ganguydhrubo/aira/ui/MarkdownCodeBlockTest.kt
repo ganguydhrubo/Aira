@@ -41,7 +41,7 @@ class MarkdownCodeBlockTest {
             AiraTheme {
                 SelectionContainer {
                     MarkdownText(
-                        "前文说明。\n\n```kotlin\nval answer = 42\nprintln(answer)\n```\n\n后文说明。",
+                        "Intro text.\n\n```kotlin\nval answer = 42\nprintln(answer)\n```\n\nClosing text.",
                         AiraType.Body,
                     )
                 }

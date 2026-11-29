@@ -1,0 +1,25 @@
+{
+  "id": "accuweather-tomorrow",
+  "goal": "Open AccuWeather and tell me tomorrow's high and low temperature for the current city. Look only; do not add a city or share",
+  "apps": [
+    "com.accuweather.android"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.accuweather.android"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    },
+    {
+      "type": "answer_regex",
+      "pattern": "(?i)(high|max)[\\s\\S]*(low|min)|(low|min)[\\s\\S]*(high|max)|\\d+\\s*°?\\s*(~|-|to)\\s*\\d+"
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

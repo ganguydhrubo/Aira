@@ -14,7 +14,7 @@ import com.ganguydhrubo.aira.chat.AutoArchive
 import com.ganguydhrubo.aira.ui.components.AiraDialog
 import com.ganguydhrubo.aira.ui.components.RadioRow
 
-/** 自动归档的天数:关闭,或几天没新消息就收进归档。选中即生效,归档后在归档视图里可以恢复。 */
+/** Auto-archive days: off, or move to the archive after this many days without new messages. Takes effect on selection; archived items can be restored from the archive view. */
 @Composable
 internal fun AutoArchiveDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     AiraDialog(

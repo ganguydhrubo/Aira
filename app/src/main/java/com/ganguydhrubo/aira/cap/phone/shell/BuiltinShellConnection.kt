@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 import com.ganguydhrubo.aira.shell.IAiraShell
 
 /**
- * 内置助手的连接。助手进程常驻,不跟着解绑结束:解绑时让它撤掉这次的改动([IAiraShell.releaseAll]),
- * 效果与服务结束相同;再绑定时直接用手里的 Binder。没有助手时请看门狗起一个。
+ * The connection to the built-in helper. The helper process is resident and does not end when unbound: on unbinding it is asked to undo this time's changes ([IAiraShell.releaseAll]),
+ * with the same effect as the service ending; on binding again the Binder in hand is used directly. When there is no helper the watchdog is asked to start one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BuiltinShellConnection(hub: HelperHub, need: () -> Unit) : ShellBinding {
-    // 单线程:撤销和下一次发布按先后执行;撤销是同步 binder 调用,不放主线程
+    // Single thread: undo and the next publish run in order; undo is a synchronous binder call and is not put on the main thread
     private val link = HelperLink(
         hub.shell,
         CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1)),

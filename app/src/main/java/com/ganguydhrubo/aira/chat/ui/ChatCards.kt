@@ -61,8 +61,8 @@ import com.ganguydhrubo.aira.settings.ui.StatusCopy
 import com.ganguydhrubo.aira.ui.MarkdownText
 
 /**
- * 要你动手的几张卡片(接管、同意一次、暂停)上按钮落到哪件任务:聊天页自己的一问一答用 [of],
- * 正在办的一件事(按它的编号)由主聊天的问题卡给,点了只作用于那一件。
+ * Which task the buttons on the cards that need your hands (take over, approve once, pause) go to: the chat page own question and answer uses [of],
+ * and a task being handled (by its number) is given by the question card of the main chat, where a tap affects only that task.
  */
 internal class NeedOps(
     val cancel: () -> Unit, val resume: () -> Unit, val takeOver: () -> Unit, val handBack: () -> Unit,
@@ -73,7 +73,7 @@ internal class NeedOps(
     }
 }
 
-/** 接管、同意一次、暂停这三张卡片;[title] 给了就盖过默认标题(主聊天的问题卡带上这件事的名字)。其余状态不画。 */
+/** The three cards for take over, approve once and pause; when [title] is given it overrides the default title (the question card of the main chat carries the name of the task). Other states are not drawn. */
 @Composable
 internal fun NeedStatusCard(status: ExchangeStatus, stage: Takeover.Stage, ops: NeedOps, title: String? = null) {
     when (status) {
@@ -82,7 +82,7 @@ internal fun NeedStatusCard(status: ExchangeStatus, stage: Takeover.Stage, ops: 
             val heading = title ?: if (label != null) stringResource(R.string.takeover_title_reason, stringResource(label)) else stringResource(R.string.takeover_title)
             val handedOver = stage == Takeover.Stage.HandedOver
             val text = if (handedOver) stringResource(R.string.takeover_handed_over_hint) else status.message
-            // 付款的商品、金额、地址单独成行:这张卡片就是付款前的确认
+            // The goods, amount and address of a payment each get their own line: this card is the confirmation before paying
             val body = listOfNotNull(text, StatusCopy.paymentLines(status.item, status.amount, status.address)).joinToString("\n")
             NeedCard(heading, body, footer = { TextLink(stringResource(R.string.action_cancel_task), ops.cancel) }) {
                 if (handedOver) {
@@ -94,7 +94,7 @@ internal fun NeedStatusCard(status: ExchangeStatus, stage: Takeover.Stage, ops: 
                 }
             }
         }
-        // 只有花钱的操作要你同意,每次只同意这一次
+        // Only actions that spend money need your approval, and each approval covers just this one time
         is ExchangeStatus.NeedsConfirmation -> NeedCard(status.title, status.body + "\n" + ConfirmationCopy.NOTE) {
             CardButton(stringResource(R.string.chat_refuse), onClick = { ops.decline(status.key) })
             CardButton(stringResource(R.string.chat_allow_once), primary = true, onClick = { ops.approve(status.key) })
@@ -117,13 +117,13 @@ fun takeoverReasonLabel(reason: String): Int? = when (reason) {
     else -> null
 }
 
-/** 一问一答此刻的状态:要你做的事是一张白卡([NeedCard]),结果直接排在背景上。 */
+/** The state of a question and answer right now: what you need to do is a white card ([NeedCard]), and the result is laid directly on the background. */
 @Composable
 internal fun StatusCard(
     status: ExchangeStatus, stage: Takeover.Stage, vm: ChatViewModel, runId: String?,
-    /** 回答的长按菜单认这一条用的(见 [MessageArea])。 */
+    /** Used by the long-press menu of an answer to recognize this one (see [MessageArea]). */
     key: String,
-    /** 回答里的 /workspace 引用卡片点开要走这个对话的工作区。 */
+    /** The /workspace reference cards inside an answer must go through the workspace of this conversation when opened. */
     conversationId: String?,
     recover: (Boolean) -> Unit = {},
 ) {
@@ -146,11 +146,11 @@ internal fun StatusCard(
             }
         }
         is ExchangeStatus.NeedsConfirmation, is ExchangeStatus.Paused -> NeedStatusCard(status, stage, NeedOps.of(vm))
-        // 排队等开始:轮到时自动开始,点继续不能插队,只给取消
+        // Queued waiting to start: it starts by itself when its turn comes, tapping continue cannot jump the queue, and only Cancel is offered
         is ExchangeStatus.Queued -> NeedCard(stringResource(R.string.chat_queued), status.why) {
             CardButton(stringResource(R.string.action_cancel_task), onClick = vm::cancel)
         }
-        // 长按整块回答弹菜单;复制、引用的只是回答的字,不带上面的提示。和前台的回话同一种灰块:没有头、没有尾部按钮,短的贴字宽
+        // Long-press the whole answer to pop up the menu; copy and quote take only the text of the answer, without the hint above. The same kind of gray block as the foreground replies: no head, no tail buttons, and short ones hug the text width
         is ExchangeStatus.Done -> Box(Modifier.padding(bottom = ReplyGap)) {
             AnswerArea(key, status.answer, Modifier.answerSurface()) {
                 Column {
@@ -178,7 +178,7 @@ internal fun StatusCard(
             MarkdownText(status.reason, AnswerText.copy(color = AiraTheme.colors.ink), Modifier.padding(top = 6.dp).answerSurface())
             RecoveryActions(runId, recover)
         }
-        // 停止后补上的交代当作这一轮的回答,排在「已停止」下面;还在写时一行小字
+        // The note added after a stop counts as the answer of this turn, placed below "Stopped"; one line of small text while it is still being written
         is ExchangeStatus.Cancelled -> Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             Text(stringResource(R.string.chat_stopped), Modifier.padding(start = 2.dp), style = AiraType.Body, color = AiraTheme.colors.ink2)
             if (status.summarizing) Text(
@@ -202,7 +202,7 @@ internal fun StatusCard(
     }
 }
 
-/** 这一轮生成的音频:名字/稿子开头、时长、播放/停止;点整张卡播放,再点停止。 */
+/** The audio generated in this turn: name/start of the script, duration, play/stop; tapping the whole card plays, and tapping again stops. */
 @Composable
 internal fun GeneratedAudioCards(audios: List<com.ganguydhrubo.aira.core.chat.GeneratedAudio>, vm: ChatViewModel) {
     val playback by vm.voice.collectAsState()
@@ -237,7 +237,7 @@ internal fun GeneratedAudioCards(audios: List<com.ganguydhrubo.aira.core.chat.Ge
     }
 }
 
-/** 这一轮生成的视频:首帧封面、时长、点开用系统播放器。 */
+/** The video generated in this turn: first-frame cover, duration, opens in the system player on tap. */
 @Composable
 internal fun GeneratedVideoCards(videos: List<com.ganguydhrubo.aira.core.chat.GeneratedVideo>, vm: ChatViewModel) {
     val c = AiraTheme.colors
@@ -283,7 +283,7 @@ private fun secondsLabel(ms: Long): String {
     return "%d:%02d".format(total / 60, total % 60)
 }
 
-/** 终态后旧现场已经释放:两个按钮都开新运行,区别只是是否沿用摘要里的已确认进度。 */
+/** After the end state the old scene has been released: both buttons start a new run, and the only difference is whether the confirmed progress in the summary is reused. */
 @Composable
 private fun RecoveryActions(runId: String?, recover: (Boolean) -> Unit) {
     if (runId == null) return
@@ -297,8 +297,8 @@ private fun RecoveryActions(runId: String?, recover: (Boolean) -> Unit) {
 }
 
 /**
- * 「需要你」卡片(要你处理、提问、确认、暂停、锁屏、被拦下):白卡,标题前一个橙色圆点,下面说明;
- * [options] 是一列可点的答案;按钮并排,次要的在左(浅色)、主要的在右(蓝色);[footer] 在最下面。
+ * The "Needs you" card (needs your action, a question, confirmation, pause, screen lock, blocked): a white card with an orange dot before the title and the explanation below;
+ * [options] is a column of tappable answers; the buttons sit side by side, the secondary on the left (light) and the primary on the right (blue); [footer] is at the very bottom.
  */
 @Composable
 internal fun NeedCard(
@@ -343,7 +343,7 @@ internal fun TextLink(text: String, onClick: () -> Unit) {
     Text(text, Modifier.clip(AiraShapes.Pill).clickable(onClick = onClick).padding(4.dp), style = AiraType.Caption, color = AiraTheme.colors.ink3)
 }
 
-/** 导出到「下载/Aira」的文件:小卡片,名字、大小和存放处;点了能看的在 App 里打开([FileViewer]),其余交给系统里能打开它的 App。 */
+/** A file exported to "Downloads/Aira": a small card with name, size and location; one that can be viewed opens in the App ([FileViewer]), and the rest are handed to an App on the system that can open it. */
 @Composable
 internal fun FileCards(files: List<SharedFile>) {
     val context = LocalContext.current
@@ -375,4 +375,4 @@ internal fun FileCards(files: List<SharedFile>) {
 
 private fun openShared(context: Context, f: SharedFile) = FileViewer.open(context, Uri.parse(f.uri), f.name)
 
-// ---------- 输入栏 ----------
+// ---------- Input bar ----------

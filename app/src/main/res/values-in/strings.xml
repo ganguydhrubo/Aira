@@ -103,10 +103,8 @@
     <string name="speech_bailian_workspace_invalid">ID ruang kerja hanya boleh berisi huruf, angka, dan tanda hubung.</string>
     <string name="speech_asr_language">Bahasa pengenalan</string>
     <string name="speech_asr_language_auto">Otomatis</string>
-    <string name="speech_asr_language_zh">Mandarin</string>
     <string name="speech_asr_language_en">Inggris</string>
     <string name="speech_asr_language_ja">Jepang</string>
-    <string name="speech_asr_language_yue">Kanton</string>
     <string name="speech_asr_language_ko">Korea</string>
     <string name="terminal_title">Terminal</string>
     <string name="terminal_open">Terminal</string>

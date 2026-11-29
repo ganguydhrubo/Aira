@@ -14,7 +14,7 @@ import com.ganguydhrubo.aira.core.tool.FakeScreen
 import java.io.File
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
-/** 随 App 打包的知识与技能:构建期校验在测试里再跑一遍,并核对运行时读到的内容。 */
+/** Knowledge and skills bundled with the app: the build-time validation is run again in the test, and what is read at runtime is checked. */
 class BundledKnowledgeTest {
     private val bundled by lazy { KnowledgeStore.loadBundled() }
     private val catalog by lazy { GuideCatalog.loadBundled() }
@@ -24,7 +24,7 @@ class BundledKnowledgeTest {
         val r = KnowledgeIndex.build(resources)
         assertTrue(r.errors.joinToString("\n"), r.errors.isEmpty())
         assertEquals(mapOf("app" to 22, "site" to 9, "skill" to 6), r.entries.groupingBy { it.kind }.eachCount())
-        // 类路径上的索引就是按当前文件生成的那份
+        // The index on the classpath is the one generated from the current files
         assertEquals(r.entries, catalog.rows)
     }
 
@@ -34,7 +34,7 @@ class BundledKnowledgeTest {
         assertEquals(null, catalog.sitePace("example.com"))
     }
 
-    // App 的 pace 按包名查 App 知识:限制浏览快慢的那几个内置 App 是 careful,别的没有说法
+    // An app's pace is looked up from the app knowledge by package name: the built-in apps that limit browsing speed are careful, the others have no setting
     @Test fun appPaceFollowsTheAppKnowledgeByPackage() {
         val careful = listOf("instagram", "tiktok")
         val apps = catalog.rows.filter { it.kind == KnowledgeIndex.APP }
@@ -44,7 +44,7 @@ class BundledKnowledgeTest {
         }
         apps.filter { it.name !in careful }.flatMap { it.packages }.forEach { assertEquals(it, null, catalog.appPace(it)) }
         assertEquals(null, catalog.appPace("com.example.unknown"))
-        // carefulApps 给设置里按应用操作节奏列表当初始内容:恰好是这些 App 的全部包名
+        // carefulApps is the initial content of the per-app operation pace list in settings: exactly all the package names of these apps
         val carefulPkgs = careful.mapNotNull { n -> apps.singleOrNull { it.name == n } }.flatMap { it.packages }.sorted()
         assertEquals(carefulPkgs, catalog.carefulApps())
     }
@@ -70,12 +70,12 @@ class BundledKnowledgeTest {
     }
 
     @Test fun longBodyTruncatedWithHint() {
-        // 上限按 token:截后连同截断说明不超过上限,且几乎用满
-        val clipped = clipKnowledge("字".repeat(KNOWLEDGE_BODY_LIMIT * 2))
-        assertTrue(clipped.startsWith("字".repeat(KNOWLEDGE_BODY_LIMIT)))
+        // The limit is by token: after clipping, with the truncation note, it does not exceed the limit and is almost fully used
+        val clipped = clipKnowledge("x".repeat(KNOWLEDGE_BODY_LIMIT * 5))
+        assertTrue(clipped.startsWith("x".repeat(KNOWLEDGE_BODY_LIMIT)))
         assertTrue(clipped.endsWith("\n" + KNOWLEDGE_TRUNCATED_HINT))
         assertTrue("${TokenEstimate.of(clipped)}", TokenEstimate.of(clipped) in KNOWLEDGE_BODY_LIMIT - 5..KNOWLEDGE_BODY_LIMIT)
-        assertEquals("短", clipKnowledge("短"))
+        assertEquals("short", clipKnowledge("short"))
     }
 
     @Test fun findSkillsMatchesTaskSkill() {
@@ -106,7 +106,7 @@ class BundledKnowledgeTest {
         assertEquals(setOf("app", "site", "skill"), catalog.rows.map { it.kind }.toSet())
         val defs = toolDispatcher(FakeScreen(), skills = catalog, sandbox = FakeSandbox()).definitions().joinToString("\n")
         val index = File(GuideCatalog::class.java.classLoader.getResource(KnowledgeIndex.RESOURCE)!!.toURI()).readText()
-        val lines = GuideRecommender.index(catalog, "帮我回消息,顺便查下天气").orEmpty()
+        val lines = GuideRecommender.index(catalog, "send a message and also check the weather").orEmpty()
         for (text in listOf(defs, index, lines)) for (old in listOf("domain:", "domains/", "domain/", "\"domain\"", "device:", "devices/", "\"base\"")) {
             assertFalse("found $old", text.contains(old))
         }

@@ -1,0 +1,21 @@
+{
+  "id": "x-trending-top",
+  "goal": "Open the Trending list in X (Twitter) and tell me the titles of the top three trends. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.twitter.android"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.twitter.android"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

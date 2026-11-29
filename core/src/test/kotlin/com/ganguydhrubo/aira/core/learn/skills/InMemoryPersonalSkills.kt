@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.core.learn.skills
 
-/** 测试用的内存实现,语义同 app 层的文件实现。 */
+/** An in-memory implementation for tests, with the same semantics as the file implementation in the app layer. */
 class InMemoryPersonalSkills(vararg skills: PersonalSkill) : PersonalSkills {
     private val active = linkedMapOf<String, PersonalSkill>().apply { skills.forEach { put(it.name, it) } }
     private val drafts = linkedMapOf<String, PersonalSkill>()
@@ -26,9 +26,9 @@ class InMemoryPersonalSkills(vararg skills: PersonalSkill) : PersonalSkills {
 
 fun personalSkill(
     name: String,
-    body: String = "## Entry\n打开 App\n## Steps\n1. 做事",
+    body: String = "## Entry\nOpen the app\n## Steps\n1. Do something",
     display: String = name,
-    description: String = "描述$name",
+    description: String = "Description of $name",
     status: SkillStatus = SkillStatus.active,
     extraMeta: String = "",
 ) = PersonalSkill(

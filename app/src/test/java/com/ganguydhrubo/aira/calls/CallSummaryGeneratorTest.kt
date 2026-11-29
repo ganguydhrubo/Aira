@@ -11,18 +11,18 @@ class CallSummaryGeneratorTest {
         var received = ""
         override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
             received = messages.flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString { it.text }
-            assertTrue(system.contains("请求不能写成已达成的承诺"))
+            assertTrue(system.contains("A request must not be written as a commitment that was reached"))
             assertTrue(tools.isEmpty())
             return ModelReply(listOf(Part.Text(response)), StopReason.EndTurn, null)
         }
     }
 
     @Test fun parsesStructuredSummaryAndLimitsUntrustedOutput() = runBlocking {
-        val model = FakeModel("""摘要如下：{"purpose":"确认维修时间","highlights":["周五上门"],"conclusion":"尚未预约","uncertainties":["具体时间待确认"],"actions":[{"text":"回复确认时间","status":"PENDING"}]}""")
-        val result = CallSummaryGenerator.generate(model, listOf(CallTranscriptLine("caller", "请周五联系我，具体时间再确认。")))
-        assertEquals("确认维修时间", result?.purpose)
+        val model = FakeModel("""The summary is as follows:{"purpose":"confirm the repair time","highlights":["visit on Friday"],"conclusion":"not booked yet","uncertainties":["the exact time is to be confirmed"],"actions":[{"text":"reply to confirm the time","status":"PENDING"}]}""")
+        val result = CallSummaryGenerator.generate(model, listOf(CallTranscriptLine("caller", "Please contact me on Friday, the exact time to be confirmed.")))
+        assertEquals("confirm the repair time", result?.purpose)
         assertEquals(CallFollowUp.Status.PENDING, result?.actions?.single()?.status)
-        assertTrue(model.received.contains("请周五联系我"))
+        assertTrue(model.received.contains("Please contact me on Friday"))
     }
 
     @Test fun generatesSummaryAndDraftInOneRequestAndBoundsDraft() = runBlocking {
@@ -32,43 +32,43 @@ class CallSummaryGeneratorTest {
             override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
                 calls++
                 assertTrue(tools.isEmpty())
-                assertTrue(system.contains("不能将对方的承诺写成主人的承诺"))
-                return ModelReply(listOf(Part.Text("""{"purpose":"确认报价需求","followUpDraft":"  ${"字".repeat(800)}  "}""")), StopReason.EndTurn, null)
+                assertTrue(system.contains("the other party's commitments must not be written as the owner's commitments"))
+                return ModelReply(listOf(Part.Text("""{"purpose":"confirm the quote request","followUpDraft":"  ${"x".repeat(800)}  "}""")), StopReason.EndTurn, null)
             }
         }
-        val result = CallSummaryGenerator.generate(model, listOf(CallTranscriptLine("caller", "请发报价，时间再确认")))!!
+        val result = CallSummaryGenerator.generate(model, listOf(CallTranscriptLine("caller", "Please send a quote, time to be confirmed")))!!
         assertEquals(1, calls)
-        assertEquals("确认报价需求", result.purpose)
+        assertEquals("confirm the quote request", result.purpose)
         assertEquals(CallHistory.MAX_DRAFT_LENGTH, result.followUpDraft!!.length)
     }
 
     @Test fun absentBlankOrMalformedDraftKeepsSummaryWithoutInventingMessage() = runBlocking {
         for (field in listOf("", ",\"followUpDraft\":null", ",\"followUpDraft\":\"  \"", ",\"followUpDraft\":{}")) {
-            val result = CallSummaryGenerator.generate(FakeModel("""{"purpose":"寒暄"$field}"""), listOf(CallTranscriptLine("caller", "你好")))!!
-            assertEquals("寒暄", result.purpose)
+            val result = CallSummaryGenerator.generate(FakeModel("""{"purpose":"small talk"$field}"""), listOf(CallTranscriptLine("caller", "Hello")))!!
+            assertEquals("small talk", result.purpose)
             assertNull(result.followUpDraft)
         }
     }
 
     @Test fun outgoingSummaryNamesTheOtherPartyAsRecipient() = runBlocking {
         val model = FakeModel("{}")
-        CallSummaryGenerator.generate(model, listOf(CallTranscriptLine("caller", "你好")), CallDirection.OUTGOING)
-        assertTrue(model.received.startsWith("接听方:"))
+        CallSummaryGenerator.generate(model, listOf(CallTranscriptLine("caller", "Hello")), CallDirection.OUTGOING)
+        assertTrue(model.received.startsWith("the answering party:"))
     }
 
     @Test fun malformedReplyFailsWithoutInventingFields() = runBlocking {
-        assertNull(CallSummaryGenerator.generate(FakeModel("这通电话很好。"), listOf(CallTranscriptLine("caller", "你好"))))
+        assertNull(CallSummaryGenerator.generate(FakeModel("This call was nice."), listOf(CallTranscriptLine("caller", "Hello"))))
     }
 
     @Test fun deviceKeySubmissionIsNotAttributedToEitherParty() = runBlocking {
         val model = FakeModel("{}")
         CallSummaryGenerator.generate(model, listOf(
-            CallTranscriptLine("system", "已提交 3 个按键，等待对方响应"),
-            CallTranscriptLine("caller", "请选择业务"),
+            CallTranscriptLine("system", "Submitted 3 keys, waiting for the other party to respond"),
+            CallTranscriptLine("caller", "Please choose a service"),
         ))
-        assertEquals("来电者: 请选择业务", model.received)
+        assertEquals("the caller:Please choose a service", model.received)
         val onlyStatus = FakeModel("{}")
-        assertNull(CallSummaryGenerator.generate(onlyStatus, listOf(CallTranscriptLine("system", "已提交按键"))))
+        assertNull(CallSummaryGenerator.generate(onlyStatus, listOf(CallTranscriptLine("system", "Keys submitted"))))
         assertTrue(onlyStatus.received.isEmpty())
     }
 
@@ -79,14 +79,14 @@ class CallSummaryGeneratorTest {
     }
 
     @Test fun currentConsentIsRequiredBeforeSubmittingTranscript() = runBlocking {
-        val model = FakeModel("""{"purpose":"维修"}""")
-        val transcript = listOf(CallTranscriptLine("caller", "请安排维修"))
+        val model = FakeModel("""{"purpose":"repair"}""")
+        val transcript = listOf(CallTranscriptLine("caller", "Please arrange a repair"))
         var enabled = false
         assertNull(CallSummaryGenerator.generate(model, transcript, canSend = { enabled }))
         assertTrue(model.received.isEmpty())
 
         enabled = true
-        assertEquals("维修", CallSummaryGenerator.generate(model, transcript, canSend = { enabled })?.purpose)
-        assertTrue(model.received.contains("请安排维修"))
+        assertEquals("repair", CallSummaryGenerator.generate(model, transcript, canSend = { enabled })?.purpose)
+        assertTrue(model.received.contains("Please arrange a repair"))
     }
 }

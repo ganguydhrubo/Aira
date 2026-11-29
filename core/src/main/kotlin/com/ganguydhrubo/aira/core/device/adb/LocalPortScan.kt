@@ -16,10 +16,10 @@ import java.nio.channels.SocketChannel
 import java.util.TreeSet
 import java.util.concurrent.ConcurrentHashMap
 
-/** 连接端口的一个候选:本机的哪个地址、哪个端口。 */
+/** A candidate for the connection port: which address on this device, which port. */
 data class AdbEndpoint(val host: String, val port: Int)
 
-/** Aira 自己在本机开着的监听端口(如登录回调):扫端口时跳过,免得连到自己。 */
+/** Listening ports Aira itself has open on this device (such as the login callback): skipped when scanning ports, so it does not connect to itself. */
 object OwnListeningPorts {
     private val ports = ConcurrentHashMap.newKeySet<Int>()
     fun add(port: Int) { ports += port }
@@ -27,25 +27,25 @@ object OwnListeningPorts {
     fun snapshot(): Set<Int> = ports.toSet()
 }
 
-/** 扫本机端口的底层动作;测试里换成假的。 */
+/** The low-level action of scanning this device's ports; replaced by a fake in tests. */
 interface LocalPortScanner {
-    /** [host] 上 [ports] 里哪些能建立 TCP 连接(升序),跳过 [skip];[budgetMs] 用完就停,已找到的照给。 */
+    /** Which of [ports] on [host] can establish a TCP connection (ascending), skipping [skip]; stops when [budgetMs] is used up, and what was already found is still given. */
     suspend fun openPorts(host: String, ports: IntRange, skip: Set<Int>, budgetMs: Long): List<Int>
 
-    /** 发 CNXN、对方回 STLS 才算无线调试的 adbd(别的服务、自己连自己都不会回 STLS)。 */
+    /** Send CNXN, and only if the other side replies STLS does it count as wireless debugging's adbd (other services, and connecting to itself, never reply STLS). */
     fun speaksAdbTls(host: String, port: Int, timeoutMs: Int): Boolean
 }
 
-/** 一次本机扫描的结果:几个端口开着、几个像 adbd(诊断信息只记个数)。 */
+/** The result of one scan of this device: how many ports are open and how many look like adbd (diagnostics record only the counts). */
 data class ScanResult(val endpoints: List<AdbEndpoint>, val open: Int, val adb: Int)
 
 /**
- * 找连接端口的最后一招:前面几个来源都没给出能连上的端口时,扫本机自己的地址。
- * 无线调试的 adbd 监听一个系统随手分配的端口,落在临时端口范围里([range],读不到就用 [FALLBACK_RANGE])。
- * 按 [hosts] 的顺序一个地址一个地址扫(先 127.0.0.1,再本机 Wi-Fi 地址;adbd 可能只绑其中一个),
- * 每个开着的端口发 CNXN 看回不回 STLS;一个地址上有像 adbd 的就不再扫下一个。只扫本机,不碰别的设备。
- * 每次扫 [PORT_BATCH_SIZE] 个端口、扫完这一段就核对其中开着的;核对出像 adbd 的就停,不再扫后面的段,否则再扫下一段。
- * 扫描和核对合计不超过 [budgetMs]。
+ * The last resort for finding the connection port: when none of the earlier sources gave a port that can connect, scan this device's own addresses.
+ * Wireless debugging's adbd listens on a port the system assigns at random, within the ephemeral port range ([range], and [FALLBACK_RANGE] if it cannot be read).
+ * Address by address in the order of [hosts] (first 127.0.0.1, then this device's Wi-Fi address; adbd may bind only one of them),
+ * every open port gets a CNXN to see whether it replies STLS; once one address has something that looks like adbd, the next is not scanned. Only this device is scanned, and no other devices are touched.
+ * [PORT_BATCH_SIZE] ports are scanned each time, and after each batch the open ones are verified; if one that looks like adbd is verified it stops and does not scan later batches, otherwise it scans the next batch.
+ * Scanning and verifying together do not exceed [budgetMs].
  */
 class LocalPortScan(
     private val scanner: LocalPortScanner,
@@ -56,7 +56,7 @@ class LocalPortScan(
     private val probeTimeoutMs: Int = 1_000,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    /** 扫一遍;[skip] 是前面来源已经试过的端口。 */
+    /** Scans once; [skip] are the ports the earlier sources already tried. */
     suspend fun scan(skip: Set<Int>): ScanResult {
         val deadline = now() + budgetMs
         val ports = range()
@@ -64,7 +64,7 @@ class LocalPortScan(
         val found = ArrayList<AdbEndpoint>()
         var open = 0
         hosts@ for (host in hosts().distinct()) {
-            // 分段扫、每段扫完马上核对:整段一口气扫完再核对,扫得慢时预算全花在扫描上,早就开着的 adbd 来不及核对
+            // Scan in batches and verify right after each batch: if the whole range were scanned first and then verified, when scanning is slow the whole budget would go on scanning and an adbd that was open all along would have no time to be verified
             var first = ports.first
             while (first <= ports.last) {
                 val left = deadline - now()
@@ -76,7 +76,7 @@ class LocalPortScan(
                     if (now() >= deadline) break@hosts
                     if (scanner.speaksAdbTls(host, port, probeTimeoutMs)) found += AdbEndpoint(host, port)
                 }
-                // 这一段里核对出 adbd 就不再扫后面的段,也不再扫下一个地址
+                // If adbd is verified in this batch, do not scan later batches and do not scan the next address
                 if (found.isNotEmpty()) break@hosts
                 if (last == ports.last) break
                 first = last + 1
@@ -86,14 +86,14 @@ class LocalPortScan(
     }
 
     companion object {
-        /** 一段扫多少个端口再核对。 */
+        /** How many ports to scan before verifying. */
         const val PORT_BATCH_SIZE = 1_024
 
-        /** 读不到系统的临时端口范围时扫这一段(覆盖各版本常见的设置)。 */
+        /** The batch scanned when the system's ephemeral port range cannot be read (covers the common settings of each version). */
         val FALLBACK_RANGE = 30_000..65_535
 
         /**
-         * 解析 `/proc/sys/net/ipv4/ip_local_port_range`(两个数,空白分隔)。读不到、格式不对或范围不合理时用 [FALLBACK_RANGE]。
+         * Parses `/proc/sys/net/ipv4/ip_local_port_range` (two numbers, whitespace separated). When it cannot be read, the format is wrong, or the range is unreasonable, [FALLBACK_RANGE] is used.
          */
         fun parseRange(text: String?): IntRange {
             val nums = text?.trim()?.split(Regex("\\s+"))?.mapNotNull { it.toIntOrNull() } ?: return FALLBACK_RANGE
@@ -105,8 +105,8 @@ class LocalPortScan(
 }
 
 /**
- * 真实的扫描:java.nio 非阻塞连接,同时最多 [concurrency] 个在连,每个最多等 [connectTimeoutMs]。
- * 本机地址连不上的端口会马上被拒,整段扫下来几秒钟。在 IO 线程上跑,协程取消时停下。
+ * The real scan: java.nio non-blocking connects, at most [concurrency] connecting at the same time, each waiting at most [connectTimeoutMs].
+ * Ports on this device that cannot be connected are refused at once, and the whole batch takes a few seconds. Runs on an IO thread, and stops when the coroutine is cancelled.
  */
 class NioPortScanner(
     private val concurrency: Int = 200,
@@ -166,7 +166,7 @@ class NioPortScanner(
         return open.toList()
     }
 
-    /** 扫临时端口范围时,系统可能恰好给这条连接分到同一个本地端口,于是自己连上了自己。 */
+    /** When scanning the ephemeral port range, the system may happen to give this connection the same local port, so it connects to itself. */
     private fun selfConnected(ch: SocketChannel, port: Int): Boolean = runCatching {
         val s = ch.socket()
         s.localPort == port && s.localAddress == s.inetAddress

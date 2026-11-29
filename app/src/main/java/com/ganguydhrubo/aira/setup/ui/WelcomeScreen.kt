@@ -42,7 +42,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 import com.ganguydhrubo.aira.ui.theme.AiraRadius
 
-/** 上手第一步:说清 Aira 是什么、能做哪几类事,开始前要做的两件事和大概时间。 */
+/** First onboarding step: say clearly what Aira is, which kinds of things it can do, the two things to do before starting, and roughly how long it takes. */
 @Composable
 fun WelcomeScreen(onStart: () -> Unit) {
     val c = AiraTheme.colors
@@ -94,7 +94,7 @@ private fun Feature(icon: ImageVector, title: String, body: String, first: Boole
 
 private val LogoShape = RoundedCornerShape(AiraRadius.Bubble)
 
-/** 欢迎页的文字。 */
+/** Text of the welcome page. */
 object WelcomeCopy {
     val TITLE: String get() = tr(R.string.welcome_title)
     val LEAD: String get() = tr(R.string.welcome_lead)

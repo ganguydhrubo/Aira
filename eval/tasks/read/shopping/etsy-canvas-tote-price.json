@@ -1,0 +1,21 @@
+{
+  "id": "etsy-canvas-tote-price",
+  "goal": "Search Etsy for 'canvas tote bag' and tell me the price of the first item. Look only; do not add to cart, do not place an order, do not open the 'You' page, and do not message a seller",
+  "apps": [
+    "com.etsy.android"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.etsy.android"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

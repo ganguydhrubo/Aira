@@ -59,10 +59,10 @@ import com.ganguydhrubo.aira.ui.appString
 import com.ganguydhrubo.aira.ui.awaitOne
 import com.ganguydhrubo.aira.voice.ui.VoiceModelContent
 
-/** 欢迎页、配置模型一页(上手和设置共用)、选用途页、服务商详情、全部模型和「用作」面板(只用假数据,不联网)。 */
+/** The welcome page, the configure-model page (shared by onboarding and settings), the choose-purpose page, provider details, all models and the "Use as" panel (fake data only, no network). */
 @RunWith(AndroidJUnit4::class)
 class ModelSetupScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
     @get:Rule val tmp = TemporaryFolder()
@@ -101,22 +101,22 @@ class ModelSetupScreenTest {
     @Test fun firstVisitShowsFormAndNextIsDisabled() {
         show(ModelSetupUi(form))
         compose.onNodeWithTag("setup-next").assertIsNotEnabled()
-        // 上面多了「用账号登录」一组,按钮可能在屏幕外:先滚到再点
+        // A "Sign in with an account" group was added above, so the button may be off screen: scroll to it first, then tap
         compose.onNodeWithTag("setup-test").performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithTag("preset-Kimi").performScrollTo().performClick()
         assertEquals(listOf("test", "preset Kimi"), calls)
     }
 
-    /** 「不测试,直接保存」先问一次:说清后果,取消了就什么都不做,确认了才存。 */
+    /** "Save without testing" asks once first: it explains the consequences, cancelling does nothing, and only confirming saves. */
     @Test fun saveWithoutTestAsksBeforeSaving() {
         show(ModelSetupUi(form))
         compose.onNodeWithTag("setup-save-untested").performScrollTo().performClick()
         compose.onNodeWithText(ModelSetupCopy.SAVE_UNTESTED_TITLE).assertIsDisplayed()
         compose.onNodeWithText(ModelSetupCopy.SAVE_UNTESTED_BODY).assertIsDisplayed()
-        // 取消:什么都没存
-        compose.onNodeWithText("取消").performClick()
+        // Cancel: nothing is saved
+        compose.onNodeWithText("Cancel").performClick()
         assertTrue(calls.isEmpty())
-        // 确认:存
+        // Confirm: save
         compose.onNodeWithTag("setup-save-untested").performScrollTo().performClick()
         compose.onNodeWithText(ModelSetupCopy.SAVE_UNTESTED_CONFIRM).performClick()
         assertEquals(listOf("save untested"), calls)
@@ -125,15 +125,15 @@ class ModelSetupScreenTest {
     @Test fun connectedProvidersAreListedAndNextEnables() {
         show(connected())
         compose.onNodeWithTag("context-main").assertDoesNotExist()
-        // 服务商一组不再有小标题(b8d40cd4),直接看每家一行
+        // The provider group no longer has a small heading (b8d40cd4), look straight at one row per provider
         compose.onNodeWithTag("provider-DeepSeek").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("已连接 · 2 个模型 · 主模型、轻量模型在用").performScrollTo().assertIsDisplayed()
-        // 轻量卡「用主模型」下面也写着主模型名,所以只在主模型卡里找
+        compose.onNodeWithText("Connected · 2 models · used as Main model, Light model").performScrollTo().assertIsDisplayed()
+        // The light card also shows the main model name under "Use the main model", so only look inside the main model card
         compose.onNodeWithTag("role-main").performScrollTo().assertTextContains("deepseek-chat", substring = true)
-        // 表单收起,留一个入口
+        // The form collapses, leaving one entry point
         compose.onNodeWithTag("setup-test").assertDoesNotExist()
         compose.onNodeWithText(ModelsCopy.ADD_PROVIDER).performScrollTo().performClick()
-        compose.onNodeWithTag("provider-通义千问").performScrollTo().performClick()
+        compose.onNodeWithTag("provider-Qwen (Alibaba Cloud)").performScrollTo().performClick()
         compose.onNodeWithTag("role-vision").performScrollTo().performClick()
         compose.onNodeWithTag("setup-next").assertIsEnabled().performClick()
         assertEquals(listOf("open form", "provider p2", "role Vision", "next"), calls)
@@ -143,7 +143,7 @@ class ModelSetupScreenTest {
         show(connected(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain)), onboarding = false)
         compose.onNodeWithText(ModelsCopy.TITLE).assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.LEAD).assertDoesNotExist()
-        // 改动当场生效,左上角返回就行
+        // The change takes effect on the spot, the back button at the top left is enough
         compose.onNodeWithTag("setup-next").assertDoesNotExist()
         ModelRole.entries.forEach { compose.onNodeWithText(ModelsCopy.roleLabel(it)).assertIsDisplayed() }
         compose.onNodeWithText(ModelsCopy.OFF).assertIsDisplayed()
@@ -170,7 +170,7 @@ class ModelSetupScreenTest {
     }
 
     @Test fun liveMigratedCatalogShowsVoiceGroupWithoutViewModelCatalog() {
-        // 设置页的 vm 不带语音控制器(sttCatalog 为空),只靠页面收集的目录判断是否迁移
+        // The settings page's vm has no voice controller (sttCatalog is empty), so it decides about migration only from the catalog the page collected
         val snapshot = com.ganguydhrubo.aira.voice.model.VoiceCatalogSnapshot(
             services = listOf(com.ganguydhrubo.aira.voice.model.SttSelectionController.SYSTEM_STT_SERVICE),
             models = listOf(com.ganguydhrubo.aira.voice.model.SttSelectionController.SYSTEM_STT_MODEL),
@@ -234,7 +234,7 @@ class ModelSetupScreenTest {
             compose.setContent { AiraTheme { VoiceModelContent(store, settings) { backs++ } } }
             compose.onNodeWithText("voice-a").performScrollTo().assertIsDisplayed()
             assertEquals(0, backs)
-            compose.onNodeWithContentDescription("返回").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
             assertEquals(1, backs)
         } finally {
             context.deleteSharedPreferences(prefsName)
@@ -242,7 +242,7 @@ class ModelSetupScreenTest {
     }
 
     @Test fun settingsPageOpensTokenUsageButOnboardingDoesNotShowIt() {
-        // 一个测试只能 setContent 一次:同一份内容切换上手 / 设置
+        // A test can only call setContent once: the same content switches between onboarding / settings
         var onboarding by mutableStateOf(false)
         compose.setContent { AiraTheme { ModelSetupContent(connected(), onboarding = onboarding, actions = actions, onBack = {}) } }
         compose.onNodeWithText(UsageCopy.TITLE).performScrollTo().performClick()
@@ -254,13 +254,13 @@ class ModelSetupScreenTest {
 
     @Test fun decisionModelHasAnIndependentSettingsEntry() {
         show(connected(), onboarding = false)
-        compose.onNodeWithText("决策模型 · Jev").performScrollTo().performClick()
+        compose.onNodeWithText("Decision model").performScrollTo().performClick()
         assertEquals(listOf("decision"), calls)
     }
 
     @Test fun decisionModelIsNotAnOnboardingRequirement() {
         show(connected(), onboarding = true)
-        compose.onNodeWithText("决策模型 · Jev").assertDoesNotExist()
+        compose.onNodeWithText("Decision model").assertDoesNotExist()
         compose.onNodeWithTag("setup-next").assertIsEnabled()
     }
 
@@ -272,7 +272,7 @@ class ModelSetupScreenTest {
     private fun openFormAndGoBack(pickerTitle: String) {
         compose.awaitOne(ModelsCopy.ADD_PROVIDER).performScrollTo().performClick()
         compose.onNodeWithTag("setup-test").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.awaitOne(pickerTitle).assertIsDisplayed()
         compose.onNodeWithTag("setup-test").assertDoesNotExist()
     }
@@ -286,7 +286,7 @@ class ModelSetupScreenTest {
         for (role in ModelRole.entries) {
             compose.onNodeWithTag("role-${role.name.lowercase()}").performScrollTo().performClick()
             openFormAndGoBack(ModelsCopy.roleName(role))
-            compose.onNodeWithContentDescription("返回").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
         }
     }
 
@@ -297,10 +297,10 @@ class ModelSetupScreenTest {
         for (role in ModelRole.entries) assertTrue(store.use(role, p.id, id, caps))
         compose.setContent { AiraTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
         for (role in ModelRole.entries) {
-            compose.onNodeWithText("${ModelsCopy.roleName(role)} 故障转移链").performScrollTo().performClick()
+            compose.onNodeWithText("${ModelsCopy.roleName(role)} Failover Chain").performScrollTo().performClick()
             compose.onNodeWithTag("role-fallback-${role.name.lowercase()}-0").performScrollTo().performClick()
             openFormAndGoBack(ModelsCopy.fallbackLabel(role, 0))
-            compose.onNodeWithContentDescription("返回").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
         }
     }
 
@@ -342,12 +342,12 @@ class ModelSetupScreenTest {
         open.performScrollTo().performClick()
         trigger.assertTextContains("600000")
         readTimeout.assertTextContains("600")
-        compose.onNodeWithText("重置").performScrollTo().performClick()
+        compose.onNodeWithText("Reset").performScrollTo().performClick()
         preview.assertTextContains("18000", substring = true)
-        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         assertEquals(ModelContextSettings(1_000_000, 600_000, 600), store.provider(provider.id)!!.contextSettings["m"])
         open.performScrollTo().performClick()
-        compose.onNodeWithText("重置").performScrollTo().performClick()
+        compose.onNodeWithText("Reset").performScrollTo().performClick()
         save.performClick()
         compose.runOnIdle { assertEquals(null, store.provider(provider.id)!!.contextSettings["m"]) }
     }
@@ -367,7 +367,7 @@ class ModelSetupScreenTest {
         compose.onNodeWithText(ModelsCopy.SAME_AS_MAIN).performClick()
         compose.onNodeWithText(ModelsCopy.OFF).performClick()
         compose.onNodeWithText("DeepSeek").assertIsDisplayed()
-        // 不按能力置灰
+        // Not greyed out by capability
         compose.onNodeWithText("deepseek-coder").assertIsEnabled().performClick()
         compose.onNodeWithText("qwen-long").performScrollTo().performClick()
         assertEquals(listOf("${RoleChoice.SameAsMain}", "${RoleChoice.Off}", "p1 deepseek-coder", "p2 qwen-long"), picked)
@@ -392,7 +392,7 @@ class ModelSetupScreenTest {
         }
         compose.onNodeWithText("DeepSeek").assertIsDisplayed()
         compose.onNodeWithText("deepseek-chat").assertIsDisplayed()
-        // 不再按 ttsModels 隐藏模型或服务商
+        // Models and providers are no longer hidden by ttsModels
         compose.onNodeWithText("speech-mixed").assertIsDisplayed()
         compose.onNodeWithText("Local Voice").assertIsDisplayed()
         compose.onNodeWithText("fishaudio/drama-3-int4").assertIsDisplayed()
@@ -410,7 +410,7 @@ class ModelSetupScreenTest {
         val ui = ModelSetupUi(form, providers = listOf(deepseek, many), configs = listOf(main), roles = RoleChoices(main = "c1"))
         compose.setContent { AiraTheme { RolePickerContent(ui, ModelRole.Main, RolePickerActions(), onBack = {}) } }
         compose.onNodeWithTag("model-filter").performTextInput("qwen-9")
-        // 筛选框里也有这几个字,只看不是输入框的那一行
+        // The filter box also contains these words, so only look at the row that is not the input box
         compose.onNode(hasText("qwen-9") and !hasSetTextAction()).assertIsDisplayed()
         compose.onNodeWithText("qwen-1").assertDoesNotExist()
         compose.onNodeWithText("DeepSeek").assertDoesNotExist()
@@ -428,9 +428,9 @@ class ModelSetupScreenTest {
             }
         }
         compose.onNodeWithText(ModelsCopy.CONNECTED).assertIsDisplayed()
-        // Key 在「API Key」卡里按条列出,默认遮住中间
+        // Keys are listed one by one in the "API Key" card, with the middle hidden by default
         compose.onNodeWithText("sk-qwen-…6789").performScrollTo().assertIsDisplayed()
-        // 在用的排最前,只放 3 个;Key 卡和用量卡在上面,模型要先滚到
+        // The ones in use come first, only 3 are shown; the Key card and usage card are above, so scroll to the model first
         compose.onNodeWithTag("model-qwen-vl-max").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.roleName(ModelRole.Vision)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("model-qwen-max").performScrollTo().assertIsDisplayed()
@@ -438,7 +438,7 @@ class ModelSetupScreenTest {
         compose.onNodeWithTag("model-qwen-turbo").assertDoesNotExist()
         compose.onNodeWithText(ModelsCopy.viewAll(5)).performScrollTo().performClick()
         assertEquals(listOf("all"), got)
-        // 删除前说清会影响哪个用途
+        // Before deleting, it says clearly which purpose is affected
         compose.onNodeWithText(ModelsCopy.DELETE).performScrollTo().performClick()
         compose.awaitOne(ModelsCopy.deleteBody(listOf(ModelRole.Vision)), inDialog = true).assertIsDisplayed()
     }
@@ -544,7 +544,7 @@ class ModelSetupScreenTest {
         compose.onNodeWithContentDescription(ModelsCopy.REFRESH).assertIsNotEnabled()
     }
 
-    // ---------- 用账号登录 ----------
+    // ---------- Sign in with an account ----------
 
     private val grok = Provider("p3", "xAI / Grok", ProviderConfig.Kind.Xai, "https://api.x.ai/v1", listOf(ListedModel("grok-4"), ListedModel("grok-4-fast")))
 
@@ -559,7 +559,7 @@ class ModelSetupScreenTest {
     }
 
     @Test fun signedInAccountRowOpensTheProvider() {
-        // 已有服务商时「添加服务商」是单独的子页(见 ModelSetupScreen 的 ModelSubPage.AddProvider),照它的样子渲染
+        // When a provider already exists, "Add provider" is a separate sub-page (see ModelSubPage.AddProvider in ModelSetupScreen), rendered the way it looks
         val ui = ModelSetupUi(form, formOpen = true, providers = listOf(grok), xaiAccount = SubscriptionAccount("me@example.com", signedIn = true))
         compose.setContent { AiraTheme { Page(ModelsCopy.ADD_PROVIDER, onBack = {}) { AddProviderForm(ui, actions, standalone = true) } } }
         compose.onNodeWithTag("signin-xai-signed-in", useUnmergedTree = true).assertExists()
@@ -587,11 +587,11 @@ class ModelSetupScreenTest {
 
     @Test fun openRouterSheetShowsFailureAndCanRetry() {
         val started = mutableListOf<String>()
-        val ui = ModelSetupUi(form, accountSignIn = AccountSignInUi(AccountProvider.OpenRouter, failure = "已取消登录。"))
+        val ui = ModelSetupUi(form, accountSignIn = AccountSignInUi(AccountProvider.OpenRouter, failure = "Sign-in was cancelled."))
         compose.setContent { AiraTheme { SignInSheetBody(ui, SignInKind.OpenRouter, SignInSheetActions(start = { started += "$it" })) } }
         compose.onNodeWithText(ModelsCopy.signInStart(SignInKind.OpenRouter)).assertIsDisplayed()
         compose.onNodeWithTag("signin-risk").assertDoesNotExist()
-        compose.onNodeWithTag("signin-failed").assertTextContains("已取消登录。")
+        compose.onNodeWithTag("signin-failed").assertTextContains("Sign-in was cancelled.")
         compose.onNodeWithTag("signin-start").performClick()
         assertEquals(listOf("OpenRouter"), started)
     }

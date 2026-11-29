@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlanDatePickerDialog(initial: LocalDate, onDismiss: () -> Unit, onPicked: (LocalDate) -> Unit) {
-    // DatePicker 以 UTC 零点表示一天
+    // DatePicker represents a day by UTC midnight
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
@@ -79,8 +79,8 @@ internal fun PlanDatePickerDialog(initial: LocalDate, onDismiss: () -> Unit, onP
 }
 
 /**
- * 钟点选择:滚轮。小时制跟系统设置([use24Hour] 由调用方按 `DateFormat.is24HourFormat` 传入),这里不另给开关;
- * 12 小时制的上午/下午用界面语言的写法,放在小时前还是后也跟语言。数字顺序固定从左到右(钟点在 RTL 语言里也这么写)。
+ * Time picker: wheels. The 12/24-hour clock follows system settings ([use24Hour] is passed by the caller from `DateFormat.is24HourFormat`), with no separate switch here;
+ * AM/PM in the 12-hour clock is written the way the UI language writes it, and whether it goes before or after the hour also follows the language. Digit order is fixed left to right (times are also written this way in RTL languages).
  */
 @Composable
 internal fun PlanTimePickerDialog(
@@ -149,7 +149,7 @@ private fun Colon() {
     Text(":", style = AiraType.Title, color = AiraTheme.colors.ink3, modifier = Modifier.padding(horizontal = 6.dp))
 }
 
-/** 每格 48dp:既是滚轮的行高,也是点按一格的最小触控尺寸。 */
+/** Each cell is 48dp: both the wheel's row height and the minimum touch size for tapping a cell. */
 private val WheelItem = 48.dp
 
 @Composable
@@ -174,7 +174,7 @@ private fun LabelWheel(
     val selected by remember(labels.size, itemPx) {
         derivedStateOf { (scroll.value.toFloat() / itemPx).roundToInt().coerceIn(0, last) }
     }
-    // 松手后吸附到最近的一格
+    // After release, snap to the nearest cell
     LaunchedEffect(scroll, itemPx, labels.size) {
         snapshotFlow { scroll.isScrollInProgress }.collect { scrolling ->
             if (!scrolling) {

@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** 四份加密存盘读不出来时:拿得出证据是坏了的才删(或另存),别的出错文件一概不动(见 [StoreCodec])。 */
+/** When one of the four encrypted stores cannot be read: delete (or set aside) it only with proof that it is corrupt; leave the file alone for any other error (see [StoreCodec]). */
 class StoreCodecTest {
     @get:Rule val tmp = TemporaryFolder()
     private val dir get() = File(tmp.root, "proactive")
@@ -27,7 +27,7 @@ class StoreCodecTest {
         override fun decrypt(data: ByteArray) = data
     }
 
-    /** 四份存盘:文件名,和拿一个 cipher 去读它。 */
+    /** The four stores: file name, and reading it with a cipher. */
     private val stores: List<Pair<String, (KeyCipher) -> Any?>> = listOf(
         DigestFile.FILE to { c -> DigestFile(tmp.root, c).load() },
         NoticeJournalFile.FILE to { c -> NoticeJournalFile(tmp.root, c).load() },
@@ -38,7 +38,7 @@ class StoreCodecTest {
     private fun seed(name: String, text: String = "encrypted bytes that are perfectly fine") =
         File(dir, name).apply { parentFile.mkdirs(); writeText(text) }
 
-    // 取钥、解密这一步出的错,除了「认证没过」「短得不成密文」,都不说明密文坏了:照常抛出,文件原样留着
+    // Errors from fetching the key or decrypting, other than "authentication failed" and "too short to be ciphertext", do not show the ciphertext is corrupt: rethrow as usual and leave the file as it is
     @Test fun troubleWhileDecryptingLeavesEveryStoreAlone() {
         val troubles: List<() -> Exception> = listOf(
             { IOException("transient keystore load failure") },
@@ -64,7 +64,7 @@ class StoreCodecTest {
         }
     }
 
-    // 解开了(认证过了)却读不懂:这是 Aira 自己写的,多半是别的版本的写法——照常抛出,文件不动
+    // Decrypted (authentication passed) but unreadable: Aira wrote it, probably in another version's format - rethrow as usual, leave the file alone
     @Test fun contentThatDecryptsButCannotBeReadIsKept() {
         for ((name, load) in stores) for (text in listOf("{broken", """{"topics":"not a list","days":7,"entries":3,"contacts":1,"notes":2}""")) {
             tmp.root.listFiles()?.forEach { it.deleteRecursively() }
@@ -78,7 +78,7 @@ class StoreCodecTest {
         }
     }
 
-    // 拿得出证据的才算坏:认证没过、短得不成密文。原文和归纳直接删,话题和联系人另存一份、从空开始
+    // Only with proof is it corrupt: authentication failed, or too short to be ciphertext. Raw notices and digests are deleted; topics and contacts are set aside as a copy and start empty
     @Test fun provenCorruptionIsHandledPerStore() {
         val proofs: List<Pair<String, KeyCipher>> = listOf(
             "tag" to Failing { javax.crypto.AEADBadTagException("mac check failed") },
@@ -101,7 +101,7 @@ class StoreCodecTest {
         }
     }
 
-    // 通知原文只该留两天:一直读不了、文件又已两天没写过(里面全是过期的)就删掉;还新着的不动
+    // Raw notices should be kept only two days: if it stays unreadable and the file has not been written for two days (all of it expired), delete it; leave a fresh one alone
     @Test fun anUnreadableJournalDoesNotOutliveItsRetention() {
         var now = 1_800_000_000_000L
         val f = seed(NoticeJournalFile.FILE)
@@ -117,7 +117,7 @@ class StoreCodecTest {
         now += 1
         load()
         assertFalse(f.exists())
-        // 归纳留得久,读不了多久都不删
+        // Digests are kept long; never delete them however long they stay unreadable
         val d = seed(DigestFile.FILE)
         d.setLastModified(1L)
         try {
@@ -127,19 +127,19 @@ class StoreCodecTest {
         assertTrue(d.exists())
     }
 
-    // ---- 版本号 ----
+    // ---- version number ----
 
     private val plainJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     private val topics = com.ganguydhrubo.aira.core.proactive.TopicPoolData(
-        topics = listOf(com.ganguydhrubo.aira.core.proactive.ObservedTopic("k1", com.ganguydhrubo.aira.core.proactive.TopicKind.Interest, "徒步", 1L, 2L)))
+        topics = listOf(com.ganguydhrubo.aira.core.proactive.ObservedTopic("k1", com.ganguydhrubo.aira.core.proactive.TopicKind.Interest, "hiking", 1L, 2L)))
     private val contacts = com.ganguydhrubo.aira.core.proactive.ContactPoolData(
-        contacts = listOf(com.ganguydhrubo.aira.core.proactive.ObservedContact("c1", "com.chat", "张三", 1L, 2L)))
+        contacts = listOf(com.ganguydhrubo.aira.core.proactive.ObservedContact("c1", "com.chat", "Alex", 1L, 2L)))
     private val journal = com.ganguydhrubo.aira.core.proactive.NoticeJournalData(
         sinceMs = 5L, entries = listOf(com.ganguydhrubo.aira.core.proactive.NoticeEntry("com.chat", 6L, "t", text = "x")))
     private val digest = com.ganguydhrubo.aira.core.proactive.DigestData(
-        days = listOf(com.ganguydhrubo.aira.core.proactive.DayDigest(20_000, 1L, listOf(com.ganguydhrubo.aira.core.proactive.DigestLine("一句", apps = listOf("com.chat"))))))
+        days = listOf(com.ganguydhrubo.aira.core.proactive.DayDigest(20_000, 1L, listOf(com.ganguydhrubo.aira.core.proactive.DigestLine("A line", apps = listOf("com.chat"))))))
 
-    /** 每份存盘:文件名、加版本检查之前的写法写出来的内容(没有 version)、存一遍、读一遍。 */
+    /** Each store: file name, content written the way it was before the version check (no version), a save, and a read. */
     private class Case(val name: String, val old: String, val save: () -> Unit, val load: () -> Any?, val data: Any, val known: Int = 1)
     private fun cases() = listOf(
         Case(TopicPoolFile.FILE, plainJson.encodeToString(com.ganguydhrubo.aira.core.proactive.TopicPoolData.serializer(), topics),
@@ -153,7 +153,7 @@ class StoreCodecTest {
     )
     private fun root(name: String) = kotlinx.serialization.json.Json.parseToJsonElement(File(dir, name).readText()) as kotlinx.serialization.json.JsonObject
 
-    // 手机上现有的文件是加版本检查之前存的,里面没有 version:四份都照常读得出来,内容一样
+    // Files already on phones were saved before the version check and have no version: all four still read fine, with the same content
     @Test fun filesWrittenBeforeTheVersionCheckStillLoad() {
         for (c in cases()) {
             tmp.root.listFiles()?.forEach { it.deleteRecursively() }
@@ -164,7 +164,7 @@ class StoreCodecTest {
         }
     }
 
-    // 存的时候最外层总写着版本号(数据类里的默认值序列化时会被省掉,不能靠它);存了再读内容一样
+    // When saving, the outermost level always carries the version number (default values in the data class are omitted on serialisation, so do not rely on that); saving then reading gives the same content
     @Test fun everyStoreWritesItsVersion() {
         for (c in cases()) {
             tmp.root.listFiles()?.forEach { it.deleteRecursively() }
@@ -174,9 +174,9 @@ class StoreCodecTest {
         }
     }
 
-    // 更新的版本写的文件:读的这一层不认得它的写法,不读进来、不改、不另存、不删——哪怕按现在的写法照样读得进来
-    // (读进来再存一遍会按旧写法重写,新版本加的东西就没了)。
-    // 用户自己要删的照删:「清空全部」、清掉某个 App 时读不出来的通知原文、关掉开关时的原文,以及原文两天没写过的那条规矩
+    // A file written by a newer version: this reader does not know its format, so it does not load, change, set aside or delete it - even if it could still be read with the current format
+    // (loading and saving it again would rewrite it in the old format, losing what the newer version added).
+    // Deletions the user asked for still happen: "clear all", unreadable raw notices when one app is cleared, raw notices when the switch is turned off, and the rule that raw notices not written for two days are deleted
     @Test fun aNewerVersionIsRefusedAndLeftUntouched() {
         for (c in cases()) {
             tmp.root.listFiles()?.forEach { it.deleteRecursively() }
@@ -197,7 +197,7 @@ class StoreCodecTest {
         }
     }
 
-    // 版本号写得不成样子的当读不懂(文件不动);不比现在新的照常读
+    // A malformed version number counts as unreadable (file untouched); a version not newer than the current one is read as usual
     @Test fun oddVersionValues() {
         val c = cases().first()
         val body = (kotlinx.serialization.json.Json.parseToJsonElement(c.old) as kotlinx.serialization.json.JsonObject)

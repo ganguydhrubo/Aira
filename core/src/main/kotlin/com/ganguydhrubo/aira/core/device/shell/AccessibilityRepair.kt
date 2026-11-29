@@ -12,50 +12,50 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** App 看到的 Aira 无障碍服务:系统列表里有没有它([enabled]),服务实例是否连着([connected])。 */
+/** Aira's accessibility service as the app sees it: whether it is in the system list ([enabled]) and whether the service instance is connected ([connected]). */
 data class A11yObservation(val enabled: Boolean, val connected: Boolean) {
     /**
-     * 服务没在运行,就要修:不管是系统里开着却没绑定(进程被杀后系统当它崩溃了),
-     * 还是被从系统列表里拿掉了(强行停止时系统会这样做)。用户要关掉就关「替我打开无障碍」。
+     * If the service is not running it needs repair: whether it is on in the system but not bound (the system treats it as crashed after the process was killed),
+     * or it was taken out of the system list (the system does this on force stop). If the user wants it off, turn off "turn on accessibility for me".
      */
     val stuck: Boolean get() = !connected
 }
 
-/** 自动重启无障碍服务进行到哪一步:要用服务的一方据此决定多等一会儿还是马上放弃。 */
+/** How far the automatic restart of the accessibility service has got: the side that wants to use the service decides from it whether to wait a bit longer or give up at once. */
 enum class RepairPhase {
-    /** 没有要修的(服务连着、用户在 Aira 里关掉了替我打开、助手不在、试过两次放弃了)。 */
+    /** Nothing to fix (the service is connected, the user turned off "turn on for me" in Aira, the helper is not there, or it tried twice and gave up). */
     Idle,
-    /** 卡住了,先等一会儿看系统自己会不会连上。 */
+    /** Stuck: wait a moment first to see whether the system connects by itself. */
     Pending,
-    /** 正在去掉再加回、等服务连上。 */
+    /** Removing and adding back, waiting for the service to connect. */
     Repairing,
 }
 
-/** 上一次自动重启无障碍服务的结果(只记在内存里,给设置页说一句)。 */
+/** The result of the last automatic restart of the accessibility service (kept in memory only, said in one line on the settings page). */
 data class RepairOutcome(val restarted: Boolean, val atMillis: Long, val attempts: Int)
 
 /**
- * Aira 的无障碍服务没在运行时自动打开:内置助手在运行时,用它把 Aira 的服务写回系统列表
- * ([RecoveryPermissions.restartAccessibility]:列表里有就去掉再加回让系统重新绑定,没有就直接加上)。
- * App 自己有修改系统设置的授权时([direct])直接写,不用等助手(无线调试关着也能修)。
- * 只看三路状态:服务([A11yObservation])、内置助手和用户是否已解锁;任一变化都重新判断,不轮询。
+ * Turns on Aira's accessibility service automatically when it is not running: while the built-in helper is running, it uses it to write Aira's service back to the system list
+ * ([RecoveryPermissions.restartAccessibility]: if it is in the list, remove it and add it back so the system binds it again; if not, just add it).
+ * When the app itself holds the authorisation to modify system settings ([direct]) it writes directly without waiting for the helper (it can repair even with wireless debugging off).
+ * It looks at only three streams of state: the service ([A11yObservation]), the built-in helper and whether the user has unlocked; any change judges again, with no polling.
  *
- * - 只要没在运行就修;只有用户在 Aira 里关掉了「替我打开无障碍」才不管。
- * - 开机后用户还没解锁过一次时(凭据加密的存储还没解开),不支持直接启动的服务本来就绑不上:这时不修,
- *   等用户解锁([watch] 的 unlocked 变为 true)后再判断一次,该修照样修。
- * - 刚卡住时先等 [GRACE_MS]:进程刚起来时系统通常马上会连上,不必动手。
- * - 每次卡住最多试 [MAX_ATTEMPTS] 次,间隔逐次拉长;还是没连上就停下,留给界面上手动处理的提示。
- *   服务连上了才算这一次过去,之后再断开重新计数。
+ * - Repair whenever it is not running; only if the user turned off "turn on accessibility for me" in Aira is it left alone.
+ * - After boot, before the user has unlocked once (credential-encrypted storage not yet opened), a service that does not support direct boot cannot bind anyway: do not repair then,
+ *   judge again after the user unlocks (the unlocked of [watch] becomes true), and repair as usual if needed.
+ * - When it has just got stuck, wait [GRACE_MS] first: just after the process starts the system usually connects at once, so there is no need to act.
+ * - Each time it is stuck, try at most [MAX_ATTEMPTS] times with longer gaps; if it still does not connect, stop and leave it to the manual prompt on the UI.
+ *   Only when the service connects does this occurrence count as over, and after a later disconnect the count starts again.
  */
 class AccessibilityRepair(
     private val restart: suspend (gapMs: Long) -> PermissionResult,
     private val consent: () -> RecoveryConsent,
-    /** App 自己就能写系统设置(拿到了修改系统设置的授权)时为 true:这时不用等内置助手。 */
+    /** True when the app itself can write system settings (it holds the authorisation to modify them): then there is no need to wait for the built-in helper. */
     private val direct: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
-    /** 明确退出后为 false:不写回无障碍;下次手动打开时 [watch] 的 active 流会重新判断。 */
+    /** False after an explicit exit: do not write accessibility back; the active flow of [watch] judges again the next time it is turned on by hand. */
     private val allowed: () -> Boolean = { true },
-    /** 用户暂停了 Aira 时为 true(读持久化的暂停标记):即使助手状态还没跟上,也不自动打开无障碍。 */
+    /** True when the user paused Aira (reads the persisted pause flag): even if the helper state has not caught up, accessibility is not turned on automatically. */
     private val paused: () -> Boolean = { false },
 ) {
     private val _last = MutableStateFlow<RepairOutcome?>(null)
@@ -74,9 +74,9 @@ class AccessibilityRepair(
     )
 
     /**
-     * 一直看着,直到被取消。修的过程中状态的变化(包括自己去掉又加回)按最新的一份再判断一次。
-     * [unlocked] 是开机后用户解锁过没有;没解锁时不修,解锁时它的变化让这里再判断一次。
-     * [active] 在没有明确退出时为 true;退出和手动打开的变化也会让这里重新判断。
+     * Keeps watching until cancelled. State changes during repair (including its own remove and add back) are judged again from the latest copy.
+     * [unlocked] is whether the user has unlocked since boot; when not unlocked it does not repair, and a change of it makes this judge again.
+     * [active] is true when there was no explicit exit; changes of exit and of manual turning on also make this judge again.
      */
     suspend fun watch(
         service: StateFlow<A11yObservation>,
@@ -105,8 +105,8 @@ class AccessibilityRepair(
     }
 
     private fun eligible(s: A11yObservation, h: BuiltinShellStatus, unlocked: Boolean) =
-        // 暂停时绝不自动把无障碍打开:暂停本身就关掉了它,自动修好等于把暂停取消了。
-        // 恢复后照常修;修不成时恢复页再请用户去系统设置里打开。
+        // Never turn accessibility on automatically while paused: pausing itself turned it off, and repairing automatically would cancel the pause.
+        // After resume it repairs as usual; if repair does not work, the resume page asks the user to turn it on in system settings.
         allowed() && !paused() && s.stuck && unlocked && h != BuiltinShellStatus.Paused &&
             (direct() || h == BuiltinShellStatus.Running) && consent().wants(RecoveryCapability.Accessibility)
 
@@ -139,17 +139,17 @@ class AccessibilityRepair(
     companion object {
         const val GRACE_MS = 3_000L
         const val MAX_ATTEMPTS = 2
-        /** 去掉和加回之间的停顿,逐次拉长(1 秒、2 秒):两次写入挨得太近,系统可能只看到最后的列表。 */
+        /** The pause between removing and adding back, getting longer each time (1 s, 2 s): if two writes are too close, the system may only see the last list. */
         const val GAP_MS = 1_000L
         const val BACKOFF_MS = 5_000L
         const val CONNECT_TIMEOUT_MS = 8_000L
-        /** 从卡住到放弃最长要多久:先等一会儿,两次去掉再加回、各等连上,中间退避一次,再留些跑命令的余量。 */
+        /** The longest time from getting stuck to giving up: wait a moment first, then twice remove and add back, each waiting to connect, with one backoff in between, plus some margin for running commands. */
         const val WORST_CASE_MS = GRACE_MS + MAX_ATTEMPTS * CONNECT_TIMEOUT_MS + GAP_MS * 3 + BACKOFF_MS + 2_000L
 
         /**
-         * 要用无障碍服务时等它:先照常等 [baseMs];还没连上、但正要修或正在修([phase] 不是 Idle),
-         * 就接着等到连上或修的那一边停下(修好了服务已经连着,放弃了返回 null),总共不超过 [capMs]。
-         * 没有要修的就和以前一样,[baseMs] 到了返回 null。
+         * Waits for the accessibility service when it is needed: first wait [baseMs] as usual; if it is still not connected but about to be repaired or being repaired ([phase] is not Idle),
+         * keep waiting until it connects or the repair side stops (once repaired the service is already connected, and if given up it returns null), for no more than [capMs] in total.
+         * With nothing to repair it is the same as before: when [baseMs] is up it returns null.
          */
         suspend fun <T : Any> awaitService(
             service: StateFlow<T?>,

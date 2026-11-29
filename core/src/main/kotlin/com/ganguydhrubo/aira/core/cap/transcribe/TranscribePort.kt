@@ -1,15 +1,15 @@
 package com.ganguydhrubo.aira.core.cap.transcribe
 
-/** 把一个工作区音频转成文字。 */
+/** Turns a workspace audio file into text. */
 interface TranscribePort {
-    /** 路径是 `/workspace/...`；读文件、选服务商、发请求都由 App 侧做。 */
+    /** The path is `/workspace/...`; reading the file, choosing the provider and sending the request are all done on the app side. */
     suspend fun transcribe(path: String, language: String?): Transcript
 }
 
-/** 转写结果；[language] 是服务商/设置给的语言，不知道为 null。 */
+/** The transcription result; [language] is the language the provider/settings gave, null if unknown. */
 class Transcript(val text: String, val language: String? = null)
 
-/** 转写自己的错误；服务商的 HTTP 错误仍用 [com.ganguydhrubo.aira.core.model.ModelError]。 */
+/** The transcription's own error; the provider's HTTP error still uses [com.ganguydhrubo.aira.core.model.ModelError]. */
 sealed class TranscribeError(message: String) : Exception(message) {
     class Unsupported(message: String) : TranscribeError(message)
     class TooLarge(val bytes: Long) : TranscribeError("audio is too large")

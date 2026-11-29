@@ -1,8 +1,8 @@
 package com.ganguydhrubo.aira.selfcheck
 
 /**
- * 自检里按返回、等页面离开:按之前弹着输入法的那一下,安卓先拿去收起输入法(或先清掉没上屏的字),不算一次;
- * 输入法没弹着时按了 [tries] 下页面还在才算失败。一共最多按 [maxPresses] 下,输入法收不起来也不会一直按下去。
+ * In the self-check, pressing back and waiting for the page to leave: the press made while the keyboard was up is first used by Android to dismiss the keyboard (or to clear text not yet committed), and does not count as one;
+ * only when the page is still there after [tries] presses with no keyboard up does it count as failed. At most [maxPresses] presses in total, so it will not keep pressing if the keyboard cannot be dismissed.
  */
 internal object BackPresses {
     suspend fun until(

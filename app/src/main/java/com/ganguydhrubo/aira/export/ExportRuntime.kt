@@ -48,7 +48,7 @@ data class ExportOutcome(
     val bytes: Long,
 )
 
-/** Android 适配层：预览和导出都显式接收对话框已经选定的同一个来源快照。 */
+/** Android adaptation layer: both preview and export explicitly receive the same source snapshot that the dialog has already selected. */
 class ExportRuntime(private val context: Context) {
     private val processor = ExportProcessor(
         labels = ExportLabelsUi.of(context),
@@ -117,8 +117,8 @@ class ExportRuntime(private val context: Context) {
 }
 
 /**
- * 与 Android 无关的导出处理器，便于用同一份真实代码验证快照、资产和取消语义。
- * 暂存成功后，HTML 预览目录只归返回的 [ExportPreview.Html] 所有。
+ * An export handler unrelated to Android, so the same real code can verify snapshot, asset and cancellation semantics.
+ * After staging succeeds, the HTML preview directory belongs only to the returned [ExportPreview.Html].
  */
 internal class ExportProcessor(
     private val labels: com.ganguydhrubo.aira.core.export.ExportLabels,
@@ -193,7 +193,7 @@ internal class ExportProcessor(
             handedOff = true
             return result
         } finally {
-            // withContext 在取消边界丢弃返回值时也必须清掉尚未交付的 HTML 目录。
+            // When withContext drops the return value at a cancellation boundary, the HTML directory that has not yet been delivered must also be cleared.
             if (!handedOff) staging.deleteRecursively()
         }
     }
@@ -217,7 +217,7 @@ internal class ExportProcessor(
             selection = selection,
             content = content,
         )
-        // 先复制资产再渲染：缺失、过大、读不出的警告在复制时才产生，要一并写进文档。
+        // Copy the assets first and then render: warnings for missing, over-large or unreadable ones arise only at copy time, and must be written into the document too.
         val warnings = built.warnings.toMutableList()
         if (copyAssets) copyAssets(built, assets, staging, warnings, onProgress)
         val document = built.copy(warnings = warnings.toList())

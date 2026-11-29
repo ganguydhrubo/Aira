@@ -28,7 +28,7 @@ class DeskRegistryTest {
     private class FakePort : DeskTaskPort {
         val states = HashMap<String, MutableStateFlow<TaskState>>()
         override fun dispatch(words: String, note: String, parentConversation: String): DispatchOutcome {
-            states["new"] = MutableStateFlow(TaskState.Running(1, "开始"))
+            states["new"] = MutableStateFlow(TaskState.Running(1, "Starting"))
             return DispatchOutcome.Started("new")
         }
         override fun state(taskId: String): StateFlow<TaskState>? = states[taskId]
@@ -44,43 +44,43 @@ class DeskRegistryTest {
 
     @Test fun registryRestoresFromTurns() {
         val store = ConversationStore(tmp.newFolder())
-        store.append("p", Turn("帮我查天气", "好,交给后台了", "desk", deskTasks = listOf("c1")))
-        store.append("c1", Turn("查明天上海的天气", "晴", "succeeded"))
+        store.append("p", Turn("Check the weather for me", "OK, I will have it handled", "desk", deskTasks = listOf("c1")))
+        store.append("c1", Turn("Check tomorrow's weather in Shanghai", "Sunny", "succeeded"))
         store.setDeskParent("c1", "p")
-        val port = FakePort().apply { states["c1"] = MutableStateFlow(TaskState.Succeeded("晴")) }
+        val port = FakePort().apply { states["c1"] = MutableStateFlow(TaskState.Succeeded("Sunny")) }
         val registry = DeskRegistry(store, port, NoSink, { null })
 
         val desk = registry.desk("p")
         assertSame(desk, registry.desk("p"))
         val view = desk.active.value.single()
         assertEquals("c1", view.taskId)
-        assertEquals("查明天上海的天气", view.title)
+        assertEquals("Check tomorrow's weather in Shanghai", view.title)
         assertEquals(DeskTaskPhase.Done, view.state)
     }
 
     @Test fun executorDispatchIsTrackedByTheDesk() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         val registry = DeskRegistry(store, FakePort(), NoSink, { null })
-        val result = registry.executor("p", AnyWords).execute(DeskTools.DISPATCH, buildJsonObject { put("words", "查天气") })
+        val result = registry.executor("p", AnyWords).execute(DeskTools.DISPATCH, buildJsonObject { put("words", "check the weather") })
         assertEquals("started", result["status"].toString().trim('"'))
         assertEquals(listOf("new"), registry.desk("p").active.value.map { it.taskId })
     }
 
     @Test fun backgroundCarriesBoardAndMemory() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
-        val registry = DeskRegistry(store, FakePort(), NoSink, { "- 喜欢靠窗" })
-        registry.executor("p", AnyWords).execute(DeskTools.DISPATCH, buildJsonObject { put("words", "订票") })
-        val text = registry.background("p").render("订票")!!
-        assertTrue(text.contains("订票"))
-        assertTrue(text.contains("喜欢靠窗"))
+        val registry = DeskRegistry(store, FakePort(), NoSink, { "- Likes a window seat" })
+        registry.executor("p", AnyWords).execute(DeskTools.DISPATCH, buildJsonObject { put("words", "book a ticket") })
+        val text = registry.background("p").render("book a ticket")!!
+        assertTrue(text.contains("book a ticket"))
+        assertTrue(text.contains("Likes a window seat"))
     }
 
-    // 会话删掉后它的前台也收掉,同一个编号再来是新的前台。
+    // After a conversation is deleted its front desk is closed too, and the same id coming again gets a new front desk.
     @Test fun deletedConversationDropsItsDesk() {
         val store = ConversationStore(tmp.newFolder())
         val registry = DeskRegistry(store, FakePort(), NoSink, { null })
         val desk = registry.desk("p")
-        store.append("p", Turn("在吗", "在", "desk"))
+        store.append("p", Turn("Are you there?", "Yes", "desk"))
         registry.forget("p")
         assertNotSame(desk, registry.desk("p"))
     }

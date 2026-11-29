@@ -105,7 +105,7 @@ object VoiceVendors {
     private fun volcModels(service: String) = listOf(
         stt(service, VoicePresets.VOLC_STT_MODEL, "Doubao Streaming ASR 2.0",
             SttBinding(SttProtocol.DoubaoStreaming, resourceId = DoubaoProtocol.DURATION)),
-        // 音色清单随 app 更新(VolcVoices),不写进存档
+        // The voice list ships with the app (VolcVoices); it is not saved in the backup.
         tts(service, VOLC_TTS_RESOURCE, "Doubao TTS 2.0",
             TtsBinding(TtsProtocol.VolcSpeech, VOLC_TTS_ENDPOINT, region = VOLC_TTS_RESOURCE, voice = "zh_female_vv_uranus_bigtts")),
         tts(service, "seed-tts-1.0", "Doubao TTS 1.0",
@@ -133,7 +133,7 @@ object VoiceVendors {
             }
             VoicePresetPlan(owned(VoicePresets.VOLC_SERVICE, "Volcano Engine"), credentials, volcModels(VoicePresets.VOLC_SERVICE))
         },
-        // 豆包合成的资源 ID 就是模型 ID,手填的模型要带上它自己的
+        // For Doubao synthesis the resource ID is the model ID, so a hand-entered model must carry its own.
         retarget = { m -> m.tts?.let { m.copy(tts = it.copy(region = m.id)) } ?: m },
         legacyIds = listOf("stt-doubao"),
         builtins = ::volcModels,
@@ -215,7 +215,7 @@ object VoiceVendors {
             }
     }
 
-    // 系统音色写作「模型:名字」,派生出来的说话模型换成它自己的前缀
+    // System voices are written as "model:name"; a derived speaking model gets its own prefix.
     private val siliconFlow = keyOnly("siliconflow", "SiliconFlow", VendorModelLists.siliconFlow(SILICONFLOW_BASE), retarget = { m ->
         m.tts?.takeIf { it.voices.all { v -> !v.startsWith("${m.id}:") } }?.let { b ->
             val (voices, names) = VendorModelLists.siliconFlowModelVoices(m.id, emptyList())
@@ -266,7 +266,7 @@ object VoiceVendors {
     }
 
     private fun azureModels(service: String, region: String): List<VoiceModel> {
-        val voices = listOf("zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural", "zh-CN-XiaoyiNeural", "en-US-JennyNeural", "en-US-GuyNeural")
+        val voices = listOf("en-US-JennyNeural", "en-US-GuyNeural", "en-US-AriaNeural", "en-GB-SoniaNeural", "en-IN-NeerjaNeural")
         return listOf(
             stt(service, "speech-to-text", "Speech to Text", SttBinding(SttProtocol.AzureShortAudio, region = region)),
             tts(service, "neural-tts", "Neural TTS", TtsBinding(TtsProtocol.AzureSpeech, region = region, voice = voices.first(), voices = voices)),
@@ -327,10 +327,10 @@ object VoiceVendors {
         },
     )
 
-    /** Display order: domestic first, then global. */
+    /** Display order: global vendors first, then the regional ones. */
     val all: List<VoiceVendor> = listOf(
+        openAi, gemini, elevenLabs, deepgram, azure, groq,
         bailian, volc, miniMax, siliconFlow, zhipu, tencent, xfyun,
-        openAi, gemini, azure, elevenLabs, deepgram, groq,
     )
 
     fun byId(id: String): VoiceVendor? = all.firstOrNull { it.id == id }

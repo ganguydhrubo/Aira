@@ -7,7 +7,7 @@ import org.junit.Test
 class ProviderKeySitesTest {
 
     @Test
-    fun `已知服务商按主机名给出官方 Key 申请页`() {
+    fun `known providers get the official Key application page by host name`() {
         assertEquals("https://platform.deepseek.com/api_keys", ProviderKeySites.forBaseUrl("https://api.deepseek.com"))
         assertEquals("https://platform.openai.com/api-keys", ProviderKeySites.forBaseUrl("https://api.openai.com/v1"))
         assertEquals("https://aistudio.google.com/app/apikey", ProviderKeySites.forBaseUrl("https://generativelanguage.googleapis.com"))
@@ -16,13 +16,13 @@ class ProviderKeySitesTest {
     }
 
     @Test
-    fun `同一主机路径不同也认`() {
-        // 自定义表单里手填了官方地址、路径和预设不一样,也按主机认出来
+    fun `same host with a different path is also recognised`() {
+        // The official address entered by hand in a custom form, with a path different from the preset, is still recognised by host
         assertEquals("https://platform.deepseek.com/api_keys", ProviderKeySites.forBaseUrl("https://api.deepseek.com/v1"))
     }
 
     @Test
-    fun `认不出的地址不给链接`() {
+    fun `unrecognised addresses get no link`() {
         assertNull(ProviderKeySites.forBaseUrl("https://llm.example.com/v1"))
         assertNull(ProviderKeySites.forBaseUrl("http://127.0.0.1:11434/v1"))
         assertNull(ProviderKeySites.forBaseUrl(""))
@@ -30,15 +30,15 @@ class ProviderKeySitesTest {
     }
 
     @Test
-    fun `每个云服务商预设都能认出申请页`() {
-        // 官方 Key 申请页暂未确认的预设:显式豁免,确认了就把映射补上、从这里去掉
+    fun `every cloud provider preset has a recognised application page`() {
+        // Presets whose official Key application page is not confirmed yet: explicitly exempt; once confirmed, add the mapping and remove it from here
         val unmapped = setOf("OpenDesign Go", "OpenCode Go")
-        // 自建(本机地址)和自定义(空地址)不在内;映射表跟着预设清单走,漏了就失败
+        // Self-hosted (local address) and custom (empty address) are excluded; the mapping table follows the preset list, and a miss fails the test
         val missing = ProviderPresets.all
             .filter { !it.selfHosted && it.baseUrl.isNotEmpty() }
             .filter { it.label !in unmapped }
             .filter { ProviderKeySites.forBaseUrl(it.baseUrl) == null }
             .map { it.label }
-        assertEquals("以下预设缺官方 Key 申请页映射: $missing", emptyList<String>(), missing)
+        assertEquals("These presets are missing the official Key application page mapping: $missing", emptyList<String>(), missing)
     }
 }

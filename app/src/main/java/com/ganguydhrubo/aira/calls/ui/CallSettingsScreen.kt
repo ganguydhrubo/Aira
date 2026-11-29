@@ -68,21 +68,21 @@ fun CallSettingsScreen(runtime: CallRuntime, onInstructions: (() -> Unit)? = nul
             handledFocusRequest = focusRequest
         }
     }
-    // 待命通知「去处理」:先回到工作台,由工作台打开已有的待命检查页
+    // The standby notification's "Handle": first go back to the workbench, and the workbench opens the existing standby check page
     LaunchedEffect(openStandbyChecklist) {
         if (openStandbyChecklist) {
             instructionsOpen = false
             voiceProfilesOpen = false
         }
     }
-    // 这里的子页都不是导航路由,系统返回键要先关子页,不能直接退出整个电话页
+    // None of the sub-pages here is a navigation route, so the system back key must close the sub-page first and must not exit the whole call page directly
     BackHandler(enabled = voiceProfilesOpen || instructionsOpen) {
         voiceProfilesOpen = false
         instructionsOpen = false
     }
-    // 电话几页用简约列表:浅灰页面、纯白分组、图标不垫底块
+    // The call pages use a simple list: light grey page, pure white groups, icons without a backing block
     PlainListTheme { when {
-        // 迁移后旧的配置页不再用:在这里从语音目录里选通话用的实时模型,新增/编辑去目录
+        // After migration the old configuration page is no longer used: here the real-time model for calls is chosen from the voice catalog, and adding/editing goes to the catalog
         voiceProfilesOpen && runtime.realtimeMigrated -> CallVoiceScreen(
             runtime, onBack = { voiceProfilesOpen = false }, onOpenServices = onOpenVoiceCatalog,
         )
@@ -147,9 +147,9 @@ private fun CallSettingsWorkspace(
             handledFocusRequest = focusRequest
         }
     }
-    // 待命受阻的通知只展开已有的待命检查页(原因与去设置都在那里);通话或锁屏拨号进行中不打断
-    // 待命受阻的通知只展开已有的待命检查页(原因与去设置都在那里);通话或锁屏拨号进行中不打断。
-    // 一次性请求:处理完就清,之后再进电话页不会重开。
+    // A standby-blocked notification only expands the existing standby check page (the reason and the go-to-settings are both there); it does not interrupt while a call or lock-screen dial is in progress
+    // A standby-blocked notification only expands the existing standby check page (the reason and the go-to-settings are both there); it does not interrupt while a call or lock-screen dial is in progress.
+    // A one-time request: cleared once handled, and entering the call page again later does not reopen it.
     LaunchedEffect(openStandbyChecklist) {
         if (!openStandbyChecklist) return@LaunchedEffect
         if (idle && pendingLockedDial == null) {
@@ -430,7 +430,7 @@ private enum class CallWorkspaceTab(val label: Int) {
 
 @Composable
 private fun CallWorkspaceTabs(selected: CallWorkspaceTab, onSelect: (CallWorkspaceTab) -> Unit) {
-    // 分段控件选中的一段要白色浮起;电话页的分组底是浅灰,这里用回全局配色
+    // The selected segment of the segmented control must float in white; the call page's group background is light grey, so the global colour scheme is used again here
     CompositionLocalProvider(LocalAiraColors provides callTabColors()) {
         SegmentedControl(
             CallWorkspaceTab.entries.map { stringResource(it.label) }, selected.ordinal,
@@ -441,7 +441,7 @@ private fun CallWorkspaceTabs(selected: CallWorkspaceTab, onSelect: (CallWorkspa
     }
 }
 
-/** 全局配色(未换成电话配色前的那套)。 */
+/** The global colour scheme (the set from before it was switched to the call colour scheme). */
 @Composable
 private fun callTabColors() = if (AiraTheme.colors.isDark) com.ganguydhrubo.aira.ui.theme.DarkColors
     else com.ganguydhrubo.aira.ui.theme.LightColors
@@ -609,7 +609,7 @@ internal fun CallReceivePage(
     onProfile: (() -> Unit)?,
     onResume: () -> Unit, onInstructions: () -> Unit, onStartStandby: () -> Unit,
 ) {
-    // 都准备好了就不再占一张卡;缺什么才在顶上提示
+    // When everything is ready it no longer takes up a card; only what is missing is hinted at the top
     if (missing.isNotEmpty()) CallReadyCard(missing, config, standby = false, onOpen = onSetup)
     if (state.aiActive || state.liveTranscript.isNotEmpty()) {
         GroupCard {
@@ -639,7 +639,7 @@ internal fun CallReceivePage(
         }
         if (paused) ListRow(null, stringResource(R.string.calls_auto_resume), titleColor = AiraTheme.colors.accent,
             onClick = onResume.takeIf { controlsEnabled }, modifier = Modifier.testTag("call-resume-auto"))
-        // 后台待命正常时不用看;停了、需要处理时才出来
+        // When standby is normal there is no need to look; it appears only when it has stopped and needs handling
         val standbyStopped = !state.backgroundStandbyRunning && !state.backgroundStandbyStarting
         if (config.autoAnswer && standbyStopped && (canStartStandby || standbyNeedsSetup)) {
             CallBackgroundStandbyRow(config, state, canStartStandby, onStartStandby, onSetup.takeIf { standbyNeedsSetup })
@@ -739,7 +739,7 @@ private fun CallPreferencesPage(
     }
     FooterNote(stringResource(R.string.calls_summary_cloud_consent))
 
-    // 不再有「启用」大开关:做完准备清单就是启用,不想用了在这里停用
+    // There is no longer a big "Enable" switch: finishing the setup checklist is enabling, and to stop using it, disable it here
     if (config.enabled) {
         Spacer(Modifier.height(16.dp))
         GroupCard {
@@ -753,7 +753,7 @@ private fun CallPreferencesPage(
     }
 }
 
-/** 通话语音在行尾只写「跟随语音设置 / 电话单独设置」,具体模型进去再看。 */
+/** At the end of the row, call voice writes only "Follow voice settings / Call-specific settings", and the specific model is seen once inside. */
 internal fun callVoiceShort(summary: String): String = summary.substringBefore(" · ")
 
 @Composable

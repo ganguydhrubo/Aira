@@ -9,7 +9,7 @@ import kotlin.math.abs
 import com.ganguydhrubo.aira.core.screen.uistate.WebInfo
 
 class PageTreeTest {
-    private val info = WebInfo("https://example.com/", "示例", "t1", 200)
+    private val info = WebInfo("https://example.com/", "Example", "t1", 200)
     private val vw = 1082
     private val vh = 2402
 
@@ -19,16 +19,16 @@ class PageTreeTest {
     @Test fun mapsRolesNamesAndFlags() {
         val s = PageTree.parse(
             page(
-                """{"r":"button","n":"搜索","x":120,"y":40,"w":80,"h":32,"id":"go","c":1,"e":0,"s":0},
-                   {"r":"textbox","n":"关键词","x":10,"y":40,"w":100,"h":32,"c":0,"e":1,"s":0},
-                   {"r":"text","n":"列表","x":0,"y":100,"w":412,"h":500,"c":0,"e":0,"s":1}"""
+                """{"r":"button","n":"Search","x":120,"y":40,"w":80,"h":32,"id":"go","c":1,"e":0,"s":0},
+                   {"r":"textbox","n":"Keywords","x":10,"y":40,"w":100,"h":32,"c":0,"e":1,"s":0},
+                   {"r":"text","n":"List","x":0,"y":100,"w":412,"h":500,"c":0,"e":0,"s":1}"""
             ), vw, vh, "w1-1", info,
         )
         assertEquals("w1-1", s.snapshotId)
         assertEquals(info, s.web)
         assertNull(s.packageName)
         val (b, t, l) = s.elements
-        assertEquals("button", b.role); assertEquals("搜索", b.name); assertEquals("#go", b.resourceId)
+        assertEquals("button", b.role); assertEquals("Search", b.name); assertEquals("#go", b.resourceId)
         assertTrue(b.clickable); assertFalse(b.editable); assertFalse(b.scrollable)
         assertEquals("textbox", t.role); assertNull(t.resourceId)
         assertFalse(t.clickable); assertTrue(t.editable)
@@ -42,8 +42,8 @@ class PageTreeTest {
     }
 
     @Test fun cssToDevicePixelsAndNormalizedBounds() {
-        // 中心 (206,457) CSS 像素
-        val s = PageTree.parse(page("""{"r":"button","n":"中","x":196,"y":447,"w":20,"h":20,"c":1}"""), vw, vh, "w1-2", info)
+        // Center (206,457) CSS pixels
+        val s = PageTree.parse(page("""{"r":"button","n":"Mid","x":196,"y":447,"w":20,"h":20,"c":1}"""), vw, vh, "w1-2", info)
         assertEquals(vw, s.width); assertEquals(vh, s.height)
         val e = s.elements.single()
         assertTrue("cx=${e.centerX}", abs(e.centerX - 540) <= 2)
@@ -56,10 +56,10 @@ class PageTreeTest {
     }
 
     @Test fun refsInOrder() {
-        val els = (1..5).joinToString(",") { """{"r":"link","n":"链$it","x":0,"y":${it * 40},"w":100,"h":30,"c":1}""" }
+        val els = (1..5).joinToString(",") { """{"r":"link","n":"Link$it","x":0,"y":${it * 40},"w":100,"h":30,"c":1}""" }
         val s = PageTree.parse(page(els), vw, vh, "w1-3", info)
         assertEquals((1..5).map { "@e$it" }, s.elements.map { it.ref })
-        assertEquals((1..5).map { "链$it" }, s.elements.map { it.name })
+        assertEquals((1..5).map { "Link$it" }, s.elements.map { it.name })
     }
 
     @Test fun truncatedFlagCarried() {
@@ -81,8 +81,8 @@ class PageTreeTest {
 
     @Test fun hugeAndInfiniteCoordinatesStayInViewport() {
         val s = PageTree.parse(page(
-            """{"r":"button","n":"大","x":1e12,"y":-1e12,"w":1e400,"h":5,"c":1},
-               {"r":"button","n":"负","x":-1e400,"y":1e400,"w":10,"h":10,"c":1}"""
+            """{"r":"button","n":"Big","x":1e12,"y":-1e12,"w":1e400,"h":5,"c":1},
+               {"r":"button","n":"Neg","x":-1e400,"y":1e400,"w":10,"h":10,"c":1}"""
         ), vw, vh, "w1-8", info)
         assertEquals(2, s.elements.size)
         for (e in s.elements) {
@@ -93,25 +93,25 @@ class PageTreeTest {
     }
 
     @Test fun scalePrefersViewportOverDpr() {
-        // dpr 写错(页面缩放过)时按实际视口宽度换算
-        val json = """{"els":[{"r":"button","n":"中","x":196,"y":447,"w":20,"h":20}],"vw":412,"vh":915,"dpr":1,"trunc":false}"""
+        // dpr written wrongly (the page was zoomed): convert by the actual viewport width
+        val json = """{"els":[{"r":"button","n":"Mid","x":196,"y":447,"w":20,"h":20}],"vw":412,"vh":915,"dpr":1,"trunc":false}"""
         val e = PageTree.parse(json, vw, vh, "w1-9", info).elements.single()
         assertTrue("cx=${e.centerX}", abs(e.centerX - 541) <= 2)
-        // 没有 vw 时退回 dpr
-        val noVw = """{"els":[{"r":"button","n":"中","x":196,"y":447,"w":20,"h":20}],"dpr":2.625}"""
+        // With no vw fall back to dpr
+        val noVw = """{"els":[{"r":"button","n":"Mid","x":196,"y":447,"w":20,"h":20}],"dpr":2.625}"""
         assertTrue(abs(PageTree.parse(noVw, vw, vh, "w1-10", info).elements.single().centerX - 541) <= 2)
     }
 
     @Test fun badSlotsKeepRefsAlignedWithPageArray() {
-        val s = PageTree.parse(page("""{"r":"link","n":"一"}, null, 3, {"r":"link","n":"四"}"""), vw, vh, "w1-11", info)
-        assertEquals(listOf("@e1" to "一", "@e4" to "四"), s.elements.map { it.ref to it.name })
+        val s = PageTree.parse(page("""{"r":"link","n":"One"}, null, 3, {"r":"link","n":"Four"}"""), vw, vh, "w1-11", info)
+        assertEquals(listOf("@e1" to "One", "@e4" to "Four"), s.elements.map { it.ref to it.name })
     }
 
     @Test fun focusAndPlaceholderFlags() {
         val s = PageTree.parse(page(
-            """{"r":"textbox","n":"搜索商品","x":0,"y":0,"w":100,"h":30,"e":1,"f":1,"ph":1},
-               {"r":"textbox","n":"已填","x":0,"y":40,"w":100,"h":30,"e":1},
-               {"r":"file","n":"选择文件","x":0,"y":80,"w":100,"h":30,"c":1}"""
+            """{"r":"textbox","n":"Search products","x":0,"y":100,"w":100,"h":30,"e":1,"f":1,"ph":1},
+               {"r":"textbox","n":"Filled","x":0,"y":40,"w":100,"h":30,"e":1},
+               {"r":"file","n":"Choose file","x":0,"y":80,"w":100,"h":30,"c":1}"""
         ), vw, vh, "w1-12", info)
         val (a, b, f) = s.elements
         assertTrue(a.focused); assertTrue(a.hint)
@@ -121,8 +121,8 @@ class PageTreeTest {
 
     @Test fun declaredKeyShortcuts() {
         val s = PageTree.parse(page(
-            """{"r":"button","n":"删除","x":0,"y":0,"w":100,"h":30,"c":1,"k":"Control+Shift+D  Delete Alt+d"},
-               {"r":"button","n":"无","x":0,"y":40,"w":100,"h":30,"c":1}"""
+            """{"r":"button","n":"Delete","x":0,"y":0,"w":100,"h":30,"c":1,"k":"Control+Shift+D  Delete Alt+d"},
+               {"r":"button","n":"None","x":0,"y":40,"w":100,"h":30,"c":1}"""
         ), vw, vh, "w1-13", info)
         assertEquals(listOf("Control+Shift+D", "Delete", "Alt+d"), s.elements[0].keyShortcuts)
         assertTrue(s.elements[1].keyShortcuts.isEmpty())

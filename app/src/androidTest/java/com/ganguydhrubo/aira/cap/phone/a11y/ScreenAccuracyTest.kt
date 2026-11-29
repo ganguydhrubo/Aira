@@ -19,7 +19,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 真机测试:不重要节点能读到、焦点变化算变化、提示语有标记、输入控件被换掉后仍能核实。 */
+/** On-device test: unimportant nodes can be read, focus changes count as changes, hints are marked, and verification still works after an input control is replaced. */
 @RunWith(AndroidJUnit4::class)
 class ScreenAccuracyTest {
     private val agent = DeviceSupport.newAgent()
@@ -55,12 +55,12 @@ class ScreenAccuracyTest {
     fun smsLoginSnapshotKeepsFullNativeResourceIds() = runBlocking<Unit> {
         assumeTrue(android.os.Build.VERSION.SDK_INT >= 30)
         val ordinary = openFields()
-        assertEquals("verification_code", ordinary.named("空输入框").resourceId)
+        assertEquals("verification_code", ordinary.named("Empty field").resourceId)
         assertEquals(null, ordinary.named("7").resourceId)
 
         val sms = screen.smsSnapshot(register = true)
         val codeId = "$TEST_PACKAGE:id/verification_code"
-        assertEquals(codeId, sms.named("空输入框").resourceId)
+        assertEquals(codeId, sms.named("Empty field").resourceId)
         assertEquals("$TEST_PACKAGE:id/send_code", sms.named("7").resourceId)
         assertTrue(SmsLoginMatcher.target(sms, TEST_PACKAGE, codeId))
     }
@@ -77,37 +77,37 @@ class ScreenAccuracyTest {
     @Test
     fun focusingAFieldCountsAsChange() = runBlocking<Unit> {
         val s = openFields()
-        val r = ok(screen.tapRef(s.named("空输入框").ref, s.snapshotId))
+        val r = ok(screen.tapRef(s.named("Empty field").ref, s.snapshotId))
         assertEquals(true, r.changed)
     }
 
     @Test
     fun hintTextIsMarked() = runBlocking<Unit> {
         val s = openFields()
-        val field = s.named("热词示例")
+        val field = s.named("Hot word example")
         assertTrue("$field", field.editable && field.hint)
         assertFalse(s.named("7").hint)
-        assertEquals(Verification.MATCH, ok(screen.typeText(field.ref, s.snapshotId, "咖啡")).verification)
-        val after = snapUntil { snap -> snap.elements.any { it.name == "咖啡" } }
-        assertFalse(after.named("咖啡").hint)
+        assertEquals(Verification.MATCH, ok(screen.typeText(field.ref, s.snapshotId, "Coffee")).verification)
+        val after = snapUntil { snap -> snap.elements.any { it.name == "Coffee" } }
+        assertFalse(after.named("Coffee").hint)
     }
 
     @Test
     fun readbackFollowsAReplacedInputView() = runBlocking<Unit> {
         val s = openFields()
-        val r = ok(screen.typeText(s.named("会换的框").ref, s.snapshotId, "天气"))
+        val r = ok(screen.typeText(s.named("Swapping field").ref, s.snapshotId, "Weather"))
         assertEquals(Verification.MATCH, r.verification)
     }
 
     @Test
     fun typingIntoAFakeSearchBarTapsItAndUsesTheFocusedField() = runBlocking<Unit> {
         val s = openFields()
-        val fake = s.named("假搜索框")
+        val fake = s.named("Fake search box")
         assertFalse(fake.editable)
-        val r = ok(screen.typeText(fake.ref, s.snapshotId, "咖啡"))
+        val r = ok(screen.typeText(fake.ref, s.snapshotId, "Coffee"))
         assertEquals(Verification.MATCH, r.verification)
         assertTrue("${r.hint}", r.hint?.contains("tapped") == true)
-        snapUntil { snap -> snap.elements.any { it.editable && it.name == "咖啡" } }
+        snapUntil { snap -> snap.elements.any { it.editable && it.name == "Coffee" } }
     }
 
     @Test
@@ -115,13 +115,13 @@ class ScreenAccuracyTest {
         val s = openFields()
         assertEquals(
             ActionResult.Failed("not_editable", "If this is a visible input box, give its point instead."),
-            screen.typeText(s.named("7").ref, s.snapshotId, "咖啡"),
+            screen.typeText(s.named("7").ref, s.snapshotId, "Coffee"),
         )
-        // 没有点下去:结果仍是 0
+        // Not pressed down: the result is still 0
         assertTrue(screen.snapshot().elements.any { it.name == "0" })
     }
 
-    /** scroll down 要看到更下面的内容:设置首页原来最下面那一项往上挪(或出现了原来没有的项)。 */
+    /** scroll down must reach content further down: the item that was at the very bottom of the settings home page moves up (or an item that was not there appears). */
     @Test
     fun scrollDownShowsContentFurtherDown() = runBlocking<Unit> {
         ok(screen.openApp(DeviceSupport.SETTINGS, cold = true))
@@ -137,7 +137,7 @@ class ScreenAccuracyTest {
         assertTrue("content did not move up: new=$newNames", newNames.isNotEmpty() && (wlan == null || wlan.centerY < wlanBefore.centerY))
     }
 
-    /** 系统计算器(按 AOSP 的计算器类别找,没有就跳过):按数字后读得到显示区的值。只在虚拟屏上用。 */
+    /** The system calculator (found by the AOSP calculator category, skipped if none): after pressing digits the value of the display area can be read. Used only on the virtual display. */
     @Test
     fun calculatorDisplayIsRead() = runBlocking<Unit> {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -146,7 +146,7 @@ class ScreenAccuracyTest {
         assumeTrue("no calculator app", pkg != null)
         ok(screen.openApp(pkg!!, cold = true))
         var s = snapUntil(8_000) { snap -> snap.elements.any { it.clickable && it.name == "1" } }
-        // 计算器会保留上次的输入,只要求按完后出现一个以 123 结尾、之前没有的显示值
+        // The calculator keeps the last input, so only require that after pressing a display value ending in 123 that was not there before appears
         val before = s.elements.map { it.name }.toSet()
         for (digit in listOf("1", "2", "3")) {
             val key = s.elements.first { it.clickable && it.name == digit }
@@ -154,7 +154,7 @@ class ScreenAccuracyTest {
             assertEquals("tap $digit", true, r.changed)
             s = screen.snapshot()
         }
-        // 显示区可能带千分位等格式,只比数字
+        // The display area may carry thousands separators and the like, so only the digits are compared
         snapUntil { snap -> snap.elements.any { e -> e.name !in before && e.name.filter(Char::isDigit).endsWith("123") } }
     }
 }

@@ -91,9 +91,9 @@ class LlmBrain(
     }
 
     /**
-     * 存下来的对话里有只有结果的行(后台写回的进展)、也有用户说了话没得到回答的行,直接摆进去会出现开头是助手、
-     * 或者两条同一方的话挨着,有的服务商会拒收。这里把挨着的同一方的话并成一条(有用户原话的算用户说的),
-     * 开头的助手话丢掉:模型看到的总是从用户开口、一来一回的历史。
+     * The saved conversation has rows with only a result (progress written back by the background), and rows where the user spoke but got no answer; putting them in as they are would start with the assistant,
+     * or put two messages from the same side next to each other, which some providers reject. Here adjacent messages from the same side are merged into one (one with the user's original words counts as from the user),
+     * and leading assistant messages are dropped: the model always sees a history that starts with the user and goes back and forth.
      */
     override fun seed(prior: List<Turn>) {
         synchronized(lock) {
@@ -102,7 +102,7 @@ class LlmBrain(
             val latest = prior.indexOfLast { it.outcome.isNotBlank() }
             for ((i, turn) in prior.withIndex()) {
                 if (turn.userText.isNotBlank()) seeded.addText(Role.User, turn.userText, Author.User)
-                // 写回会话的结果是完整原文:最近一条带全文(用户正看着它追问),更早的截短,只要知道办成了什么
+                // The result written back into the conversation is the full original text: the latest one carries the whole text (the user is looking at it and following up), earlier ones are shortened, since only what got done needs to be known
                 val cap = if (i == latest) DESK_SEED_LATEST_MAX_CHARS else DESK_RESULT_MAX_CHARS
                 if (turn.outcome.isNotBlank() && seeded.isNotEmpty()) seeded.addText(Role.Assistant, turn.outcome.take(cap), Author.Aira)
             }
@@ -110,7 +110,7 @@ class LlmBrain(
         }
     }
 
-    /** 和上一条是同一方的纯文字时并进去,否则另起一条。 */
+    /** Merge into the previous one when it is plain text from the same side, otherwise start a new one. */
     private fun MutableList<Message>.addText(role: Role, text: String, author: Author) {
         val last = lastOrNull()
         if (last == null || last.role != role || last.parts.any { it !is Part.Text }) {

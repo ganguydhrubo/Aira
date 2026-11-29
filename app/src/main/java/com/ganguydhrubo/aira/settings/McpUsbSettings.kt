@@ -17,14 +17,14 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * 经 USB 的电脑连接(电脑用 adb 打开的那种)的开关和令牌。和局域网那种([McpSettings])各管各的,令牌也各用各的。
+ * The switch and token for the computer connection over USB (the kind the computer opens with adb). It is separate from the LAN one ([McpSettings]); each has its own token.
  *
- * - 打开时生成一个新令牌;已经开着再打开沿用原来的(电脑重跑一次命令,已经配好的不失效)。
- * - 监听起来后 [publish] 把连接信息写到 [infoFile](外部文件目录,安卓 11 起只有 Aira 和 shell 读得到)。
- * - 关掉时忘掉令牌(下次打开换新的)、删掉连接信息文件。
- * - 不跨重启:开关记着是哪次开机([bootId])打开的,换了一次开机就当关着,顺手清掉上次留下的文件。
+ * - When turned on, a new token is generated; if it is already on and turned on again, the existing one is kept (when the computer reruns the command, what is already set up does not stop working).
+ * - Once listening starts, [publish] writes the connection info to [infoFile] (in the external files directory; since Android 11 only Aira and the shell can read it).
+ * - When turned off, the token is forgotten (a new one next time) and the connection info file is deleted.
+ * - It does not survive reboots: the switch remembers which boot ([bootId]) turned it on, and a different boot counts as off, and the files left over from last time are cleaned up along the way.
  *
- * 令牌同时以明文写在连接信息文件里(电脑要读),所以 App 自己的私有目录里也存明文,不另加密。
+ * The token is also written in plain text in the connection info file (the computer has to read it), so the app's own private directory also stores it in plain text, with no extra encryption.
  */
 class McpUsbSettings(
     private val dir: File,
@@ -43,7 +43,7 @@ class McpUsbSettings(
         val o = runCatching { Json.parseToJsonElement(file.readText()) as? JsonObject }.getOrNull()
         val boot = (o?.get("boot") as? JsonPrimitive)?.content
         val t = (o?.get("token") as? JsonPrimitive)?.content?.takeIf { it.length >= MIN_TOKEN }
-        // 旧版用令牌摘要作为归属，在清除上次开机的令牌前先迁移它的任务。
+        // The old version used the token digest as the owner; migrate its tasks before clearing last boot's token.
         if (t != null) migrateTaskOwner(RemoteOwnership.of(t))
         if (boot != null && boot == bootId() && t != null) {
             token = t
@@ -54,10 +54,10 @@ class McpUsbSettings(
         }
     }
 
-    /** 开着时的令牌;关着为 null。 */
+    /** The token while on; null while off. */
     fun token(): String? = token
 
-    /** 打开;已经开着就沿用原来的令牌。返回此刻的令牌。 */
+    /** Turns on; if already on, keeps the existing token. Returns the current token. */
     @Synchronized fun enable(): String {
         token?.let { return it }
         val t = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
@@ -70,7 +70,7 @@ class McpUsbSettings(
         return t
     }
 
-    /** 关掉:令牌当场作废,连接信息文件删掉。 */
+    /** Turns off: the token is invalidated on the spot and the connection info file is deleted. */
     @Synchronized fun disable() {
         token = null
         _enabled.value = false
@@ -78,7 +78,7 @@ class McpUsbSettings(
         unpublish()
     }
 
-    /** 监听起来了:把连接信息写给电脑(先写临时文件再改名,电脑正在读时不会读到半截)。关着时什么也不做。 */
+    /** Listening has started: writes the connection info for the computer (write a temporary file first, then rename, so the computer never reads half of it while reading). Does nothing while off. */
     @Synchronized fun publish(port: Int) {
         val t = token ?: return
         val f = infoFile() ?: return
@@ -91,7 +91,7 @@ class McpUsbSettings(
         }
     }
 
-    /** 没在监听(没开起来、关了):删掉连接信息文件,电脑那边的脚本就知道没开成。 */
+    /** Not listening (did not start, or turned off): deletes the connection info file, so the script on the computer knows it did not come up. */
     @Synchronized fun unpublish() {
         runCatching { infoFile()?.delete() }
     }

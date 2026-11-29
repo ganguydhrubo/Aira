@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.core.cap.audio
 
 import com.ganguydhrubo.aira.core.tool.AgentTool
 
-/** 音频一组:合成一段话成文件、把工作区音频存进音乐库、让 Aira 主动说一句。保存/说话只在用户允许时提供。 */
+/** The audio group: synthesise a piece of speech into a file, save workspace audio into the music library, and let Aira say a sentence on its own. Saving/speaking is provided only when the user allows it. */
 internal object AudioGroup {
     val tools: List<AgentTool> = listOf(AudioGenerate, AudioSave(ask = true), Speak)
 

@@ -64,7 +64,7 @@
     <string name="speech_doubao_group">말하는 동안 바꿔 주는 음성 서비스</string>
     <string name="speech_doubao_configured">Volcengine · %1$s</string>
     <string name="speech_doubao_edit">설정</string>
-    <string name="speech_doubao_setup_hint">Volcengine 음성 인식으로, 말하는 동안 글자가 나타나요. 먼저 Volcengine에서 「음성 인식 2.0」을 켜 주세요. 인증 정보는 채팅 모델과 따로예요.</string>
+    <string name="speech_doubao_setup_hint">Volcengine 음성 인식으로, 말하는 동안 글자가 나타나요. 먼저 Volcengine에서 “음성 인식 2.0”을 켜 주세요. 인증 정보는 채팅 모델과 따로예요.</string>
     <string name="speech_doubao_credentials">인증 정보</string>
     <string name="speech_doubao_plan">요금 방식</string>
     <string name="speech_doubao_duration_note">인식한 시간만큼 과금</string>
@@ -103,10 +103,8 @@
     <string name="speech_bailian_workspace_invalid">워크스페이스 ID에는 영문자, 숫자, 하이픈만 쓸 수 있습니다.</string>
     <string name="speech_asr_language">인식 언어</string>
     <string name="speech_asr_language_auto">자동</string>
-    <string name="speech_asr_language_zh">중국어</string>
     <string name="speech_asr_language_en">영어</string>
     <string name="speech_asr_language_ja">일본어</string>
-    <string name="speech_asr_language_yue">광둥어</string>
     <string name="speech_asr_language_ko">한국어</string>
     <string name="terminal_title">터미널</string>
     <string name="terminal_open">터미널</string>

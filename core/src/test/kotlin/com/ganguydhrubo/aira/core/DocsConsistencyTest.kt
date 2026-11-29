@@ -9,21 +9,21 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 文档和代码不脱节:文档里反引号包着的文件路径、Kotlin 类名、工具名,必须在仓库里真的有。
- * 范围:README.md、docs/ 下全部 .md(含 docs/readme/ 里各语言的 README)、eval/README.md、tools/sandbox/README.md。
- * 另外,同样这些文档里不写死会变的个数(内置知识、工具、服务商、评测题有多少),见 [docsDoNotHardCodeCounts]。
+ * Documents and code do not drift apart: file paths, Kotlin class names and tool names wrapped in backticks in the documents must really exist in the repository.
+ * Scope: README.md, all .md under docs/ (including each language's README in docs/readme/), eval/README.md, tools/sandbox/README.md.
+ * Also, these same documents do not hard-code counts that change (how many built-in knowledge items, tools, providers, evaluation tasks there are), see [docsDoNotHardCodeCounts].
  *
- * 只检查「整段反引号内容就是一个标识符」的写法;下面这些一律不查(规则,不是白名单):
- *  - 围栏代码块(```)整块不看;行内反引号里含空白的是命令或代码片段;
- *  - 含 < > * … { } ( ) = : " ' $ , ; | # 的是占位、通配、调用、键值、示例值;
- *  - 以 / ~ 开头的是设备或系统路径,含 :// 的是网址;
- *  - 路径:带 / 的,只有第一段是仓库根下真有的目录或文件才查(`files/sandbox/rootfs`、`read/system` 这类是运行时产物或分类名);
- *    不带 / 的,只有代码类扩展名(kt、py、xml 等)才查,json、md、txt 这类常是运行时产物;
- *    查的时候:根目录下直接存在,或「模块/包路径/文件」的简写(`app/task/X.kt`),或中间用 ... 省略(`core/.../X.kt`),或短文件名在仓库任意位置;
- *  - 类名:大驼峰且至少两个大写字母(`Aira` 这样的单词不当类名);在 core、app 的源码(含测试)里有 class/object/interface/typealias
- *    声明或同名文件;源码里从本仓库以外的包导入过的(安卓、JDK、库的类)不归本仓库管;
- *  - 工具名:只查「第一段是现有工具名的第一段」的 snake_case(`max_seconds` 这样的参数名不查),对照 [knownToolNames],
- *    那是工具注册处的名单,不是金样快照。
+ * Only the form "the whole backtick content is a single identifier" is checked; the following are never checked (rules, not an allowlist):
+ *  - fenced code blocks (```) are skipped whole; inline backticks containing whitespace are commands or code snippets;
+ *  - those containing < > * ... { } ( ) = : " ' $ , ; | # are placeholders, wildcards, calls, key-values or example values;
+ *  - those starting with / or ~ are device or system paths, and those containing :// are URLs;
+ *  - paths: with a /, only if the first segment is a directory or file that really exists under the repository root is it checked (`files/sandbox/rootfs`, `read/system` and the like are runtime products or category names);
+ *    without a /, only code-type extensions (kt, py, xml and so on) are checked, since json, md, txt and the like are often runtime products;
+ *    when checking: it exists directly under the root, or is a shorthand of "module/package path/file" (`app/task/X.kt`), or has the middle omitted with ... (`core/.../X.kt`), or the short file name is anywhere in the repository;
+ *  - class names: UpperCamelCase with at least two capital letters (a word like `Aira` is not taken as a class name); there is a class/object/interface/typealias
+ *    declaration or a same-named file in the source of core or app (including tests); classes imported in the source from packages outside this repository (Android, JDK, libraries) are not this repository's business;
+ *  - tool names: only snake_case whose first segment is the first segment of an existing tool name is checked (a parameter name like `max_seconds` is not), against [knownToolNames],
+ *    which is the list at the tool registration place, not a golden snapshot.
  */
 class DocsConsistencyTest {
     private val root = File("..").canonicalFile
@@ -51,7 +51,7 @@ class DocsConsistencyTest {
         return list.filter { it.isFile }
     }
 
-    /** 去掉围栏代码块后,取所有行内反引号里的内容。 */
+    /** After removing fenced code blocks, take the contents of all inline backticks. */
     private fun spans(text: String): List<String> {
         var fenced = false
         val prose = text.lines().filter { line ->
@@ -63,12 +63,12 @@ class DocsConsistencyTest {
     private val notIdentifier = Regex("""[\s<>*…{}()=:"'$,;|#]""")
     private val pathExtensions = setOf("kt", "kts", "java", "md", "json", "xml", "txt", "yml", "yaml", "gradle", "toml", "properties", "py", "sh", "js", "html", "pro", "aidl", "cpp", "h")
     private val tool = Regex("""[a-z][a-z0-9]*(_[a-z0-9]+)+""")
-    // 状态码不是模型工具名,即使其前缀与工具相同;微信消息里的字段名也一样(不是发给模型的工具)。
+    // A status code is not a model tool name, even if its prefix is the same as a tool's; the same for field names in messaging-app messages (not tools sent to the model).
     private val nonToolNames = setOf("copy_not_found", "copy_not_opened", "task_progress", "image_item")
 
     /**
-     * 前台(聊天、通话)注册给模型的工具:定义在 [DeskTools],不在 Agent 的工具表里,文档提到它们时按「确实存在」放过。
-     * 另加早先通话设计稿里的 `aira_request`:前台上线后已由这些工具取代,设计稿记的是当时的方案,不改。
+     * Tools the foreground (chat, calls) registers for the model: defined in [DeskTools], not in the Agent's tool table; when the documents mention them they are let through as "really exist".
+     * Plus `aira_request` from the earlier call design draft: it has since been replaced by these tools after the foreground went live; the design draft records the plan of that time and is not changed.
      */
     private val sessionToolNames: Set<String> =
         DeskToolSet.entries.flatMap(DeskTools::specs).map { it["name"]!!.jsonPrimitive.content }.toSet() + "aira_request"
@@ -78,13 +78,13 @@ class DocsConsistencyTest {
     private val toolPrefixes: Set<String> by lazy { toolNames.map { it.substringBefore('_') }.toSet() }
 
     /**
-     * 电脑/远程 API 的名字,不是发给模型的工具名。`aira_` 现在是自身工具的前缀,文档里这些
-     * 远程调用名不能再靠「前缀不认识」自动放过,逐个列出来。
+     * Names of the computer/remote API, not tool names sent to the model. `aira_` is now the prefix of the self tools, so these
+     * remote call names can no longer be let through automatically by "prefix not recognised"; they are listed one by one.
      */
     private val remoteApiNames = setOf(
         "aira_run_task", "aira_task_status", "aira_wait_task", "aira_answer", "aira_steer_task",
         "aira_cancel_task", "aira_list_tasks", "aira_device_state", "aira_wake_device", "aira_unlock_device",
-        // 电脑侧控制 API 的名字(不是发给模型的工具);`task_` 因 task_memory_* 成了工具前缀后也要逐个列出。
+        // Names of the computer-side control API (not tools sent to the model); because task_memory_* made `task_` a tool prefix, they too must be listed one by one.
         "task_steer", "task_id", "task_recovery", "task_files", "task_interrupted", "task_result_v2",
     )
 
@@ -92,14 +92,14 @@ class DocsConsistencyTest {
         !s.startsWith("/") && !s.startsWith("~") && "://" !in s &&
             ('/' in s || s.substringAfterLast('.', "").let { it in pathExtensions && s.length > it.length + 1 })
 
-    /** 文档里写的是 App 运行时才有的东西(设备上的目录和文件),不在仓库里;逐个写明为什么。 */
+    /** What the documents write about exists only when the App runs (directories and files on the device) and is not in the repository; the reason is spelled out for each. */
     private val runtimeOnly = mapOf(
-        "eval/logged-in.txt" to "评测的人工登录标记,放在设备上 App 的外部文件目录,不进仓库",
-        "usb-start.sh" to "手机助手启动脚本由 App 写到设备外部文件目录,不进仓库",
-        "connect-computer.sh" to "电脑连接脚本由 App 写到设备外部文件目录,不进仓库",
+        "eval/logged-in.txt" to "The evaluation's manual sign-in mark, kept in the App's external files directory on the device, not in the repository",
+        "usb-start.sh" to "The phone helper's start script is written by the App to the device's external files directory, not in the repository",
+        "connect-computer.sh" to "The computer connection script is written by the App to the device's external files directory, not in the repository",
     )
 
-    /** 只有仓库根下确有的一级目录或文件开头的路径、以及代码类的短文件名,才是在指仓库里的东西;其余是运行时产物或相对写法。 */
+    /** Only a path starting with a first-level directory or file that really exists under the repository root, and a short code-type file name, refer to things in the repository; the rest are runtime products or relative spellings. */
     private val topLevel: Set<String> by lazy { File(root, ".").list().orEmpty().filter { it !in skipDirs }.toSet() }
     private val codeExtensions = setOf("kt", "kts", "java", "py", "sh", "gradle", "xml", "aidl", "cpp", "h")
 
@@ -107,7 +107,7 @@ class DocsConsistencyTest {
         val clean = rel.removePrefix("./").trimEnd('/')
         if (clean.isEmpty() || clean in runtimeOnly) return true
         val dir = rel.endsWith("/")
-        // 中间用 ... 省略的写法:开头是真目录前缀,结尾是某个文件路径的结尾(可不带扩展名)
+        // The form with the middle omitted by ...: it starts with a real directory prefix and ends with the end of some file path (the extension may be left out)
         if ("..." in clean) {
             val head = clean.substringBefore("...").trimEnd('/')
             val tail = clean.substringAfterLast("...").trimStart('/')
@@ -119,7 +119,7 @@ class DocsConsistencyTest {
         val first = clean.substringBefore('/')
         if (first !in topLevel) return true
         if (File(root, clean).exists()) return true
-        // 「模块/包路径/文件」的简写(如 app/task/X.kt 指 app/src/main/java/.../task/X.kt):模块下任一路径以后面部分结尾即可
+        // Shorthand of "module/package path/file" (such as app/task/X.kt meaning app/src/main/java/.../task/X.kt): any path under the module ending with the latter part is enough
         val rest = clean.substringAfter('/')
         return if (dir) repoDirs.any { it.startsWith("$first/") && (it.endsWith("/$rest")) }
         else repoFiles.any { it.startsWith("$first/") && it.endsWith("/$rest") }
@@ -136,22 +136,21 @@ class DocsConsistencyTest {
         return spans(doc.readText()).distinct().mapNotNull { s ->
             if (notIdentifier.containsMatchIn(s)) return@mapNotNull null
             when {
-                isPath(s) -> if (pathExists(s)) null else "$rel: 路径 `$s` 在仓库里找不到"
-                tool.matches(s) -> if (s in remoteApiNames || s in nonToolNames || s in sessionToolNames || s.substringBefore('_') !in toolPrefixes || s in toolNames) null else "$rel: 工具名 `$s` 不在现有工具里"
+                isPath(s) -> if (pathExists(s)) null else "$rel: path `$s` cannot be found in the repository"
+                tool.matches(s) -> if (s in remoteApiNames || s in nonToolNames || s in sessionToolNames || s.substringBefore('_') !in toolPrefixes || s in toolNames) null else "$rel: tool name `$s` is not among the existing tools"
                 classLike.matches(s) && s.count { it.isUpperCase() } >= 2 && s.any { it.isLowerCase() } ->
-                    if (classExists(s) || importedFromOutside(s)) null else "$rel: 类名 `$s` 在 core/app 的源码里找不到"
+                    if (classExists(s) || importedFromOutside(s)) null else "$rel: class name `$s` cannot be found in the source of core/app"
                 else -> null
             }
         }
     }
 
     /**
-     * 会变的东西不写死个数:「18 份 App」「60 多个工具」「128 道评测题」(英文的「18 apps」「60+ tools」)这类写法一加内容就过期。
-     * 要列清单就用 README 里生成的段落(`./gradlew updateReadme`);确实要写个数的那一行末尾加 [countOk] 并说明为什么。
+     * Counts that change are not hard-coded: wording such as "18 apps", "60+ tools" or "128 evaluation tasks" goes stale as soon as content is added.
+     * To list them, use the generated sections in the README (`./gradlew updateReadme`); a line that really must state a count gets [countOk] at its end, with the reason.
      */
     private val hardCount = Regex(
-        """\d+\s*多?\s*(份|个|道|家)\s*(内置)?\s*(App|app|网站|站点|技能|工具|服务商|预设|(真机)?评测题)""" +
-            """|\b\d+\+?\s+(built-in\s+)?(apps?|websites?|sites?|skills?|tools?|providers?|presets?|(on-device\s+)?eval\s+tasks?)\b""",
+        """\b\d+\+?\s+(built-in\s+)?(apps?|websites?|sites?|skills?|tools?|providers?|presets?|(on-device\s+)?eval\s+tasks?)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val countOk = "<!-- count-ok -->"
@@ -160,28 +159,28 @@ class DocsConsistencyTest {
         val bad = docs().flatMap { doc ->
             val rel = doc.relativeTo(root).invariantSeparatorsPath
             doc.readLines().withIndex().filter { (_, line) -> countOk !in line && hardCount.containsMatchIn(line) }
-                .map { (i, line) -> "$rel:${i + 1}: 「${hardCount.find(line)!!.value}」" }
+                .map { (i, line) -> "$rel:${i + 1}: \"${hardCount.find(line)!!.value}\"" }
         }
-        assertTrue("文档里写死了会变的个数,改成不带个数的说法(清单用 README 的生成段落):\n" + bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("The documents hard-code counts that change; rephrase without a count (use the README's generated sections for lists):\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
     @Test fun countPatternCatchesTypicalWording() {
-        listOf("18 份 App", "12 份网站", "4 份技能", "60 多个工具", "128 道真机评测题", "7 家服务商",
+        listOf(
             "18 apps", "12 websites", "4 skills", "60 tools", "60+ tools", "7 providers", "18 built-in apps", "128 eval tasks").forEach {
             assertTrue(it, hardCount.containsMatchIn(it))
         }
-        listOf("最多 3 条知识", "一次最多 9 个", "每个任务最多 3 份,关联的技能",
+        listOf("up to 3 knowledge items", "at most 9 at a time", "at most 3 per task, with linked skills",
             "Android 13 and later", "python3 tools/x.py", "up to 3 notes", "arm64 devices").forEach {
             assertTrue(it, !hardCount.containsMatchIn(it))
         }
     }
 
     @Test fun inputsAreFound() {
-        assertTrue("找不到仓库根目录(工作目录应为 core/)", File(root, "settings.gradle.kts").isFile)
-        assertTrue("没找到文档", docs().size >= 5)
+        assertTrue("Cannot find the repository root (the working directory should be core/)", File(root, "settings.gradle.kts").isFile)
+        assertTrue("No documents found", docs().size >= 5)
         assertTrue(toolNames.contains("knowledge_read"))
         assertTrue(classExists("ToolDef"))
-        // 前台的工具(聊天、通话都注册)文档里提到时算存在
+        // The foreground's tools (registered by both chat and calls) count as existing when the documents mention them
         assertTrue(sessionToolNames.containsAll(listOf("dispatch_task", "add_to_task", "answer_task", "cancel_task", "ask_owner")))
         assertTrue(spans(docs().joinToString("\n") { it.readText() }).size > 50)
     }
@@ -191,6 +190,6 @@ class DocsConsistencyTest {
         val bad = docs().filterNot {
             it.relativeTo(root).invariantSeparatorsPath.startsWith("docs/design/plans/")
         }.flatMap(::problems)
-        assertTrue("文档里提到了仓库里没有的东西:\n" + bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("The documents mention things that are not in the repository:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 }

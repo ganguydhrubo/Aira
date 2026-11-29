@@ -42,7 +42,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraSize
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 聊天页右上角 ⋯:新对话、通话记录、这个对话里的事、通话设置。 */
+/** The top-right "..." on the chat page: New conversation, Call history, tasks in this conversation, Call settings. */
 @Composable
 internal fun ChatMoreMenu(
     backdrop: GlassBackdrop?,
@@ -51,7 +51,7 @@ internal fun ChatMoreMenu(
     onRecords: () -> Unit,
     onTasks: () -> Unit,
     onCallSettings: () -> Unit,
-    /** 放在顶栏共用的玻璃块里:只画图标,不自带底。 */
+    /** Placed in the glass block shared by the top bar: draws only the icon, with no background of its own. */
     bare: Boolean = false,
 ) {
     val c = AiraTheme.colors
@@ -77,10 +77,10 @@ internal fun ChatMoreMenu(
     }
 }
 
-/** 顶栏三块玻璃的形状:圆角收一点,不做成胶囊。 */
+/** Shape of the three glass blocks in the top bar: slightly less rounded corners, not a capsule. */
 internal val TopBarShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
 
-/** 顶栏玻璃块里的一个图标:没有自己的底,按下只有水波。 */
+/** An icon inside a top bar glass block: no background of its own, and pressing it gives only a ripple. */
 @Composable
 internal fun TopBarIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -118,12 +118,12 @@ private fun MenuRow(text: Int, icon: androidx.compose.ui.graphics.vector.ImageVe
     )
 }
 
-/** 前台在这个对话里派过的一件事:[goal] 是交给后台的原话,[view] 是它此刻还在前台名单上时的样子。 */
+/** A task the foreground dispatched in this conversation: [goal] is the original words handed to the background, [view] is how it looks while it is still on the foreground list. */
 internal data class DeskTaskItem(val taskId: String, val goal: String, val view: DeskTaskView?)
 
 /**
- * 这个对话里前台派过的每件事,新派的在上。派单记在每一轮的 [Exchange.deskTasks] 里
- * (汇报那一轮的第一件是被汇报的那件,不算新派);还在前台名单上的补上它此刻的样子。
+ * Every task the foreground dispatched in this conversation, newest first. Dispatches are recorded in each turn [Exchange.deskTasks]
+ * (the first task of a report turn is the one being reported, not a new dispatch); ones still on the foreground list get their current appearance filled in.
  */
 internal fun deskTaskItems(exchanges: List<Exchange>, active: List<DeskTaskView>): List<DeskTaskItem> {
     val goals = LinkedHashMap<String, String>()
@@ -136,7 +136,7 @@ internal fun deskTaskItems(exchanges: List<Exchange>, active: List<DeskTaskView>
     }.asReversed()
 }
 
-/** 「这个对话里的事」:每件一行(名字、原话、还在办的标阶段);点一行进它的运行记录。[titles] 是各件会话起好的标题。 */
+/** "Tasks in this conversation": one row each (name, original words, a stage mark if still in progress); tap a row to open its run record. [titles] are the titles the sessions assigned. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeskTasksSheet(items: List<DeskTaskItem>, titles: Map<String, String>, onPick: (DeskTaskItem) -> Unit, onDismiss: () -> Unit) {

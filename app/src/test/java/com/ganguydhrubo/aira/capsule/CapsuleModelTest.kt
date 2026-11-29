@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.capsule
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.cap.web.KeptPage
 import com.ganguydhrubo.aira.core.agent.FailKind
 import com.ganguydhrubo.aira.core.agent.GateReason
@@ -17,9 +17,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CapsuleModelTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
-    private val model = CapsuleModel(reasonLabel = { if (it == "payment") "付款" else null })
+    private val model = CapsuleModel(reasonLabel = { if (it == "payment") "Payment" else null })
 
     private fun inputs(
         vararg runs: CapsuleRun,
@@ -31,39 +31,39 @@ class CapsuleModelTest {
         kept: KeptPage? = null,
     ) = CapsuleInputs(runs.toList(), mode, foreground, interactive, service, cardOpen, kept)
 
-    private val kept = KeptPage(1, "c-k", "r-k", "把这门课点开,挂着别关", "course.example.com", null, null, 0, 7_200_000)
+    private val kept = KeptPage(1, "c-k", "r-k", "Open this course and keep it running", "course.example.com", null, null, 0, 7_200_000)
 
     private fun run(key: String, state: TaskState, stage: Takeover.Stage = Takeover.Stage.None) = CapsuleRun(key, "c-$key", state, stage)
     private fun running(said: String? = null, step: Int = 3, reason: String? = null, progress: RunProgress? = null) =
         TaskState.Running(step, "note", "tap", progress, reason, narration = said)
-    private val takeover = TaskState.WaitingTakeover("payment", "请输入支付密码")
-    private val confirm = TaskState.WaitingConfirmation(ConfirmationRequest(IrrevAction.send, "张三", "明天见", null, "com.chat"))
+    private val takeover = TaskState.WaitingTakeover("payment", "Enter payment password")
+    private val confirm = TaskState.WaitingConfirmation(ConfirmationRequest(IrrevAction.send, "Alice", "See you tomorrow", null, "com.chat"))
 
     private fun shown(v: CapsuleView): CapsuleView.Shown = v as? CapsuleView.Shown ?: error("expected shown, got $v")
 
-    // ---------- 什么时候不显示 ----------
+    // ---------- When it is not shown ----------
 
     @Test fun hiddenWhenOffForegroundLockedOrNoService() {
-        val r = run("a", running("在搜牙膏"))
+        val r = run("a", running("Searching toothpaste"))
         assertEquals(CapsuleView.Hidden, model.update(inputs(r, mode = CapsuleMode.Off), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(r, foreground = true), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(r, interactive = false), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(r, service = false), 0))
-        assertEquals("在搜牙膏", shown(model.update(inputs(r), 0)).text)
+        assertEquals("Searching toothpaste", shown(model.update(inputs(r), 0)).text)
     }
 
     @Test fun noTasksHiddenDuringTasksIdleIconWhenAlways() {
         assertEquals(CapsuleView.Hidden, model.update(inputs(), 0))
         assertEquals(CapsuleKind.Idle, shown(model.update(inputs(mode = CapsuleMode.Always), 0)).kind)
-        // 一直显示也照样在 Aira 界面里、锁屏时不显示
+        // Even with always-show it is not shown inside the Aira UI or when the screen is locked
         assertEquals(CapsuleView.Hidden, model.update(inputs(mode = CapsuleMode.Always, foreground = true), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(mode = CapsuleMode.Always, interactive = false), 0))
     }
 
-    // ---------- 留在后台运行的那一页 ----------
+    // ---------- The page left running in the background ----------
 
     @Test fun keptPageStaysShownWhenNoTaskRuns() {
-        // 没有任务:展开成「后台网页运行中」,说的是它来自的对话;「一直显示」时也是它,不是空闲图标
+        // No task: expands into "Background page running", talking about the conversation it came from; with "always show" it is also this one, not the idle icon
         for (mode in listOf(CapsuleMode.DuringTasks, CapsuleMode.Always)) {
             val v = shown(model.update(inputs(mode = mode, kept = kept), 0))
             assertEquals(CapsuleKind.KeptPage, v.kind)
@@ -71,16 +71,16 @@ class CapsuleModelTest {
             assertEquals("c-k", v.conversationId)
             assertTrue(v.pill)
         }
-        // 开关是「从不显示」、在 Aira 里、锁屏时照样不显示(靠通知)
+        // With the switch at "never show", inside Aira, or with the screen locked it is still not shown (relying on notifications)
         assertEquals(CapsuleView.Hidden, model.update(inputs(mode = CapsuleMode.Off, kept = kept), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(foreground = true, kept = kept), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(interactive = false, kept = kept), 0))
     }
 
     @Test fun runningTaskAndFreshResultComeBeforeKeptPage() {
-        assertEquals(CapsuleKind.Running, shown(model.update(inputs(run("a", running("在搜")), kept = kept), 0)).kind)
-        // 刚办完的结果先停一会儿,停完才是留着的那一页
-        val done = run("a", TaskState.Succeeded("好了"))
+        assertEquals(CapsuleKind.Running, shown(model.update(inputs(run("a", running("Searching")), kept = kept), 0)).kind)
+        // The result of one just finished stays a while first, and only after that is it the page left running
+        val done = run("a", TaskState.Succeeded("All done"))
         assertEquals(CapsuleKind.Done, shown(model.update(inputs(done, kept = kept), 10)).kind)
         assertEquals(CapsuleKind.KeptPage, shown(model.update(inputs(done, kept = kept), 10 + CapsuleModel.LINGER_MS)).kind)
         assertTrue(!CapsuleKind.KeptPage.active && !CapsuleKind.KeptPage.needsYou)
@@ -92,43 +92,43 @@ class CapsuleModelTest {
         CapsuleMode.entries.forEach { assertEquals(it, CapsuleMode.parse(it.name)) }
     }
 
-    // ---------- 那一行字 ----------
+    // ---------- That line of text ----------
 
     @Test fun runningTextNarrationThenReasonThenFallback() {
-        assertEquals("在搜 牙膏", CapsuleModel.runningText(running("  在搜\n牙膏 ", reason = "找搜索框")))
-        assertEquals("找搜索框", CapsuleModel.runningText(running(" ", reason = "找搜索框")))
+        assertEquals("Search toothpaste", CapsuleModel.runningText(running("  Search\ntoothpaste ", reason = "Find search box")))
+        assertEquals("Find search box", CapsuleModel.runningText(running(" ", reason = "Find search box")))
         assertEquals(CapsuleModel.THINKING, CapsuleModel.runningText(running()))
         assertEquals(CapsuleModel.PREPARING, CapsuleModel.runningText(running(step = 0)))
-        assertEquals("Following a route 3/7", CapsuleModel.runningText(running("在搜牙膏", progress = RunProgress.Replay(3, 7))))
+        assertEquals("Following a route 3/7", CapsuleModel.runningText(running("Searching toothpaste", progress = RunProgress.Replay(3, 7))))
         assertEquals("4 steps at once", CapsuleModel.runningText(running(progress = RunProgress.Batch(4))))
-        assertEquals("已保存 · 36/36 · 第 36 条", CapsuleModel.runningText(running(progress = RunProgress.Task("已保存", 36, 36, "第 36 条"))))
+        assertEquals("Saved · 36/36 · Item 36", CapsuleModel.runningText(running(progress = RunProgress.Task("Saved", 36, 36, "Item 36"))))
     }
 
     @Test fun eachStateHasItsLine() {
         fun line(state: TaskState, stage: Takeover.Stage = Takeover.Stage.None) =
-            shown(CapsuleModel(reasonLabel = { if (it == "payment") "付款" else null }).update(inputs(run("a", state, stage)), 0))
-        assertEquals(CapsuleKind.NeedTakeover to "Needs you: 付款", line(takeover, Takeover.Stage.Waiting).let { it.kind to it.text })
-        assertEquals("Needs you: 请登录", line(TaskState.WaitingTakeover("login", "请登录"), Takeover.Stage.Waiting).text)
+            shown(CapsuleModel(reasonLabel = { if (it == "payment") "Payment" else null }).update(inputs(run("a", state, stage)), 0))
+        assertEquals(CapsuleKind.NeedTakeover to "Needs you: Payment", line(takeover, Takeover.Stage.Waiting).let { it.kind to it.text })
+        assertEquals("Needs you: Please sign in", line(TaskState.WaitingTakeover("login", "Please sign in"), Takeover.Stage.Waiting).text)
         assertEquals(CapsuleKind.NeedConfirm to "Needs your OK: Send", line(confirm).let { it.kind to it.text })
-        assertEquals(CapsuleKind.NeedAnswer to "Aira asks: 要哪个颜色？", line(TaskState.WaitingInput("要哪个颜色？")).let { it.kind to it.text })
-        assertEquals(CapsuleKind.Held to "On hold: 你打开了这个 App", line(TaskState.Held(GateReason("paused", "你打开了这个 App"))).let { it.kind to it.text })
-        // 要你在手机上动一下手(在系统的选择框里选一个):算要你处理
-        val pick = line(TaskState.Held(GateReason("waiting_user", "「聊天」在问用哪个，请在屏幕上选一下", needsYou = true)))
-        assertEquals(CapsuleKind.NeedStep to "Needs you: 「聊天」在问用哪个，请在屏幕上选一下", pick.kind to pick.text)
+        assertEquals(CapsuleKind.NeedAnswer to "Aira asks: Which colour?", line(TaskState.WaitingInput("Which colour?")).let { it.kind to it.text })
+        assertEquals(CapsuleKind.Held to "On hold: You opened this app", line(TaskState.Held(GateReason("paused", "You opened this app"))).let { it.kind to it.text })
+        // Needs you to do something on the phone (choose one in a system picker): counts as needing you
+        val pick = line(TaskState.Held(GateReason("waiting_user", "Chat is asking which to use, please choose on screen", needsYou = true)))
+        assertEquals(CapsuleKind.NeedStep to "Needs you: Chat is asking which to use, please choose on screen", pick.kind to pick.text)
         assertTrue(pick.kind.needsYou)
         assertEquals("On hold", line(TaskState.Held(GateReason("waiting_unlock"))).text)
         val bar = line(takeover, Takeover.Stage.HandedOver)
         assertEquals(CapsuleKind.HandedOver, bar.kind)
         assertEquals(CapsuleModel.HANDED_OVER, bar.text)
-        assertEquals("付款 · Tap the right side when done", bar.detail)
-        // 已交还、循环还没往下走:不再要你
+        assertEquals("Payment · Tap the right side when done", bar.detail)
+        // Handed back, the loop has not moved on yet: no longer needs you
         assertEquals(CapsuleKind.Running, line(takeover).kind)
     }
 
-    // ---------- 优先级与件数 ----------
+    // ---------- Priority and counts ----------
 
     @Test fun highestPriorityWinsAndCountsTasks() {
-        val v = shown(model.update(inputs(run("a", running("在搜牙膏")), run("b", TaskState.WaitingInput("要哪个？"))), 0))
+        val v = shown(model.update(inputs(run("a", running("Searching toothpaste")), run("b", TaskState.WaitingInput("Which one?"))), 0))
         assertEquals(CapsuleKind.NeedAnswer, v.kind)
         assertEquals("b", v.runKey)
         assertEquals("c-b", v.conversationId)
@@ -138,18 +138,18 @@ class CapsuleModelTest {
     }
 
     @Test fun severalRunningAddCount() {
-        val v = shown(model.update(inputs(run("a", running("在搜牙膏")), run("b", running("在看天气"))), 0))
-        // 一样要紧时说先开始的那件
+        val v = shown(model.update(inputs(run("a", running("Searching toothpaste")), run("b", running("Checking weather"))), 0))
+        // When equally urgent, talk about the one that started first
         assertEquals("a", v.runKey)
-        assertEquals("在搜牙膏 · 2 in total", v.text)
+        assertEquals("Searching toothpaste · 2 in total", v.text)
         assertEquals(0, v.needCount)
     }
 
     @Test fun priorityOrder() {
-        val held = TaskState.Held(GateReason("paused", "等一下"))
+        val held = TaskState.Held(GateReason("paused", "Wait a moment"))
         val all = listOf(
             run("run", running("x")), run("held", held), run("ask", TaskState.WaitingInput("?")), run("ok", confirm),
-            run("need", takeover, Takeover.Stage.Waiting), run("hand", TaskState.WaitingTakeover("login", "登录"), Takeover.Stage.HandedOver),
+            run("need", takeover, Takeover.Stage.Waiting), run("hand", TaskState.WaitingTakeover("login", "Sign in"), Takeover.Stage.HandedOver),
         )
         val expected = listOf("hand", "need", "ok", "ask", "held", "run")
         for (i in expected.indices) {
@@ -160,55 +160,55 @@ class CapsuleModelTest {
 
     @Test fun handedOverBarSaysWhoIsWaitingBehind() {
         val v = shown(model.update(inputs(
-            run("a", takeover, Takeover.Stage.HandedOver), run("b", TaskState.WaitingTakeover("login", "登录"), Takeover.Stage.Waiting),
+            run("a", takeover, Takeover.Stage.HandedOver), run("b", TaskState.WaitingTakeover("login", "Sign in"), Takeover.Stage.Waiting),
         ), 0))
         assertEquals(CapsuleKind.HandedOver, v.kind)
         assertEquals("After this, 1 more is waiting for you", v.detail)
     }
 
-    // ---------- 每句至少停 1.5 秒 ----------
+    // ---------- Each sentence stays at least 1.5 seconds ----------
 
     @Test fun sentenceStaysAtLeastMinimumAndLatestWins() {
-        assertEquals("一", shown(model.update(inputs(run("a", running("一"))), 0)).text)
-        assertEquals("一", shown(model.update(inputs(run("a", running("二"))), 500)).text)
-        val v = shown(model.update(inputs(run("a", running("三"))), 900))
-        assertEquals("一", v.text)
+        assertEquals("one", shown(model.update(inputs(run("a", running("one"))), 0)).text)
+        assertEquals("one", shown(model.update(inputs(run("a", running("two"))), 500)).text)
+        val v = shown(model.update(inputs(run("a", running("three"))), 900))
+        assertEquals("one", v.text)
         assertEquals(CapsuleModel.MIN_SENTENCE_MS, model.nextChangeAt)
-        // 到时候换成那时最新的一句,中间那句不出现
-        assertEquals("三", shown(model.update(inputs(run("a", running("三"))), CapsuleModel.MIN_SENTENCE_MS)).text)
+        // When time is up switch to the latest one at that time; the one in between never appears
+        assertEquals("three", shown(model.update(inputs(run("a", running("three"))), CapsuleModel.MIN_SENTENCE_MS)).text)
         assertNull(model.nextChangeAt)
     }
 
     @Test fun stateChangeSwitchesAtOnce() {
-        model.update(inputs(run("a", running("一"))), 0)
-        val v = shown(model.update(inputs(run("a", TaskState.WaitingInput("要哪个？"))), 100))
-        assertEquals("Aira asks: 要哪个？", v.text)
+        model.update(inputs(run("a", running("one"))), 0)
+        val v = shown(model.update(inputs(run("a", TaskState.WaitingInput("Which one?"))), 100))
+        assertEquals("Aira asks: Which one?", v.text)
     }
 
-    // ---------- 只变宽不变窄 ----------
+    // ---------- Only widens, never narrows ----------
 
     @Test fun widthEpochHoldsWithinStateAndRenewsOnChange() {
-        val first = shown(model.update(inputs(run("a", running("一"))), 0)).widthEpoch
-        assertEquals(first, shown(model.update(inputs(run("a", running("长一点的一句话"))), 2_000)).widthEpoch)
-        assertEquals(first, shown(model.update(inputs(run("a", running("短"))), 4_000)).widthEpoch)
+        val first = shown(model.update(inputs(run("a", running("one"))), 0)).widthEpoch
+        assertEquals(first, shown(model.update(inputs(run("a", running("a much longer sentence"))), 2_000)).widthEpoch)
+        assertEquals(first, shown(model.update(inputs(run("a", running("short"))), 4_000)).widthEpoch)
         val need = shown(model.update(inputs(run("a", TaskState.WaitingInput("?"))), 5_000)).widthEpoch
         assertNotEquals(first, need)
-        val back = shown(model.update(inputs(run("a", running("一"))), 6_000)).widthEpoch
+        val back = shown(model.update(inputs(run("a", running("one"))), 6_000)).widthEpoch
         assertNotEquals(need, back)
-        // 换了一件事也重新定宽
-        assertNotEquals(back, shown(model.update(inputs(run("b", running("一"))), 7_000)).widthEpoch)
+        // A different item also sets the width again
+        assertNotEquals(back, shown(model.update(inputs(run("b", running("one"))), 7_000)).widthEpoch)
     }
 
-    // ---------- 一颗还是展开 ----------
+    // ---------- A dot or expanded ----------
 
     @Test fun runningRestsAsBallAndStepsNeverExpandIt() {
-        val first = shown(model.update(inputs(run("a", running("在搜牙膏"))), 0))
+        val first = shown(model.update(inputs(run("a", running("Searching toothpaste"))), 0))
         assertEquals(CapsuleKind.Running to false, first.kind to first.pill)
-        // 换了好几步:还是一颗
-        for ((t, said) in listOf(2_000L to "在比价", 4_000L to "在看运费", 6_000L to "在下单")) {
+        // Several steps passed: still a dot
+        for ((t, said) in listOf(2_000L to "Comparing prices", 4_000L to "Checking shipping", 6_000L to "Placing order")) {
             assertTrue(!shown(model.update(inputs(run("a", running(said))), t)).pill)
         }
-        assertTrue(!shown(model.update(inputs(run("a", TaskState.Held(GateReason("paused", "等一下")))), 7_000)).pill)
+        assertTrue(!shown(model.update(inputs(run("a", TaskState.Held(GateReason("paused", "Wait a moment")))), 7_000)).pill)
     }
 
     @Test fun severalRunsCountOnTheBall() {
@@ -221,10 +221,10 @@ class CapsuleModelTest {
         model.update(inputs(run("a", running("x"))), 0)
         val need = shown(model.update(inputs(run("a", confirm)), 100))
         assertEquals(CapsuleKind.NeedConfirm to true, need.kind to need.pill)
-        // 不会自己缩回,也不排下一次变化
+        // It does not shrink back by itself, and no next change is scheduled
         assertNull(model.nextChangeAt)
         assertTrue(shown(model.update(inputs(run("a", confirm)), 600_000)).pill)
-        // 打开卡片看过了,收起后是一颗(还是橙的)
+        // After the card was opened and seen, when collapsed it is a dot (still orange)
         model.update(inputs(run("a", confirm), cardOpen = true), 600_100)
         val ball = shown(model.update(inputs(run("a", confirm)), 600_200))
         assertEquals(CapsuleKind.NeedConfirm to false, ball.kind to ball.pill)
@@ -234,12 +234,12 @@ class CapsuleModelTest {
         model.update(inputs(run("a", confirm)), 0)
         model.update(inputs(run("a", confirm), cardOpen = true), 10)
         assertTrue(!shown(model.update(inputs(run("a", confirm)), 20)).pill)
-        // 同一件事换成了另一个等待:展开
-        val ask = TaskState.WaitingInput("要哪个颜色？")
+        // The same item changes to another wait: expand
+        val ask = TaskState.WaitingInput("Which colour?")
         assertTrue(shown(model.update(inputs(run("a", ask)), 30)).pill)
         model.update(inputs(run("a", ask), cardOpen = true), 40)
         assertTrue(!shown(model.update(inputs(run("a", ask)), 50)).pill)
-        // 另一件也要你:展开,写「2 件要你处理」
+        // Another item also needs you: expand, and write "2 need you"
         val two = shown(model.update(inputs(run("a", ask), run("b", takeover, Takeover.Stage.Waiting)), 60))
         assertEquals("2 need you · 2 in total" to true, two.text to two.pill)
     }
@@ -251,15 +251,15 @@ class CapsuleModelTest {
         assertTrue(shown(model.update(inputs(run("a", confirm)), 30)).pill)
     }
 
-    // ---------- 办完之后 ----------
+    // ---------- After it is done ----------
 
     @Test fun doneExpandsThenBallWithBadgeThenGone() {
         model.update(inputs(run("a", running("x"))), 0)
-        val done = shown(model.update(inputs(run("a", TaskState.Succeeded("好了"))), 1_000))
+        val done = shown(model.update(inputs(run("a", TaskState.Succeeded("All done"))), 1_000))
         assertEquals(CapsuleKind.Done to true, done.kind to done.pill)
         assertEquals("c-a", done.conversationId)
         assertEquals(1_000 + CapsuleModel.PILL_MS, model.nextChangeAt)
-        // 任务已从列表里拿掉,模型自己记着;缩回一颗,还是办好了(角标)
+        // The task has been removed from the list and the model remembers it itself; shrinks back to a dot, still done (badge)
         val ball = shown(model.update(inputs(), 1_000 + CapsuleModel.PILL_MS))
         assertEquals(CapsuleKind.Done to false, ball.kind to ball.pill)
         assertEquals(1_000 + CapsuleModel.LINGER_MS, model.nextChangeAt)
@@ -267,28 +267,28 @@ class CapsuleModelTest {
     }
 
     @Test fun afterLingerAlwaysModeReturnsToIdle() {
-        model.update(inputs(run("a", TaskState.Failed("没找到", FailKind.GaveUp)), mode = CapsuleMode.Always), 0)
+        model.update(inputs(run("a", TaskState.Failed("Not found", FailKind.GaveUp)), mode = CapsuleMode.Always), 0)
         assertEquals(CapsuleKind.Idle, shown(model.update(inputs(mode = CapsuleMode.Always), CapsuleModel.LINGER_MS)).kind)
     }
 
     @Test fun endedRunStaysGoneThoughStillListed() {
-        // 任务列表没再变时,调用方一直列着那件停掉的任务
+        // When the task list does not change again, the caller keeps listing that stopped task
         val a = run("a", TaskState.Cancelled)
         assertTrue(shown(model.update(inputs(a), 0)).pill)
         assertEquals(CapsuleView.Hidden, model.update(inputs(a), CapsuleModel.LINGER_MS))
-        // 进 Aira 再出来:不再展开「已停止」
+        // Go into Aira and come out again: "Stopped" no longer expands
         assertEquals(CapsuleView.Hidden, model.update(inputs(a, foreground = true), CapsuleModel.LINGER_MS + 1_000))
         assertEquals(CapsuleView.Hidden, model.update(inputs(a), CapsuleModel.LINGER_MS + 2_000))
         assertNull(model.nextChangeAt)
     }
 
     @Test fun endedWhileHiddenCountsItsTimeToo() {
-        // 在 Aira 里结束、过了 10 秒才回到别的 App:不再出现
-        val a = run("a", TaskState.Succeeded("好了"))
+        // Finished in Aira, and only returned to another app after 10 seconds: no longer appears
+        val a = run("a", TaskState.Succeeded("All done"))
         assertEquals(CapsuleView.Hidden, model.update(inputs(a, foreground = true), 0))
         assertEquals(CapsuleView.Hidden, model.update(inputs(a), 60_000))
         assertEquals(CapsuleView.Hidden, model.update(inputs(a), 60_100))
-        // 熄屏或锁屏时结束的也一样
+        // The same for one that finished while the screen was off or locked
         val b = run("b", TaskState.Cancelled)
         assertEquals(CapsuleView.Hidden, model.update(inputs(b, interactive = false), 100_000))
         assertEquals(CapsuleView.Hidden, model.update(inputs(b), 200_000))
@@ -302,25 +302,25 @@ class CapsuleModelTest {
     }
 
     @Test fun activeTaskOutranksLingeringDone() {
-        model.update(inputs(run("a", TaskState.Succeeded("好了"))), 0)
-        val v = shown(model.update(inputs(run("b", running("在看天气"))), 100))
+        model.update(inputs(run("a", TaskState.Succeeded("All done"))), 0)
+        val v = shown(model.update(inputs(run("b", running("Checking weather"))), 100))
         assertEquals(CapsuleKind.Running, v.kind)
         assertEquals("b", v.runKey)
-        // 结束的不算在「共 N 件」里
+        // Finished ones do not count in "N in total"
         assertEquals(1, v.count)
     }
 
-    // ---------- 卡片展开时 ----------
+    // ---------- While the card is expanded ----------
 
     @Test fun openCardStopsTheClockForEndedRuns() {
         model.update(inputs(run("a", running("x"))), 0)
-        model.update(inputs(run("a", TaskState.Succeeded("好了")), cardOpen = true), 1_000)
-        // 展开着:过了很久也不消失,也不排下一次变化
+        model.update(inputs(run("a", TaskState.Succeeded("All done")), cardOpen = true), 1_000)
+        // While expanded: it does not disappear even after a long time, and no next change is scheduled
         val v = shown(model.update(inputs(cardOpen = true), 100_000))
         assertEquals(CapsuleKind.Done, v.kind)
         assertNull(model.nextChangeAt)
         assertEquals(listOf("a"), model.cardRuns().map { it.run.key })
-        // 收起后:看过了,直接是一颗带着角标,接着走剩下的时间
+        // After collapsing: seen, so straight away a dot with a badge, and it continues with the remaining time
         val after = shown(model.update(inputs(), 200_000))
         assertEquals(CapsuleKind.Done to false, after.kind to after.pill)
         assertEquals(200_000 + CapsuleModel.LINGER_MS, model.nextChangeAt)
@@ -328,12 +328,12 @@ class CapsuleModelTest {
     }
 
     @Test fun openCardKeepsAlreadyLingeringRunsUntilClosed() {
-        model.update(inputs(run("a", TaskState.Succeeded("好了"))), 0)
+        model.update(inputs(run("a", TaskState.Succeeded("All done"))), 0)
         model.update(inputs(cardOpen = true), 5_000)
         assertEquals(1, model.cardRuns().size)
         model.update(inputs(cardOpen = true), 1_000_000)
         assertEquals(1, model.cardRuns().size)
-        // 展开前已过的时间照算:收起后只剩 LINGER_MS - 5_000
+        // Time already passed before expanding still counts: after collapsing only LINGER_MS - 5_000 remains
         assertTrue(!shown(model.update(inputs(), 1_000_000)).pill)
         assertEquals(CapsuleView.Hidden, model.update(inputs(), 1_000_000 + CapsuleModel.LINGER_MS - 5_000))
     }
@@ -342,28 +342,28 @@ class CapsuleModelTest {
         val a = run("a", TaskState.Cancelled)
         model.update(inputs(a, mode = CapsuleMode.Always), 0)
         assertEquals(CapsuleKind.Idle, shown(model.update(inputs(a, mode = CapsuleMode.Always), CapsuleModel.LINGER_MS)).kind)
-        // 调用方还列着那件停掉的任务时点开空闲图标:是空闲卡片,不是那件任务
+        // Opening the idle icon while the caller still lists that stopped task: it is an idle card, not that task
         val v = shown(model.update(inputs(a, mode = CapsuleMode.Always, cardOpen = true), CapsuleModel.LINGER_MS + 60_000))
         assertEquals(CapsuleKind.Idle, v.kind)
-        val idle = CardView.Chat("c-b", title = "订票")
+        val idle = CardView.Chat("c-b", title = "Book tickets")
         assertEquals(idle, CapsuleCards.of(model.cardRuns(), idle = idle))
     }
 
     @Test fun deletedConversationsEndedRunsLeaveAtOnce() {
         val a = run("a", TaskState.Cancelled)
-        val a2 = CapsuleRun("a2", "c-a", TaskState.Succeeded("好了"))
-        val b = run("b", TaskState.Succeeded("好了"))
-        val r = run("r", running("在搜"))
+        val a2 = CapsuleRun("a2", "c-a", TaskState.Succeeded("All done"))
+        val b = run("b", TaskState.Succeeded("All done"))
+        val r = run("r", running("Searching"))
         model.update(inputs(a, a2, b, r), 0)
-        // 这个对话里已结束的几件都拿掉
+        // All the finished items in this conversation are removed
         model.forget("c-a")
-        // 进行中的照旧
+        // In-progress ones stay as before
         model.forget("c-r")
-        // 调用方还列着也不回来
+        // They do not come back even if the caller still lists them
         model.update(inputs(a, a2, b, r), 100)
         assertEquals(listOf("r", "b"), model.cardRuns().map { it.run.key })
         model.forget("c-b")
-        // 删的时候还在进行的,之后结束照常显示(删对话等不到它收尾时,它收尾存进的那一轮会把对话重新建起来)
+        // One still in progress at deletion shows as usual when it finishes later (when deleting a conversation cannot wait for it to wrap up, the turn it saves on wrap-up would rebuild the conversation)
         val v = shown(model.update(inputs(a, a2, b, run("r", TaskState.Cancelled)), 200))
         assertEquals(CapsuleKind.Cancelled to "c-r", v.kind to v.conversationId)
         assertEquals(listOf("r"), model.cardRuns().map { it.run.key })
@@ -373,7 +373,7 @@ class CapsuleModelTest {
         val a = run("a", TaskState.Cancelled)
         model.update(inputs(a), 0)
         model.update(inputs(a, cardOpen = true), 1_000)
-        // 卡片展开着(停表)时删掉:马上拿掉,收起后也不回来
+        // Deleted while the card is expanded (clock paused): removed at once, and does not come back after collapsing
         model.forget("c-a")
         assertTrue(model.cardRuns().isEmpty())
         model.update(inputs(a, cardOpen = true), 1_100)
@@ -383,11 +383,11 @@ class CapsuleModelTest {
     }
 
     @Test fun cardRunsActiveByPriorityThenEndedNewestFirst() {
-        model.update(inputs(run("old", TaskState.Succeeded("a")), run("r", running("在搜"))), 0)
-        model.update(inputs(run("new", TaskState.Failed("x", FailKind.Model)), run("r", running("在搜")), run("q", TaskState.WaitingInput("要哪个？"))), 10)
+        model.update(inputs(run("old", TaskState.Succeeded("a")), run("r", running("Searching"))), 0)
+        model.update(inputs(run("new", TaskState.Failed("x", FailKind.Model)), run("r", running("Searching")), run("q", TaskState.WaitingInput("Which one?"))), 10)
         val rows = model.cardRuns()
         assertEquals(listOf("q", "r", "new", "old"), rows.map { it.run.key })
-        assertEquals(CapsuleKind.NeedAnswer to "Aira asks: 要哪个？", rows[0].kind to rows[0].line)
+        assertEquals(CapsuleKind.NeedAnswer to "Aira asks: Which one?", rows[0].kind to rows[0].line)
         assertEquals(0L, rows[1].startedAt)
         assertNull(rows[0].startedAt)
         assertEquals(CapsuleKind.Failed, rows[2].kind)
@@ -399,18 +399,18 @@ class CapsuleModelTest {
         val rows = model.cardRuns().associateBy { it.run.key }
         assertEquals(0 to 1, rows.getValue("a").ahead to rows.getValue("a").behind)
         assertEquals(1 to 0, rows.getValue("b").ahead to rows.getValue("b").behind)
-        // 前面那件交还了:后面的排到最前
-        model.update(inputs(run("a", running("接着做")), run("b", takeover, Takeover.Stage.Waiting)), 20)
+        // The one ahead was handed back: the next one moves to the front
+        model.update(inputs(run("a", running("Carry on")), run("b", takeover, Takeover.Stage.Waiting)), 20)
         assertEquals(0, model.cardRuns().first { it.run.key == "b" }.ahead)
     }
 
-    // ---------- 接管队列 ----------
+    // ---------- Takeover queue ----------
 
     private fun queued(key: String, ahead: Int, behind: Int, stage: Takeover.Stage = Takeover.Stage.Waiting) =
         run(key, takeover, stage).copy(queueAhead = ahead, queueBehind = behind)
 
     @Test fun realQueueOrderBeatsFirstSeen() {
-        // a 先出现,但队里 b 在前:胶囊和卡片都先说 b
+        // a appeared first, but b is ahead in the queue: the capsule and the card both talk about b first
         model.update(inputs(queued("a", 1, 0)), 0)
         val v = shown(model.update(inputs(queued("a", 1, 0), queued("b", 0, 1)), 10))
         assertEquals("b", v.runKey)
@@ -427,19 +427,19 @@ class CapsuleModelTest {
 
     @Test fun afterHandBackTheNextOneNeedsYouAtOnce() {
         model.update(inputs(queued("a", 0, 1, Takeover.Stage.HandedOver), queued("b", 1, 0)), 0)
-        // a 交还、接着做:b 排到最前,马上成为「需要你」(不等换句的节流)
-        val v = shown(model.update(inputs(run("a", running("接着做")), queued("b", 0, 0)), 100))
+        // a is handed back and carries on: b moves to the front and at once becomes "Needs you" (not waiting for the sentence throttle)
+        val v = shown(model.update(inputs(run("a", running("Carry on")), queued("b", 0, 0)), 100))
         assertEquals(CapsuleKind.NeedTakeover to "b", v.kind to v.runKey)
         assertEquals(0, model.cardRuns().first { it.run.key == "b" }.ahead)
     }
 
-    // ---------- 半透明 ----------
+    // ---------- Translucency ----------
 
     @Test fun ballFadesAfterIdleButNeverWhenNeedingYouOrExpanded() {
         assertEquals(1f, CapsuleFade.alpha(CapsuleKind.Running, 0, pill = false, idleFor = CapsuleFade.IDLE_MS - 1))
         assertEquals(CapsuleFade.BALL, CapsuleFade.alpha(CapsuleKind.Running, 0, pill = false, idleFor = CapsuleFade.IDLE_MS))
         assertEquals(CapsuleFade.BALL, CapsuleFade.alpha(CapsuleKind.Done, 0, pill = false, idleFor = 60_000))
-        // 展开着、要你处理、别的几件里有要你处理的、「你来处理」那一条:不淡
+        // While expanded, needs you, some of the others need you, the "Your turn" bar: does not fade
         assertEquals(1f, CapsuleFade.alpha(CapsuleKind.Done, 0, pill = true, idleFor = 60_000))
         assertEquals(1f, CapsuleFade.alpha(CapsuleKind.NeedConfirm, 1, pill = false, idleFor = 60_000))
         assertEquals(1f, CapsuleFade.alpha(CapsuleKind.Running, 1, pill = false, idleFor = 60_000))
@@ -456,17 +456,17 @@ class CapsuleModelTest {
         }
     }
 
-    // ---------- 读屏 ----------
+    // ---------- Screen reader ----------
 
     @Test fun ballDescribesItsStatus() {
-        assertEquals("Aira is working: 在搜牙膏 · 共 2 件, tap for details", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Running, "在搜牙膏 · 共 2 件", count = 2)))
-        assertEquals("要你同意：发送, tap to handle", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.NeedConfirm, "要你同意：发送")))
-        assertEquals("Aira: 先等等：排队中, tap for details", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Held, "先等等：排队中")))
-        assertEquals("Aira 办好了 · 点开看结果", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Done, "办好了 · 点开看结果")))
+        assertEquals("Aira is working: Searching toothpaste · 2 in total, tap for details", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Running, "Searching toothpaste · 2 in total", count = 2)))
+        assertEquals("Needs your OK: Send, tap to handle", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.NeedConfirm, "Needs your OK: Send")))
+        assertEquals("Aira: Wait a moment: In queue, tap for details", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Held, "Wait a moment: In queue")))
+        assertEquals("Aira Done · tap to see the result", CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Done, "Done · tap to see the result")))
         assertEquals(CapsuleCopy.IDLE, CapsuleCopy.describe(CapsuleView.Shown(CapsuleKind.Idle, "")))
     }
 
-    // ---------- 值得提醒 ----------
+    // ---------- Worth a reminder ----------
 
     private fun notices(n: Int, vararg runs: CapsuleRun, mode: CapsuleMode = CapsuleMode.Always, kept: KeptPage? = null,
         foreground: Boolean = false, interactive: Boolean = true, service: Boolean = true) =
@@ -476,7 +476,7 @@ class CapsuleModelTest {
         val v = shown(model.update(notices(3), 0))
         assertEquals(CapsuleKind.Notice, v.kind)
         assertEquals(3, v.count)
-        // 胶囊上不写任何字(更不会有通知里的字),也不展开、不定时变
+        // Nothing is written on the capsule (still less any text from a notification), no expansion, and no timed change
         assertEquals("", v.text)
         assertNull(v.detail)
         assertTrue(!v.pill)
@@ -484,46 +484,46 @@ class CapsuleModelTest {
         assertNull(v.conversationId)
         assertNull(model.nextChangeAt)
         assertTrue(!CapsuleKind.Notice.active && !CapsuleKind.Notice.needsYou)
-        // 读屏只说条数
+        // The screen reader says only the count
         assertEquals("Aira, 3 notifications worth a look", CapsuleCopy.describe(v))
-        // 没有了回到空闲图标
+        // Back to the idle icon when there are none
         assertEquals(CapsuleKind.Idle, shown(model.update(notices(0), 1)).kind)
     }
 
     @Test fun noticeRanksAboveIdleBelowEverythingElse() {
         val live = listOf(
-            run("a", running("在搜")) to CapsuleKind.Running,
+            run("a", running("Searching")) to CapsuleKind.Running,
             run("a", takeover, Takeover.Stage.Waiting) to CapsuleKind.NeedTakeover,
             run("a", takeover, Takeover.Stage.HandedOver) to CapsuleKind.HandedOver,
             run("a", confirm) to CapsuleKind.NeedConfirm,
-            run("a", TaskState.WaitingInput("哪个?", null)) to CapsuleKind.NeedAnswer,
-            run("a", TaskState.Held(GateReason("queue", "排队中"))) to CapsuleKind.Held,
-            run("a", TaskState.Held(GateReason("pick", "选一个", needsYou = true))) to CapsuleKind.NeedStep,
+            run("a", TaskState.WaitingInput("Which?", null)) to CapsuleKind.NeedAnswer,
+            run("a", TaskState.Held(GateReason("queue", "In queue"))) to CapsuleKind.Held,
+            run("a", TaskState.Held(GateReason("pick", "Pick one", needsYou = true))) to CapsuleKind.NeedStep,
         )
         for (mode in listOf(CapsuleMode.Always, CapsuleMode.DuringTasks)) for ((r, kind) in live) {
             assertEquals(kind, shown(CapsuleModel().update(notices(2, r, mode = mode), 0)).kind)
         }
-        // 刚结束的结果(办好了、没办成、已停止)先停着,停完才是提醒
-        for (end in listOf(TaskState.Succeeded("好了"), TaskState.Failed("不行", FailKind.Model), TaskState.Cancelled)) {
+        // Just-finished results (done, failed, stopped) stay first, and only after that is it a reminder
+        for (end in listOf(TaskState.Succeeded("All done"), TaskState.Failed("Cannot do", FailKind.Model), TaskState.Cancelled)) {
             val m = CapsuleModel()
             val done = run("a", end)
             assertNotEquals(CapsuleKind.Notice, shown(m.update(notices(2, done), 10)).kind)
             assertEquals(CapsuleKind.Notice, shown(m.update(notices(2, done), 10 + CapsuleModel.LINGER_MS)).kind)
         }
-        // 留着的那一页在它前面
+        // The page left running comes before it
         assertEquals(CapsuleKind.KeptPage, shown(CapsuleModel().update(notices(2, kept = kept), 0)).kind)
         assertTrue(CapsuleKind.KeptPage.ordinal < CapsuleKind.Notice.ordinal && CapsuleKind.Notice.ordinal < CapsuleKind.Idle.ordinal)
     }
 
     @Test fun noticeOnlyWhenAlwaysAndHiddenUnderEveryHideRule() {
-        // 「有任务时显示」只管任务:没有任务时不为提醒出现(从主动能力页进列表)
+        // "Show during tasks" covers only tasks: with no task it does not appear for reminders (the list is reached from the proactive-capability page)
         assertEquals(CapsuleView.Hidden, model.update(notices(2, mode = CapsuleMode.DuringTasks), 0))
         assertEquals(CapsuleView.Hidden, model.update(notices(2, mode = CapsuleMode.Off), 0))
         assertEquals(CapsuleView.Hidden, model.update(notices(2, foreground = true), 0))
         assertEquals(CapsuleView.Hidden, model.update(notices(2, interactive = false), 0))
         assertEquals(CapsuleView.Hidden, model.update(notices(2, service = false), 0))
         assertNull(model.nextChangeAt)
-        // 有任务时照旧是任务
-        assertEquals(CapsuleKind.Running, shown(model.update(notices(2, run("a", running("在搜")), mode = CapsuleMode.DuringTasks), 0)).kind)
+        // With a task it is a task as before
+        assertEquals(CapsuleKind.Running, shown(model.update(notices(2, run("a", running("Searching")), mode = CapsuleMode.DuringTasks), 0)).kind)
     }
 }

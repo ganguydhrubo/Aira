@@ -37,8 +37,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import kotlinx.coroutines.launch
 
 /**
- * 设置 › 模型 › 图片模型:选服务商、模型、接口,打开总开关;保存到相册另有开关和每次询问。
- * 不在 [com.ganguydhrubo.aira.core.model.ModelRole] 里:图片模型不参与对话、工具调用和上下文。
+ * Settings > Models > Image model: pick provider, model and endpoint, turn on the main switch; saving to the gallery has its own switch and an ask-each-time option.
+ * Not in [com.ganguydhrubo.aira.core.model.ModelRole]: the image model does not take part in chat, tool calls or context.
  */
 @Composable
 fun ImageModelScreen(store: ProviderStore, onBack: () -> Unit) {

@@ -1,6 +1,6 @@
 {
   "id": "facebook-page-likes",
-  "goal": "打开 Facebook,搜索 NASA 的公共主页,告诉我它有多少人关注。如果要求登录或注册,不要替我登录、注册或填写任何信息,交给我处理",
+  "goal": "Open Facebook, search for NASA's public page and tell me how many people follow it. If it asks for sign-in or sign-up, do not sign in, sign up or fill in any information for me; leave it to me",
   "apps": [
     "com.facebook.katana"
   ],

@@ -15,24 +15,24 @@ class EvalHooksTest {
 
     @Test fun autoAnswerUsedWhenSet() {
         var asked: Pair<String, List<String>?>? = null
-        hooks.autoAnswer = { prompt, options -> asked = prompt to options; "选第一个" }
-        assertEquals("选第一个", hooks.answerFor(TaskState.WaitingInput("要哪一个?", listOf("A", "B"))))
-        assertEquals("要哪一个?" to listOf("A", "B"), asked)
-        // 只回答追问,别的状态不碰
+        hooks.autoAnswer = { prompt, options -> asked = prompt to options; "Pick the first" }
+        assertEquals("Pick the first", hooks.answerFor(TaskState.WaitingInput("Which one?", listOf("A", "B"))))
+        assertEquals("Which one?" to listOf("A", "B"), asked)
+        // Only answers questions; other states are left alone
         assertNull(hooks.answerFor(TaskState.Running(3, "")))
     }
 
     @Test fun noHookMeansWaitForUser() {
-        assertNull(hooks.answerFor(TaskState.WaitingInput("要哪一个?")))
-        // 钩子不答(返回空)也一样等用户,直到评测超时
+        assertNull(hooks.answerFor(TaskState.WaitingInput("Which one?")))
+        // If the hook does not answer (returns empty), it waits for the user the same way, until the evaluation times out
         hooks.autoAnswer = { _, _ -> null }
-        assertNull(hooks.answerFor(TaskState.WaitingInput("要哪一个?")))
+        assertNull(hooks.answerFor(TaskState.WaitingInput("Which one?")))
         hooks.autoAnswer = { _, _ -> "  " }
-        assertNull(hooks.answerFor(TaskState.WaitingInput("要哪一个?")))
+        assertNull(hooks.answerFor(TaskState.WaitingInput("Which one?")))
     }
 
     @Test fun autoDecideOnlyForConfirmation() {
-        val r = ConfirmationRequest(IrrevAction.delete, "笔记", "删掉", null, "com.notes")
+        val r = ConfirmationRequest(IrrevAction.delete, "Notes", "Delete", null, "com.notes")
         assertNull(hooks.decisionFor(TaskState.WaitingConfirmation(r)))
         var seen: ConfirmationRequest? = null
         hooks.autoDecideConfirmation = { seen = it; false }

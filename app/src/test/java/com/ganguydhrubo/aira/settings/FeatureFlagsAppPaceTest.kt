@@ -6,18 +6,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 按应用操作节奏:首次读取把内置 careful App 预置为「像人」,之后只看存下的列表;删光也不再重新预置。 */
+/** Per-app pace: the first read presets the built-in careful apps to "human-like", after that only the saved list counts; clearing it does not preset again. */
 class FeatureFlagsAppPaceTest {
     private fun flags() = FeatureFlags(FeatureFlagsCapsuleTest.MemoryPrefs())
 
     @Test fun seedsBuiltInCarefulAppsOnFirstRead() {
         val f = flags()
         val overrides = f.appPaceOverrides()
-        // 内置 App 知识标 careful 的全部包名,预置为「像人」
+        // All package names the built-in app knowledge marks careful are preset to "human-like"
         val careful = GuideCatalog.loadBundled().carefulApps()
         assertTrue(careful.isNotEmpty())
         assertEquals(careful.associateWith { OperatingPace.HUMAN }, overrides)
-        // 已落盘:第二次读同一份,不再重新预置
+        // Already saved: a second read of the same file does not preset again
         assertEquals(overrides, f.appPaceOverrides())
     }
 
@@ -26,7 +26,7 @@ class FeatureFlagsAppPaceTest {
         f.appPaceOverrides()
         f.setAppPaceOverrides(mapOf("com.xing" to OperatingPace.FAST))
         assertEquals(mapOf("com.xing" to OperatingPace.FAST), f.appPaceOverrides())
-        // 删光 = 明确不再按应用区分,不重新预置
+        // Clearing everything = explicitly no per-app difference, no preset again
         f.setAppPaceOverrides(emptyMap())
         assertEquals(emptyMap<String, OperatingPace>(), f.appPaceOverrides())
     }
@@ -35,7 +35,7 @@ class FeatureFlagsAppPaceTest {
         val f = flags()
         f.setAppPaceOverrides(mapOf("com.\"we\\ird\"" to OperatingPace.HUMAN))
         assertEquals(mapOf("com.\"we\\ird\"" to OperatingPace.HUMAN), f.appPaceOverrides())
-        // 手写进来的坏值:认不出的档名跳过(向前兼容,旧版存的档位新版改名不至于整表作废)
+        // Bad hand-written values: unknown tier names are skipped (forward compatible, so a tier renamed in a newer version does not void the whole table)
         val prefs = FeatureFlagsCapsuleTest.MemoryPrefs()
         prefs.edit().putString("app_pace_overrides", """{"com.a":"FAST","com.b":"quick"}""").commit()
         assertEquals(mapOf("com.a" to OperatingPace.FAST), FeatureFlags(prefs).appPaceOverrides())

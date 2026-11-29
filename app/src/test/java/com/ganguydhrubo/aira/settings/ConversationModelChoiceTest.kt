@@ -33,7 +33,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import javax.crypto.KeyGenerator
 
-/** 按对话覆盖主模型：具体模型、组、回退，以及轻量/看图的「用主模型」跟着走。 */
+/** Overrides the main model per conversation: a specific model, a group, a fallback, and the light / vision "use main model" choice follows along. */
 class ConversationModelChoiceTest {
     @get:Rule val tmp = TemporaryFolder()
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -73,11 +73,11 @@ class ConversationModelChoiceTest {
         val p = s.connectOne(models = arrayOf("m1", "m2"))
         val a = s.member(p, "m1")
         val b = s.member(p, "m2")
-        assertTrue(s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a, 0), GroupMember(b, 1)))))
+        assertTrue(s.saveGroup(ModelGroup("g", "Main fallback", members = listOf(GroupMember(a, 0), GroupMember(b, 1)))))
         assertTrue(s.choose(ModelRole.Main, RoleChoice.Model(a)))
 
         val pool = s.modelFor(ModelRole.Main, session, ModelChoice.Group("g")) as GroupPool
-        assertEquals("主力兜底", pool.groupName)
+        assertEquals("Main fallback", pool.groupName)
         assertEquals(listOf("m1", "m2"), pool.members.map { it.model.name })
     }
 

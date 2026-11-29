@@ -1,14 +1,14 @@
 package com.ganguydhrubo.aira.cap.phone.shell
 
 /**
- * 主屏(0 号屏)上「冒到最上面」的任务的记录,内置助手每看一次任务列表就喂一次([scan])。
- * 只记事实,不判是不是 Agent 的动作引起的(那在 Aira 一侧,见 MainScreenSpill):
- * 主屏最上面换了一个任务记一条;还是那个任务、但它最上面的页面换了也记一条([Arrival.sameTask])。
- * 每条带上这个任务上一次被看到时在哪块屏([Arrival.from],之前没见过为 [NEW]),从别的屏挪过来的(接管)据此认出。
- * 纯逻辑,时钟由调用方给。
+ * The record of tasks that "came to the top" of the main screen (display 0), fed once by the built-in helper each time it looks at the task list ([scan]).
+ * It records facts only, and does not judge whether an agent action caused them (that is on the Aira side, see MainScreenSpill):
+ * one entry when the top task of the main screen changes; one entry too when it is still that task but its top page changed ([Arrival.sameTask]).
+ * Each entry carries which display this task was on when last seen ([Arrival.from], [NEW] if never seen before), by which ones moved over from another display (handover) are recognised.
+ * Pure logic, the clock is given by the caller.
  */
 internal class MainScreenLog(private val keepMs: Long = KEEP_MS) {
-    /** 看到的一个任务:[topActivity] 是它最上面页面的完整类名,[standard] 是普通 App 的页面(不是桌面、最近任务、助理一类)。 */
+    /** A task seen: [topActivity] is the full class name of its top page, [standard] is an ordinary app page (not home, recents, assistant and the like). */
     data class Task(
         val taskId: Int,
         val displayId: Int,
@@ -34,8 +34,8 @@ internal class MainScreenLog(private val keepMs: Long = KEEP_MS) {
     private val arrivals = ArrayDeque<Arrival>()
 
     /**
-     * 喂一次任务列表([tasks]:所有屏上的任务,按最近使用排,和系统 getTasks 的顺序一样)。
-     * [record] 为 false 时只记下此刻的样子当底,不记冒出来的(没盯着的这段时间里换的,说不清是什么时候)。
+     * Feeds the task list once ([tasks]: tasks on all displays, ordered by recent use, in the same order as the system getTasks).
+     * When [record] is false it only records how things look now as a baseline and does not record what popped up (changed during the time it was not watching, and it cannot be told when).
      */
     fun scan(tasks: List<Task>, now: Long, record: Boolean) {
         val mainTop = tasks.firstOrNull { it.displayId == MAIN }
@@ -55,13 +55,13 @@ internal class MainScreenLog(private val keepMs: Long = KEEP_MS) {
         arrivals.addLast(Arrival(t.taskId, t.packageName, t.userId, now, from, sameTask, t.standard, t.topActivity))
     }
 
-    /** 主屏此刻最上面的任务;还没看过或主屏没有任务为 -1。 */
+    /** The top task of the main screen now; -1 if not yet seen or the main screen has no task. */
     val topTaskId: Int get() = top?.taskId ?: -1
 
-    /** [since](含)之后的记录,先后排。 */
+    /** Records from [since] (inclusive) onward, in order. */
     fun since(since: Long): List<Arrival> = arrivals.filter { it.at >= since }
 
-    /** 这个任务最近一次被看到时在哪块屏;不在了为 -1。 */
+    /** Which display this task was last seen on; -1 if it is gone. */
     fun displayOf(taskId: Int): Int = displays[taskId] ?: -1
 
     companion object {

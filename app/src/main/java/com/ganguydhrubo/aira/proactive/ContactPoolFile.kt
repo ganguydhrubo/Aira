@@ -11,22 +11,22 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * 归纳出来的联系人,整份加密成 `proactive/contacts.bin`(AES-GCM,正式用 `KeystoreKeyCipher("aira-proactive-contacts")`),
- * 和话题池([TopicPoolFile])分开放、各用各的密钥。里面有别人的显示名(通知标题)、类型和关系的票、日子、连着的话题 id,
- * 还有删掉后「不再记录」的身份 id;没有消息原文。照 [com.ganguydhrubo.aira.memory.EncryptedMemoryFile] 的做法:
- * 写临时文件后原子改名;确实坏了就改名另存,从空开始;这会儿读不了的(密钥库忙、取钥出错)照常抛出,文件不动(哪些算坏见 [StoreCodec])。
- * 另存的旧文件和 [TopicPoolFile] 的一样,用户删东西时一并删掉。
+ * Learned contacts, encrypted as a whole into `proactive/contacts.bin` (AES-GCM, in production `KeystoreKeyCipher("aira-proactive-contacts")`),
+ * kept apart from the topic pool ([TopicPoolFile]) with its own key. It holds other people's display names (notification titles), votes for type and relation, days, linked topic ids,
+ * and the identity ids of deleted contacts that are "not recorded any more"; no message text. Follows [com.ganguydhrubo.aira.memory.EncryptedMemoryFile]:
+ * write a temp file then atomic rename; a really corrupt file is renamed aside and we start empty; unreadable for now (keystore busy, key fetch error) is thrown as usual and the file is left alone (what counts as corrupt: see [StoreCodec]).
+ * Like the one from [TopicPoolFile], the renamed old file is deleted together with everything else when the user deletes data.
  */
 class ContactPoolFile(dir: File, private val cipher: KeyCipher, private val clock: () -> Long = System::currentTimeMillis) : ContactPoolStore {
     private val poolDir = File(dir, "proactive")
     private val file = File(poolDir, FILE)
     private val tmp = File(poolDir, "$FILE.tmp")
 
-    /** 读出来;没有文件为空的。坏文件另存后也是空的。 */
+    /** Reads it; empty if there is no file. A corrupt file is renamed aside and also yields empty. */
     @Synchronized
     override fun load(): ContactPoolData {
         if (!file.exists()) return ContactPoolData()
-        val bytes = file.readBytes() // 读不了是 IO 故障,照常抛出
+        val bytes = file.readBytes() // unreadable is an IO failure, thrown as usual
         return StoreCodec.read(bytes, cipher, ContactPoolData.serializer(), VERSION) ?: run {
             moveAside()
             ContactPoolData()
@@ -41,13 +41,13 @@ class ContactPoolFile(dir: File, private val cipher: KeyCipher, private val cloc
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
-    /** 删掉另存的旧文件(`$FILE.broken-…`)。 */
+    /** Deletes the renamed-aside old files (`$FILE.broken-...`). */
     @Synchronized
     override fun dropBroken() {
         poolDir.listFiles { f -> f.name.startsWith("$FILE.broken-") }.orEmpty().forEach(::delete)
     }
 
-    /** 整份删掉:文件、临时文件、另存的旧文件。 */
+    /** Deletes everything: the file, the temp file and the renamed-aside old files. */
     @Synchronized
     override fun wipe() {
         delete(file)
@@ -68,7 +68,7 @@ class ContactPoolFile(dir: File, private val cipher: KeyCipher, private val cloc
     }
 
     companion object {
-        /** 这份存盘现在的写法是第几版;读到更新的就不碰(见 [StoreCodec])。改了写法、旧代码读了会出错或丢东西时加一。 */
+        /** Which version of the on-disk format this is; a newer one is left untouched (see [StoreCodec]). Add one when a format change would make old code fail or lose data. */
         const val VERSION = 1
         const val FILE = "contacts.bin"
         const val KEY_ALIAS = "aira-proactive-contacts"

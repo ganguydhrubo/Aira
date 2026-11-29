@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-/** 环形缓冲:保留最近 [cap] 字节,UI 重新附着时从这里重建画面。 */
+/** Ring buffer: keeps the latest [cap] bytes, and the picture is rebuilt from here when the UI attaches again. */
 class TerminalRingBuffer(private val cap: Int) {
     private val buf = ByteArray(cap)
     private var start = 0
@@ -53,19 +53,19 @@ class TerminalRingBuffer(private val cap: Int) {
         return out
     }
 
-    /** 被丢掉的最旧字节数;0 表示从会话开始的内容都还在。 */
+    /** The number of oldest bytes that were dropped; 0 means everything from the start of the session is still there. */
     @Synchronized
     fun droppedBytes(): Long = dropped
 }
 
 /**
- * 一个用户终端的会话:shell 进程、输出缓冲、输入和历史。
- * 输出同时进环形缓冲(给重新附着的界面)和 [output](给正在看的界面)。
+ * One user terminal session: the shell process, the output buffer, input and history.
+ * Output goes both into the ring buffer (for a UI that attaches again) and to [output] (for the UI that is watching).
  */
 class TerminalSession internal constructor(
     val conversationId: String,
     val title: String?,
-    /** 会话启动时冻结的联网状态;中途改设置只影响新会话。 */
+    /** The networking state frozen when the session starts; changing settings midway affects only new sessions. */
     val network: Boolean,
     private val shell: SandboxShell,
     scope: CoroutineScope,
@@ -79,19 +79,19 @@ class TerminalSession internal constructor(
     val exitCode: StateFlow<Int?> = _exitCode.asStateFlow()
 
     private val ring = TerminalRingBuffer(1 shl 20)
-    // 界面一时跟不上时读输出的这一侧等着,不丢块:丢掉的块会让屏上缺一段,还可能切断转义序列或半个 UTF-8 字。
-    // 等着的时候输出管道写满,沙箱那头停下来,输入和改窗口大小也要等界面赶上才处理。没有界面在看时 emit 不等,只进环形缓冲
+    // When the UI cannot keep up for a moment, this side that reads the output waits, and does not drop chunks: a dropped chunk leaves a gap on screen and may also cut an escape sequence or half a UTF-8 character.
+    // While it waits the output pipe fills up and the sandbox side stops; input and window resizes also wait until the UI catches up. When no UI is watching, emit does not wait and only goes into the ring buffer
     private val _output = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
     val output: kotlinx.coroutines.flow.SharedFlow<ByteArray> = _output
 
-    /** 本次会话里用户输入过的行;只在内存里,不写盘。 */
+    /** The lines the user typed in this session; kept in memory only, never written to disk. */
     val history = ArrayDeque<String>()
 
-    /** PTY 自己回显,界面不要再把输入画一遍。 */
+    /** The PTY echoes by itself, so the UI must not draw the input again. */
     val echoInput = false
 
     private val shellClosed = AtomicBoolean()
-    /** 见 [writeBytes];在 [lifecycle] 之前建好,它收尾时要关掉这个线程。 */
+    /** See [writeBytes]; built before [lifecycle], since it must close this thread when it wraps up. */
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "aira-terminal-write").apply { isDaemon = true } }
     private val lifecycle = scope.launch {
         try {
@@ -144,20 +144,20 @@ class TerminalSession internal constructor(
     }
 
     /**
-     * 写进 shell 的字交给这个会话自己的线程按先后写,调用方不等:界面落后时沙箱那头不读输入,输入管道会写满,
-     * 在主线程上直接写就把主线程卡住,而收输出的也是主线程,两边互相等。写不进去(会话已关)的丢掉。
+     * The text written into the shell is handed to this session's own thread to write in order, and the caller does not wait: when the UI lags the sandbox side does not read input and the input pipe fills up,
+     * and writing directly on the main thread would stall the main thread, while the one receiving the output is also the main thread, so the two wait on each other. Text that cannot be written in (the session is closed) is dropped.
      */
     fun writeBytes(bytes: ByteArray) {
         runCatching { writer.execute { runCatching { shell.input.write(bytes); shell.input.flush() } } }
     }
 
-    /** 界面大小变了(转屏、字体变化、分屏);airarun 会把新的行列数写进 pty。 */
+    /** The UI size changed (rotation, font change, split screen); airarun writes the new rows and columns into the pty. */
     fun resize(cols: Int, rows: Int) {
         if (cols !in 1..1000 || rows !in 1..1000) return
         runCatching { shell.resize(cols, rows) }
     }
 
-    /** 从会话开始到现在的输出(最旧的超出缓冲的部分已经丢掉)。 */
+    /** The output from the start of the session to now (the oldest part beyond the buffer has been dropped). */
     fun snapshot(): ByteArray = ring.snapshot()
 
     fun droppedBytes(): Long = ring.droppedBytes()

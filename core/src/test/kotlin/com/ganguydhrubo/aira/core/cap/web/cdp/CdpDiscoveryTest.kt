@@ -25,7 +25,7 @@ class CdpDiscoveryTest {
            "description": "{\"attached\":true,\"visible\":true}",
            "devtoolsFrontendUrl": "https://example.invalid/inspector.html?ws=localhost/devtools/page/AB12",
            "id": "AB12",
-           "title": "Example 页面",
+           "title": "Example page",
            "type": "page",
            "url": "https://example.com/",
            "webSocketDebuggerUrl": "ws://localhost/devtools/page/AB12"
@@ -46,7 +46,7 @@ class CdpDiscoveryTest {
 
         val targets = CdpDiscovery.parseList(list)
         assertEquals(listOf("AB12", "CD34"), targets.map { it.id })
-        assertEquals("Example 页面", targets[0].title)
+        assertEquals("Example page", targets[0].title)
         assertEquals("page", targets[0].type)
         assertNull(targets[1].webSocketDebuggerUrl)
         assertEquals("/devtools/page/AB12", CdpDiscovery.webSocketPath(targets[0].webSocketDebuggerUrl!!))

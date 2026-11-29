@@ -37,7 +37,7 @@ import com.ganguydhrubo.aira.task.ui.RecommendedTasksScreen
 
 @RunWith(AndroidJUnit4::class)
 class SavedTasksDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(context.cacheDir, "saved-tasks-test-${UUID.randomUUID()}").apply { mkdirs() }
@@ -61,7 +61,7 @@ class SavedTasksDeviceTest {
 
     @After fun cleanUp() { scope.cancel(); directory.deleteRecursively() }
 
-    /** 同一用例里聊天屏与常用任务页来回切:Compose 测试规则只允许 setContent 一次,所以只挂一个宿主、换页靠状态。 */
+    /** Switching back and forth between the chat screen and the saved tasks page in one case: the Compose test rule allows setContent only once, so only one host is mounted and the page changes through state. */
     private var page by mutableStateOf<(@Composable () -> Unit)?>(null)
     private var hosted = false
 
@@ -86,23 +86,23 @@ class SavedTasksDeviceTest {
         return vm
     }
 
-    /** 推荐任务页现在只经设置页进入;管理类用例直接组合这个屏,不再走输入栏星标。 */
+    /** The recommended tasks page is now reached only through the settings page; management cases compose this screen directly and no longer go through the star in the input bar. */
     private fun showSavedTasks() = host { RecommendedTasksScreen(tasks, onBack = {}, onPick = {}) }
 
     @Test fun saveHistoryEditAndReuseWithoutSendingOrLosingDraft() {
-        val prompt = "打开浏览器，搜索日语五十音学习资料，整理三个适合初学者的练习方法。"
-        val original = Turn("> [Quoting your earlier reply]\n> 先学五十音，再练习单词。\n\n$prompt", "已整理好学习资料。", "succeeded")
+        val prompt = "Open the browser, search for Japanese kana study materials, and list three practice methods for beginners."
+        val original = Turn("> [Quoting your earlier reply]\n> Learn the kana first, then practise words.\n\n$prompt", "The study materials are ready.", "succeeded")
         conversations.append("history", original)
         val historyBefore = conversations.turns("history")
         show()
-        compose.onNodeWithText("已整理好学习资料。").performTouchInput { longClick() }
+        compose.onNodeWithText("The study materials are ready.").performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-save-task").assertDoesNotExist()
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-menu").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText(prompt).performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-save-task").performClick()
         compose.onNodeWithTag("saved-task-prompt").assert(hasText(prompt))
-        compose.onNodeWithTag("saved-task-title").performTextReplacement("日语入门资料")
+        compose.onNodeWithTag("saved-task-title").performTextReplacement("Japanese starter materials")
         snapshot("save")
         compose.onNodeWithTag("recommendations-save").performClick()
         compose.waitUntil(5_000) { tasks.tasks.value.size == 1 }
@@ -110,8 +110,8 @@ class SavedTasksDeviceTest {
 
         showSavedTasks()
         snapshot("list")
-        compose.onNodeWithContentDescription("编辑常用任务").performClick()
-        val edited = "$prompt\n附上来源链接。"
+        compose.onNodeWithContentDescription("Edit task").performClick()
+        val edited = "$prompt\nAdd the source links."
         compose.onNodeWithTag("saved-task-prompt").performTextReplacement(edited)
         compose.onNodeWithTag("recommendations-save").performClick()
         compose.waitUntil(5_000) { tasks.tasks.value.single().prompt == edited }
@@ -122,23 +122,23 @@ class SavedTasksDeviceTest {
 
     @Test fun manuallyCreateValidateCancelAndDelete() {
         showSavedTasks()
-        compose.onNodeWithText("添加常用任务").performClick()
+        compose.onNodeWithText("Add task").performClick()
         compose.onNodeWithTag("recommendations-save").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("请填写标题").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("请填写标题").assertExists()
-        compose.onNodeWithTag("saved-task-title").performTextReplacement("整理下载文件")
-        compose.onNodeWithTag("saved-task-prompt").performTextReplacement("查看下载目录，按文件类型整理一份清单。")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Enter a title").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Enter a title").assertExists()
+        compose.onNodeWithTag("saved-task-title").performTextReplacement("Sort downloaded files")
+        compose.onNodeWithTag("saved-task-prompt").performTextReplacement("Look in the downloads folder and make a list grouped by file type.")
         compose.onNodeWithTag("recommendations-save").performClick()
         compose.waitUntil(5_000) { tasks.tasks.value.size == 1 }
-        compose.onNodeWithContentDescription("编辑常用任务").performClick()
-        compose.onNodeWithTag("saved-task-title").performTextReplacement("取消的修改")
-        compose.onNodeWithText("取消").performClick()
-        compose.onNodeWithText("整理下载文件").assertExists()
-        compose.onNodeWithContentDescription("删除").performClick()
+        compose.onNodeWithContentDescription("Edit task").performClick()
+        compose.onNodeWithTag("saved-task-title").performTextReplacement("Cancelled edit")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Sort downloaded files").assertExists()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithTag("recommendations-delete").performClick()
         compose.waitUntil(5_000) { tasks.tasks.value.isEmpty() }
-        compose.onNodeWithText("还没有常用任务").assertExists()
-        val reopened = RecommendedTaskStore(taskFile).also { it.ensureLoaded { listOf("不要恢复" to "默认内容") } }
+        compose.onNodeWithText("No saved tasks").assertExists()
+        val reopened = RecommendedTaskStore(taskFile).also { it.ensureLoaded { listOf("Do not restore" to "Default content") } }
         assertTrue(reopened.tasks.value.isEmpty())
         assertTrue(started.isEmpty())
     }
@@ -147,37 +147,37 @@ class SavedTasksDeviceTest {
     @OptIn(ExperimentalTestApi::class)
     @Test fun insertFieldsAndReuseForPurchasingLearningAndRepairs() {
         showSavedTasks()
-        compose.onNodeWithText("添加常用任务").performClick()
-        compose.onNodeWithTag("saved-task-title").performTextReplacement("整理沟通需求")
-        compose.onNodeWithTag("saved-task-prompt").performTextReplacement("查看测试联系人")
-        compose.onNodeWithTag("saved-task-prompt").performTextInputSelection(androidx.compose.ui.text.TextRange(2, 7))
-        for ((name, suffix) in listOf("联系人" to "在", "时间范围" to "的消息，整理", "关注内容" to "。")) {
+        compose.onNodeWithText("Add task").performClick()
+        compose.onNodeWithTag("saved-task-title").performTextReplacement("Sort communication needs")
+        compose.onNodeWithTag("saved-task-prompt").performTextReplacement("Check messages from Test contact")
+        compose.onNodeWithTag("saved-task-prompt").performTextInputSelection(androidx.compose.ui.text.TextRange(20, 32))
+        for ((name, suffix) in listOf("Contact" to " during ", "Period" to " and summarize ", "Focus" to ".")) {
             compose.onNodeWithTag("task-field-add").performScrollTo().performClick()
             compose.onNodeWithTag("task-field-insert").assertIsNotEnabled()
             compose.onNodeWithTag("task-field-name").performTextReplacement(name)
             compose.onNodeWithTag("task-field-insert").performClick()
             compose.onNodeWithTag("saved-task-prompt").performTextInput(suffix)
         }
-        val template = "查看{{联系人}}在{{时间范围}}的消息，整理{{关注内容}}。"
+        val template = "Check messages from {{Contact}} during {{Period}} and summarize {{Focus}}."
         compose.onNodeWithTag("saved-task-prompt").assert(hasText(template))
         snapshot("template-editor")
         compose.onNodeWithTag("recommendations-save").performClick()
         compose.waitUntil(5_000) { tasks.tasks.value.size == 1 }
         assertTrue(tasks.tasks.value.single().fillIn)
         show()
-        compose.onNodeWithText("整理沟通需求").performClick()
+        compose.onNodeWithText("Sort communication needs").performClick()
         compose.onNodeWithTag("task-fill-apply").assertIsNotEnabled()
-        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithTag("composer-field").assertTextEquals("")
 
         var previous = ""
         val scenarios = listOf(
-            listOf("测试采购", "近三天", "尺寸、数量和交期"),
-            listOf("日语学习群", "今天", "五十音记忆方法"),
-            listOf("维修师傅", "本周", "故障现象、地址和上门时间"),
+            listOf("Test purchasing", "the last three days", "size, quantity and delivery date"),
+            listOf("Japanese study group", "today", "kana memory methods"),
+            listOf("repair technician", "this week", "the fault, the address and the visit time"),
         )
         for ((index, values) in scenarios.withIndex()) {
-            compose.onNodeWithText("整理沟通需求").performClick()
+            compose.onNodeWithText("Sort communication needs").performClick()
             compose.onNodeWithTag("task-fill-0").assert(hasText(""))
             compose.onNodeWithTag("task-fill-apply").assertIsNotEnabled()
             values.forEachIndexed { i, value -> compose.onNodeWithTag("task-fill-$i").performTextReplacement(value) }
@@ -187,35 +187,35 @@ class SavedTasksDeviceTest {
                 compose.onNodeWithTag("composer-field").assertTextEquals(previous)
                 compose.onNodeWithTag("confirm-replace-draft").performClick()
             }
-            previous = "查看${values[0]}在${values[1]}的消息，整理${values[2]}。"
+            previous = "Check messages from ${values[0]} during ${values[1]} and summarize ${values[2]}."
             compose.onNodeWithTag("composer-field").assertTextEquals(previous)
             if (index == 0) snapshot("template-filled")
         }
         assertEquals(template, tasks.tasks.value.single().prompt)
         val reopened = RecommendedTaskStore(taskFile).also { it.ensureLoaded { emptyList() } }
         assertEquals(tasks.tasks.value, reopened.tasks.value)
-        assertFalse(taskFile.readText().contains("测试采购"))
+        assertFalse(taskFile.readText().contains("Test purchasing"))
         assertTrue(started.isEmpty())
     }
 
     @Test fun homeTemplatesProtectDraftAndLegacyBracesStayLiteral() {
-        tasks.add("普通文字", "原样保留{{内容}}")
-        tasks.add("学习方法", "搜索{{主题}}，整理{{主题}}的练习方法。", fillIn = true)
+        tasks.add("Plain text", "Keep as is {{Content}}")
+        tasks.add("Study methods", "Search {{Topic}} and summarize practice methods for {{Topic}}.", fillIn = true)
         show()
-        compose.onNodeWithText("普通文字").performClick()
-        compose.onNodeWithTag("composer-field").assertTextEquals("原样保留{{内容}}")
+        compose.onNodeWithText("Plain text").performClick()
+        compose.onNodeWithTag("composer-field").assertTextEquals("Keep as is {{Content}}")
         compose.onNodeWithTag("task-fill-apply").assertDoesNotExist()
-        compose.onNodeWithText("学习方法").performClick()
+        compose.onNodeWithText("Study methods").performClick()
         compose.onNodeWithTag("task-fill-1").assertDoesNotExist()
-        compose.onNodeWithTag("task-fill-0").performTextReplacement("日语五十音")
+        compose.onNodeWithTag("task-fill-0").performTextReplacement("Japanese kana")
         compose.onNodeWithTag("task-fill-apply").performClick()
-        compose.onNodeWithText("取消").performClick()
-        compose.onNodeWithTag("composer-field").assertTextEquals("原样保留{{内容}}")
-        compose.onNodeWithText("学习方法").performClick()
-        compose.onNodeWithTag("task-fill-0").performTextReplacement("日语五十音")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithTag("composer-field").assertTextEquals("Keep as is {{Content}}")
+        compose.onNodeWithText("Study methods").performClick()
+        compose.onNodeWithTag("task-fill-0").performTextReplacement("Japanese kana")
         compose.onNodeWithTag("task-fill-apply").performClick()
         compose.onNodeWithTag("confirm-replace-draft").performClick()
-        compose.onNodeWithTag("composer-field").assertTextEquals("搜索日语五十音，整理日语五十音的练习方法。")
+        compose.onNodeWithTag("composer-field").assertTextEquals("Search Japanese kana and summarize practice methods for Japanese kana.")
         assertTrue(started.isEmpty())
     }
 

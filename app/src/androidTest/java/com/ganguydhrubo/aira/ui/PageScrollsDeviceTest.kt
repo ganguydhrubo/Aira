@@ -31,8 +31,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 在一处切页显示的页面从子页回来停在原来的位置:和设置页一个结构,切页的一方持有 [PageScrolls],各页从里面取自己的。
- * 列表页的行都带说明:简约列表里说明收到卡片下面当脚注,晚一帧才出来,页面首帧偏矮,停在底部附近时带着的位置会被截短。
+ * A page switched in one place returns from a sub-page to its original position: the same structure as the settings page, where the side that switches pages holds [PageScrolls] and each page takes its own from it.
+ * The rows of the list page all have notes: in the simple list the notes move below the card as footnotes and appear one frame late, so the first frame of the page is shorter, and a carried position near the bottom would be cut short.
  */
 @RunWith(AndroidJUnit4::class)
 class PageScrollsDeviceTest {
@@ -53,56 +53,56 @@ class PageScrollsDeviceTest {
     @Composable private fun Screens(scrolls: PageScrolls) {
         PlainListTheme {
             when (page) {
-                Page.List -> PageScaffold("列表", onBack = {}, scrollState = scrolls.of(Page.List)) {
+                Page.List -> PageScaffold("List", onBack = {}, scrollState = scrolls.of(Page.List)) {
                     GroupCard {
                         repeat(ROWS) { i ->
-                            key(i) { ListRow(null, "第 $i 行", note = "第 $i 行的说明", onClick = { page = Page.Child }) }
+                            key(i) { ListRow(null, "Row $i", note = "Note for row $i", onClick = { page = Page.Child }) }
                         }
                     }
-                    Text("列表结尾", Modifier.testTag("end"))
+                    Text("End of list", Modifier.testTag("end"))
                 }
-                Page.Child -> PageScaffold("子页", onBack = { page = Page.List }) {
-                    TextButton(onClick = { page = Page.List }) { Text("返回列表") }
+                Page.Child -> PageScaffold("Child page", onBack = { page = Page.List }) {
+                    TextButton(onClick = { page = Page.List }) { Text("Back to list") }
                 }
             }
         }
     }
 
-    /** 这一行的屏幕纵坐标。滚出屏幕的行被裁剪后坐标是 0,所以先确认它真在屏幕里,免得两边都是 0 空过。 */
+    /** The vertical screen coordinate of this row. A row scrolled off screen is clipped and its coordinate is 0, so first confirm it is really on screen, so both sides being 0 does not pass vacuously. */
     private fun topOf(row: String): Float =
-        compose.awaitOne(row).fetchSemanticsNode().boundsInRoot.top.also { assertTrue("$row 要在屏幕里", it > 0f) }
+        compose.awaitOne(row).fetchSemanticsNode().boundsInRoot.top.also { assertTrue("$row must be on screen", it > 0f) }
 
     private fun roundTrip(row: String) {
         val before = topOf(row)
         compose.awaitOne(row).performClick()
-        compose.awaitOne("返回列表").assertIsDisplayed()
-        compose.awaitOne("返回列表").performClick()
+        compose.awaitOne("Back to list").assertIsDisplayed()
+        compose.awaitOne("Back to list").performClick()
         compose.waitForIdle()
         assertEquals(before, topOf(row), 1f)
     }
 
-    // 停在最底:返回的首帧卡片脚注还没出来,带着的位置被偏小的上限截短,要等上限长回来再放回去
+    // Resting at the very bottom: in the first frame after returning the card footnotes have not appeared yet, the carried position is cut short by the smaller limit, and it must wait for the limit to grow back before putting it back
     @Test fun aPageScrolledToTheBottomComesBackWhereItWas() {
         show { PageScrolls() }
         compose.onNodeWithTag("end").performScrollTo()
         compose.waitForIdle()
-        roundTrip("第 ${ROWS - 1} 行")
+        roundTrip("Row ${ROWS - 1}")
     }
 
     @Test fun aPageScrolledToTheMiddleComesBackWhereItWas() {
         show { PageScrolls() }
-        compose.awaitOne("第 ${ROWS / 2} 行").performScrollTo()
+        compose.awaitOne("Row ${ROWS / 2}").performScrollTo()
         compose.waitForIdle()
-        roundTrip("第 ${ROWS / 2} 行")
+        roundTrip("Row ${ROWS / 2}")
     }
 
-    // 换界面语言、进程被回收后页面重建:位置经 PageScrolls.Saver 存下来,重建后接上。停在底部,重建的首帧同样被截短
+    // After the UI language changes or the process is reclaimed the page is rebuilt: the position is saved through PageScrolls.Saver and picked up again after the rebuild. Resting at the bottom, the first frame of the rebuild is cut short in the same way
     @Test fun positionsComeBackAfterThePageIsRebuilt() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { Screens(rememberSaveable(saver = PageScrolls.Saver) { PageScrolls() }) }
         compose.onNodeWithTag("end").performScrollTo()
         compose.waitForIdle()
-        val row = "第 ${ROWS - 1} 行"
+        val row = "Row ${ROWS - 1}"
         val before = topOf(row)
 
         restoration.emulateSavedInstanceStateRestore()
@@ -112,7 +112,7 @@ class PageScrollsDeviceTest {
     }
 
     private companion object {
-        /** 够长,手机竖屏上要滚好几屏。 */
+        /** Long enough that on a phone in portrait it scrolls several screens. */
         const val ROWS = 30
     }
 }

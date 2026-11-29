@@ -11,20 +11,20 @@ import com.ganguydhrubo.aira.settings.ui.models.use
 import com.ganguydhrubo.aira.ui.MarkdownModel
 import com.ganguydhrubo.aira.ui.MdBlock
 
-/** 纯本地导出；复用 Markdown 模型，DOCX 使用标准 OOXML ZIP，不把 HTML 改后缀。 */
+/** Purely local export; reuses the Markdown model, and DOCX uses a standard OOXML ZIP, not HTML with a renamed extension. */
 object TaskReportExport {
     enum class Format(val extension: String, val mime: String) {
         Markdown("md", "text/markdown"), Word("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), Text("txt", "text/plain")
     }
 
-    // 模型偶尔在粗体结束符前留下空格。只修正显示标记，不更改回答文字或原始记录。
+    // The model sometimes leaves a space before the bold closing marker. It only fixes the display marks, and does not change the answer text or the original record.
     fun displayMarkdown(answer: String, goal: String = ""): String {
         var fence: String? = null
         val important = buildList {
-            if (Regex("票|价|预算|费用|酒店|price|cost|budget|fare|hotel", RegexOption.IGNORE_CASE).containsMatchIn(goal))
-                add("[¥￥$€]\\s?\\d[\\d,.]*(?:元)?|\\d[\\d,.]*\\s?(?:元|人民币)")
-            if (Regex("时间|日期|车|票|酒店|行程|出发|到达|预订|几点|周末|旅行|攻略|time|date|train|hotel|schedule", RegexOption.IGNORE_CASE).containsMatchIn(goal))
-                add("(?:\\d{4}年)?\\d{1,2}月(?:\\d{1,2}日)?|\\d{1,2}[:：]\\d{2}|[GDKTZC]\\d{2,5}")
+            if (Regex("price|cost|budget|fare|hotel|ticket", RegexOption.IGNORE_CASE).containsMatchIn(goal))
+                add("[¥$€]\\s?\\d[\\d,.]*")
+            if (Regex("time|date|train|hotel|schedule|ticket|trip|travel|booking|departure|arrival|weekend", RegexOption.IGNORE_CASE).containsMatchIn(goal))
+                add("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}:\\d{2}")
         }.takeIf { it.isNotEmpty() }?.let { Regex(it.joinToString("|")) }
         fun normalize(text: String): String {
             val repaired = Regex("\\*\\*([^*\\n]+)\\*\\*").replace(text) { match ->
@@ -32,14 +32,14 @@ object TaskReportExport {
                 val trimmed = body.trimEnd()
                 val next = text.getOrNull(match.range.last + 1)
                 val gap = body.takeLast(body.length - trimmed.length).ifEmpty {
-                    if (trimmed.lastOrNull()?.let { it in "：:，,。！？!?；;" } == true && next != null && !next.isWhitespace()) " " else ""
+                    if (trimmed.lastOrNull()?.let { it in ":,!?;" } == true && next != null && !next.isWhitespace()) " " else ""
                 }
                 "**$trimmed**$gap"
             }
             if (important == null) return repaired
             return buildString {
                 var end = 0
-                // 已加粗的内容和链接地址不再嵌套 Markdown 标记。
+                // Content already in bold and link addresses do not nest Markdown marks again.
                 Regex("\\*\\*[^*]+\\*\\*|\\]\\([^)]*\\)").findAll(repaired).forEach {
                     append(important.replace(repaired.substring(end, it.range.first)) { m -> "**${m.value}**" })
                     append(it.value); end = it.range.last + 1
@@ -76,7 +76,7 @@ object TaskReportExport {
         append(displayMarkdown(report.answer, report.header.goal)).append('\n')
     }
 
-    /** 纯文本正文:去掉 Markdown 标记,供复制和分享直接粘贴到聊天、邮件和笔记。 */
+    /** Plain text body: strips the Markdown marks, so copying and sharing can be pasted straight into chat, email and notes. */
     fun text(report: TaskReport): String = MarkdownModel.toPlainText(markdown(report))
 
     fun write(report: TaskReport, format: Format, output: OutputStream) {
@@ -91,7 +91,7 @@ object TaskReportExport {
     private fun writeDocx(blocks: List<MdBlock>, output: OutputStream) {
         val document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${blocksXml(blocks)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>"""
-        // 释放压缩器，但不接管调用方的输出流。
+        // Release the compressor, but do not take over the caller's output stream.
         ZipOutputStream(object : java.io.FilterOutputStream(output) { override fun close() { flush() } }).use { zip ->
         fun part(name: String, xml: String) {
             zip.putNextEntry(ZipEntry(name)); zip.write(xml.toByteArray(Charsets.UTF_8)); zip.closeEntry()

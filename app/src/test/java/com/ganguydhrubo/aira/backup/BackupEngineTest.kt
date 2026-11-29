@@ -335,7 +335,7 @@ class BackupEngineTest {
         assertTrue(readZip(zip).keys.none { it.contains("voice-models") })
         assertTrue(exported.excluded.any { it.startsWith("voice-models/") })
 
-        // 用备份覆盖时,本机已下好的语音包不被清掉
+        // When overwriting with a backup, the voice packs already downloaded on this device are not cleared
         val dstFiles = tmp.newFolder("voice-target")
         val dstPrefs = tmp.newFolder("voice-target-prefs")
         dstFiles.write("voice-models/sensevoice-small-int8/1/tokens.txt", "keep")

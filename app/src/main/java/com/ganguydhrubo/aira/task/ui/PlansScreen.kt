@@ -67,8 +67,8 @@ import com.ganguydhrubo.aira.chat.ui.draft
 import com.ganguydhrubo.aira.settings.ui.models.refresh
 
 /**
- * 已保存的定时任务:分「进行中」「已停用」两段,每条三行(做什么、什么时候与下次、上次结果),右边开关。
- * 点一行升起操作面板，可查看执行记录。右上角可手动新建；保存后让调度器重新布置系统闹钟。
+ * Saved scheduled tasks: split into "Active" and "Disabled" sections, each entry has three lines (what to do, when and next time, last result), with a switch on the right.
+ * Tapping a row raises an action panel, where the run record can be viewed. The top right allows creating one by hand; after saving, the scheduler arranges the system alarms again.
  */
 @Composable
 fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (String) -> Unit) {
@@ -85,7 +85,7 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
     val deviceAccess = remember(context) {
         (context.applicationContext as? com.ganguydhrubo.aira.AiraApp)?.deviceAccess?.settings
     }
-    // 从系统设置回来时重读:刚开了权限,提示就该消失
+    // Re-read when coming back from system settings: if the permission was just turned on, the hint should disappear
     var exact by remember { mutableStateOf(TriggerRuntime.canScheduleExactly(context)) }
     LifecycleResumeEffect(Unit) {
         exact = TriggerRuntime.canScheduleExactly(context)
@@ -137,7 +137,7 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             }
         }
         FooterNote(tr(R.string.plans_footer))
-        // 精确闹钟没开时顶上已有提示卡,这里只列电池和解锁
+        // When exact alarms are not on, the hint card is already at the top, so only battery and unlock are listed here
         if (deviceAccess != null) ScreenOffSetupCard(deviceAccess, showAlarm = false)
     }
 
@@ -285,20 +285,20 @@ private fun PlanRow(plan: TriggerDefinition, last: TriggerWindow?, first: Boolea
     ) { AiraSwitch(plan.enabled, onToggle, enabled = canToggle) }
 }
 
-/** 列表里的时间:日期用界面语言的中等格式,钟点跟系统的 12/24 小时制。 */
+/** Time in the list: the date in the UI language's medium format, and the time follows the system's 12/24-hour clock. */
 internal fun formatPlanTime(ms: Long, use24Hour: Boolean): String {
     val zdt = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
     val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(uiLocale()).format(zdt)
     return "$date ${PlanTimeFormat.formatTime(zdt.toLocalTime(), use24Hour, uiLocale())}"
 }
 
-/** 计划是谁建的,列表里标出来源好追溯。 */
+/** Who created the plan: the source is shown in the list for traceability. */
 private fun planSourceLabel(source: TriggerSource): String = when (source) {
     TriggerSource.User -> tr(R.string.plans_source_user)
     TriggerSource.Model -> tr(R.string.plans_source_model)
     TriggerSource.External -> tr(R.string.plans_source_external)
 }
-/** 上次结果:时间、结果;那次检查记下了值时一起显示(检查失败、结果未知的那一次没有值,不拿更早的充数)。 */
+/** Last result: time and result; when that check recorded a value it is shown together (a check that failed or had an unknown result has no value, and an earlier one is not used to fill in). */
 private fun lastResult(plan: TriggerDefinition, w: TriggerWindow, use24Hour: Boolean): String {
     val value = plan.lastValue?.takeIf { w.state in setOf(TriggerWindowState.Skipped, TriggerWindowState.ActionDispatched, TriggerWindowState.Delivered) }
     return if (value != null) tr(R.string.plans_last_value, formatPlanTime(w.dueAtMs, use24Hour), windowLabel(w), value)

@@ -54,9 +54,9 @@ class AnthropicModelTest {
     }
 
     @Test fun parsesThinkingBlocksAndStopReasons() = runTest {
-        server.enqueue(ok("""{"content":[{"type":"thinking","thinking":"想","signature":"s"},{"type":"text","text":"好"}],"stop_reason":"end_turn"}"""))
+        server.enqueue(ok("""{"content":[{"type":"thinking","thinking":"think","signature":"s"},{"type":"text","text":"fine"}],"stop_reason":"end_turn"}"""))
         val r = model().complete("s", user, emptyList())
-        assertEquals(listOf(Part.Thinking("想", SignedThinking.signed(endpoint, "s")), Part.Text("好")), r.parts)
+        assertEquals(listOf(Part.Thinking("think", SignedThinking.signed(endpoint, "s")), Part.Text("fine")), r.parts)
         assertEquals(StopReason.EndTurn, r.stopReason)
         server.enqueue(ok("""{"content":[{"type":"redacted_thinking","data":"xyz"}],"stop_reason":"end_turn"}"""))
         assertEquals(listOf(Part.Thinking("", SignedThinking.redacted(endpoint, "xyz"))), model().complete("s", user, emptyList()).parts)
@@ -73,7 +73,7 @@ class AnthropicModelTest {
         assertEquals("adaptive", j["thinking"]!!.jsonObject.str("type"))
         assertEquals("summarized", j["thinking"]!!.jsonObject.str("display"))
         assertEquals("high", j["output_config"]!!.jsonObject.str("effort"))
-        // 开思考时思考也占输出上限,默认上限放大
+        // With thinking on, thinking also uses the output limit, so the default limit is raised
         assertEquals("16000", j.str("max_tokens"))
 
         server.enqueue(ok("""{"content":[],"stop_reason":"end_turn"}"""))
@@ -89,7 +89,7 @@ class AnthropicModelTest {
         assertFalse(off.containsKey("output_config"))
     }
 
-    // 列表写明了思考方式的:不接受自适应思考的模型不发档位,不接受关掉思考的不发 disabled(什么都不发,按服务端默认)
+    // When the list states the thinking modes: a model that does not accept adaptive thinking gets no level, and one that does not accept turning thinking off gets no disabled (nothing is sent, the server default applies)
     @Test fun sendsOnlyTheThinkingTypesTheModelAccepts() = runTest {
         repeat(4) { server.enqueue(ok("""{"content":[],"stop_reason":"end_turn"}""")) }
         model(reasoningEffort = "high", thinkingTypes = listOf("enabled", "disabled")).complete("s", user, emptyList())
@@ -110,9 +110,9 @@ class AnthropicModelTest {
     private fun signedHistory(endpoint: String) = listOf(
         Message(Role.User, listOf(Part.Text("go")), Author.Aira),
         Message(Role.Assistant, listOf(
-            Part.Thinking("想", SignedThinking.signed(endpoint, "sig-1")), Part.Thinking("", SignedThinking.redacted(endpoint, "xyz")),
-            // 别的服务商留下的思考不能被当成本家的签名发出去
-            Part.Thinking("旧", """{"endpoint":"https://other.test","via":"reasoning"}"""),
+            Part.Thinking("think", SignedThinking.signed(endpoint, "sig-1")), Part.Thinking("", SignedThinking.redacted(endpoint, "xyz")),
+            // Thinking left by another provider must not be sent out as this provider's signature
+            Part.Thinking("old", """{"endpoint":"https://other.test","via":"reasoning"}"""),
             Part.Text("a"), Part.ToolCall("t1", "phone_tap", "{}"),
         ), Author.Aira),
         Message(Role.Tool, listOf(Part.ToolResult("t1", "done", false)), Author.Aira),
@@ -120,14 +120,14 @@ class AnthropicModelTest {
 
     private fun sentAssistantBlocks() = sentBody().arr("messages")[1].jsonObject.arr("content").map { it.jsonObject }
 
-    // 带工具调用的回合要把签名思考块原样带回:选了档位和没选(服务端默认可能也在思考)都带;明确关掉思考时不带
+    // A turn with tool calls must carry the signed thinking blocks back unchanged: carried both with a level chosen and without (the server default may also be thinking); not carried when thinking is explicitly turned off
     @Test fun replaysSignedThinkingBlocksUnlessThinkingIsTurnedOff() = runTest {
         val history = signedHistory(endpoint)
         repeat(3) { server.enqueue(ok("""{"content":[],"stop_reason":"end_turn"}""")) }
         model(reasoningEffort = "high").complete("s", history, emptyList())
         val asst = sentAssistantBlocks()
         assertEquals(listOf("thinking", "redacted_thinking", "text", "tool_use"), asst.map { it.str("type") })
-        assertEquals("想", asst[0].str("thinking"))
+        assertEquals("think", asst[0].str("thinking"))
         assertEquals("sig-1", asst[0].str("signature"))
         assertEquals("xyz", asst[1].str("data"))
 
@@ -138,20 +138,20 @@ class AnthropicModelTest {
         assertEquals(listOf("text", "tool_use"), sentAssistantBlocks().map { it.str("type") })
     }
 
-    // 签名只有发它的服务认:另一个地址收到的思考块(换了 Anthropic 兼容服务)不回传
+    // Only the service that issued a signature recognises it: thinking blocks received from another address (switched to another Anthropic-compatible service) are not sent back
     @Test fun doesNotReplaySignaturesToAnotherEndpoint() = runTest {
         server.enqueue(ok("""{"content":[],"stop_reason":"end_turn"}"""))
         model(reasoningEffort = "high").complete("s", signedHistory("https://other-gateway.test/v1/messages"), emptyList())
         assertEquals(listOf("text", "tool_use"), sentAssistantBlocks().map { it.str("type") })
     }
 
-    // 工具调用前的进度说明是单独的思考块,排在文字后面:回传时照收到的顺序,不挪到最前面
+    // The progress note before a tool call is a separate thinking block placed after the text: sent back in the order received, not moved to the front
     @Test fun replaysBlocksInTheOrderReceived() = runTest {
         server.enqueue(ok("""{"content":[],"stop_reason":"end_turn"}"""))
         val history = listOf(
             Message(Role.User, listOf(Part.Text("go")), Author.Aira),
             Message(Role.Assistant, listOf(
-                Part.Thinking("想", SignedThinking.signed(endpoint, "sig-1")), Part.Text("先打开设置"),
+                Part.Thinking("think", SignedThinking.signed(endpoint, "sig-1")), Part.Text("Open settings first"),
                 Part.Thinking("", SignedThinking.signed(endpoint, "sig-2")), Part.ToolCall("t1", "phone_launch_app", "{}"),
             ), Author.Aira),
             Message(Role.Tool, listOf(Part.ToolResult("t1", "done", false)), Author.Aira),
@@ -166,11 +166,11 @@ class AnthropicModelTest {
         """{"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\"."}}""",
     )
 
-    // 展开一组工具、压缩历史以后,签名绑着之前请求前缀的思考块被拒:这次带的都去掉重发一次,之后也不再带;重发后收到的照常回传
+    // After expanding a set of tools or compressing history, thinking blocks whose signature is bound to the earlier request prefix are rejected: everything carried this time is removed and resent once, and later requests no longer carry them; what is received after the resend is sent back as usual
     @Test fun dropsRejectedThinkingAndSendsAgainOnce() = runTest {
         val m = model(reasoningEffort = "high")
         server.enqueue(staleThinking())
-        server.enqueue(ok("""{"content":[{"type":"thinking","thinking":"再想","signature":"sig-2"},{"type":"tool_use","id":"t2","name":"phone_tap","input":{}}],"stop_reason":"tool_use"}"""))
+        server.enqueue(ok("""{"content":[{"type":"thinking","thinking":"think again","signature":"sig-2"},{"type":"tool_use","id":"t2","name":"phone_tap","input":{}}],"stop_reason":"tool_use"}"""))
         val reply = m.complete("s", signedHistory(endpoint), emptyList())
         assertEquals(listOf("thinking", "redacted_thinking", "text", "tool_use"), sentAssistantBlocks().map { it.str("type") })
         assertEquals(listOf("text", "tool_use"), sentAssistantBlocks().map { it.str("type") })
@@ -193,7 +193,7 @@ class AnthropicModelTest {
             data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
 
             event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"好"}}
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"fine"}}
 
             event: content_block_stop
             data: {"type":"content_block_stop","index":0}
@@ -208,15 +208,15 @@ class AnthropicModelTest {
         server.enqueue(staleThinking())
         server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(sse))
         val shown = mutableListOf<String>()
-        // 没选思考强度(服务端默认可能也在思考)时同样回传、同样去掉重发
+        // With no thinking effort chosen (the server default may also be thinking) it is sent back the same way and removed and resent the same way
         val r = model().completeStreaming("s", signedHistory(endpoint), emptyList()) { shown += it }
-        assertEquals(listOf(Part.Text("好")), r.parts)
-        assertEquals(listOf("好"), shown)
+        assertEquals(listOf(Part.Text("fine")), r.parts)
+        assertEquals(listOf("fine"), shown)
         assertEquals(listOf("thinking", "redacted_thinking", "text", "tool_use"), sentAssistantBlocks().map { it.str("type") })
         assertEquals(listOf("text", "tool_use"), sentAssistantBlocks().map { it.str("type") })
     }
 
-    // 别的 400 照常报错;签名本身坏了(只有前半句)不重发;这次没带思考块(关掉了思考)时不重发;去掉以后还被拒的不再发第三次
+    // Other 400s are reported as usual; a bad signature itself (only the first half of the sentence) is not resent; when this attempt carried no thinking blocks (thinking turned off) it is not resent; one still rejected after removal is not sent a third time
     @Test fun otherRejectionsAreNotSentAgain() = runTest {
         suspend fun rejected(m: AnthropicModel) =
             try { m.complete("s", signedHistory(endpoint), emptyList()); null } catch (e: ModelError.Server) { e }
@@ -240,7 +240,7 @@ class AnthropicModelTest {
             data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}
 
             event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"想"}}
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"think"}}
 
             event: content_block_delta
             data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig"}}
@@ -257,7 +257,7 @@ class AnthropicModelTest {
         """.trimIndent() + "\n\n"
         server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(sse))
         val r = model(reasoningEffort = "high").completeStreaming("s", user, emptyList()) {}
-        assertEquals(listOf(Part.Thinking("想", SignedThinking.signed(endpoint, "sig"))), r.parts)
+        assertEquals(listOf(Part.Thinking("think", SignedThinking.signed(endpoint, "sig"))), r.parts)
     }
 
     @Test fun streamingRateLimitAndOverloadErrorsAreClassified() = runTest {
@@ -292,7 +292,7 @@ class AnthropicModelTest {
         assertEquals("object", t[0].jsonObject["input_schema"]!!.jsonObject.str("type"))
     }
 
-    // 对话只在最后一条 user 消息的最后一块上标缓存;前面的消息原样,两次请求的开头逐字相同
+    // The conversation marks the cache only on the last block of the last user message; earlier messages stay as they are, and the beginnings of two requests are identical character for character
     @Test fun marksCacheOnLastUserMessage() = runTest {
         val first = listOf(
             Message(Role.User, listOf(Part.Text("goal")), Author.User),
@@ -315,12 +315,12 @@ class AnthropicModelTest {
         assertEquals(listOf(2 to 1), marked(a))
         assertEquals(listOf(4 to 1), marked(b))
         assertEquals("ephemeral", b[4].jsonObject.arr("content")[1].jsonObject["cache_control"]!!.jsonObject.str("type"))
-        // 上一次标记的那块在下一次请求里不带标记,其余逐字相同
+        // The block marked last time carries no marker in the next request, and the rest are identical character for character
         assertEquals(a[0], b[0]); assertEquals(a[1], b[1])
         assertEquals(a[2].jsonObject.arr("content")[0], b[2].jsonObject.arr("content")[0])
     }
 
-    // 没有 uncached 消息时请求逐字不变(锁住加 uncached 之前的请求形状)
+    // With no uncached messages the request is unchanged character for character (locks the request shape from before uncached was added)
     @Test fun requestShapeWithoutUncachedIsUnchanged() = runTest {
         val history = listOf(
             Message(Role.User, listOf(Part.Text("goal")), Author.User),
@@ -336,7 +336,7 @@ class AnthropicModelTest {
         assertEquals(GOLDEN_ANTHROPIC, raw)
     }
 
-    // 末尾的 uncached 消息不带移动标记:标记落在它前面最后一块能标的上;uncached 的块原样跟在后面、合进同一条 user 消息
+    // The uncached messages at the end carry no moving marker: the marker lands on the last markable block before them; uncached blocks follow as they are, merged into the same user message
     @Test fun trailingUncachedMessageShiftsMarkToPrecedingBlock() = runTest {
         val history = listOf(
             Message(Role.User, listOf(Part.Text("goal")), Author.User),
@@ -355,10 +355,10 @@ class AnthropicModelTest {
         assertEquals(listOf(2 to 0), marked(ms))
         assertEquals("tool_result", ms[2].jsonObject.arr("content")[0].jsonObject.str("type"))
         assertEquals("board v1", ms[2].jsonObject.arr("content")[1].jsonObject.str("text"))
-        // 一共的断点不超过 4 个:工具、system、对话各一个
+        // No more than 4 breakpoints in total: one each for tools, system and the conversation
         assertEquals(3, j.toString().split("cache_control").size - 1)
 
-        // 只有 uncached 前面一条 user 时,标在那条上;多条末尾 uncached 都跳过
+        // When only one user message precedes uncached, mark that one; several uncached at the end are all skipped
         val notes = listOf(note, Message(Role.User, listOf(Part.Text("memory")), Author.Aira, uncached = true))
         model().complete("SYS", listOf(Message(Role.User, listOf(Part.Text("hi")), Author.User)) + notes, emptyList())
         val b = sentBody().arr("messages")
@@ -433,7 +433,7 @@ class AnthropicModelTest {
         assertTrue(errorOf(403, """{"error":{"type":"permission_error","message":"Your organization does not have access to the model"}}""") is ModelError.ModelNotAvailable)
         assertTrue(errorOf(413, "{}") is ModelError.ContextTooLong)
         assertTrue(errorOf(400, """{"error":{"type":"invalid_request_error","message":"prompt is too long: 250000 tokens"}}""") is ModelError.ContextTooLong)
-        // 官方接口「输入 + max_tokens」超出窗口(原话取自第三方客户端里的记录),和本机跑的服务开的同形接口:和 OpenAI 兼容接口同一条规则
+        // The official interface "input + max_tokens" exceeds the window (the original words taken from a record in a third-party client), and the same-shaped interface opened by a locally run service: the same rule as the OpenAI-compatible interface
         assertTrue(errorOf(400, """{"type":"error","error":{"type":"invalid_request_error","message":"input length and max_tokens exceed context limit: 199926 + 21333 > 200000"}}""") is ModelError.ContextTooLong)
         assertTrue(errorOf(400, """{"error":{"code":400,"message":"request (25123 tokens) exceeds the available context size (16384 tokens), try increasing it","type":"exceed_context_size_error","n_prompt_tokens":25123,"n_ctx":16384}}""") is ModelError.ContextTooLong)
         assertTrue(errorOf(400, """{"error":{"message":"Your credit balance is too low"}}""") is ModelError.QuotaExceeded)
@@ -455,7 +455,7 @@ class AnthropicModelTest {
         assertFalse(sentBody().containsKey("system"))
     }
 
-    // 插话打断后:半截回复是只有一个文字块的 assistant 消息(没有思考块);插话和运行时状态并进下一条 user 消息,角色交替
+    // After an interjection interrupts: the half reply is an assistant message with only one text block (no thinking block); the interjection and the runtime state merge into the next user message, and roles alternate
     @Test fun interruptedReplyIsATextOnlyAssistantTurnBeforeTheSteer() = runTest {
         server.enqueue(ok("""{"content":[],"stop_reason":"end_turn"}"""))
         model().complete("s", InterruptedHistory.messages, emptyList())

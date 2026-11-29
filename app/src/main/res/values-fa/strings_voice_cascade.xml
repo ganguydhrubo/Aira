@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">رمز API</string>
     <string name="voice_field_region">منطقه</string>
-    <string name="voice_region_cn">سرزمین اصلی چین</string>
+    <string name="voice_region_cn">نقطه دسترسی اصلی</string>
     <string name="voice_region_intl">بین‌المللی</string>
     <string name="calls_voice_phone_lead">تشخیص گفتار، تبدیل متن به گفتار و روش تماس برای تلفن.</string>
     <string name="calls_voice_follow_settings">پیروی از تنظیمات صدا</string>

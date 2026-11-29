@@ -20,7 +20,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** 电脑能用的工具:只给高层的「把事交给 Aira」,具体怎么做由手机上的 Aira 自己决定。 */
+/** The tools the computer can use: only the high-level "hand the matter to Aira" is given, and how to do it is decided by Aira on the phone itself. */
 class McpTaskTools(
     private val service: RemoteTaskService,
     device: DeviceAccess? = null,
@@ -82,7 +82,7 @@ class McpTaskTools(
             }, readOnly = true),
     ) + deviceTools?.tools.orEmpty() + callTools?.tools.orEmpty()
 
-    /** MCP 的工具定义(tools/list 的一项)。 */
+    /** The MCP tool definition (one entry of tools/list). */
     fun definitions(): JsonArray = buildJsonArray {
         tools.forEach { t ->
             add(buildJsonObject {
@@ -100,7 +100,7 @@ class McpTaskTools(
 
     fun has(name: String) = tools.any { it.name == name }
 
-    /** 只做协议参数转换和 MCP 展示;业务规则由两个入口共用的 service 执行。 */
+    /** Does only protocol argument conversion and MCP display; business rules are executed by the service shared by the two entries. */
     suspend fun call(name: String, args: JsonObject): JsonObject = try {
         when (name) {
             RUN -> {
@@ -136,7 +136,7 @@ class McpTaskTools(
                 }
             }
             else -> {
-                // 会动手机的设备与通话工具:暂停时和任务工具同样拒;读状态、挂断、交还听筒照常
+                // Device and call tools that act on the phone: refused while paused just like the task tools; reading state, hanging up and handing the earpiece back go on as usual
                 if (name in PAUSE_REFUSED) service.paused.refuseRemote()
                 if (deviceTools?.tools?.any { it.name == name } == true) deviceTools.call(name, args)
                 else if (callTools?.tools?.any { it.name == name } == true) callTools.call(name, args)
@@ -144,7 +144,7 @@ class McpTaskTools(
             }
         }
     } catch (e: RemoteTaskError) {
-        // 按错误类型换回原 MCP 客户端看到的说法(带 MCP 工具名);共用服务不包含 MCP 命令名。
+        // Convert by error type back into the wording the original MCP client saw (with the MCP tool name); the shared service does not contain MCP command names.
         throw ToolError(when (e) {
             is RemoteTaskError.NoSuchTask -> "No MCP task with id ${e.id}"
             is RemoteTaskError.NoSuchRecord -> e.message.orEmpty()
@@ -182,7 +182,7 @@ class McpTaskTools(
     }
 
     companion object {
-        /** 暂停时拒绝的设备与通话工具(任务工具的拒绝在 [RemoteTaskService] 与任务入口里)。 */
+        /** The device and call tools refused while paused (the task tools' refusal is in [RemoteTaskService] and the task entry). */
         private val PAUSE_REFUSED = setOf(McpDeviceTools.WAKE, McpDeviceTools.UNLOCK, McpCallTools.DIAL, McpCallTools.ANSWER)
         const val RUN = "aira_run_task"
         const val STEER = "aira_steer_task"

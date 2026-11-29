@@ -2,12 +2,12 @@ package com.ganguydhrubo.aira.core.cap.image
 
 import com.ganguydhrubo.aira.core.tool.AgentTool
 
-/** 图片一组:花一次钱生成/改图、把工作区里的图存进相册。保存的工具只在用户允许时提供。 */
+/** The image group: spend money once to generate/edit an image, and save an image in the workspace into the gallery. The saving tool is provided only when the user allows it. */
 internal object ImageGroup {
-    /** 全部声明(不认识本任务的开关);给 knownTools、运行记录认名字用。 */
+    /** All declarations (not recognising this task's switches); used for knownTools and for the run record to recognise names. */
     val tools: List<AgentTool> = listOf(ImageGenerate, ImageEdit, ImageSave(ask = true))
 
-    /** 本任务实际给的工具:保存没打开时连声明都不发。 */
+    /** The tools actually given for this task: when saving is not turned on even the declaration is not sent. */
     fun forTask(saveEnabled: Boolean, askBeforeSave: Boolean): List<AgentTool> = buildList {
         add(ImageGenerate)
         add(ImageEdit)

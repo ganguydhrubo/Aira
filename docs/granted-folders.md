@@ -25,6 +25,6 @@ Import uses streaming copy, and reuses the space check and failure clean-up of w
 
 ## Verification
 
-Local tests cover tool routing, paging of Chinese text, version arguments, export branches, path checks, size limits, and that remote or unattended tasks have no access. Existing workspace tools, folder grants, and resource and prompt checks are run again as regression.
+Local tests cover tool routing, paging of non-ASCII text, version arguments, export branches, path checks, size limits, and that remote or unattended tasks have no access. Existing workspace tools, folder grants, and resource and prompt checks are run again as regression.
 
 `GrantedFolderFilesDeviceTest` uses the real system picker and a dedicated AiraFolderTest645 folder, and covers persistence of access, read-only access, version checks and export for Markdown, searching files beyond the list preview, importing a binary file larger than 1 MiB, and revoking access within the same task. Before running, create the empty dedicated folder; during the run, pick it in the system picker; afterwards, clean up the test files.

@@ -3,14 +3,14 @@ package com.ganguydhrubo.aira.core.model
 import com.ganguydhrubo.aira.core.agent.AgentLoop
 
 /**
- * 插话打断流式回复之后发给模型的历史(见 AgentLoop.keepInterrupted):用户的话,
- * 被打断的那段只有文字的回复(句子可能断在半截,不带思考和调用),接着插话和运行时状态两条用户消息。
- * 各服务商的适配器都要把它原样转成合法的请求。
+ * The history sent to the model after an interjection interrupts a streamed reply (see AgentLoop.keepInterrupted): the user's words,
+ * the interrupted reply with only text (the sentence may break midway, with no thinking or calls), then the two user messages of the interjection and the runtime state.
+ * The adapters of every provider must convert it as it is into a valid request.
  */
 internal object InterruptedHistory {
-    const val ASK = "详细介绍一下光合作用"
-    const val PARTIAL = "光合作用是绿色植物利用光能,把二氧化碳和水"
-    val STEER = "${AgentLoop.STEER_MARKER}\n简短点"
+    const val ASK = "Explain photosynthesis in detail"
+    const val PARTIAL = "Photosynthesis is how green plants use light energy to turn carbon dioxide and water"
+    val STEER = "${AgentLoop.STEER_MARKER}\nKeep it short"
     const val RUNTIME = "Current place: no screen or page read yet"
 
     val messages = listOf(

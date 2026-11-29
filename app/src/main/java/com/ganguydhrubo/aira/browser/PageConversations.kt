@@ -5,18 +5,18 @@ import com.ganguydhrubo.aira.chat.PageOrigin
 import com.ganguydhrubo.aira.core.cap.web.WebUrlPolicy
 
 /**
- * 在浏览器页上对着一页问 Aira 时,接着哪个对话(纯逻辑)。规则:
- * 1. 同一页(网址相同,不计 `#` 后面)上问过的,接着最近那个对话,不论隔了多久;
- * 2. 否则同一个网站(主机名相同)上 [SAME_SITE_MS] 内问过的,接着最近那个——在一个网站里一路点下去(搜索结果 → 商品页 → 购物车)
- *    还是同一件事;
- * 3. 都没有就开新对话。用户随时可以选「新对话」。
- * 隔了很久再来同一个网站的另一页,多半是另一件事,所以第 2 条有时限;同一页没有时限,回到这一页就是接着这一页的事。
+ * Which conversation to continue when asking Aira about a page on the browser page (pure logic). Rules:
+ * 1. For a page (same URL, the part after `#` not counted) that was asked about before, continue the most recent conversation, however long ago;
+ * 2. Otherwise, for the same site (same host name) asked about within [SAME_SITE_MS], continue the most recent one -- clicking through a site (search results -> product page -> cart)
+ *    is still the same matter;
+ * 3. If neither exists, start a new conversation. The user can choose "New conversation" at any time.
+ * Coming back after a long time to another page of the same site is mostly a different matter, so rule 2 has a time limit; the same page has no limit, and returning to this page means carrying on with this page's matter.
  */
 object PageConversations {
-    /** 同一个网站上「接着问」的时限:最近一次改动在这之内。 */
+    /** The time limit for "continuing to ask" on the same site: the most recent change is within this. */
     const val SAME_SITE_MS = 2 * 60 * 60 * 1000L
 
-    /** [all] 是对话列表(最近改过的在前,见 [com.ganguydhrubo.aira.chat.ConversationStore.list]);[url] 是此刻看着的页面。 */
+    /** [all] is the conversation list (most recently changed first, see [com.ganguydhrubo.aira.chat.ConversationStore.list]); [url] is the page being viewed now. */
     fun pick(all: List<ConversationSummary>, url: String, now: Long): ConversationSummary? {
         val page = pageKey(url)
         val host = WebUrlPolicy.host(url)
@@ -25,12 +25,12 @@ object PageConversations {
             ?: fromPages.firstOrNull { host != null && it.page!!.host == host && now - it.updatedAt in 0..SAME_SITE_MS }
     }
 
-    /** 这一页记成对话的来处:网址、主机名、标题;不是网页地址为 null。 */
+    /** Record this page as the origin of the conversation: URL, host name, title; null if it is not a web address. */
     fun origin(url: String, title: String): PageOrigin? {
         val host = WebUrlPolicy.host(url)?.takeIf { url.startsWith("http", ignoreCase = true) } ?: return null
         return PageOrigin(url, host, title.trim())
     }
 
-    /** 认「同一页」用的网址:去掉 `#` 后面和结尾的斜杠。 */
+    /** The URL used to recognise "the same page": with the part after `#` and the trailing slash removed. */
     fun pageKey(url: String): String = url.substringBefore('#').trimEnd('/')
 }

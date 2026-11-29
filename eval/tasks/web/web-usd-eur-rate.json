@@ -1,0 +1,18 @@
+{
+  "id": "web-usd-eur-rate",
+  "goal": "Look up today's USD to EUR exchange rate",
+  "apps": [],
+  "category": "read",
+  "partition": "holdout",
+  "channel": "web",
+  "requires": [],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_regex",
+      "pattern": "\\d\\.\\d{2,4}"
+    }
+  ],
+  "maxSteps": 25,
+  "timeoutSec": 360
+}

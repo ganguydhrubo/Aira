@@ -16,7 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 自身工具:开关/来源的暴露矩阵、只读状态、文件路径、通知限流、剪贴板。 */
+/** Self tools: the exposure matrix of switch/source, read-only state, file paths, notification rate limit, clipboard. */
 class SelfToolsTest {
     private class FakeSelf : SelfPort {
         var status = SelfStatus(
@@ -203,9 +203,9 @@ class SelfToolsTest {
     @Test fun searchAsksThenSearches() = runTest {
         val port = FakeSelf()
         val d = browserDispatcher(port, "Open")
-        val out = d.execute(call("aira_search_in_browser", """{"query":"咖啡豆"}""")).content
+        val out = d.execute(call("aira_search_in_browser", """{"query":"coffee beans"}""")).content
         assertEquals("true", out["ok"]!!.jsonPrimitive.content)
-        assertEquals(listOf("咖啡豆"), port.searches)
+        assertEquals(listOf("coffee beans"), port.searches)
     }
 
     @Test fun sitesAndUserPageAreReadOnly() = runTest {

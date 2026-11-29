@@ -15,7 +15,7 @@ import com.ganguydhrubo.aira.R
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 隔了一阵的两轮之间,居中一行浅色小字的时间(见 [timeMarkAt])。 */
+/** The time shown as a centered line of small light text between two turns that are some time apart (see [timeMarkAt]). */
 @Composable
 internal fun TimeMarkLine(ms: Long, key: String) {
     val context = LocalContext.current
@@ -26,7 +26,7 @@ internal fun TimeMarkLine(ms: Long, key: String) {
     )
 }
 
-/** 对话里的时刻:今天的只给时间,昨天的是「昨天 21:30」,更早的带上日期。 */
+/** A moment in a conversation: today shows only the time, yesterday is "Yesterday 21:30", earlier ones include the date. */
 internal fun chatTime(context: Context, ms: Long): String =
     if (!DateUtils.isToday(ms) && DateUtils.isToday(ms + DateUtils.DAY_IN_MILLIS)) {
         context.getString(R.string.chat_time_yesterday, DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_TIME))

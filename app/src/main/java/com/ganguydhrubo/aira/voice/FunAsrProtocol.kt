@@ -10,24 +10,24 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * 自建 Fun-ASR 实时服务(Fun-ASR 仓库里的 `serve_realtime_ws.py`)的协议:
- * 文字 `START` 开始一次识别(回 `{"event":"started"}`),之后送 16 kHz 单声道 PCM16 二进制帧;
- * 服务端约每半秒回一份到此刻的全文 `{"sentences":[{"text",...}],"partial":"...","is_final":false}`,
- * 每份都是整份替换(`sentences` 是定下来的句子,`partial` 是还在变的那句);
- * 文字 `STOP` 收尾:先回 `is_final` 为 true 的终结果,再回 `{"event":"stopped"}`。
- * 指定识别语言时先发 `LANGUAGE:<中文语言名>`(服务端回 `language_set`),再发 `START`,确认语言的回应排在「开始」前面。
- * 一段话说得长(中间没有停顿、VAD 还没切句)时,服务端只拿最近 15 秒(`--partial-window-sec`)去解 `partial`,
- * 前面的字就从 `partial` 里掉出去了,要等这段说完才整段放进 `sentences`。所以窗口往后挪时
- * (`partial_start_ms` 变大、`sentences` 没变),这里把一份份 `partial` 接成到此刻的全文([PartialStitch]):
- * 留住的字当作定下的接在句子后面;等服务端把这段放进 `sentences`(或给终结果)就丢掉它。终结果只用服务端的。
- * 每次按住说话用一个新连接,不复用。
+ * The protocol of a self-hosted Fun-ASR real-time service (`serve_realtime_ws.py` in the Fun-ASR repository):
+ * the text `START` begins one recognition (replying `{"event":"started"}`), after which 16 kHz mono PCM16 binary frames are sent;
+ * about every half second the server replies with the full text up to now `{"sentences":[{"text",...}],"partial":"...","is_final":false}`,
+ * each one is a whole replacement (`sentences` are the settled sentences, `partial` is the sentence still changing);
+ * the text `STOP` finishes: first a final result with `is_final` true, then `{"event":"stopped"}`.
+ * When a recognition language is specified, `LANGUAGE:<language name>` is sent first (the server replies `language_set`), then `START`, and the reply confirming the language comes before "started".
+ * When one utterance is long (no pause in between, and VAD has not cut the sentence yet) the server decodes `partial` from only the latest 15 seconds (`--partial-window-sec`),
+ * so the earlier words fall out of `partial` and are put into `sentences` as a whole only after the utterance is finished. So when the window moves on
+ * (`partial_start_ms` grows while `sentences` does not change), the successive `partial` pieces are joined here into the full text up to now ([PartialStitch]):
+ * the words kept are treated as settled and attached after the sentences; when the server puts this utterance into `sentences` (or gives the final result) they are dropped. Only the server's final result is used.
+ * Each hold-to-talk uses a new connection, and it is not reused.
  *
- * 这套消息不限于 Fun-ASR 的模型:别的模型(如 Qwen3-ASR)前面放一层说这套消息的服务,填进同一栏就能用,这里不区分。
+ * This set of messages is not limited to Fun-ASR models: for other models (such as Qwen3-ASR) put a service that speaks this set of messages in front and fill it into the same field to use it; no distinction is made here.
  */
 internal class FunAsrProtocol(private val language: AsrLanguage = AsrLanguage.Auto) : LiveAsrProtocol {
     private var final: String? = null
     private var lockedCount = 0
-    /** 当前这段(还没放进 `sentences` 的)到此刻的字。 */
+    /** The words of the current utterance (not yet put into `sentences`) up to now. */
     private val stitch = PartialStitch()
 
     override fun opening() = listOfNotNull(language.takeIf { it != AsrLanguage.Auto }?.let { "LANGUAGE:${it.funAsrName}" }, "START")
@@ -37,10 +37,10 @@ internal class FunAsrProtocol(private val language: AsrLanguage = AsrLanguage.Au
         val root = Json.parseToJsonElement(message).jsonObject
         when (root["event"]?.jsonPrimitive?.contentOrNull) {
             "started" -> return LiveAsrUpdate.Started
-            // 没送过音频时服务端不给终结果、直接回 stopped:当没听清
+            // When no audio was sent the server gives no final result and replies stopped directly: treated as not understood
             "stopped" -> return LiveAsrUpdate.Ended(final ?: "")
             null -> Unit
-            else -> return LiveAsrUpdate.None // hotwords_set、language_set 等确认
+            else -> return LiveAsrUpdate.None // confirmations such as hotwords_set and language_set
         }
         val sentences = (root["sentences"] as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull?.trim() }
@@ -51,7 +51,7 @@ internal class FunAsrProtocol(private val language: AsrLanguage = AsrLanguage.Au
         }
         val partial = root["partial"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         if (sentences.size != lockedCount) {
-            // 这段已经整段放进 sentences:留住的字由它带着;下一份 partial 是新的一段,不和这段对齐
+            // This utterance has been put into sentences as a whole: the words kept are carried by it; the next partial is a new utterance and is not aligned with this one
             lockedCount = sentences.size
             stitch.reset()
         }
@@ -64,18 +64,18 @@ internal class FunAsrProtocol(private val language: AsrLanguage = AsrLanguage.Au
     }
 
     companion object {
-        /** 自建服务怎么部署(Fun-ASR-Nano 的实时服务、Qwen3-ASR + vLLM)写在这份文档里;设置页的「部署说明」打开它。 */
+        /** How to deploy a self-hosted service (the Fun-ASR-Nano real-time service, Qwen3-ASR + vLLM) is written in this document; the "Deployment guide" on the settings page opens it. */
         const val DEPLOY_GUIDE = "https://github.com/ganguydhrubo/Aira/blob/main/docs/features.md"
 
-        /** 服务端默认端口。 */
+        /** The server's default port. */
         const val DEFAULT_PORT = 10095
 
-        /** 卡片、诊断里只写主机和端口,不写路径和参数。 */
+        /** Cards and diagnostics show only the host and port, not the path and parameters. */
         fun hostOf(url: String): String = runCatching { URI(url).let { u -> u.host + if (u.port > 0) ":${u.port}" else "" } }.getOrDefault(url)
 
         /**
-         * 用户填的服务地址规范成 ws(s) 地址:没写协议当 ws,http(s) 换成 ws(s),没写端口补 [DEFAULT_PORT];
-         * 不是合法地址(没有主机、协议不对、带账号密码)返回 null。
+         * Normalises the service address the user filled in into a ws(s) address: with no protocol it counts as ws, http(s) becomes ws(s), and when no port is written [DEFAULT_PORT] is added;
+         * an invalid address (no host, wrong protocol, carrying a username and password) returns null.
          */
         fun normalize(input: String): String? {
             val raw = input.trim()

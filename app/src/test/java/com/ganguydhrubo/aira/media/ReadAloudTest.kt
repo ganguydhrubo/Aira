@@ -61,10 +61,10 @@ class ReadAloudTest {
     }
 
     @Test fun longStreamingReplyKeepsShortParagraphsAndCompleteListItemsTogether() = runTest {
-        val intro = "句".repeat(24) + "。\n\n"
-        val firstItems = "- ${"甲".repeat(30)}\n- ${"乙".repeat(16)}\n"
-        val remainingItems = "- ${"丙".repeat(16)}\n- ${"丁".repeat(16)}\n\n"
-        val closing = "${"尾".repeat(18)}？"
+        val intro = "a".repeat(74) + ".\n\n"
+        val firstItems = "- ${"b".repeat(90)}\n- ${"c".repeat(48)}\n"
+        val remainingItems = "- ${"d".repeat(48)}\n- ${"e".repeat(48)}\n\n"
+        val closing = "${"f".repeat(56)}?"
 
         val requests = streamingRequests(intro + firstItems + remainingItems + closing)
 
@@ -72,9 +72,9 @@ class ReadAloudTest {
     }
 
     @Test fun splittingAndTheCharacterLimitPreserveWholeGraphemes() = runTest {
-        val beforeEmoji = "甲".repeat(75) + "aa"
+        val beforeEmoji = "x".repeat(227)
         val first = beforeEmoji + "👩‍💻"
-        val text = first + "乙".repeat(77)
+        val text = first + "y".repeat(231)
 
         val requests = streamingRequests(text)
 
@@ -93,10 +93,10 @@ class ReadAloudTest {
     }
 
     @Test fun blankTextAndWhitespaceBetweenParagraphsNeverBecomeRequests() = runTest {
-        val text = "首段。\n\n" + " ".repeat(400) + "末段。"
+        val text = "First paragraph.\n\n" + " ".repeat(400) + "Last paragraph."
 
         assertEquals(emptyList<TtsRequest>(), streamingRequests(" \n\t "))
-        assertEquals(listOf("首段。", "末段。"), streamingRequests(text).map { it.text.trim() })
+        assertEquals(listOf("First paragraph.", "Last paragraph."), streamingRequests(text).map { it.text.trim() })
     }
 
     private suspend fun streamingRequests(text: String, maxChars: Int = 2000): List<TtsRequest> {

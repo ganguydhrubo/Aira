@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.capsule
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.agent.TaskState
 import com.ganguydhrubo.aira.chat.ui.ScreenCopy
 import org.junit.Assert.assertEquals
@@ -10,9 +10,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 双击还是单击、截屏预览发进哪个对话、带屏幕的话在列表里怎么称呼。 */
+/** Double tap or single tap, which conversation the screenshot preview is sent to, and how a message with a screen is described in the list. */
 class ScreenSendTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private fun taps() = DoubleTap(300, slopPx = 20f)
 
@@ -20,7 +20,7 @@ class ScreenSendTest {
         val t = taps()
         assertEquals(DoubleTap.Tap.First, t.tap(1_000, 100f, 200f, source = 1))
         assertEquals(DoubleTap.Tap.Double, t.tap(1_250, 110f, 210f, source = 1))
-        // 双击之后到时也不再算单击
+        // After a double tap, time running out no longer counts as a single tap
         assertFalse(t.settle(1_400))
     }
 
@@ -43,7 +43,7 @@ class ScreenSendTest {
         assertEquals(DoubleTap.Tap.First, t.tap(1_000, 0f, 0f, source = 1))
         assertFalse(t.settle(1_200))
         assertTrue(t.settle(1_300))
-        assertFalse("只算一次", t.settle(1_400))
+        assertFalse("Counts only once", t.settle(1_400))
     }
 
     @Test fun lateSecondTapStartsOver() {
@@ -72,14 +72,14 @@ class ScreenSendTest {
 
     @Test fun screenGoesToTheConversationTheCardShows() {
         val running = run("a", "c1", TaskState.Running(1, ""), CapsuleKind.Running, onScreen = true)
-        val done = run("b", "c2", TaskState.Succeeded("好"), CapsuleKind.Done)
+        val done = run("b", "c2", TaskState.Succeeded("Good"), CapsuleKind.Done)
         assertEquals("c1", CapsuleCards.conversationOf(CapsuleCards.of(listOf(running), null)!!))
         assertEquals("c2", CapsuleCards.conversationOf(CapsuleCards.of(listOf(done), null)!!))
-        // 空闲卡片:接着最近的对话;选了新对话时由调用方新开
+        // Idle card: continues the most recent conversation; when a new conversation is chosen the caller opens a new one
         assertEquals("c9", CapsuleCards.conversationOf(CardView.Chat("c9", title = "t")))
         assertNull(CapsuleCards.conversationOf(CardView.Chat("c9", fresh = true)))
         assertNull(CapsuleCards.conversationOf(CardView.Chat(null)))
-        // 好几件事时卡片只说排在最前的那件,屏幕发给它所在的对话
+        // With several tasks the card speaks only for the first one, and the screen is sent to the conversation it belongs to
         val several = CapsuleCards.of(listOf(running, done))!!
         assertEquals(CardInputKind.Steer, CapsuleCards.input(several)?.kind)
         assertEquals("c1", CapsuleCards.conversationOf(several))
@@ -88,14 +88,14 @@ class ScreenSendTest {
     @Test fun inputKindDecidesHowTheScreenIsSent() {
         val running = run("a", "c1", TaskState.Running(1, ""), CapsuleKind.Running, onScreen = true)
         assertEquals(CardInputKind.Steer, CapsuleCards.input(CapsuleCards.of(listOf(running), null)!!)!!.kind)
-        val asking = run("b", "c2", TaskState.WaitingInput("记一笔吗?", listOf("记一笔", "不用")), CapsuleKind.NeedAnswer)
+        val asking = run("b", "c2", TaskState.WaitingInput("Log an entry?", listOf("Log it", "No need")), CapsuleKind.NeedAnswer)
         assertEquals(CardInputKind.Answer, CapsuleCards.input(CapsuleCards.of(listOf(asking), null)!!)!!.kind)
         assertEquals(CardInputKind.Start, CapsuleCards.input(CardView.Chat(null))!!.kind)
     }
 
     @Test fun plainTitles() {
-        assertEquals("第三条有没有坑?", ScreenCopy.plain("[[screen:s1]]\n第三条有没有坑?"))
+        assertEquals("Is the third item a trap?", ScreenCopy.plain("[[screen:s1]]\nIs the third item a trap?"))
         assertEquals(ScreenCopy.TAG, ScreenCopy.plain("[[screen:s1]]"))
-        assertEquals("普通的一句话", ScreenCopy.plain("普通的一句话"))
+        assertEquals("An ordinary sentence", ScreenCopy.plain("An ordinary sentence"))
     }
 }

@@ -120,7 +120,7 @@ Not sure your phone is up to it? Run Settings › Recovery & repair › **Compat
 
 **Can I use a model running on my own computer?** Yes: pick "Custom" as the provider and enter its address on your local network.
 
-**Is the app in English?** Yes. The app UI comes in English, Arabic, Persian, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, Portuguese, Russian, Indonesian and Vietnamese, follows your system language, and can be switched in Settings › Language. The built-in app and website knowledge is written in Chinese, but that doesn't limit you: the model reads it fine, and you can talk to Aira in English.
+**Is the app in English?** Yes. The app UI comes in English, Arabic, Persian, Japanese, Korean, Spanish, Portuguese, Russian, Indonesian and Vietnamese, follows your system language, and can be switched in Settings › Language. You can talk to Aira in English.
 
 **Where do updates come from?** Only from this repository's [Releases](https://github.com/ganguydhrubo/Aira/releases); you can also upgrade in the app from About › Check for updates.
 

@@ -9,16 +9,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 class RunInboxTest {
     @Test fun withdrawingOneMessageLeavesTheOthersInOrder() {
         val inbox = RunInbox()
-        inbox.steer("a", "改这句")
-        inbox.steer("b", "留下这句")
+        inbox.steer("a", "change this line")
+        inbox.steer("b", "keep this line")
         assertTrue(inbox.withdrawSteer("a"))
         assertFalse(inbox.withdrawSteer("a"))
-        assertEquals(listOf(RunInbox.UserSteer("b", "留下这句")), inbox.takeSteers())
+        assertEquals(listOf(RunInbox.UserSteer("b", "keep this line")), inbox.takeSteers())
     }
 
     @Test fun withdrawingTheLastMessageClearsTheWakeup() {
         val inbox = RunInbox()
-        inbox.steer("a", "撤回")
+        inbox.steer("a", "withdraw")
         assertTrue(inbox.withdrawSteer("a"))
         assertFalse(inbox.hasSteers())
         assertTrue(inbox.redirects.tryReceive().isFailure)
@@ -27,31 +27,31 @@ class RunInboxTest {
 
     @Test fun consumedOrClosedMessagesCannotBeWithdrawn() {
         val consumed = RunInbox()
-        consumed.steer("a", "已经交给模型")
+        consumed.steer("a", "already handed to the model")
         assertEquals(1, consumed.takeSteers().size)
         assertFalse(consumed.withdrawSteer("a"))
         val closed = RunInbox()
-        closed.steer("b", "留给下一任务")
+        closed.steer("b", "left for the next task")
         closed.close()
         assertFalse(closed.withdrawSteer("b"))
-        assertEquals(listOf(RunInbox.UserSteer("b", "留给下一任务")), closed.handoffUnconsumed())
+        assertEquals(listOf(RunInbox.UserSteer("b", "left for the next task")), closed.handoffUnconsumed())
     }
 
-    // 电脑追加的只归当前任务,撤不撤由电脑定:手机这边撤不回,它照样交给模型
+    // Appended from the computer belongs only to the current task and the computer decides whether to withdraw: the phone cannot withdraw it, and it is still handed to the model
     @Test fun remoteSteersCannotBeWithdrawn() {
         val inbox = RunInbox()
-        inbox.steerCurrent("r", "电脑追加")
-        inbox.steer("p", "手机插话")
+        inbox.steerCurrent("r", "computer append")
+        inbox.steer("p", "phone interjection")
         assertFalse(inbox.withdrawSteer("r"))
         assertTrue(inbox.withdrawSteer("p"))
         assertTrue(inbox.hasSteers())
-        assertEquals(listOf(RunInbox.UserSteer("r", "电脑追加", currentTaskOnly = true)), inbox.takeSteers())
+        assertEquals(listOf(RunInbox.UserSteer("r", "computer append", currentTaskOnly = true)), inbox.takeSteers())
     }
 
     @Test fun withdrawalAndModelPickupHaveOnlyOneWinner() {
         repeat(100) {
             val inbox = RunInbox()
-            inbox.steer("a", "原话")
+            inbox.steer("a", "original words")
             val withdrawn = AtomicBoolean()
             val editor = Thread { withdrawn.set(inbox.withdrawSteer("a")) }
             editor.start()

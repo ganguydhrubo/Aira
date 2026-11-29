@@ -30,8 +30,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeskBrainTest {
-    /** 假的流式模型：记下每次收到的 messages，回一句固定的话。 */
-    private class FakeModel(val answer: String = "好的") : StreamingChatModel {
+    /** A fake streaming model: records the messages received each time and replies with a fixed sentence. */
+    private class FakeModel(val answer: String = "OK") : StreamingChatModel {
         override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 8000, reasoning = false)
         val seen = mutableListOf<List<Message>>()
         val systems = mutableListOf<String>()
@@ -56,7 +56,7 @@ class DeskBrainTest {
 
     @Test
     fun noticeIsAddedAsAiraNoteAndAnswered() = runBlocking {
-        val model = FakeModel("订好了，七点。")
+        val model = FakeModel("Booked, seven o'clock.")
         val ctx = Recorder()
         LlmBrain(model, "rules", emptyList()).notice("Task A finished: booked", ctx)
         val last = model.seen.single().last()
@@ -64,18 +64,18 @@ class DeskBrainTest {
         assertEquals(Author.Aira, last.author)
         assertTrue(last.text().startsWith("[update] "))
         assertEquals("[update] Task A finished: booked", last.text())
-        assertEquals("订好了，七点。", ctx.said.toString())
+        assertEquals("Booked, seven o'clock.", ctx.said.toString())
     }
 
     @Test
     fun seedPutsPriorTurnsBeforeFirstReply() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
-        brain.seed(listOf(Turn("订日料", "好，我让后面去订", "desk")))
-        brain.reply("几点？", Recorder())
+        brain.seed(listOf(Turn("Book sushi", "OK, I will have the back office book it", "desk")))
+        brain.reply("What time?", Recorder())
         val messages = model.seen.single()
         assertEquals(listOf(Role.User, Role.Assistant, Role.User), messages.map { it.role })
-        assertEquals(listOf("订日料", "好，我让后面去订", "几点？"), messages.map { it.text() })
+        assertEquals(listOf("Book sushi", "OK, I will have the back office book it", "What time?"), messages.map { it.text() })
         assertEquals(Author.User, messages[0].author)
     }
 
@@ -83,17 +83,17 @@ class DeskBrainTest {
     fun seedMergesSameRoleNeighboursAndDropsALeadingAssistantMessage() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
-        // 对话开头是后台写回的进展(只有结果、没有用户原话),中间有一轮用户说了话但没有回答
+        // The conversation starts with progress written back by the background (only a result, no user words), and in the middle one turn where the user spoke but got no answer
         brain.seed(listOf(
-            Turn("", "任务开始了", "desk"),
-            Turn("订日料", "", "desk"),
-            Turn("七点的", "好，我让后面去订", "desk"),
-            Turn("", "订好了", "desk"),
+            Turn("", "The task has started", "desk"),
+            Turn("Book sushi", "", "desk"),
+            Turn("At seven", "OK, I will have the back office book it", "desk"),
+            Turn("", "Booked", "desk"),
         ))
-        brain.reply("几点？", Recorder())
+        brain.reply("What time?", Recorder())
         val messages = model.seen.single()
         assertEquals(listOf(Role.User, Role.Assistant, Role.User), messages.map { it.role })
-        assertEquals(listOf("订日料\n七点的", "好，我让后面去订\n订好了", "几点？"), messages.map { it.text() })
+        assertEquals(listOf("Book sushi\nAt seven", "OK, I will have the back office book it\nBooked", "What time?"), messages.map { it.text() })
         assertEquals(Author.User, messages[0].author)
     }
 
@@ -101,12 +101,12 @@ class DeskBrainTest {
     fun seedEndingOnUnansweredUserTurnMergesTheNextUserMessage() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
-        // 上一轮前台只派了活、没说话(或者失败、被停下):存下来的最后一行只有用户原话
-        brain.seed(listOf(Turn("订日料", "好，我让后面去订", "desk"), Turn("再查下天气", "", "desk")))
-        brain.reply("几点？", Recorder())
+        // In the previous turn the front desk only dispatched work and said nothing (or it failed or was stopped): the last saved row has only the user's original words
+        brain.seed(listOf(Turn("Book sushi", "OK, I will have the back office book it", "desk"), Turn("Check the weather too", "", "desk")))
+        brain.reply("What time?", Recorder())
         val messages = model.seen.single()
         assertEquals(listOf(Role.User, Role.Assistant, Role.User), messages.map { it.role })
-        assertEquals(listOf("订日料", "好，我让后面去订", "再查下天气\n几点？"), messages.map { it.text() })
+        assertEquals(listOf("Book sushi", "OK, I will have the back office book it", "Check the weather too\nWhat time?"), messages.map { it.text() })
         assertEquals(Author.User, messages.last().author)
     }
 
@@ -114,39 +114,39 @@ class DeskBrainTest {
     fun noticeAfterUnansweredUserTurnKeepsRolesAlternating() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
-        brain.seed(listOf(Turn("再查下天气", "", "desk")))
+        brain.seed(listOf(Turn("Check the weather too", "", "desk")))
         brain.notice("Task A finished: sunny", Recorder())
         val messages = model.seen.single()
         assertEquals(listOf(Role.User), messages.map { it.role })
-        assertEquals("再查下天气\n[update] Task A finished: sunny", messages.single().text())
-        // 有用户原话的那条仍算用户说的,截断历史时不会被当成前台的说明丢掉
+        assertEquals("Check the weather too\n[update] Task A finished: sunny", messages.single().text())
+        // The row with the user's original words still counts as said by the user, so it is not dropped as a front desk note when history is truncated
         assertEquals(Author.User, messages.single().author)
     }
 
     @Test
     fun seedAfterHistoryIsIgnored() = runBlocking {
-        val model = FakeModel("你好")
+        val model = FakeModel("Hello")
         val brain = LlmBrain(model, "rules", emptyList())
-        brain.reply("在吗", Recorder())
-        brain.seed(listOf(Turn("订日料", "好，我让后面去订", "succeeded")))
-        brain.reply("几点？", Recorder())
-        assertEquals(listOf("在吗", "你好", "几点？"), model.seen.last().map { it.text() })
+        brain.reply("Are you there?", Recorder())
+        brain.seed(listOf(Turn("Book sushi", "OK, I will have the back office book it", "succeeded")))
+        brain.reply("What time?", Recorder())
+        assertEquals(listOf("Are you there?", "Hello", "What time?"), model.seen.last().map { it.text() })
     }
 
-    // 刚写进对话的长结果,用户正看着它追问:最近一条带全文,更早的照旧截短
+    // A long result just written into the conversation, which the user is looking at and following up on: the latest one carries the whole text, earlier ones are still shortened
     @Test
     fun seedKeepsTheLatestResultWholeAndClipsOlderOnes() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
-        val older = "旧".repeat(DESK_RESULT_MAX_CHARS + 500)
-        val latest = "新".repeat(DESK_RESULT_MAX_CHARS * 3) + "第八条"
+        val older = "o".repeat(DESK_RESULT_MAX_CHARS + 500)
+        val latest = "n".repeat(DESK_RESULT_MAX_CHARS * 3) + "item eight"
         brain.seed(listOf(
-            Turn("查一下上周的", "", "desk"),
+            Turn("Look up last week's", "", "desk"),
             Turn("", older, "desk_report"),
-            Turn("再列一份清单", "好，我去列", "desk"),
+            Turn("List another list", "OK, I will list it", "desk"),
             Turn("", latest, "desk_report"),
         ))
-        brain.reply("第八条是什么？", Recorder())
+        brain.reply("What is item eight?", Recorder())
         val texts = model.seen.single().map { it.text() }
         assertTrue(texts.any { it.endsWith(latest) })
         assertTrue(texts.none { older in it })
@@ -157,9 +157,9 @@ class DeskBrainTest {
     fun seedClipsEvenTheLatestResultAtItsOwnCap() = runBlocking {
         val model = FakeModel()
         val brain = LlmBrain(model, "rules", emptyList())
-        brain.seed(listOf(Turn("列一份很长的", "长".repeat(DESK_SEED_LATEST_MAX_CHARS + 100), "desk")))
-        brain.reply("还有吗？", Recorder())
-        assertEquals("长".repeat(DESK_SEED_LATEST_MAX_CHARS), model.seen.single()[1].text())
+        brain.seed(listOf(Turn("List a very long one", "l".repeat(DESK_SEED_LATEST_MAX_CHARS + 100), "desk")))
+        brain.reply("Anything more?", Recorder())
+        assertEquals("l".repeat(DESK_SEED_LATEST_MAX_CHARS), model.seen.single()[1].text())
     }
 
     @Test
@@ -169,13 +169,13 @@ class DeskBrainTest {
         var version = 0
         val background = DeskBackground { last -> asked += last; "BOARD v${++version}" }
         val brain = LlmBrain(model, "rules", emptyList(), background = background)
-        brain.reply("订日料", Recorder())
+        brain.reply("Book sushi", Recorder())
         brain.notice("Task A started", Recorder())
-        brain.reply("几点？", Recorder())
+        brain.reply("What time?", Recorder())
 
-        // system 每次一字不差,缓存前缀稳定。
+        // The system prompt is identical every time, so the cache prefix is stable.
         assertEquals(listOf("rules", "rules", "rules"), model.systems)
-        assertEquals(listOf("订日料", "订日料", "几点？"), asked)
+        assertEquals(listOf("Book sushi", "Book sushi", "What time?"), asked)
         model.seen.forEachIndexed { i, messages ->
             val last = messages.last()
             assertEquals(Role.User, last.role)
@@ -183,20 +183,20 @@ class DeskBrainTest {
             assertTrue(last.uncached)
             assertTrue(last.text().startsWith(LlmBrain.BACKGROUND_PREFIX))
             assertTrue(last.text().endsWith("BOARD v${i + 1}"))
-            // 背景只在最后一条,之前的(包括上一次的背景)都不在。
+            // The background is only in the last message; earlier ones (including the last background) are not.
             messages.dropLast(1).forEach { assertFalse(it.text().contains("BOARD")); assertFalse(it.uncached) }
         }
-        // 下一次的前缀就是上一次去掉背景后的历史再往后接。
+        // The next prefix is the previous history with its background removed, continued onwards.
         assertEquals(model.seen[0].dropLast(1), model.seen[1].take(model.seen[0].size - 1))
     }
 
     @Test
     fun noBackgroundKeepsSystemAsIs() = runBlocking {
         val model = FakeModel()
-        LlmBrain(model, "rules", emptyList(), background = DeskBackground { null }).reply("在吗", Recorder())
-        LlmBrain(model, "rules", emptyList()).reply("在吗", Recorder())
+        LlmBrain(model, "rules", emptyList(), background = DeskBackground { null }).reply("Are you there?", Recorder())
+        LlmBrain(model, "rules", emptyList()).reply("Are you there?", Recorder())
         assertEquals(listOf("rules", "rules"), model.systems)
-        assertEquals(listOf(listOf("在吗"), listOf("在吗")), model.seen.map { m -> m.map { it.text() } })
+        assertEquals(listOf(listOf("Are you there?"), listOf("Are you there?")), model.seen.map { m -> m.map { it.text() } })
     }
 
     @Test
@@ -207,17 +207,17 @@ class DeskBrainTest {
         assertEquals(listOf(""), asked)
     }
 
-    // 背景画不出来(任务板或记忆源抛错)只少这条附注,这次回话照常说完。
+    // If the background cannot be drawn (the task board or memory source throws), only this note is missing, and this reply is still spoken in full.
     @Test
     fun throwingBackgroundDoesNotFailReply() = runBlocking {
         val model = FakeModel()
         val said = Recorder()
         val logged = mutableListOf<String>()
         LlmBrain(model, "rules", emptyList(), background = DeskBackground { error("board broke") }, log = { logged += it })
-            .reply("在吗", said)
-        assertEquals("好的", said.said.toString())
+            .reply("Are you there?", said)
+        assertEquals("OK", said.said.toString())
         assertTrue(logged.single().contains("board broke"))
-        assertEquals(listOf(listOf("在吗")), model.seen.map { m -> m.map { it.text() } })
+        assertEquals(listOf(listOf("Are you there?")), model.seen.map { m -> m.map { it.text() } })
     }
 
     @Test
@@ -231,12 +231,12 @@ class DeskBrainTest {
                 system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
             ): ModelReply = when (++call) {
                 1 -> ModelReply(
-                    listOf(Part.ToolCall("c1", "desk_dispatch", """{"words":"查天气"}""")),
+                    listOf(Part.ToolCall("c1", "desk_dispatch", """{"words":"check the weather"}""")),
                     StopReason.ToolUse, Usage(100, 15, 60, cacheReported = true),
                 )
                 else -> {
-                    onText("好，在查。")
-                    ModelReply(listOf(Part.Text("好，在查。")), StopReason.EndTurn, Usage(150, 20, 120, cacheReported = true))
+                    onText("OK, checking.")
+                    ModelReply(listOf(Part.Text("OK, checking.")), StopReason.EndTurn, Usage(150, 20, 120, cacheReported = true))
                 }
             }
         }.metered(UsageSource("p1", "Provider", "desk-main", UsagePurpose.Main), UsageSink { _, _ -> })
@@ -253,7 +253,7 @@ class DeskBrainTest {
         }
 
         withContext(meter) {
-            LlmBrain(inner, "You are Aira", listOf(tool), background = background).reply("帮我查天气", ctx)
+            LlmBrain(inner, "You are Aira", listOf(tool), background = background).reply("Help me check the weather", ctx)
         }
 
         assertEquals(250L, totals.input)
@@ -277,13 +277,13 @@ class DeskBrainTest {
             override val name = "plain-desk"
             override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 16_000, reasoning = false)
             override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>) =
-                ModelReply(listOf(Part.Text("收到")), StopReason.EndTurn, Usage(80, 10, 40, cacheReported = true))
+                ModelReply(listOf(Part.Text("Received")), StopReason.EndTurn, Usage(80, 10, 40, cacheReported = true))
         }.metered(UsageSource("p1", "Provider", "plain-desk", UsagePurpose.Main), UsageSink { _, _ -> })
         var totals = ConversationUsage()
         val meter = ConversationMeter { change -> totals = change(totals) }
 
         withContext(meter) {
-            LlmBrain(plain, "rules", emptyList(), recordRequest = false).reply("你好", Recorder())
+            LlmBrain(plain, "rules", emptyList(), recordRequest = false).reply("Hello", ctx)
             assertEquals(80L, totals.input)
             assertEquals(10L, totals.output)
             assertNull(totals.latest)

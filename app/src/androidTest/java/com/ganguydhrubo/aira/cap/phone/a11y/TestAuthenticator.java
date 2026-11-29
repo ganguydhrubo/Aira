@@ -8,8 +8,8 @@ import android.content.Context;
 import android.os.Bundle;
 
 /**
- * 测试用账号认证器:让测试包出现在系统的账号认证器表里,用来验证「账号认证器的登录页留在主屏」这条判据。
- * 本身不支持任何操作,只登记类型。
+ * A test account authenticator: makes the test package appear in the system's account authenticator table, used to verify the rule "the login page of an account authenticator stays on the main screen".
+ * It supports no operations itself and only registers the type.
  */
 public class TestAuthenticator extends AbstractAccountAuthenticator {
     TestAuthenticator(Context context) {

@@ -6,30 +6,30 @@ import android.speech.tts.UtteranceProgressListener
 import java.io.File
 import java.util.Locale
 
-/** 按名字设音色的结果:用上了、这个引擎没有这个音色(或音色数据没装)、引擎出错。 */
+/** The result of setting a voice by name: applied, this engine does not have this voice (or the voice data is not installed), or the engine errored. */
 enum class SystemVoiceResult { Applied, NotOffered, Failed }
 
 /**
- * 系统 [TextToSpeech] 的一次性门面。每个合成操作新建一个引擎、用完即 [shutdown]，
- * 所以这里把引擎做成可注入的接口:JVM 测试用一个假引擎驱动合成状态机,真机才碰 [TextToSpeech]。
- * 接口只用 JVM 类型(Locale/File/函数),回调是普通的 lambda,不在接口里出现 Android 监听器。
+ * A one-shot facade over the system [TextToSpeech]. Each synthesis operation creates a new engine and [shutdown]s it after use,
+ * so the engine is made an injectable interface here: JVM tests drive the synthesis state machine with a fake engine, and only a real device touches [TextToSpeech].
+ * The interface uses only JVM types (Locale/File/functions), the callbacks are plain lambdas, and no Android listener appears in the interface.
  */
 interface SystemTtsEngine {
-    /** 异步初始化;完成后回调一次 [onInit](TextToSpeech.SUCCESS 或 TextToSpeech.ERROR)。 */
+    /** Asynchronous initialisation; once done [onInit] is called back once (TextToSpeech.SUCCESS or TextToSpeech.ERROR). */
     fun init(onInit: (status: Int) -> Unit)
 
-    /** 返回 TextToSpeech.LANG_AVAILABLE / LANG_MISSING_DATA / LANG_NOT_SUPPORTED。 */
+    /** Returns TextToSpeech.LANG_AVAILABLE / LANG_MISSING_DATA / LANG_NOT_SUPPORTED. */
     fun setLanguage(locale: Locale): Int
 
     fun setSpeechRate(rate: Float): Int
 
-    /** 按 [android.speech.tts.Voice.getName] 设音色。 */
+    /** Sets the voice by [android.speech.tts.Voice.getName]. */
     fun setVoice(voiceName: String): SystemVoiceResult
 
-    /** 注册合成进度回调;[onError] 只带 utteranceId,错误码由真实引擎自行归一。 */
+    /** Registers the synthesis progress callback; [onError] carries only the utteranceId, and the error code is normalised by the real engine itself. */
     fun setOnUtteranceProgressListener(onDone: (utteranceId: String) -> Unit, onError: (utteranceId: String) -> Unit)
 
-    /** 合成到 [file];返回 TextToSpeech.SUCCESS 或 TextToSpeech.ERROR。 */
+    /** Synthesises to [file]; returns TextToSpeech.SUCCESS or TextToSpeech.ERROR. */
     fun synthesizeToFile(text: String, file: File, utteranceId: String): Int
 
     fun stop()
@@ -38,9 +38,9 @@ interface SystemTtsEngine {
 }
 
 /**
- * 真实实现:每个实例持有自己的 [TextToSpeech],调用方保证一次合成用完即关。
- * [enginePackage] 为空用手机的默认引擎;指定的引擎没装时 [TextToSpeech] 自己会连默认引擎,
- * 连上了却初始化失败时这里再退回默认引擎试一次。
+ * The real implementation: each instance holds its own [TextToSpeech], and the caller guarantees one synthesis is closed after use.
+ * When [enginePackage] is empty the phone's default engine is used; when the engine named is not installed [TextToSpeech] connects to the default engine by itself,
+ * and when it connects but initialisation fails, here it falls back to the default engine and tries once more.
  */
 class AndroidSystemTtsEngine(
     context: Context,
@@ -74,7 +74,7 @@ class AndroidSystemTtsEngine(
                 ?: return SystemVoiceResult.NotOffered
             if (t.setVoice(voice) == TextToSpeech.SUCCESS) SystemVoiceResult.Applied else SystemVoiceResult.Failed
         } catch (e: RuntimeException) {
-            // 引擎进程死掉时 getVoices/setVoice 可能直接抛
+            // When the engine process dies, getVoices/setVoice may throw directly
             SystemVoiceResult.Failed
         }
     }
@@ -103,6 +103,6 @@ class AndroidSystemTtsEngine(
     }
 }
 
-/** 引擎说这个音色的数据还没下载到手机上。 */
+/** The engine says the data for this voice has not been downloaded to the phone yet. */
 internal fun android.speech.tts.Voice.notInstalled(): Boolean =
     features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true

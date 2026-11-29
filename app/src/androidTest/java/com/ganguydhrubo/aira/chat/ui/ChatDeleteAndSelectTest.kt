@@ -50,12 +50,12 @@ import java.io.File
 import java.util.UUID
 
 /**
- * 侧栏长按一条对话在原地弹出菜单(置顶、改名、删除,点外面收起):删除先确认、删掉、列表当场更新;改名后列表换成新名字;置顶后排到最上面带图钉。
- * 还有对话页里长按回答、用户的话弹出复制 / 引用 / 选择文字:选择文字后能选中,引用随下一句话发出去。不用真机的任务环境。
+ * Long-pressing a conversation in the side drawer opens a menu in place (pin, rename, delete; tap outside to close): delete asks first, deletes, and the list updates at once; after a rename the list shows the new name; a pinned chat moves to the top with a pin.
+ * Also on the chat page, long-pressing an answer or the user's own words opens copy / quote / select text: after selecting text it can be selected, and the quote is sent with the next message. Does not need a real device task environment.
  */
 @RunWith(AndroidJUnit4::class)
 class ChatDeleteAndSelectTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -85,7 +85,7 @@ class ChatDeleteAndSelectTest {
         MutableStateFlow(TaskState.Idle), MutableStateFlow(Takeover.Stage.None), actions, store,
         deletionImpact = { impact },
         removeConversation = { removed += it; store.delete(it) },
-        branchTitle = { it + " · 分支" },
+        branchTitle = { it + " · branch" },
         parallelFlag = { parallel }, sandboxReady = MutableStateFlow(attachments),
         io = Dispatchers.Main.immediate,
     )
@@ -107,44 +107,44 @@ class ChatDeleteAndSelectTest {
     @Test fun typingNewDraftKeepsFocusAndBothDraftsCanBeReopenedFromTheDrawer() {
         val vm = vm()
         show(vm, drawerOpen = false)
-        compose.onNodeWithTag("composer-field").performClick().performTextInput("第一份草稿")
+        compose.onNodeWithTag("composer-field").performClick().performTextInput("First draft")
         compose.onNodeWithTag("composer-field").assertIsFocused()
-        compose.onNode(hasContentDescription("新对话") and hasAnyAncestor(hasTestTag("drawer")).not()).performClick()
+        compose.onNode(hasContentDescription("New chat") and hasAnyAncestor(hasTestTag("drawer")).not()).performClick()
         compose.onNodeWithTag("composer-field").assert(hasText(""))
-        compose.onNodeWithTag("composer-field").performTextReplacement("第二份草稿")
-        compose.onNodeWithContentDescription("菜单").performClick()
-        compose.onNode(hasTestTag("conversation-row") and hasText("第一份草稿")).performClick()
-        compose.onNodeWithTag("composer-field").assertTextContains("第一份草稿")
-        compose.onNodeWithContentDescription("菜单").performClick()
-        compose.onNode(hasTestTag("conversation-row") and hasText("第二份草稿")).performClick()
-        compose.onNodeWithTag("composer-field").assertTextContains("第二份草稿")
+        compose.onNodeWithTag("composer-field").performTextReplacement("Second draft")
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNode(hasTestTag("conversation-row") and hasText("First draft")).performClick()
+        compose.onNodeWithTag("composer-field").assertTextContains("First draft")
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Second draft")).performClick()
+        compose.onNodeWithTag("composer-field").assertTextContains("Second draft")
         assertTrue(started.isEmpty())
     }
 
     @Test fun parallelConversationSwitchRestoresTextAttachmentAndQuoteTogether() {
-        store.append("a", Turn("天气", "晴", "succeeded"))
-        store.append("b", Turn("订票", "好了", "succeeded"))
+        store.append("a", Turn("Weather", "Sunny", "succeeded"))
+        store.append("b", Turn("Book tickets", "All set", "succeeded"))
         val vm = vm(parallel = true, attachments = true)
         compose.runOnUiThread { vm.openConversation("a") }
         show(vm, drawerOpen = false)
-        compose.onNodeWithTag("composer-field").performTextReplacement("下周的安排")
+        compose.onNodeWithTag("composer-field").performTextReplacement("Plan for next week")
         compose.runOnUiThread {
-            vm.quote(QuoteMessage.From.Aira, "晴")
+            vm.quote(QuoteMessage.From.Aira, "Sunny")
             vm.attach(listOf("content://test/plan.pdf"))
         }
         compose.waitForIdle()
         compose.onNodeWithText("plan.pdf").assertExists()
-        compose.onNodeWithContentDescription("菜单").performClick()
-        compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("drawer"))).performScrollToNode(hasText("订票"))
-        compose.onNode(hasTestTag("conversation-row") and hasText("订票")).performClick()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("drawer"))).performScrollToNode(hasText("Book tickets"))
+        compose.onNode(hasTestTag("conversation-row") and hasText("Book tickets")).performClick()
         compose.onNodeWithTag("composer-field").assert(hasText(""))
         compose.onNodeWithText("plan.pdf").assertDoesNotExist()
-        compose.onNodeWithTag("composer-field").performTextReplacement("周末的车票")
-        compose.onNodeWithContentDescription("菜单").performClick()
-        compose.onNode(hasTestTag("conversation-row") and hasText("天气")).performClick()
-        compose.onNodeWithTag("composer-field").assertTextContains("下周的安排")
+        compose.onNodeWithTag("composer-field").performTextReplacement("Weekend train tickets")
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Weather")).performClick()
+        compose.onNodeWithTag("composer-field").assertTextContains("Plan for next week")
         compose.onNodeWithText("plan.pdf").assertExists()
-        compose.onNodeWithContentDescription("去掉引用").assertExists()
+        compose.onNodeWithContentDescription("Remove quote").assertExists()
         compose.onNodeWithContentDescription(AttachCopy.ADD).assertExists()
         assertTrue(started.isEmpty())
     }
@@ -169,262 +169,262 @@ class ChatDeleteAndSelectTest {
     }
 
     @Test fun longPressARowAsksThenDeletes() {
-        store.append("a", Turn("查天气", "晴", "succeeded"))
-        store.setTitle("a", "天气")
-        store.append("b", Turn("订票", "好了", "succeeded"))
+        store.append("a", Turn("Check the weather", "Sunny", "succeeded"))
+        store.setTitle("a", "Weather")
+        store.append("b", Turn("Book tickets", "All set", "succeeded"))
         val vm = vm(DeleteImpact(runningTask = true, schedules = 2))
         show(vm, drawerOpen = true)
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
         compose.onNodeWithTag("drawer-menu-delete").performClick()
-        compose.onNodeWithText("删除这个对话？").assertExists()
+        compose.onNodeWithText("Delete this chat?").assertExists()
         val body = compose.onNodeWithTag("delete-conversation-body").fetchSemanticsNode().config
             .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        assertTrue(body, "天气" in body && "停止" in body && "2" in body && "保留" in body)
+        assertTrue(body, "Weather" in body && "stopped" in body && "2" in body && "kept" in body)
 
-        // 取消:什么都不删
-        compose.onNodeWithText("取消").performClick()
+        // Cancel: nothing is deleted
+        compose.onNodeWithText("Cancel").performClick()
         compose.waitForIdle()
         assertTrue(removed.isEmpty())
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
         compose.onNodeWithTag("drawer-menu-delete").performClick()
         compose.onNodeWithTag("confirm-delete-conversation").performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { removed.isNotEmpty() }
         assertEquals(listOf("a"), removed)
-        assertEquals(0, compose.onAllNodesWithText("天气").fetchSemanticsNodes().size)
-        compose.onNodeWithText("订票").assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Weather").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Book tickets").assertExists()
     }
 
-    /** 多选批量删除:顶部「多选」进入,勾选 / 全选,底部写着已选几条;确认弹窗写明删几个、停几个任务;删完列表当场只剩没选的。 */
+    /** Multi-select bulk delete: enter from the top "Select", tick rows / select all, the bottom shows how many are selected; the confirm dialog says how many are deleted and how many tasks stop; after deleting only the unselected remain in the list. */
     @Test fun selectModeDeletesSeveralChatsAtOnce() {
-        listOf("a" to "天气", "b" to "订票", "c" to "周报").forEach { (id, title) ->
-            store.append(id, Turn("说说 $title", "好", "succeeded"))
+        listOf("a" to "Weather", "b" to "Book tickets", "c" to "Weekly report").forEach { (id, title) ->
+            store.append(id, Turn("Tell me about $title", "OK", "succeeded"))
             store.setTitle(id, title)
         }
         val vm = vm(DeleteImpact(runningTask = true, schedules = 2))
         show(vm, drawerOpen = true)
 
-        // 上游已将多选入口移到会话的长按菜单,并默认选中该会话。
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
+        // Upstream moved the multi-select entry into the conversation long-press menu, which selects that conversation by default.
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
         compose.onNodeWithTag("drawer-menu-select").performClick()
-        compose.onNodeWithText("已选 1 条").assertExists()
-        compose.onNode(hasTestTag("conversation-row") and hasText("天气")).performClick()
+        compose.onNodeWithText("1 selected").assertExists()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Weather")).performClick()
         compose.waitForIdle()
-        // 每行左边出现勾选框;点一行是勾选,不再是打开对话
+        // A checkbox appears at the left of each row; tapping a row ticks it and no longer opens the conversation
         compose.onAllNodesWithTag("conversation-check", useUnmergedTree = true).assertCountEquals(3)
-        compose.onNodeWithText("已选 0 条").assertExists()
+        compose.onNodeWithText("0 selected").assertExists()
         compose.onNodeWithTag("drawer-delete-selected").assertIsNotEnabled()
 
-        // 全选 / 取消全选
+        // Select all / clear all
         compose.onNodeWithTag("drawer-select-all").performClick()
-        compose.onNodeWithText("已选 3 条").assertExists()
+        compose.onNodeWithText("3 selected").assertExists()
         compose.onNodeWithTag("drawer-select-all").performClick()
-        compose.onNodeWithText("已选 0 条").assertExists()
+        compose.onNodeWithText("0 selected").assertExists()
 
-        // 勾两条
-        compose.onNode(hasTestTag("conversation-row") and hasText("天气")).performClick()
-        compose.onNode(hasTestTag("conversation-row") and hasText("周报")).performClick()
-        compose.onNodeWithText("已选 2 条").assertExists()
+        // Tick two
+        compose.onNode(hasTestTag("conversation-row") and hasText("Weather")).performClick()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Weekly report")).performClick()
+        compose.onNodeWithText("2 selected").assertExists()
 
         compose.onNodeWithTag("drawer-delete-selected").performClick()
-        compose.onNodeWithText("删除选中的对话？").assertExists()
+        compose.onNodeWithText("Delete selected chats?").assertExists()
         val body = compose.onNodeWithTag("delete-many-conversation-body").fetchSemanticsNode().config
             .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        assertTrue(body, "2" in body && "停止" in body && "4" in body && "保留" in body)
+        assertTrue(body, "2" in body && "stopped" in body && "4" in body && "kept" in body)
 
-        // 取消:什么都不删,还在多选里
+        // Cancel: nothing is deleted, and it stays in multi-select
         compose.onNodeWithTag("dismiss-delete-many-conversation").performClick()
         compose.waitForIdle()
         assertTrue(removed.isEmpty())
-        compose.onNodeWithText("已选 2 条").assertExists()
+        compose.onNodeWithText("2 selected").assertExists()
 
         compose.onNodeWithTag("drawer-delete-selected").performClick()
         compose.onNodeWithTag("confirm-delete-many-conversation").performClick()
         compose.waitUntil(5_000) { removed.size == 2 }
         assertEquals(setOf("a", "c"), removed.toSet())
         compose.waitForIdle()
-        assertEquals(0, compose.onAllNodesWithText("天气").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("周报").fetchSemanticsNodes().size)
-        compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("drawer"))).performScrollToNode(hasText("订票"))
-        compose.onNodeWithText("订票").assertExists()
-        // 删完自动退出多选
+        assertEquals(0, compose.onAllNodesWithText("Weather").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Weekly report").fetchSemanticsNodes().size)
+        compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("drawer"))).performScrollToNode(hasText("Book tickets"))
+        compose.onNodeWithText("Book tickets").assertExists()
+        // After deleting, multi-select exits automatically
         compose.onNodeWithTag("drawer-select-bar").assertDoesNotExist()
         compose.onNodeWithTag("drawer-select-cancel").assertDoesNotExist()
-        compose.onNode(hasTestTag("conversation-row") and hasText("订票")).performClick()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Book tickets")).performClick()
         compose.waitUntil(5_000) { vm.ui.value.conversationId == "b" }
     }
 
-    /** 长按在原地弹出菜单:抬起的那一行(还是那个标题)和三项置顶、改名、删除;只是打开菜单什么都不改。 */
+    /** Long-press opens a menu in place: the lifted row (still the same title) and three items pin, rename, delete; just opening the menu changes nothing. */
     @Test fun longPressShowsTheThreeActions() {
-        store.append("a", Turn("查天气", "晴", "succeeded"))
-        store.setTitle("a", "天气")
+        store.append("a", Turn("Check the weather", "Sunny", "succeeded"))
+        store.setTitle("a", "Weather")
         show(vm(), drawerOpen = true)
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
         compose.onNodeWithTag("drawer-menu").assertExists()
-        compose.onNodeWithTag("drawer-menu-pin").assert(hasText("置顶"))
-        compose.onNodeWithTag("drawer-menu-rename").assert(hasText("改名"))
-        compose.onNodeWithTag("drawer-menu-delete").assert(hasText("删除"))
-        compose.onNodeWithText("取消置顶").assertDoesNotExist()
-        // 菜单开着时后面的内容不给无障碍读,只剩抬起的那一行
-        assertEquals(1, compose.onAllNodesWithText("天气").fetchSemanticsNodes().size)
-        assertEquals("天气", store.title("a"))
+        compose.onNodeWithTag("drawer-menu-pin").assert(hasText("Pin"))
+        compose.onNodeWithTag("drawer-menu-rename").assert(hasText("Rename"))
+        compose.onNodeWithTag("drawer-menu-delete").assert(hasText("Delete"))
+        compose.onNodeWithText("Unpin").assertDoesNotExist()
+        // While the menu is open the content behind it is hidden from accessibility, only the lifted row remains
+        assertEquals(1, compose.onAllNodesWithText("Weather").fetchSemanticsNodes().size)
+        assertEquals("Weather", store.title("a"))
         assertEquals(null, store.pinnedAt("a"))
     }
 
-    /** 点菜单外面收起菜单,什么都不改;侧栏里那一行还在。 */
+    /** Tapping outside the menu closes it and changes nothing; the row in the side drawer is still there. */
     @Test fun tappingOutsideClosesTheMenu() {
-        store.append("a", Turn("查天气", "晴", "succeeded"))
-        store.setTitle("a", "天气")
+        store.append("a", Turn("Check the weather", "Sunny", "succeeded"))
+        store.setTitle("a", "Weather")
         show(vm(), drawerOpen = true)
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
         compose.onNodeWithTag("drawer-menu-pin").assertExists()
-        // 右下角:菜单靠左接在那一行下面,碰不到
+        // Bottom right: the menu is attached to the left below the row, so it cannot be hit
         compose.onNodeWithTag("drawer-menu").performTouchInput { click(percentOffset(0.95f, 0.95f)) }
         compose.waitForIdle()
         compose.onNodeWithTag("drawer-menu").assertDoesNotExist()
         compose.onNodeWithTag("drawer-menu-pin").assertDoesNotExist()
-        compose.onNodeWithText("天气").assertExists()
+        compose.onNodeWithText("Weather").assertExists()
         assertTrue(removed.isEmpty())
-        assertEquals("天气", store.title("a"))
+        assertEquals("Weather", store.title("a"))
         assertEquals(null, store.pinnedAt("a"))
     }
 
-    /** 改名:输入框里是现在的标题,换成新的保存;列表当场换名字,存下的也是新的。 */
+    /** Rename: the input shows the current title, replace it with a new one and save; the list changes name at once and what is stored is also the new one. */
     @Test fun renameUpdatesTheRow() {
-        store.append("a", Turn("查天气", "晴", "succeeded"))
-        store.setTitle("a", "天气")
+        store.append("a", Turn("Check the weather", "Sunny", "succeeded"))
+        store.setTitle("a", "Weather")
         show(vm(), drawerOpen = true)
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
         compose.onNodeWithTag("drawer-menu-rename").performClick()
-        compose.onNodeWithTag("rename-conversation-field").assert(hasText("天气"))
+        compose.onNodeWithTag("rename-conversation-field").assert(hasText("Weather"))
         compose.onNodeWithTag("rename-conversation-field").performTextReplacement("   ")
         compose.onNodeWithTag("confirm-rename-conversation").assertIsNotEnabled()
-        compose.onNodeWithTag("rename-conversation-field").performTextReplacement("上海出行")
+        compose.onNodeWithTag("rename-conversation-field").performTextReplacement("Shanghai trip")
         compose.onNodeWithTag("confirm-rename-conversation").performClick()
         compose.waitForIdle()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("上海出行").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(0, compose.onAllNodesWithText("天气").fetchSemanticsNodes().size)
-        assertEquals("上海出行", store.title("a"))
-        // 之后才到的起好的标题不盖掉
-        assertTrue(!store.setTitle("a", "天气"))
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Shanghai trip").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, compose.onAllNodesWithText("Weather").fetchSemanticsNodes().size)
+        assertEquals("Shanghai trip", store.title("a"))
+        // A title generated later does not overwrite it
+        assertTrue(!store.setTitle("a", "Weather"))
     }
 
-    /** 置顶:排到「置顶」一段最上面、带图钉;再取消置顶回到「最近」。 */
+    /** Pin: moves to the top of the "Pinned" section with a pin; unpin returns it to "Recent". */
     @Test fun pinMovesTheRowToTheTop() {
-        store.append("a", Turn("查天气", "晴", "succeeded"))
-        store.setTitle("a", "天气")
-        store.append("b", Turn("订票", "好了", "succeeded"))
+        store.append("a", Turn("Check the weather", "Sunny", "succeeded"))
+        store.setTitle("a", "Weather")
+        store.append("b", Turn("Book tickets", "All set", "succeeded"))
         show(vm(), drawerOpen = true)
         compose.onAllNodesWithTag("conversation-pin", useUnmergedTree = true).assertCountEquals(0)
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
-        compose.onNodeWithTag("drawer-menu-pin").assert(hasText("置顶")).performClick()
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
+        compose.onNodeWithTag("drawer-menu-pin").assert(hasText("Pin")).performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-pin", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("置顶").assertExists()
-        compose.onAllNodesWithTag("conversation-row")[0].assert(hasText("天气"))
+        compose.onNodeWithText("Pinned").assertExists()
+        compose.onAllNodesWithTag("conversation-row")[0].assert(hasText("Weather"))
         assertTrue(store.pinnedAt("a") != null)
 
-        compose.onNodeWithText("天气").performTouchInput { longClick() }
-        compose.onNodeWithTag("drawer-menu-pin").assert(hasText("取消置顶")).performClick()
+        compose.onNodeWithText("Weather").performTouchInput { longClick() }
+        compose.onNodeWithTag("drawer-menu-pin").assert(hasText("Unpin")).performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-pin", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText("置顶").assertDoesNotExist()
+        compose.onNodeWithText("Pinned").assertDoesNotExist()
         assertEquals(null, store.pinnedAt("a"))
     }
 
-    // 长按消息弹出菜单;选「选择文字」后那条换回系统的长按选中,侧栏不跟着打开
+    // Long-press a message to open the menu; after choosing "Select text" that message switches back to the system long-press selection, and the drawer does not open
     @Test fun answerAndUserTextAreSelectableFromTheMenu() {
-        store.append("s", Turn("今天天气怎么样", "上海今天**晴**,详见 [天气](https://example.com)", "succeeded"))
+        store.append("s", Turn("How is the weather today?", "Shanghai today is **sunny**, see [weather](https://example.com)", "succeeded"))
         val vm = vm()
         compose.runOnUiThread { vm.openConversation("s") }
         show(vm, drawerOpen = false)
 
-        compose.onNode(hasText("上海今天", substring = true) and hasAnyAncestor(hasTestTag("selectable-answer"))).assertDoesNotExist()
-        compose.onNodeWithText("上海今天", substring = true).performTouchInput { longClick() }
-        compose.onNodeWithTag("message-menu-select").assert(hasText("选择文字")).performClick()
+        compose.onNode(hasText("Shanghai today", substring = true) and hasAnyAncestor(hasTestTag("selectable-answer"))).assertDoesNotExist()
+        compose.onNodeWithText("Shanghai today", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithTag("message-menu-select").assert(hasText("Select text")).performClick()
         compose.waitForIdle()
-        val answer = compose.onNode(hasText("上海今天", substring = true) and hasAnyAncestor(hasTestTag("selectable-answer")))
+        val answer = compose.onNode(hasText("Shanghai today", substring = true) and hasAnyAncestor(hasTestTag("selectable-answer")))
         answer.assertExists()
         answer.performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithTag("message-menu").assertDoesNotExist()
         compose.onNodeWithTag("drawer").assertIsNotDisplayed()
 
-        compose.onNodeWithText("今天天气怎么样").performTouchInput { longClick() }
+        compose.onNodeWithText("How is the weather today?").performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-select").performClick()
         compose.waitForIdle()
-        compose.onNode(hasText("今天天气怎么样") and hasAnyAncestor(hasTestTag("selectable-user"))).assertExists()
+        compose.onNode(hasText("How is the weather today?") and hasAnyAncestor(hasTestTag("selectable-user"))).assertExists()
     }
 
-    // 长按回答选「引用」:输入框上方出现引用小条,写一句发出去,引用跟着这句话交给任务,小条消失;气泡上方显示引的那条
+    // Long-press an answer and choose "Quote": a small quote strip appears above the input, write a line and send it, the quote goes to the task with that line and the strip disappears; the quoted message is shown above the bubble
     @Test fun longPressQuoteThenSend() {
-        store.append("q", Turn("今天天气怎么样", "上海今天**晴**", "succeeded"))
+        store.append("q", Turn("How is the weather today?", "Shanghai today is **sunny**", "succeeded"))
         val vm = vm()
         compose.runOnUiThread { vm.openConversation("q") }
         show(vm, drawerOpen = false)
 
-        compose.onNodeWithText("上海今天晴").performTouchInput { longClick() }
-        compose.onNodeWithTag("message-menu-copy").assert(hasText("复制"))
-        compose.onNodeWithTag("message-menu-quote").assert(hasText("引用")).performClick()
+        compose.onNodeWithText("Shanghai today is sunny").performTouchInput { longClick() }
+        compose.onNodeWithTag("message-menu-copy").assert(hasText("Copy"))
+        compose.onNodeWithTag("message-menu-quote").assert(hasText("Quote")).performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-menu").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("quote-chip").assertExists()
 
-        compose.onNodeWithTag("composer-field").performTextReplacement("那明天呢")
-        compose.onNodeWithContentDescription("发送").performClick()
+        compose.onNodeWithTag("composer-field").performTextReplacement("What about tomorrow?")
+        compose.onNodeWithContentDescription("Send").performClick()
         compose.waitForIdle()
-        assertEquals(listOf("> [Quoting your earlier reply]\n> 上海今天晴\n\n那明天呢"), started)
+        assertEquals(listOf("> [Quoting your earlier reply]\n> Shanghai today is sunny\n\nWhat about tomorrow?"), started)
         compose.onNodeWithTag("quote-chip").assertDoesNotExist()
         compose.onNodeWithTag("sent-quote").assertExists()
 
-        // × 去掉引用
-        compose.runOnUiThread { vm.quote(QuoteMessage.From.You, "今天天气怎么样") }
-        compose.onNodeWithContentDescription("去掉引用").performClick()
+        // × removes the quote
+        compose.runOnUiThread { vm.quote(QuoteMessage.From.You, "How is the weather today?") }
+        compose.onNodeWithContentDescription("Remove quote").performClick()
         compose.onNodeWithTag("quote-chip").assertDoesNotExist()
     }
 
-    // 长按一条答完的回答「从这里分支」:复制到这一轮(含),切到新对话,标题带后缀,原对话不变
+    // Long-press a finished answer and choose "Branch from here": copies up to and including this turn, switches to the new conversation, the title gets a suffix, the original conversation is unchanged
     @Test fun branchFromAnAnswerOpensTheCopiedChat() {
-        store.append("s", Turn("今天天气怎么样", "上海今天晴", "succeeded"))
-        store.append("s", Turn("那明天呢", "明天多云", "succeeded"))
+        store.append("s", Turn("How is the weather today?", "Shanghai today is sunny", "succeeded"))
+        store.append("s", Turn("What about tomorrow?", "Cloudy tomorrow", "succeeded"))
         val vm = vm()
         compose.runOnUiThread { vm.openConversation("s") }
         show(vm, drawerOpen = false)
 
-        compose.onNodeWithText("明天多云").performTouchInput { longClick() }
-        compose.onNodeWithTag("message-menu-branch").assert(hasText("从这里分支")).performClick()
+        compose.onNodeWithText("Cloudy tomorrow").performTouchInput { longClick() }
+        compose.onNodeWithTag("message-menu-branch").assert(hasText("Branch from here")).performClick()
         compose.waitUntil(10_000) { vm.ui.value.conversationId != "s" }
         val branch = vm.ui.value.conversationId
         assertNotNull(branch)
-        assertEquals(listOf("今天天气怎么样", "那明天呢"), store.turns(branch!!).map { it.userText })
-        assertEquals("今天天气怎么样 · 分支", store.title(branch))
+        assertEquals(listOf("How is the weather today?", "What about tomorrow?"), store.turns(branch!!).map { it.userText })
+        assertEquals("How is the weather today? · branch", store.title(branch))
         assertEquals(store.branchOrigin(branch)?.parentId, "s")
-        assertEquals(listOf("今天天气怎么样", "那明天呢"), vm.ui.value.exchanges.map { it.goal })
-        // 原对话还是两轮
+        assertEquals(listOf("How is the weather today?", "What about tomorrow?"), vm.ui.value.exchanges.map { it.goal })
+        // The original conversation still has two turns
         assertEquals(2, store.turns("s").size)
     }
 
-    // 长按自己说过的话「从这里重新问」:复制这一轮之前,输入框预填原话,不自动发送
+    // Long-press your own words and choose "Ask again from here": copies the turns before this one, the input is prefilled with the original words, nothing is sent automatically
     @Test fun retryFromAUserMessagePrefillsTheNewChat() {
-        store.append("s", Turn("今天天气怎么样", "上海今天晴", "succeeded"))
-        store.append("s", Turn("那明天呢", "明天多云", "succeeded"))
+        store.append("s", Turn("How is the weather today?", "Shanghai today is sunny", "succeeded"))
+        store.append("s", Turn("What about tomorrow?", "Cloudy tomorrow", "succeeded"))
         val vm = vm()
         compose.runOnUiThread { vm.openConversation("s") }
         show(vm, drawerOpen = false)
 
-        compose.onNodeWithText("那明天呢").performTouchInput { longClick() }
-        compose.onNodeWithTag("message-menu-branch-retry").assert(hasText("从这里重新问")).performClick()
+        compose.onNodeWithText("What about tomorrow?").performTouchInput { longClick() }
+        compose.onNodeWithTag("message-menu-branch-retry").assert(hasText("Ask again from here")).performClick()
         compose.waitUntil(10_000) { vm.ui.value.conversationId != "s" }
         val branch = vm.ui.value.conversationId
         assertNotNull(branch)
-        assertEquals(listOf("今天天气怎么样"), store.turns(branch!!).map { it.userText })
+        assertEquals(listOf("How is the weather today?"), store.turns(branch!!).map { it.userText })
         assertEquals(false, store.branchOrigin(branch)?.afterTurn)
-        compose.onNodeWithTag("composer-field").assertTextContains("那明天呢")
+        compose.onNodeWithTag("composer-field").assertTextContains("What about tomorrow?")
     }
 }

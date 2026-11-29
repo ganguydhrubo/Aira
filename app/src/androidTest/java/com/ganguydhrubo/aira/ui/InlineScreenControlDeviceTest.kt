@@ -29,7 +29,7 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import com.ganguydhrubo.aira.settings.ui.models.edit
 
-/** 真机完整链路：固定模型回复，真实 TaskRun、虚拟屏、系统设置与触控输入。 */
+/** Full real-device chain: a fixed model reply, real TaskRun, virtual display, system settings and touch input. */
 class InlineScreenControlDeviceTest {
     private val instr = InstrumentationRegistry.getInstrumentation()
     private val ctx = instr.targetContext
@@ -87,7 +87,7 @@ class InlineScreenControlDeviceTest {
         val vm = (ctx.applicationContext as AiraApp).chat
         compose.runOnUiThread {
             vm.newConversation()
-            assertTrue(vm.send("打开设置，供我测试手动接管，不修改设置", Prerequisites.Check(emptyList())))
+            assertTrue(vm.send("Open Settings so I can test manual take-over; do not change any setting", Prerequisites.Check(emptyList())))
             testConversation = vm.ui.value.conversationId
         }
         model.awaitCall()
@@ -97,7 +97,7 @@ class InlineScreenControlDeviceTest {
         model.awaitCall()
         val run = DeviceTaskState.run(vm.ui.value.conversationId!!)!!
         assertNotNull(DeviceSupport.pollUntil(10_000) { run.frames.value })
-        // 用真实输入框验证坐标，避免依赖某一版系统设置的语言或导航状态。
+        // Verify coordinates with a real input box, to avoid depending on the language or navigation state of a particular system settings version.
         DeviceSupport.startTestActivity(run.displayId.value, FieldsTestActivity::class.java)
         compose.onNodeWithTag("operation-screen-pane").assertExists()
         fit(run)
@@ -119,7 +119,7 @@ class InlineScreenControlDeviceTest {
         val service = DeviceSupport.service()
         val search = DeviceSupport.pollUntil(5_000) {
             service.windowsOn(run.displayId.value).mapNotNull { it.root }.flatMap {
-                it.findAccessibilityNodeInfosByText("假搜索框")
+                it.findAccessibilityNodeInfosByText("Fake search box")
             }.firstOrNull { it.isVisibleToUser }?.let { node -> Rect().also(node::getBoundsInScreen) }
         }
         assertNotNull("test search field not found on virtual display", search)
@@ -146,7 +146,7 @@ class InlineScreenControlDeviceTest {
         assertTrue(runBlocking { run.screenBack(frame.width, frame.height) })
         compose.onNodeWithTag("screen-control-toggle").performClick()
         assertNotNull(DeviceSupport.pollUntil(5_000) { true.takeIf { run.manualControl.state.value == ManualControl.State.Automatic } })
-        // 接管前已在等待的模型回复必须丢弃，而非执行这次返回动作。
+        // A model reply that was already waiting before take-over must be discarded, not run as this back action.
         model.feed("phone_back")
         val fresh = model.awaitCall()
         assertTrue(fresh.messages.toString().contains("The screen changed"))

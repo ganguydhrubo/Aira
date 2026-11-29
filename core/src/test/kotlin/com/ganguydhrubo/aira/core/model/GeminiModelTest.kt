@@ -49,7 +49,7 @@ class GeminiModelTest {
         assertEquals("gk", req.getHeader("x-goog-api-key"))
     }
 
-    /** 密钥被拒的回调要带上 HTTP 状态码(接线处据此区分 429 冷却与 401/403 耗尽),并就地换下一把 key 重试。 */
+    /** The callback for a rejected key carries the HTTP status code (the wiring uses it to tell a 429 cooldown from a 401/403 exhaustion) and switches to the next key on the spot to retry. */
     @Test fun keyRejectionCallbackCarriesStatusAndRotates() = runTest {
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"permission denied"}}"""))
         server.enqueue(ok(cand("""[{"text":"ok"}]""")))
@@ -88,9 +88,9 @@ class GeminiModelTest {
     }
 
     @Test fun parsesThoughtParts() = runTest {
-        server.enqueue(ok(cand("""[{"text":"想","thought":true},{"text":"好"}]""")))
+        server.enqueue(ok(cand("""[{"text":"think","thought":true},{"text":"fine"}]""")))
         val r = model().complete("s", user, emptyList())
-        assertEquals(listOf(Part.Thinking("想"), Part.Text("好")), r.parts)
+        assertEquals(listOf(Part.Thinking("think"), Part.Text("fine")), r.parts)
         assertEquals(StopReason.EndTurn, r.stopReason)
         assertFalse(sentBody().toString().contains("thinkingConfig"))
     }
@@ -187,7 +187,7 @@ class GeminiModelTest {
         val rl = errorOf(429, err(429, "RESOURCE_EXHAUSTED", "slow down"), "Retry-After" to "3")
         assertEquals(3000L, (rl as ModelError.RateLimited).retryAfterMs)
         assertTrue(errorOf(429, err(429, "RESOURCE_EXHAUSTED", "You exceeded your current quota")) is ModelError.RateLimited)
-        // 这个模型的免费额度为零:等也没用,认成这个账号用不了这个模型,试调用时接着试下一个
+        // This model's free quota is zero: waiting does not help, so it is treated as this account being unable to use this model, and the next one is tried on a trial call
         val zero = errorOf(429, err(429, "RESOURCE_EXHAUSTED", "Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-x"))
         assertTrue(zero is ModelError.ModelNotAvailable)
         assertTrue(errorOf(404, err(404, "NOT_FOUND", "models/x is not found for API version v1beta, or is not supported for generateContent.")) is ModelError.ModelNotFound)
@@ -227,10 +227,10 @@ class GeminiModelTest {
         assertFalse(mp[1].jsonObject.containsKey("thoughtSignature"))
     }
 
-    // 别的模型产生的调用(没有签名):一轮里第一个调用发跳过校验的占位签名,其余照旧不带
+    // A call produced by another model (no signature): the first call in a turn sends the placeholder signature that skips validation, and the rest carry none as before
     @Test fun foreignCallGetsSkipSignature() = runTest {
         server.enqueue(ok(cand("""[]""")))
-        val foreign = Message(Role.Assistant, listOf(Part.Text("看看"), Part.ToolCall("c1", "phone_tap", "{}"), Part.ToolCall("c2", "phone_back", "{}")), Author.Aira)
+        val foreign = Message(Role.Assistant, listOf(Part.Text("let me look"), Part.ToolCall("c1", "phone_tap", "{}"), Part.ToolCall("c2", "phone_back", "{}")), Author.Aira)
         model().complete("s", user + foreign, emptyList())
         val mp = sentBody().arr("contents")[1].jsonObject.arr("parts")
         assertEquals("skip_thought_signature_validator", mp[1].jsonObject.str("thoughtSignature"))
@@ -240,7 +240,7 @@ class GeminiModelTest {
 
     @Test fun outputTokensIncludeThoughts() = runTest {
         server.enqueue(ok("""{"candidates":[{"content":{"parts":[{"text":"x"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"thoughtsTokenCount":7}}"""))
-        // 思考另记一份:不算上下文增长(见 UsageMeter)
+        // Thinking is recorded separately: it does not count as context growth (see UsageMeter)
         assertEquals(Usage(10, 12, 0, reasoningTokens = 7), model().complete("s", user, emptyList()).usage)
     }
 
@@ -255,9 +255,9 @@ class GeminiModelTest {
         assertFalse(props.obj("additionalProperties").containsKey("additionalProperties"))
     }
 
-    // 插话打断后:半截回复是只有一段文字的 model 回合(没有 thought);插话和运行时状态并进下一个 user 回合,角色交替
+    // After an interjection interrupts: the half reply is a model turn with only one piece of text (no thought); the interjection and the runtime state merge into the next user turn, and roles alternate
     @Test fun interruptedReplyIsATextOnlyModelTurnBeforeTheSteer() = runTest {
-        server.enqueue(ok(cand("""[{"text":"好"}]""")))
+        server.enqueue(ok(cand("""[{"text":"fine"}]""")))
         model().complete("s", InterruptedHistory.messages, emptyList())
         val contents = sentBody().arr("contents").map { it.jsonObject }
         assertEquals(listOf("user", "model", "user"), contents.map { it.str("role") })
@@ -334,8 +334,8 @@ class GeminiModelTest {
         assertFalse(nested.containsKey("examples"))
     }
 
-    // do_steps 的 steps[].args、read_script 的 args 都是不写 properties 的「任意键值」object;
-    // 降成 string 后模型会传字符串,工具按「必须是对象」拒掉
+    // The steps[].args of do_steps and the args of read_script are both "any key-value" objects with no properties written;
+    // after being downgraded to string the model would pass a string, and the tool would reject it as "must be an object"
     @Test fun freeFormNestedObjectsStayObjects() = runTest {
         server.enqueue(ok(cand("""[]""")))
         val schema = """

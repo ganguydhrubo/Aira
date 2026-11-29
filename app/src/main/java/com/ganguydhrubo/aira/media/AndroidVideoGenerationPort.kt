@@ -29,8 +29,8 @@ import java.io.File
 import java.io.IOException
 
 /**
- * 视频生成能力的手机实现:调 VideoModel 的异步任务,结果边下载边写进缓存,再经工作区闸门写进 out/video;
- * 用 MediaMetadataRetriever 读尺寸/时长并抽一帧当封面。所有对网络/磁盘的操作都在 IO 线程,取消时停下载并删掉缓存与半截文件。
+ * The phone implementation of video generation: calls the async job of VideoModel, writes the result into the cache as it downloads, then writes it into out/video through the workspace gate;
+ * reads size/duration with MediaMetadataRetriever and extracts one frame as the cover. Every network/disk operation is on an IO thread, and on cancellation the download stops and the cache and half-written files are deleted.
  */
 class AndroidVideoGenerationPort(
     private val context: Context,
@@ -74,8 +74,8 @@ class AndroidVideoGenerationPort(
     }
 
     /**
-     * 首帧图:经闸门读出来。小图原样发;大图(或字节数超过 [FIRST_FRAME_RAW_MAX])缩成长边 [FIRST_FRAME_SIDE] 的 JPEG,
-     * 免得请求体里塞几十 MB 的 base64。
+     * The first frame image: read through the gate. A small image is sent as is; a large one (or one whose byte count exceeds [FIRST_FRAME_RAW_MAX]) is shrunk to a JPEG with long side [FIRST_FRAME_SIDE],
+     * so that tens of MB of base64 are not stuffed into the request body.
      */
     private suspend fun firstFrame(path: String): Pair<ByteArray, String> {
         val rel = relative(path) ?: throw VideoError.Unsupported("first frame must be under ${SandboxPaths.WORKSPACE}")
@@ -96,8 +96,8 @@ class AndroidVideoGenerationPort(
     }
 
     /**
-     * 边下边写;超过 [MAX_BYTES] 就停。下载地址是服务商给的临时签名链接:不带服务商的 Key 和请求头,也不写进日志或报错。
-     * 协程一取消就取消这次请求(阻塞中的读随之抛出),不等读完。
+     * Written as it downloads; stops when over [MAX_BYTES]. The download address is a temporary signed link given by the provider: it carries no provider key or request headers, and is not written into logs or error messages.
+     * Once the coroutine is cancelled this request is cancelled (a blocking read throws as a result), without waiting for the read to finish.
      */
     private suspend fun download(url: String, target: File) = coroutineScope {
         val call = http.newCall(Request.Builder().url(url).get().build())
@@ -134,7 +134,7 @@ class AndroidVideoGenerationPort(
         }
     }
 
-    /** 写进 out/video;写到一半失败或被取消时删掉这个半截文件。 */
+    /** Write into out/video; when it fails or is cancelled half-way, this half-written file is deleted. */
     private suspend fun store(cache: File, name: String): String = dirs.tree.shared {
         withContext(Dispatchers.IO) {
             val (actual, g) = dirs.gate.createNumbered(workspace, "out/video", name)
@@ -193,7 +193,7 @@ class AndroidVideoGenerationPort(
     }
 
     companion object {
-        /** 生成结果的下载缓存目录(在 cacheDir 下);启动时清掉上次进程留下的。 */
+        /** The download cache directory for generated results (under cacheDir); the ones left by the last process are cleared at start. */
         const val CACHE_DIR = "video-gen"
         private const val MAX_BYTES = 1024L * 1024 * 1024
         private const val FIRST_FRAME_READ_MAX = 20L * 1024 * 1024

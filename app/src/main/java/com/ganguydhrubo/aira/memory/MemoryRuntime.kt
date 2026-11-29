@@ -25,7 +25,7 @@ import java.io.File
 import java.security.KeyStore
 import java.util.UUID
 
-/** 一次运行结束后结果卡片下的提示;按运行编号挂到那一问一答上。 */
+/** The hint under the result card after a run ends; attached by run id to that question-and-answer. */
 data class RunNotes(
     val conversationId: String,
     val runId: String,
@@ -34,12 +34,12 @@ data class RunNotes(
     val skillNotes: List<SkillNote> = emptyList(),
 )
 
-/** 打开「记忆与技能」的请求(结果卡片上点「看看」):[draftId] 是要看的技能草稿。 */
+/** A request to open "Memory and skills" (tapping "Take a look" on the result card): [draftId] is the skill draft to view. */
 data class MemoryOpen(val draftId: String? = null)
 
 /**
- * 记忆存储、个人技能、开关与结果卡片提示。由 App 建一份、经 [Owner] 给出:并行的几个任务共用同一个 [MemoryStore],
- * 写入由它自己的锁串行。第一次取用会读盘解密,别在主线程上调。
+ * Memory store, personal skills, switches and result-card hints. Built once by the App and handed out through [Owner]: several parallel tasks share the same [MemoryStore],
+ * and writes are serialised by its own lock. The first access reads and decrypts from disk, so do not call it on the main thread.
  */
 class MemoryRuntime(context: Context) {
     private val app = context.applicationContext
@@ -54,11 +54,11 @@ class MemoryRuntime(context: Context) {
     private var taskMemoryFile: TaskMemoryFile? = null
     private var taskMemory: TaskMemoryStore? = null
 
-    /** 任务收尾后的学习在这里跑:不随服务退出而取消。 */
+    /** Learning after a task wraps up runs here: it is not cancelled when the service exits. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _notes = MutableStateFlow<Map<String, RunNotes>>(emptyMap())
-    /** 运行编号 → 提示;界面据此在结果卡片下显示。 */
+    /** Run id -> hint; the UI uses it to show under the result card. */
     val notes: StateFlow<Map<String, RunNotes>> = _notes.asStateFlow()
 
     private val _open = MutableStateFlow<MemoryOpen?>(null)
@@ -69,8 +69,8 @@ class MemoryRuntime(context: Context) {
     fun publish(n: RunNotes) = _notes.update { it + (n.runId to n) }
 
     /**
-     * 记忆条目,给结果卡片现取提示文字。第一次取用时在后台读盘解密,读出之前是空的;
-     * 之后跟着存储变。
+     * Memory entries, for the result card to fetch the hint text on demand. On first access it reads and decrypts from disk in the background, and is empty until read;
+     * after that it follows the store.
      */
     fun items(): StateFlow<List<MemoryItem>> {
         val out = MutableStateFlow<List<MemoryItem>>(emptyList())
@@ -84,7 +84,7 @@ class MemoryRuntime(context: Context) {
     @Synchronized fun store(): MemoryStore =
         store ?: MemoryStore(
             file(), System::currentTimeMillis, { UUID.randomUUID().toString() },
-            // 每次保存时现读开关:用户在页面上一改就生效
+            // Read the switch fresh on every save: a change by the user on the page takes effect at once
             inferenceAllowed = { settings().switches.value.inferMemories },
         ).also { store = it }
 
@@ -109,7 +109,7 @@ class MemoryRuntime(context: Context) {
     @Synchronized fun taskMemory(): TaskMemoryStore =
         taskMemory ?: TaskMemoryStore(taskMemoryFile(), System::currentTimeMillis, { UUID.randomUUID().toString() }).also { taskMemory = it }
 
-    /** 「全部清除」:记忆、另存的坏文件、个人技能与草稿都删掉,并重建记忆密钥;对话里的记忆提示也去掉。 */
+    /** "Clear all": memory, the broken file kept aside, personal skills and drafts are all deleted, and the memory key is recreated; memory hints in the chat are removed too. */
     @Synchronized fun wipeAll() {
         store().clearAll()
         file().wipe()
@@ -123,14 +123,14 @@ class MemoryRuntime(context: Context) {
         _notes.update { m -> m.mapValues { (_, n) -> n.copy(skillNotes = emptyList()) } }
     }
 
-    /** 删掉了这些记忆([ids] 为 null = 全部):结果卡片和对话文件里不再提它们。 */
+    /** These memories were deleted ([ids] null = all): the result cards and chat files no longer mention them. */
     fun stripMemory(ids: Set<String>?) {
         fun keep(id: String) = ids != null && id !in ids
         _notes.update { m -> m.mapValues { (_, n) -> n.copy(memoryNotes = n.memoryNotes.filter { keep(it.memoryId) }, usedMemory = n.usedMemory.filter(::keep)) } }
         runCatching { ConversationStore.shared(app).stripMemory(ids) }
     }
 
-    /** 给出进程里那一份的 Application。 */
+    /** Gives the process's one Application. */
     interface Owner {
         val memory: MemoryRuntime
     }

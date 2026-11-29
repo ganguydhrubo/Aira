@@ -1,78 +1,78 @@
 ---
 name: page-translate
-description: 把 Aira 浏览器里正在看的外文网页翻译成用户要的语言（默认简体中文，也可繁体、英文、日文、韩语或任何其他语言）。用户说「翻译这页」「这页写的什么，翻一下」「翻成英文」「转成繁体」「把这段外文翻一下」时用。也用于只翻译用户选中的一小段文字。
+description: Translate the foreign-language web page being viewed in Aira's browser into the language the user wants (English by default, or Japanese, Korean or any other language). Use when the user says "translate this page", "what does this page say, translate it", "translate it into Japanese", "translate this foreign text". Also used to translate only a short piece of text the user has selected.
 ---
 
-# 页面翻译
+# Page translation
 
-插件 `aira.translate` 已经装好。工具 `plugin_aira_translate_translate`（在本任务里第一次调用时要用户点头一次）负责切段与翻译，
-技能只负责「读页 → 翻 → 怎么摆给用户看」这一步。
+The plugin `aira.translate` is already installed. The tool `plugin_aira_translate_translate` (the user must approve it once the first time it is called in a task) does the splitting and translating,
+and this skill only covers the "read the page -> translate -> how to present it to the user" part.
 
-## 一、先读页面
+## 1. Read the page first
 
-按顺序试，第一个成功的就停：
+Try in order and stop at the first that works:
 
-1. **用户选中了文字** → 只翻选中的那一段（步骤二直接传这一段，不要读整页）。
-2. `web_read_page`（`maxChars` 设 `30000`）：读当前标签的整页正文。正文超过 30000 字时，用返回的 `nextOffset` 接着读。
-3. `web_read_page` 不可用（返回 `background_read_unavailable` 或 `page_not_loaded`）→ 改用 `run_command` 拉 HTML 再取正文：
+1. **The user selected some text** -> translate only the selected part (pass it directly in step 2, do not read the whole page).
+2. `web_read_page` (set `maxChars` to `30000`): reads the whole text of the current tab. If the text is longer than 30000 characters, keep reading with the returned `nextOffset`.
+3. `web_read_page` is unavailable (returns `background_read_unavailable` or `page_not_loaded`) -> use `run_command` to fetch the HTML and then extract the text:
    ```
-   curl -sL --max-time 30 "<页面网址>" | sed -e 's/<script[^>]*>.*<\/script>//g' -e 's/<[^>]*>/ /g' | tr -s ' \n' ' \n'
+   curl -sL --max-time 30 "<page URL>" | sed -e 's/<script[^>]*>.*<\/script>//g' -e 's/<[^>]*>/ /g' | tr -s ' \n' ' \n'
    ```
-   需要登录态的页面这条路拿不到正文，直接告诉用户「这页要登录，我在对话里翻不了，请贴一段过来」。
+   A page that needs a signed-in state cannot be read this way; tell the user directly: "This page needs a sign-in, so I cannot translate it in the conversation; please paste a section here."
 
-不要用截图 + 看图的路线：又慢又不准。
+Do not take the screenshot + look-at-the-image route: it is slow and inaccurate.
 
-## 二、翻译
+## 2. Translate
 
-先定目标语言——**用户说了就按他说的，没说就简体中文**：
+Decide the target language first: **if the user said one, use it; if not, use English**:
 
-- 「翻译这页」「翻成中文」→ `target: 简体中文`
-- 「翻成繁体」「转成台湾用语」→ `target: 繁體中文`
-- 「译成英文 / 日文 / 韩语 / 德语…」→ 用他说的那个词原样传，`target: English` / `日本語` / `한국어` / `德语` 都行
-- 他一次要两种（「中文和英文各来一份」）→ 调两次，同一份正文，`target` 换掉
+- "Translate this page" -> `target: English`
+- "Translate it into Japanese" -> `target: Japanese`
+- "Translate it into Korean / German / Vietnamese ..." -> pass the word they used as it is, `target: Korean` / `German` / `Vietnamese` all work
+- They want two at once ("one copy in English and one in Spanish") -> call twice with the same page text and a different `target`
 
-不要自己把语言名翻成英文再传；用户怎么说的就怎么传，脚本会自己归一化（简繁、日韩英都有别名，
-其他语言原样交给模型认）。用户没提语言、也没配默认时才是简体中文。
+Do not translate the language name yourself before passing it; pass it as the user said it, and the script normalizes it (Japanese, Korean and English have aliases;
+other languages are handed to the model as they are). English is used only when the user named no language and no default is configured.
 
-调用 `plugin_aira_translate_translate`：
+Call `plugin_aira_translate_translate`:
 
-- `text`：页面正文，**整段原样传**（不用自己切，插件会按自然边界切段，一段一次接口调用）。
-- `target`：按上面「先定目标语言」的规则填；用户没说才留空（脚本回落 `AIRA_TRANSLATE_TARGET`，再回落简体中文）。
-- `source`：能判断就填（`English`、`日本語`），判断不了留空。
-- `style`：一般留空；用户明确要「直译」填 `literal`，要「读起来顺」填 `polish`。
+- `text`: the page text, **passed whole and unchanged** (no need to split it yourself; the plugin splits at natural boundaries, one endpoint call per segment).
+- `target`: fill it by the "decide the target language first" rule above; leave it empty only if the user did not say (the script falls back to `AIRA_TRANSLATE_TARGET`, then to English).
+- `source`: fill it if you can tell (`English`, `Japanese`), leave it empty if you cannot.
+- `style`: usually empty; if the user explicitly asks for "literal", use `literal`; for "reads smoothly", use `polish`.
 
-一次任务里只调一次（用户要两种语言时是两次）。**不要**把正文拆成很多次调用——切段和限流都在插件里做完了。
+Call it once per task (twice if the user wants two languages). **Do not** split the text into many calls: splitting and rate limiting are done inside the plugin.
 
-返回分两种：
+The return comes in two kinds:
 
-- `mode: "translated"` → 直接用 `translation` 字段。
-- `mode: "segments"` → 说明用户还没配翻译接口。这时**你自己翻**：把每段的译文按 `n` 拼回去，
-  术语和专有名词前后一致，原文里的网址、代码、人名保持原样。翻完在回复末尾加一句：
-  「这次是对话里的主模型翻的。想让页面正文不走对话、更快更省，按 `translate_setup` 的说明配三个环境变量就行。」
+- `mode: "translated"` -> use the `translation` field directly.
+- `mode: "segments"` -> the user has not set up a translation endpoint yet. Then **translate it yourself**: put the translated segments back together by `n`,
+  keep terms and proper nouns consistent, and leave URLs, code and names in the original as they are. After translating, add one sentence at the end of the reply:
+  "This was translated by the main model in the conversation. To keep the page text out of the conversation and make it faster and cheaper, set the three environment variables as described in `translate_setup`."
 
-出错时看 `error`：
+On an error, look at `error`:
 
-- `api_failed` → 把 `message` 里的 HTTP 状态码和服务端原话**原样**转告用户（多半是 Key 失效或模型名不对），
-  然后问他要不要重配；不要反复重试同一个错误。
-- `too_long` → 页面太长，改用 `web_read_page` 的 `offset` 分页，一次翻 2 万字左右，翻完接着读下一页。
-- `empty_text` → 正文没读到，回步骤一。
+- `api_failed` -> pass the HTTP status code and the server's own words in `message` to the user **as they are** (most likely the key is invalid or the model name is wrong),
+  then ask whether they want to set it up again; do not retry the same error again and again.
+- `too_long` -> the page is too long; read it in pages with the `offset` of `web_read_page`, translate about 20,000 characters at a time, and keep reading the next page afterwards.
+- `empty_text` -> the page text was not read; go back to step 1.
 
-## 三、怎么摆给用户看
+## 3. How to present it to the user
 
-用户要的是「看懂这页」，不是要一份报告。默认这样给：
+What the user wants is "to understand this page", not a report. By default give it like this:
 
-1. 第一行先给**一句话结论**：这页在讲什么（从正文第一段和标题判断，不要编标题里没有的内容）。
-2. 然后按原文的章节/段落给译文。**长页面（正文超过 3000 字）不要整篇贴**：给「开头 3~5 段完整译文 + 后面每个小节一句话概括」，
-   末尾问一句「要我把哪一节完整翻出来？」
-3. 短页面（3000 字以内）可以整篇贴，保留原文的小标题和列表。
-4. 术语表/数据/日期：原文里的数字、网址、代码、商品型号**一个都不改**。
+1. The first line is a **one-sentence conclusion**: what the page is about (judge from the first paragraph and the title; do not invent content that is not in the title).
+2. Then give the translation following the original's sections/paragraphs. **For a long page (more than 3000 characters of text) do not paste the whole thing**: give "the full translation of the first 3 to 5 paragraphs + a one-sentence summary of each later section",
+   and ask at the end "Which section should I translate in full?"
+3. A short page (within 3000 characters) can be pasted whole, keeping the original's sub-headings and lists.
+4. Glossaries/data/dates: **do not change a single** number, URL, code or product model in the original.
 
-**不要**做的事：不要说「我无法访问网页」这类话（先按步骤一试）；不要贴出大段原文再贴译文（用户要的是中文）；
-不要在译文里加你自己的评论；不要总结成「这篇文章讨论了……」这种套话——直接翻。
+Things **not** to do: do not say things like "I cannot access web pages" (try step 1 first); do not paste a big block of the original and then the translation (the user wants the translation only);
+do not add your own comments inside the translation; do not summarize in stock phrases like "This article discusses..." - just translate.
 
-## 四、翻完可以顺手做
+## 4. Things you can do after translating
 
-- 用户说「存下来方便以后看」→ 把译文写到 `write_file` 的工作区文件，回复里给文件名。
-- 同一页反复翻 → 提醒他「这页刚翻过」，把上次的结果直接给。
-- 用户问「怎么让它翻得更快/不走对话」→ 调 `plugin_aira_translate_translate_setup`，把里面的三个环境变量念给他。
-- 用户问「能翻译哪些语言」「怎么改默认语言」→ 调 `plugin_aira_translate_translate_languages`，按里面的说法回答。
+- The user says "save it so I can read it later" -> write the translation into a workspace file with `write_file` and give the file name in the reply.
+- The same page is translated again and again -> remind them "I just translated this page" and give the last result directly.
+- The user asks "how do I make it translate faster / without going through the conversation" -> call `plugin_aira_translate_translate_setup` and read the three environment variables in it to them.
+- The user asks "which languages can it translate" or "how do I change the default language" -> call `plugin_aira_translate_translate_languages` and answer as it says.

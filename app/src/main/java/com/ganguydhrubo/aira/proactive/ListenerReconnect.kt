@@ -1,28 +1,28 @@
 package com.ganguydhrubo.aira.proactive
 
 /**
- * 请系统重绑之后,监听还是没连上时再做什么。纯逻辑,[ProactiveRuntime] 照着做。
+ * What to do when the listener is still not connected after asking the system to rebind. Pure logic; [ProactiveRuntime] acts on it.
  *
- * 「请系统重绑」只对系统记着「暂停」的监听有效,也就是 Aira 自己请它解绑过的(锁屏、完全退出)。
- * 系统自己没绑上的,这个请求没有任何效果:有的系统在 App 没在运行、又不允许它自启动时拒绝绑定监听,而且不再重试
- * (开机、进程被强行停止之后都是这样);之后用户打开 Aira,监听已授权、没连着,也不在「暂停」里,怎么请都连不上。
- * 这时先按组件名请系统解绑一次——它就进了「暂停」——再请重绑,系统才会真的去绑;Aira 此刻在运行,绑得上。
+ * "Ask the system to rebind" only works for a listener the system has recorded as "paused", that is, one Aira itself asked to unbind (screen lock, full exit).
+ * If the system itself did not bind it, the request has no effect: some systems refuse to bind a listener when the app is not running and may not autostart, and do not retry
+ * (this is so after boot and after the process is force-stopped); when the user later opens Aira, the listener is permitted, not connected, and not "paused", and no request can connect it.
+ * So first ask the system to unbind by component name once -- it then enters "paused" -- and then ask to rebind, and the system will really bind; Aira is running now, so the bind succeeds.
  *
- * 只在这几样都成立时做:在看守、没锁屏(锁着本来就不该连着)、没连上、通知使用权还在;
- * 并且系统有按组件名解绑的接口([SDK_BY_NAME] 起)。更早的系统上没有办法,照旧等系统自己绑。
- * 系统只是绑得慢时多做这一次也无妨:它正在绑的那一次照常完成;已经绑上、只是连上的回调来得晚的,
- * 会多断开再连上一次,补收时重复的由去重挡掉。
+ * Done only when all of these hold: watching, screen not locked (when locked it should not be connected anyway), not connected, notification access still there;
+ * and the system has the by-component-name unbind API (from [SDK_BY_NAME]). Older systems have no way, so as before wait for the system to bind by itself.
+ * Doing this one extra time when the system is just slow to bind does no harm: the bind in progress completes as usual; if it was already bound and only the connected callback came late,
+ * it disconnects and reconnects once more, and duplicates from the catch-up are blocked by deduplication.
  */
 object ListenerReconnect {
-    /** 请重绑之后等这么久再看;正常连上用不了一秒。 */
+    /** How long to wait after asking to rebind before looking again; a normal connect takes under a second. */
     const val WAIT_MS = 3_000L
-    /** 按组件名解绑的接口从这个系统版本开始有。 */
+    /** The by-component-name unbind API exists from this system version. */
     const val SDK_BY_NAME = 34
 
     enum class Step {
-        /** 什么都不做。 */
+        /** Do nothing. */
         None,
-        /** 按组件名请系统解绑,再请重绑。 */
+        /** Ask the system to unbind by component name, then ask to rebind. */
         Reregister,
     }
 

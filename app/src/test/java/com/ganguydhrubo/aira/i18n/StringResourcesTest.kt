@@ -8,11 +8,11 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * English is the default UI text; it must not keep untranslated Chinese.
- * 其他语言([others])也要和英文一一对上,复数按各自语言的数量词写全。
+ * English is the default UI text; it must not keep untranslated Han text.
+ * Other languages ([others]) must also match English one to one, with plurals written out in full with each language's quantity words.
  */
 class StringResourcesTest {
-    /** 中英以外的一种界面语言:资源文件夹,和这种语言的复数要写哪几个数量词(按 CLDR 的复数规则)。 */
+    /** One UI language other than English: the resource folder, and which quantity words the plurals of this language need (by CLDR plural rules). */
     private class Other(val folder: String, val locale: Locale, val quantities: Set<String>) {
         val texts by lazy { ResFileTexts(folder, locale) }
     }
@@ -25,7 +25,7 @@ class StringResourcesTest {
         Other("values-es", Locale.forLanguageTag("es"), setOf("one", "many", "other")),
         Other("values-pt", Locale.forLanguageTag("pt"), setOf("one", "many", "other")),
         Other("values-ru", Locale.forLanguageTag("ru"), setOf("one", "few", "many", "other")),
-        // 印尼语的资源文件夹沿用安卓的旧语言代码 in
+        // The Indonesian resource folder keeps Android's old language code in
         Other("values-in", Locale.forLanguageTag("id"), setOf("other")),
         Other("values-tr", Locale.forLanguageTag("tr"), setOf("one", "other")),
         Other("values-vi", Locale.forLanguageTag("vi"), setOf("other")),
@@ -33,7 +33,7 @@ class StringResourcesTest {
 
     private val en = ResFileTexts.english
 
-    /** 标了 translatable="false" 的条目只在默认文件里。 */
+    /** An entry marked translatable="false" is only in the default file. */
     private val fixed: Set<String> = ResFileTexts.resFiles("values").flatMap { f ->
         val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f).getElementsByTagName("string")
         (0 until nodes.length).map { nodes.item(it) as Element }.filter { it.getAttribute("translatable") == "false" }.map { it.getAttribute("name") }
@@ -72,9 +72,9 @@ class StringResourcesTest {
         }
     }
 
-    /** 不用汉字的语言里不该留着没翻的中文;日语本来就用汉字,不查。 */
+    /** A language that does not use Han characters should not keep untranslated Han text; Japanese uses Han characters anyway and is not checked. */
     @Test
-    fun otherLanguagesHaveNoChineseLeftOver() {
+    fun otherLanguagesHaveNoHanLeftOver() {
         val cjk = Regex("[\\u4e00-\\u9fff]")
         for (o in others.filter { it.folder != "values-ja" }) {
             val left = o.texts.strings.filter { (_, v) -> cjk.containsMatchIn(v) }.keys +
@@ -83,13 +83,13 @@ class StringResourcesTest {
         }
     }
 
-    /** 每种界面语言在资源里都有对应的文件夹,ui_locale 写的就是这种语言。 */
+    /** Every UI language has a matching folder in the resources, and ui_locale is written for this language. */
     @Test
     fun everyAppLanguageHasItsTexts() {
         val byLanguage = others.associateBy { AppLanguage.modernCode(it.locale.language) }
         for (l in AppLanguage.entries) {
             val code = l.language ?: continue
-            if (code == "zh" || code == "en") continue
+            if (code == "en") continue
             val o = byLanguage[code]
             assertTrue("$l has no folder", o != null)
             assertEquals(l.toString(), code, AppLanguage.modernCode(Locale.forLanguageTag(o!!.texts.strings.getValue("ui_locale")).language))
@@ -97,7 +97,7 @@ class StringResourcesTest {
     }
 
     @Test
-    fun englishHasNoChineseLeftOver() {
+    fun englishHasNoHanLeftOver() {
         val cjk = Regex("[\\u4e00-\\u9fff]")
         val left = en.strings.filter { (k, v) -> k !in fixed && cjk.containsMatchIn(v) }.keys +
             en.plurals.filter { (_, forms) -> forms.values.any(cjk::containsMatchIn) }.keys
@@ -120,12 +120,12 @@ class StringResourcesTest {
         assertEquals(AppLanguage.Arabic, of("ar-MA"))
         assertEquals(AppLanguage.Persian, of("fa-IR"))
         assertEquals(AppLanguage.Vietnamese, of("vi-VN"))
-        // 其他语言只看语言代码,地区不管
+        // Other languages look only at the language code, the region is ignored
         assertEquals(AppLanguage.Japanese, of("ja-JP"))
         assertEquals(AppLanguage.Portuguese, of("pt-PT"))
         assertEquals(AppLanguage.Portuguese, of("pt-BR"))
         assertEquals(AppLanguage.Spanish, of("es-419"))
-        // 印尼语:现行代码和安卓 Locale 还在用的旧代码都认
+        // Indonesian: both the current code and the old code Android's Locale still uses are accepted
         assertEquals(AppLanguage.Indonesian, of("id-ID"))
         assertEquals(AppLanguage.Indonesian, of("in-ID"))
     }

@@ -34,7 +34,7 @@ import java.io.ByteArrayInputStream
 import java.util.Collections
 import kotlin.coroutines.resume
 
-/** 真机测试:标签池的导航、弹窗、外跳、权限、崩溃、Cookie 保留、内存回收与任务隔离。不需要内置助手,不碰主屏。 */
+/** On-device test: tab pool navigation, popups, jumping out, permissions, crashes, cookie retention, memory reclaim and task isolation. It needs no built-in helper and does not touch the main screen. */
 @RunWith(AndroidJUnit4::class)
 class WebTabPoolTest {
     private val instr = InstrumentationRegistry.getInstrumentation()
@@ -52,14 +52,14 @@ class WebTabPoolTest {
         instr.runOnMainSync {
             host = WebHost(ctx, bounds.width(), bounds.height(), ctx.resources.displayMetrics.densityDpi)
             val assets = WebViewAssetLoader.AssetsPathHandler(instr.context)
-            // /status/403:返回 403 的页面,测主文档状态
+            // /status/403: a page returning 403, to test the main document status
             val status = WebViewAssetLoader.PathHandler { path ->
-                WebResourceResponse("text/html", "utf-8", ByteArrayInputStream("<title>forbidden</title>访问受限".toByteArray()))
+                WebResourceResponse("text/html", "utf-8", ByteArrayInputStream("<title>forbidden</title>Access blocked".toByteArray()))
                     .apply { setStatusCodeAndReasonPhrase(path.toIntOrNull() ?: 200, "Status") }
             }
             val main = WebViewAssetLoader.Builder().addPathHandler("/assets/", assets).addPathHandler("/status/", status).build()
             val other = WebViewAssetLoader.Builder().setDomain("fixtures2.androidplatform.net").addPathHandler("/assets/", assets).build()
-            // 另一个可注册域名:androidplatform.net 下的子域与 appassets 同站
+            // Another registrable domain: a subdomain under androidplatform.net is the same site as appassets
             val foreign = WebViewAssetLoader.Builder().setDomain("fixtures.aira-other.test").addPathHandler("/assets/", assets).build()
             pool = WebTabPool(ctx, host, assetLoaders = listOf(main, other, foreign))
         }
@@ -150,7 +150,7 @@ class WebTabPoolTest {
         val s = screen("A")
         s.navigate(fixture("popup.html"), newTab = false)
         val snap = s.snapshot()
-        // 每次手势只放行一个 window.open:连点六次而不是一次开六个
+        // Each gesture lets only one window.open through: tapping six times in a row, not opening six at once
         repeat(6) {
             val again = s.snapshot()
             s.tapRef(again.elements.first { it.resourceId == "#one" }.ref, again.snapshotId)
@@ -251,7 +251,7 @@ class WebTabPoolTest {
         val popup = awaitEvent<PoolEvent.NewTab> { it.fromPopup }
         DeviceSupport.pollUntil(5_000) { current("A")?.view?.let { v -> runBlocking(Dispatchers.Main) { v.url } }?.takeIf { it.endsWith("host.html") } }
         val tab = current("A")!!
-        // 另一个可注册域名(androidplatform.net 下的子域彼此同站)
+        // Another registrable domain (subdomains under androidplatform.net are the same site as each other)
         js(tab, "location.href = 'https://fixtures.aira-other.test/assets/web-fixtures/host.html'")
         delay(1_500)
         assertTrue(runBlocking(Dispatchers.Main) { tab.view.url }!!.startsWith("https://appassets.androidplatform.net/"))
@@ -312,7 +312,7 @@ class WebTabPoolTest {
         assertTrue(s.tabs().isEmpty())
     }
 
-    /** 两个任务各一个标签池,共用一份全局上限:合起来不超过上限,关的是最久没用的那个(哪怕在别的任务里)。 */
+    /** Two tasks each have a tab pool, sharing one global limit: together they do not exceed the limit, and what is closed is the longest-unused one (even in another task). */
     @Test
     fun globalCapIsSharedAcrossRuns() = runBlocking<Unit> {
         val budget = TabBudget(3)
@@ -327,13 +327,13 @@ class WebTabPoolTest {
             withContext(Dispatchers.Main) { a.open("A", null) }
             withContext(Dispatchers.Main) { b.open("B", null) }
             assertEquals(3, budget.total())
-            // 满了:先关本任务(B)自己最久没用的;B 只有一个,换下的是它,A 的两个都留着(makeRoom 的顺序)
+            // Full: first close this task's (B) own longest-unused one; B has only one, so it is the one replaced and both of A's stay (the order of makeRoom)
             withContext(Dispatchers.Main) { b.open("B", null) }
             assertEquals(3, budget.total())
             assertTrue(runBlocking(Dispatchers.Main) { a.isLive(first) })
             assertEquals(1, runBlocking(Dispatchers.Main) { b.list("B").size })
             assertEquals(2, runBlocking(Dispatchers.Main) { a.list("A").size })
-            // 本任务没有可关的(新任务 C 的第一个标签):才关别处最久没用的,即 A 的第一个
+            // This task has nothing to close (the first tab of a new task C): only then is the longest-unused one elsewhere closed, which is A's first one
             lateinit var c: WebTabPool
             instr.runOnMainSync { c = WebTabPool(ctx, host, budget = budget) }
             try {

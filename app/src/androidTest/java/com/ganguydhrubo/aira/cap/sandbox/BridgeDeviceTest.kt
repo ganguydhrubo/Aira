@@ -24,8 +24,8 @@ import java.util.Collections
 import java.util.UUID
 
 /**
- * 桥的真机用例:沙箱里的 `aira` 命令经抽象套接字回调 Aira。用装好的沙箱(python3 与 aira 客户端都是安装时放的);
- * 没装好就跳过。
+ * Real-device cases for the bridge: the `aira` command in the sandbox calls back into Aira through an abstract socket. Uses the installed sandbox (python3 and the aira client are both put there at install time);
+ * skipped if not installed.
  */
 @RunWith(AndroidJUnit4::class)
 class BridgeDeviceTest {
@@ -36,27 +36,27 @@ class BridgeDeviceTest {
     private fun sh(command: String): CommandResult =
         runBlocking { sb.run("bridge-ws", listOf("/bin/sh", "-lc", command), null, 30_000) { progress += it } }
 
-    // 用装好的沙箱(装的时候装了 python3 和 aira 客户端);没装好就跳过,测试不自己解根文件系统
+    // Uses the installed sandbox (python3 and the aira client were installed at install time); skipped if not installed, and the test does not unpack the root filesystem itself
     @Before fun needsInstalledSandbox() {
         assumeTrue("sandbox not installed", SandboxState.get(context).status.value is SandboxStatus.Ready)
         assumeTrue("python3 not installed in the rootfs",
             Files.exists(File(SandboxDirs(context).rootfs, "usr/bin/python3").toPath(), LinkOption.NOFOLLOW_LINKS))
     }
 
-    // 导出到「下载/Aira」的测试文件删掉,不留在用户的下载目录里
+    // The test files exported to "Download/Aira" are deleted, and not left in the user's downloads directory
     @After fun deleteExported() {
         for (f in shared) runCatching { context.contentResolver.delete(Uri.parse(f.uri), null, null) }
         SandboxDirs(context).workspace(WorkspaceKey.Conversation("bridge-ws")).deleteRecursively()
     }
 
     @Test fun progressReachesCallback() {
-        val r = sh("aira progress 第1步")
+        val r = sh("aira progress Step 1")
         assertEquals(r.output, 0, r.exitCode)
-        assertEquals(listOf("第1步"), progress.toList())
+        assertEquals(listOf("Step 1"), progress.toList())
     }
 
     @Test fun shareCallsExporter() {
-        // 名字带随机串,下载目录里不会撞名;工作区外的文件先被路径规则拒掉
+        // The name carries a random string, so it will not clash in the downloads directory; a file outside the workspace is first refused by the path rules
         val name = "aira-bridge-test-${UUID.randomUUID().toString().take(8)}.txt"
         val r = sh("echo hi > $name; aira share $name; echo rc=$?; aira share /etc/passwd; echo rc=$?")
         assertTrue(r.output, r.output.contains("\"savedAs\":\"Download/Aira/$name\""))

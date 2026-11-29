@@ -18,10 +18,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 设置 › 恢复与修复:几项默认显示打开,拨动直接执行,不弹确认框。 */
+/** Settings > Recovery & repair: a few items show as on by default, toggling takes effect directly, with no confirmation dialog. */
 @RunWith(AndroidJUnit4::class)
 class RecoverySectionTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -37,10 +37,10 @@ class RecoverySectionTest {
     fun untouchedOnesShowOnAndExplanationsAppearOnToggle() {
         show(RecoveryConsent(), notes = mapOf(RecoveryCapability.Accessibility to RecoveryCopy.NEED_SETUP))
         RecoveryCapability.entries.forEach { compose.onNodeWithTag("recovery-${it.name}").assertIsOn() }
-        compose.onAllNodesWithText("默认打开").assertCountEquals(0)
+        compose.onAllNodesWithText("On by default").assertCountEquals(0)
         compose.onNodeWithText(RecoveryCopy.NEED_SETUP).assertIsDisplayed()
 
-        // 说明默认收起,点开「了解这几项在做什么」后才显示。
+        // The explanation is collapsed by default, and only shows after tapping "Learn what these do".
         compose.onAllNodesWithText(RecoveryCopy.switch(RecoveryCapability.BatteryWhitelist).explain).assertCountEquals(0)
         compose.onNodeWithText(RecoveryCopy.LEARN).performClick()
         compose.onNodeWithText(RecoveryCopy.switch(RecoveryCapability.BatteryWhitelist).explain).assertExists()
@@ -54,7 +54,7 @@ class RecoverySectionTest {
         compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
         assertEquals(listOf(RecoveryCapability.BatteryWhitelist to true), calls)
-        compose.onAllNodesWithText("取消").assertCountEquals(0)
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
     }
 
     @Test

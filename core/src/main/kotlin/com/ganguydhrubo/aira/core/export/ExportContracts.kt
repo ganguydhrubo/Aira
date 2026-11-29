@@ -1,8 +1,8 @@
 package com.ganguydhrubo.aira.core.export
 
 /**
- * 一次导出的选择:对话编号、勾了哪些消息块、内容选项。
- * [allSelected] 为真时 [blocks] 不参与判断(默认全选);空集且 [allSelected] 为假表示什么也不要。
+ * The choice for one export: the conversation id, which message blocks are ticked, and the content options.
+ * When [allSelected] is true [blocks] takes no part in the judgement (all selected by default); an empty set with [allSelected] false means nothing is wanted.
  */
 data class ExportSelection(
     val conversationId: String,
@@ -13,7 +13,7 @@ data class ExportSelection(
 @JvmInline
 value class ExportBlockId(val value: String)
 
-/** 消息块的稳定编号;对话是追加写的,轮次和插话位置在存下来以后都不再变。 */
+/** The stable id of a message block; a conversation is append-only, so after saving, the positions of turns and interjections never change again. */
 object ExportIds {
     fun user(turn: Int) = ExportBlockId("u$turn")
     fun steer(turn: Int, index: Int) = ExportBlockId("m$turn-$index")
@@ -28,7 +28,7 @@ enum class ExportCapability {
     Preview, Share, Paging, Streaming, Background, RequiresActivity,
 }
 
-/** 用户能看到的格式;同一个 [id] 可以注册多个后端引擎。 */
+/** The format the user sees; the same [id] can register several backend engines. */
 data class ExportFormat(
     val id: String,
     val nameKey: String,
@@ -72,14 +72,14 @@ data class ExportWarning(val code: String, val detail: String)
 
 enum class AssetKind { Image, File, UserScreen }
 
-/** 平台无关的资产来源;由 app 侧的 [ExportAssetReader] 打开。 */
+/** A platform-independent asset source; opened by the app side's [ExportAssetReader]. */
 sealed interface AssetRequest {
     data class Workspace(val path: String) : AssetRequest
     data class UserScreen(val screenId: String) : AssetRequest
     data class ContentUri(val uri: String) : AssetRequest
 }
 
-/** 只带元数据,不把字节放进 AST。 */
+/** Carries only metadata, and does not put bytes into the AST. */
 data class ExportAsset(
     val id: String,
     val kind: AssetKind,

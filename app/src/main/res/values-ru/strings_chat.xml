@@ -359,7 +359,7 @@
     <string name="plus_reuse_hint">Фразы · списки · сценарии</string>
     <string name="plus_reuse_phrases">Сохранённые фразы</string>
     <string name="drawer_calls">ИИ-звонки</string>
-    <!-- 空对话滚动条里的灵感示例;点了填进输入框 -->
+    <!-- Inspiration examples in the empty-chat scroller; tapping one fills the input box -->
     <string name="chat_idea_maps">Проложи маршрут до ближайшей кофейни</string>
     <string name="chat_idea_camera">Открой камеру и сделай фото</string>
     <string name="chat_idea_sms">Напиши маме: я дома</string>
@@ -369,7 +369,7 @@
     <string name="chat_idea_email">Что в моих последних письмах?</string>
     <string name="chat_idea_screenshot">Найди мой последний скриншот</string>
     <string name="chat_idea_meeting">Добавь встречу завтра в 15:00</string>
-    <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
+    <!-- One-line description on the empty-chat promo card; the full prompt is filled into the input box only on tap -->
     <string name="chat_example_github_star_blurb">Поддержи открытый проект Aira</string>
     <string name="chat_example_follow_blurb">Подпишись на автора и заходи в чат</string>
     <string name="chat_example_group_summary_blurb">Непрочитанное за сегодня в одной строке</string>

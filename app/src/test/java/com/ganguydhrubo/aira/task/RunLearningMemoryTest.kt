@@ -14,19 +14,19 @@ import com.ganguydhrubo.aira.core.assembly.knownTools
 
 class RunLearningMemoryTest {
     private val catalog = GuideCatalog.loadBundled()
-    private val extractJson = """{"ops":[{"op":"add","kind":"preference","content":"用户点外卖不要香菜","quote":"以后都不要香菜"}]}"""
+    private val extractJson = """{"ops":[{"op":"add","kind":"preference","content":"User does not want cilantro in takeaway orders","quote":"no cilantro from now on"}]}"""
 
     private fun aftermath(utterances: List<String>, saved: List<com.ganguydhrubo.aira.core.learn.memory.Change> = emptyList()) = RunAftermath(
-        "conv-1", "run-1", "点外卖", TaskState.Succeeded("ok"), utterances, saved, listOf("x"), emptySet(), knownTools(), events = { emptyList() },
+        "conv-1", "run-1", "Order takeaway", TaskState.Succeeded("ok"), utterances, saved, listOf("x"), emptySet(), knownTools(), events = { emptyList() },
     )
 
     @Test fun extractsFromUserWordsWithConversationSource() {
         val store = memoryStore()
         val model = TextModel(extractJson)
         val notes = runBlocking {
-            RunLearning(MemorySwitches(), store, MapSkills(), catalog, MemoryExtractor(model), null, { "d" }).learn(aftermath(listOf("点外卖,以后都不要香菜")))
+            RunLearning(MemorySwitches(), store, MapSkills(), catalog, MemoryExtractor(model), null, { "d" }).learn(aftermath(listOf("Order takeaway, no cilantro from now on")))
         }
-        assertEquals(listOf("记住了:用户点外卖不要香菜"), notes.memoryNotes.map { n -> n.text(store.items.value.find { it.id == n.memoryId }) })
+        assertEquals(listOf("Remembered: User does not want cilantro in takeaway orders"), notes.memoryNotes.map { n -> n.text(store.items.value.find { it.id == n.memoryId }) })
         assertEquals(listOf("x"), notes.usedMemory)
         assertEquals("conv-1", store.items.value.single().source.conversationId)
         assertEquals("Ui", store.items.value.single().source.channel)
@@ -35,14 +35,14 @@ class RunLearningMemoryTest {
 
     @Test fun autoRememberOffSkipsExtractionButKeepsSavedNotes() {
         val store = memoryStore()
-        val saved = store.add(MemoryKind.fact, "用户住在张江", emptyList(), MemorySource("user_said", "我住在张江", atMs = 1)).getOrThrow()
+        val saved = store.add(MemoryKind.fact, "User lives in Pune", emptyList(), MemorySource("user_said", "I live in Pune", atMs = 1)).getOrThrow()
         val model = TextModel(extractJson)
         val notes = runBlocking {
             RunLearning(MemorySwitches(autoRemember = false), store, MapSkills(), catalog, MemoryExtractor(model), null, { "d" })
-                .learn(aftermath(listOf("以后都不要香菜"), listOf(saved)))
+                .learn(aftermath(listOf("no cilantro from now on"), listOf(saved)))
         }
         assertTrue(model.requests.isEmpty())
-        assertEquals(listOf("记住了:用户住在张江"), notes.memoryNotes.map { n -> n.text(store.items.value.find { it.id == n.memoryId }) })
+        assertEquals(listOf("Remembered: User lives in Pune"), notes.memoryNotes.map { n -> n.text(store.items.value.find { it.id == n.memoryId }) })
     }
 
     @Test fun noUtterancesNoCall() {
@@ -55,44 +55,44 @@ class RunLearningMemoryTest {
         val model = TextModel(extractJson)
         runBlocking {
             RunLearning(MemorySwitches(), memoryStore(), MapSkills(), catalog, MemoryExtractor(model), null, { "d" })
-                .learn(aftermath(listOf("以后都不要香菜")).copy(runId = null))
+                .learn(aftermath(listOf("no cilantro from now on")).copy(runId = null))
         }
         assertTrue(model.requests.isEmpty())
     }
 
-    // 对话里有通知提醒(别人写的字):用户在这里说的话不自动提取成记忆;任务里明说要记的(memory_save 写下的)照常
+    // The conversation has a notification reminder (words written by someone else): what the user says here is not extracted into memory automatically; what the task explicitly asks to remember (written by memory_save) works as usual
     @Test fun conversationWithNoticesIsNotMinedForMemory() {
         val store = memoryStore()
-        val saved = store.add(MemoryKind.fact, "用户住在张江", emptyList(), MemorySource("user_said", "我住在张江", atMs = 1)).getOrThrow()
+        val saved = store.add(MemoryKind.fact, "User lives in Pune", emptyList(), MemorySource("user_said", "I live in Pune", atMs = 1)).getOrThrow()
         val model = TextModel(extractJson)
         val notes = runBlocking {
             RunLearning(MemorySwitches(), store, MapSkills(), catalog, MemoryExtractor(model), null, { "d" })
-                .learn(aftermath(listOf("好,就按他说的,以后都不要香菜"), listOf(saved)).copy(noticeTainted = true))
+                .learn(aftermath(listOf("OK, do as he said, no cilantro from now on"), listOf(saved)).copy(noticeTainted = true))
         }
         assertTrue(model.requests.isEmpty())
-        assertEquals(listOf("记住了:用户住在张江"), notes.memoryNotes.map { n -> n.text(store.items.value.find { it.id == n.memoryId }) })
+        assertEquals(listOf("Remembered: User lives in Pune"), notes.memoryNotes.map { n -> n.text(store.items.value.find { it.id == n.memoryId }) })
     }
 
-    // 这次任务用工具读过通知:和读过网页一样,不自动从用户这次说的话里提取记忆
+    // This task read notifications with a tool: like reading a web page, memory is not extracted automatically from what the user said this time
     @Test fun aRunThatReadNotificationsIsNotMinedForMemory() {
         val model = TextModel(extractJson)
         val read = com.ganguydhrubo.aira.core.run.record.RunEvent.Activity(0, 1, "observe", com.ganguydhrubo.aira.core.general.NOTICES_READ)
         runBlocking {
             RunLearning(MemorySwitches(), memoryStore(), MapSkills(), catalog, MemoryExtractor(model), null, { "d" })
-                .learn(aftermath(listOf("好,就按他说的,以后都不要香菜")).copy(events = { listOf(read) }))
+                .learn(aftermath(listOf("OK, do as he said, no cilantro from now on")).copy(events = { listOf(read) }))
         }
         assertTrue(model.requests.isEmpty())
-        // 别的只读工具不受影响
+        // Other read-only tools are not affected
         val other = com.ganguydhrubo.aira.core.run.record.RunEvent.Activity(0, 1, "observe", "history_read")
         runBlocking {
             RunLearning(MemorySwitches(), memoryStore(), MapSkills(), catalog, MemoryExtractor(model), null, { "d" })
-                .learn(aftermath(listOf("点外卖,以后都不要香菜")).copy(events = { listOf(other) }))
+                .learn(aftermath(listOf("Order takeaway, no cilantro from now on")).copy(events = { listOf(other) }))
         }
         assertEquals(1, model.requests.size)
     }
 
-    // 这次任务开工时就带着从通知里得来的那一段:用户这次说的话多半是在回应里面别人写的事,不自动提取记忆。
-    // 从真的跑一遍任务开始:AgentLoop 带着那一段跑完,运行记录里有那一笔,任务结束后的学习据此不提取
+    // This task started with a piece obtained from notifications: what the user says this time is mostly a response to what someone else wrote in it, so memory is not extracted automatically.
+    // Starting from a real run of the task: AgentLoop runs with that piece, the run record has that entry, and learning after the task therefore does not extract
     @Test fun aRunGivenNotificationContextIsNotMinedForMemory() = runBlocking {
         fun run(observed: String?): Int {
             val store = memoryStore()
@@ -108,22 +108,22 @@ class RunLearningMemoryTest {
                 }
             } as com.ganguydhrubo.aira.core.screen.uistate.ScreenPort
             val dispatcher = com.ganguydhrubo.aira.core.assembly.toolDispatcher(screen, memory = store, utterances = utterances)
-            val agent = com.ganguydhrubo.aira.core.agent.AgentLoop(TextModel("好的"), dispatcher, "base", memory = store, observed = observed,
+            val agent = com.ganguydhrubo.aira.core.agent.AgentLoop(TextModel("OK"), dispatcher, "base", memory = store, observed = observed,
                 sink = object : com.ganguydhrubo.aira.core.run.record.RunSink { override fun event(e: com.ganguydhrubo.aira.core.run.record.RunEvent) { events += e } })
-            val goal = "好,就按他说的,以后都不要香菜"
+            val goal = "OK, do as he said, no cilantro from now on"
             val end = runBlocking { agent.run(goal, emptyList()) }
             assertTrue(end is TaskState.Succeeded)
             assertEquals(observed != null, agent.carriedObserved)
             val extraction = TextModel(extractJson)
-            // 对话里没有通知提醒(noticeTainted 为假):只靠运行记录里的那一笔
+            // The conversation has no notification reminder (noticeTainted is false): rely only on the entry in the run record
             val aftermath = RunAftermath("conv", "run", goal, end, utterances.all, emptyList(), emptyList(),
                 dispatcher.definitions().map { it.name }.toSet(), dispatcher.index, events = { events })
             runBlocking { RunLearning(MemorySwitches(), store, MapSkills(), catalog, MemoryExtractor(extraction), null, { "id" }).learn(aftermath) }
             return extraction.requests.size
         }
-        val observed = com.ganguydhrubo.aira.core.proactive.ObservedContext.render(listOf("群里的人点餐时说以后都不要香菜"), emptyList(), emptyList(), emptyList())!!
+        val observed = com.ganguydhrubo.aira.core.proactive.ObservedContext.render(listOf("People in the group said no cilantro when ordering"), emptyList(), emptyList(), emptyList())!!
         assertEquals(0, run(observed))
-        // 没带那一段的同一个任务照常提取
+        // The same task without that piece is extracted as usual
         assertEquals(1, run(null))
     }
 }

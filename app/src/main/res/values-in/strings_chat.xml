@@ -317,7 +317,7 @@
     <string name="plus_reuse_hint">Frasa · daftar · alur</string>
     <string name="plus_reuse_phrases">Frasa tersimpan</string>
     <string name="drawer_calls">Panggilan AI</string>
-    <!-- 空对话滚动条里的灵感示例;点了填进输入框 -->
+    <!-- Inspiration examples in the empty-chat scroller; tapping one fills the input box -->
     <string name="chat_idea_maps">Arahkan ke kedai kopi terdekat</string>
     <string name="chat_idea_camera">Buka kamera dan ambil foto</string>
     <string name="chat_idea_sms">SMS ke Ibu: aku sudah di rumah</string>
@@ -327,7 +327,7 @@
     <string name="chat_idea_email">Apa isi email terbaru saya?</string>
     <string name="chat_idea_screenshot">Temukan tangkapan layar terbaru saya</string>
     <string name="chat_idea_meeting">Tambahkan rapat besok pukul 15.00</string>
-    <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
+    <!-- One-line description on the empty-chat promo card; the full prompt is filled into the input box only on tap -->
     <string name="chat_example_github_star_blurb">Dukung proyek sumber terbuka Aira</string>
     <string name="chat_example_follow_blurb">Ikuti pembuatnya dan gabung obrolan</string>
     <string name="chat_example_group_summary_blurb">Ringkas pesan belum dibaca hari ini</string>

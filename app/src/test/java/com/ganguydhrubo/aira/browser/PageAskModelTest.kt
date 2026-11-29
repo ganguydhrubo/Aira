@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.browser
 
 import com.ganguydhrubo.aira.core.agent.GateReason
 import com.ganguydhrubo.aira.core.agent.TaskState
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.task.TaskGate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,11 +12,11 @@ import org.junit.Rule
 import org.junit.Test
 
 class PageAskModelTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val running = TaskState.Running(1, "x")
     private val paused get() = TaskState.Held(TaskGate.paused(TaskGate.USER_ON_PAGE))
-    private val asking = TaskState.WaitingInput("哪个颜色?", listOf("黑", "白"))
+    private val asking = TaskState.WaitingInput("Which colour?", listOf("Black", "White"))
 
     @Test fun barPanelOrCard() {
         assertEquals(PageAskMode.Bar, PageAskModel.mode(null, open = false))
@@ -24,7 +24,7 @@ class PageAskModelTest {
         assertEquals(PageAskMode.Card, PageAskModel.mode(running, open = false))
         assertEquals(PageAskMode.Card, PageAskModel.mode(paused, open = false))
         assertEquals(PageAskMode.Panel, PageAskModel.mode(running, open = true))
-        // 结束了又收起来:回到输入条
+        // Ended and then folded: back to the input bar
         assertEquals(PageAskMode.Bar, PageAskModel.mode(TaskState.Cancelled, open = false))
     }
 
@@ -48,6 +48,6 @@ class PageAskModelTest {
         assertEquals(true, PageAskModel.follow(running, asking))
         assertNull(PageAskModel.follow(asking, asking))
         assertNull(PageAskModel.follow(paused, running))
-        assertEquals(true, PageAskModel.follow(null, TaskState.Held(TaskGate.userStep("选一下"))))
+        assertEquals(true, PageAskModel.follow(null, TaskState.Held(TaskGate.userStep("Pick one"))))
     }
 }

@@ -21,8 +21,8 @@ import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
 /**
- * 任务里的一个文件:按 [sources] 的顺序下到 [target],每个来源下完都先过 [verify](大小、摘要等),
- * 不通过就当这个来源失败。[size] 是事先知道的字节数(清单里写着),用来算整个任务的进度;不知道为 -1。
+ * One file in a task: downloaded to [target] in the order of [sources]; after each source finishes downloading it first passes [verify] (size, digest and so on),
+ * and if it does not pass, that source counts as failed. [size] is the number of bytes known beforehand (written in the manifest), used to compute the progress of the whole task; -1 if unknown.
  */
 data class DownloadFile(
     val target: File,
@@ -31,7 +31,7 @@ data class DownloadFile(
     val size: Long = -1,
 )
 
-/** 一个任务的进度。[totalBytes] 不知道时为 -1;[error] 是 [DownloadPhase.Failed] 时最后一次的失败原因。 */
+/** The progress of one task. [totalBytes] is -1 when unknown; [error] is the last failure reason when [DownloadPhase.Failed]. */
 data class DownloadProgress(
     val phase: DownloadPhase,
     val doneBytes: Long,
@@ -40,16 +40,16 @@ data class DownloadProgress(
 )
 
 /**
- * 通用的带校验下载器,App 更新(`about/`)和离线语音包(`voice/`)共用,所以单独成一个顶层包。
+ * A general downloader with verification, shared by App updates (`about/`) and offline voice packs (`voice/`), so it is its own top-level package.
  *
- * - 一个任务按顺序下一组文件;每个文件各自按来源顺序尝试,不要求整组从同一个来源下完。
- * - 每个文件先写到 `<目标>.part`,下完整才改名成目标,**然后**才过校验;开始时目标已在且校验通过的文件直接跳过。
- * - 目标文件以最终名字存在**不等于**校验过:校验进行中、校验没过还没来得及删、上次被打断时都可能是这样。
- *   调用方(比如语音包安装)只能在 [start] 的 `onComplete` 里、或自己重新校验之后使用这些文件。
- * - 某个文件所有来源都失败(或 `onComplete` 失败),整个任务失败,这个任务的目标文件一个都不留,
- *   包括开始时因为已经校验通过而跳过的那些。取消只清掉正在下的那个文件,已校验的留着,重试时跳过。
- * - 任务按 key 区分:同一个 key 同时只有一个任务,不同 key 互不取消。
- * - 进程被杀后没下完的算失败,用户重试即可。下载只在调用方(用户点按)要求时开始。
+ * - One task downloads a group of files in order; each file tries its sources in order, and the whole group is not required to come from the same source.
+ * - Each file is first written to `<target>.part`, and only when fully downloaded is it renamed to the target, and **then** it passes verification; a file whose target already exists and passes verification at the start is skipped directly.
+ * - A target file existing under its final name does **not** mean it has been verified: it may be so while verification is in progress, when a failed verification has not yet been deleted, or after the last interruption.
+ *   The caller (for example the voice pack installation) may use these files only in the `onComplete` of [start], or after verifying them again itself.
+ * - If all sources of some file fail (or `onComplete` fails), the whole task fails and none of this task's target files are left,
+ *   including those skipped at the start because they had already passed verification. Cancelling clears only the file being downloaded; verified ones stay and are skipped on retry.
+ * - Tasks are told apart by key: only one task per key at a time, and different keys do not cancel each other.
+ * - A task not finished when the process is killed counts as failed, and the user just retries. A download starts only when the caller (a user tap) asks for it.
  */
 class VerifiedDownload(
     private val http: OkHttpClient,
@@ -59,26 +59,26 @@ class VerifiedDownload(
         lateinit var job: Job
         @Volatile var call: Call? = null
         @Volatile var current: File? = null
-        /** 任务失败的原因;为空且任务没正常结束就是被取消。 */
+        /** The reason the task failed; when empty and the task did not end normally it was cancelled. */
         @Volatile var failure: Throwable? = null
-        /** 每个文件的已下字节和总字节;总字节先取 [DownloadFile.size],下载中拿到响应长度、下完拿到实际长度时更新。 */
+        /** The bytes downloaded and the total bytes of each file; the total first takes [DownloadFile.size], and is updated when the response length is obtained during download and the actual length when it finishes. */
         val done = LongArray(files.size)
         val sizes = LongArray(files.size) { files[it].size }
     }
 
     private val runs = mutableMapOf<String, Run>()
-    /** 每个 key 最近的一个任务;同 key 的新任务等它彻底结束(连接断开、半截文件清掉)才开始。 */
+    /** The most recent task of each key; a new task of the same key starts only after it has completely ended (connection closed, half-written files cleared). */
     private val last = mutableMapOf<String, Job>()
     private val flows = mutableMapOf<String, MutableStateFlow<DownloadProgress>>()
 
     /**
-     * 开始下载 [files];[key] 已经有任务在跑时什么都不做,返回 false。
-     * [client] 为空时用构造时给的 [http](走应用代理);全部通过后先跑 [onComplete](比如把文件挪到安装位置),
-     * 它也成功才算 [DownloadPhase.Ready],它抛错算失败。
+     * Start downloading [files]; when [key] already has a task running, do nothing and return false.
+     * When [client] is empty the [http] given at construction is used (going through the app proxy); after everything passes, [onComplete] runs first (for example moving the files to the install location),
+     * and only if it succeeds too does it count as [DownloadPhase.Ready]; if it throws, that counts as failure.
      *
-     * [prepare] 在任务里、下第一个文件之前跑(比如在后台线程上建空的目标目录),抛错算失败。
-     * [onEnd] 在任务彻底结束后调一次,不论成功、失败、取消,也不论 scope 在任务开跑前就已取消;
-     * 它先于进度变成最终状态,调用方在里面清理自己的东西(放弃 staging、放开锁)。它不该抛错,抛了也只吞掉。
+     * [prepare] runs inside the task before the first file is downloaded (for example creating the empty target directory on a background thread); if it throws, that counts as failure.
+     * [onEnd] is called once after the task has completely ended, whether it succeeded, failed or was cancelled, and even if the scope was already cancelled before the task started to run;
+     * it comes before the progress becomes its final state, and the caller cleans up its own things in it (give up staging, release locks). It should not throw, and if it does the exception is just swallowed.
      */
     @Synchronized
     fun start(
@@ -103,18 +103,18 @@ class VerifiedDownload(
                 download(key, run, client ?: http)
                 onComplete()
             } catch (e: Throwable) {
-                // 真正的取消(任务本身已不在跑)按取消处理;别的一律算失败,包括 Error,
-                // 以及任务还在跑时 verify/onComplete 里冒出来的 CancellationException(比如超时)。
+                // A real cancellation (the task itself is no longer running) is handled as cancellation; everything else counts as failure, including Error,
+                // and a CancellationException (for example a timeout) that comes out of verify/onComplete while the task is still running.
                 if (e is CancellationException && !isActive) throw e
                 run.failure = e
                 files.forEach { it.target.delete() }
-                // 内存耗尽这类虚拟机错误清理后照样抛出,不当成普通失败吞掉;其余失败只记在进度里。
+                // VM errors such as out of memory are still thrown after cleanup and not swallowed as an ordinary failure; other failures are only recorded in the progress.
                 if (e is VirtualMachineError) throw e
             }
         }
         run.job = job
         last[key] = job
-        // 收尾放在完成回调里:scope 在任务开跑前就被取消时任务体一行都不会执行,也要把 key 放出来。
+        // Wrap-up goes in the completion callback: when the scope is cancelled before the task starts to run, not one line of the task body executes, and the key must still be released.
         job.invokeOnCompletion { cause ->
             try {
                 runCatching(onEnd)
@@ -129,7 +129,7 @@ class VerifiedDownload(
     @Synchronized
     private fun finish(key: String, run: Run, cause: Throwable?) {
         if (last[key] === run.job) last.remove(key)
-        // 被 [cancel] 停掉时已经摘掉、发过 Idle 了。
+        // When stopped by [cancel] it has already been removed and Idle has already been sent.
         if (runs[key] !== run) return
         runs.remove(key)
         val failure = run.failure
@@ -144,15 +144,15 @@ class VerifiedDownload(
     fun progress(key: String): StateFlow<DownloadProgress> = flow(key).asStateFlow()
 
     /**
-     * 等 [key] 最近的任务彻底结束(包括 [cancel] 之后连接断开、半截文件清掉、`onComplete` 跑完);没有就立刻返回。
-     * 调用方要在任务结束后清理自己的东西(比如语音包的 staging)时用它,不能只看进度:取消时进度立刻回到 Idle,任务可能还没停。
+     * Wait until the most recent task of [key] has completely ended (including, after [cancel], the connection closed, half-written files cleared and `onComplete` finished); returns at once if there is none.
+     * Use it when the caller needs to clean up its own things after the task ends (such as the staging of a voice pack); looking at the progress alone is not enough: on cancel the progress returns to Idle at once, while the task may not have stopped yet.
      */
     suspend fun join(key: String) {
         val job = synchronized(this) { last[key] }
         job?.join()
     }
 
-    /** 停掉 [key] 的任务:连带掐断连接,不等读完这一块;正在下的半截文件删掉,进度回到 [DownloadPhase.Idle]。 */
+    /** Stop the task of [key]: also cut the connection without waiting for this chunk to finish reading; a half-written file being downloaded is deleted, and the progress returns to [DownloadPhase.Idle]. */
     @Synchronized
     fun cancel(key: String) {
         val run = runs.remove(key) ?: return
@@ -174,7 +174,7 @@ class VerifiedDownload(
             var failure: Exception? = null
             for (url in file.sources) {
                 coroutineContext.ensureActive()
-                // 换来源时这个文件从头算。
+                // When the source changes this file counts from the beginning.
                 update(key, run) { run.done[index] = 0; run.sizes[index] = file.size }
                 try {
                     fetch(client, url, file.target, onCall = { next ->
@@ -196,7 +196,7 @@ class VerifiedDownload(
                     file.target.delete()
                     throw e
                 } catch (e: Exception) {
-                    // 取消导致的连接异常不能触发下一个来源。
+                    // A connection exception caused by cancellation must not trigger the next source.
                     file.target.delete()
                     coroutineContext.ensureActive()
                     failure = e
@@ -221,7 +221,7 @@ class VerifiedDownload(
         }
     }
 
-    /** 只改还在跑的这个任务的进度;被取消或换掉后迟到的回调不覆盖新状态。 */
+    /** Change only the progress of this task that is still running; a late callback after it was cancelled or replaced does not overwrite the new state. */
     private inline fun update(key: String, run: Run, change: () -> Unit) {
         synchronized(this) {
             if (runs[key] !== run) return
@@ -242,7 +242,7 @@ class VerifiedDownload(
     companion object {
         private const val PART = ".part"
 
-        /** 把 [url] 下到 [file]:边下边报进度(已下、总共,不知道总共为 -1);不是 2xx、或没下完整就抛错,不留目标文件。 */
+        /** Download [url] to [file]: reporting progress as it goes (downloaded, total, -1 if the total is unknown); if it is not 2xx, or not fully downloaded, it throws and leaves no target file. */
         suspend fun fetch(http: OkHttpClient, url: String, file: File, onCall: (Call) -> Unit = {}, progress: (Long, Long) -> Unit) {
             val part = File(file.path + PART)
             try {

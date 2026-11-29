@@ -12,36 +12,36 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /**
- * AgentLoop 在每个会改动屏幕的工具之前调用 [pass]。按先后检查:
- * 1. 手机操作助手不可用 → 暂停,等它恢复且用户点「继续」;
- * 2. 任务被挪到主屏(用户在主屏打开了这个 App)→ 暂停,用户点「继续」后才把它挪回虚拟屏;
- *    Aira 不自己判断用户是否用完,避免在用户眼前把 App 抽走;
- * 3. 屏幕熄灭或锁屏 → 定时任务及另行授权的微信任务尝试唤醒/解锁，其他任务等待解锁；亮屏并解锁后自动继续。
- * 这三条只在这一步用的是手机(phone 为 true)时才查:网页、沙箱上的步骤不需要助手,不会被挪到主屏,
- * 也不碰主屏(网页在 App 自己的私有虚拟屏上),熄屏、锁屏时照常开始和继续。
- * 另外,用户在浏览器页上亲手摸了借给任务的页面([onUserOnPage])→ 不论哪种屏都先停下,用户点「继续」再接着做。
- * 不碰界面的步骤(模型推理、读屏)不经过这里,照常进行。
+ * AgentLoop calls [pass] before every tool that changes the screen. Checks in order:
+ * 1. The phone operation helper is unavailable -> pause, wait for it to recover and for the user to tap "Continue";
+ * 2. The task was moved to the home screen (the user opened this app on the home screen) -> pause, and only after the user taps "Continue" is it moved back to the virtual screen;
+ *    Aira does not judge by itself whether the user has finished, to avoid pulling the app away in front of the user;
+ * 3. The screen is off or locked -> scheduled tasks and separately authorised tasks try to wake/unlock, other tasks wait for unlock; after the screen is on and unlocked they continue automatically.
+ * These three are checked only when this step uses the phone (phone is true): steps on the web and the sandbox do not need the helper, are not moved to the home screen,
+ * and do not touch the home screen (the web is on the app's own private virtual screen), so they start and continue as usual with the screen off or locked.
+ * Also, if the user physically touched, in the browser, the page lent to the task ([onUserOnPage]) -> stop first on any kind of screen, and carry on after the user taps "Continue".
+ * Steps that do not touch the UI (model inference, reading the screen) do not pass through here and go on as usual.
  */
 class TaskGate(
     private val locked: StateFlow<Boolean>,
     private val shellAvailable: StateFlow<Boolean>,
-    /** 写操作前同步重读系统锁屏状态，避免熄屏广播尚未处理时放行。 */
+    /** Re-read the system lock state synchronously before a write operation, to avoid letting it through when the screen-off broadcast has not been handled yet. */
     private val refreshLocked: (() -> Unit)? = null,
-    /** 无人值守任务遇到锁屏时调用;返回解锁状态,返回前必须按系统状态刷新 [locked]。 */
+    /** Called when an unattended task meets the lock screen; returns the unlock state, and must refresh [locked] from the system state before returning. */
     private val unattendedUnlock: (suspend () -> String)? = null,
     private val unlockFailureMessage: () -> String = { tr(R.string.trigger_unlock_failed) },
-    /** 本地授权(本机存着的解锁授权)的任务:解锁失败后允许转为等用户手动解锁,而不是失败收尾。 */
+    /** A task with local authorization (unlock authorization stored on this device): when unlocking fails it is allowed to turn to waiting for the user to unlock by hand, instead of ending as a failure. */
     private val recoverUnlockFailure: () -> Boolean = { false },
-    /** 转为等用户手动解锁时告知一句(带不含凭据的状态码),好发提醒。 */
+    /** Send a line when turning to waiting for the user to unlock by hand (with a status code that holds no credentials), so a reminder can be sent. */
     private val onRecoveryFailure: (String) -> Unit = {},
     private val moveBack: suspend () -> Boolean,
 ) {
     private val movedAway = MutableStateFlow(false)
     private val userOnPage = MutableStateFlow(false)
     private val resumes = MutableStateFlow(0)
-    /** 任务是否已经至少做过一步(关卡放通过一次):开局那次解锁不算「中途锁屏」。 */
+    /** Whether the task has done at least one step (the gate let it through once): the unlock at the start does not count as a "mid-task lock screen". */
     private var hasPassed = false
-    /** 发现被挪走那一刻的点击计数:之后点的「继续」都算数,哪怕 Agent 还没走到 gate。 */
+    /** The tap count at the moment of being found moved away: any "Continue" tapped after that counts, even if the Agent has not reached the gate yet. */
     @Volatile private var resumesAtMove = 0
 
     fun onTaskMovedAway() {
@@ -49,27 +49,27 @@ class TaskGate(
         movedAway.value = true
     }
 
-    /** 已发现被挪走、还没挪回:任务服务据此立即显示暂停,不必等到下一个改动屏幕的工具。 */
+    /** Found moved away and not yet moved back: the task service uses this to show paused at once, without waiting for the next tool that changes the screen. */
     val movedAwayPending: Boolean get() = movedAway.value
 
     /**
-     * 用户在浏览器页上亲手摸了借给任务的页面(他在操作,Aira 不能同时动):下一个会改动屏幕的工具之前停下,
-     * 等用户点「继续」;任务服务据此立即显示暂停。
+     * The user physically touched, in the browser, the page lent to the task (he is operating and Aira cannot move at the same time): stop before the next tool that changes the screen,
+     * and wait for the user to tap "Continue"; the task service uses this to show paused at once.
      */
     fun onUserOnPage() { userOnPage.value = true }
 
-    /** 用户在借出的页面上操作、还没点「继续」。 */
+    /** The user is operating on the lent page and has not tapped "Continue" yet. */
     val userOnPagePending: Boolean get() = userOnPage.value
 
-    /** 用户点了「继续」。只对点击之后才开始的、或正在进行的暂停有效;用户在页面上操作的那种暂停当场解除。 */
+    /** The user tapped "Continue". Valid only for a pause that started after the tap or is in progress; the kind of pause where the user operates on the page is lifted on the spot. */
     fun resume() {
         resumes.update { it + 1 }
         userOnPage.value = false
     }
 
     /**
-     * 返回 true 表示这次等待期间发生过锁屏周期(任务已开始之后):调用方据此作废按旧屏幕准备好的动作,
-     * 先重读现在的屏幕。开局的第一次解锁不算。
+     * Returning true means a lock-screen cycle happened during this wait (after the task had started): the caller uses it to void actions prepared for the old screen,
+     * and re-read the current screen first. The first unlock at the start does not count.
      */
     suspend fun pass(phone: () -> Boolean = { true }, setWaiting: (TaskState?) -> Unit): Boolean {
         var recoveredMidRun = false
@@ -104,9 +104,9 @@ class TaskGate(
                         val status = try { unattendedUnlock.invoke() }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) { refreshLocked?.invoke(); "internal_error" }
-                        // 无人值守时不能无限等用户来解锁；只认刷新后的系统状态，不认流程自称成功。
+                        // An unattended task cannot wait forever for the user to unlock; only the refreshed system state counts, not the flow's own claim of success.
                         if (locked.value) {
-                            // 已开始的本地授权任务不杀、也不重复注入凭据:转为等用户手动解锁
+                            // A local-authorization task that has already started is not killed and does not inject credentials again: it turns to waiting for the user to unlock by hand
                             if (!hasPassed || !recoverUnlockFailure()) throw UnattendedLockException(unlockFailureMessage(), status)
                             onRecoveryFailure(status)
                             locked.first { !it }
@@ -122,42 +122,42 @@ class TaskGate(
         }
     }
 
-    /** 要用户在手机上亲手处理一步,处理好了点「继续」(界面上算「要你处理」)。 */
+    /** The user must handle one step by hand on the phone, and taps "Continue" when done (counts as "needs you" in the UI). */
     suspend fun pauseForUser(why: String, setWaiting: (TaskState?) -> Unit) {
         val seen = resumes.value
         setWaiting(TaskState.Held(GateReason("paused", why, resumable = true, needsYou = true)))
         resumes.first { it != seen }
     }
 
-    /** [seen]:从这个点击计数之后的「继续」才算;默认取当前值(先记下再显示暂停,显示后立刻点的也算)。 */
+    /** [seen]: only a "Continue" after this tap count counts; by default the current value (note it first and then show paused, so a tap right after it is shown also counts). */
     private suspend fun pauseUntilResume(why: String, setWaiting: (TaskState?) -> Unit, seen: Int = resumes.value) {
         setWaiting(TaskState.Held(paused(why)))
         resumes.first { it != seen }
     }
 
     companion object {
-        /** 锁屏或熄屏:解锁后自动继续(运行记录里记成 waiting_unlock)。 */
+        /** Lock screen or screen off: continue automatically after unlock (recorded as waiting_unlock in the run record). */
         val LOCKED = GateReason("waiting_unlock")
 
-        /** 暂停,用户点「继续」后才接着做(运行记录里记成 paused,带上原因)。 */
+        /** Paused, and continue only after the user taps "Continue" (recorded as paused in the run record, with the reason). */
         fun paused(why: String) = GateReason("paused", why, resumable = true)
 
-        /** 等用户在手机上动一下手(比如在系统的选择框里选一个),动完自动继续(运行记录里记成 waiting_user)。 */
+        /** Wait for the user to do something on the phone (such as pick one in a system picker), and continue automatically when done (recorded as waiting_user in the run record). */
         fun userStep(why: String) = GateReason("waiting_user", why, needsYou = true)
 
-        /** 系统在用户屏上问打开 [app] 的哪一个时请用户选的那句;名字读不到时不说名字。 */
+        /** The line asking the user to choose when the system asks on the user's screen which of [app] to open; the name is not mentioned when it cannot be read. */
         fun pickCopy(app: String?) = app?.let { tr(R.string.gate_pick_app, it) } ?: tr(R.string.gate_pick_system)
 
-        /** 选出来的 [app] 要用户亲手处理时的那句。 */
+        /** The line for when the chosen [app] needs the user's own hands. */
         fun finishCopy(app: String?) = app?.let { tr(R.string.gate_finish_app, it) } ?: tr(R.string.gate_finish_unknown)
 
         val MOVED_AWAY: String get() = tr(R.string.gate_moved_away)
         val MOVE_BACK_FAILED: String get() = tr(R.string.gate_move_back_failed)
         val SHELL_DOWN: String get() = tr(R.string.gate_shell_down)
-        /** 用户在浏览器页上亲手操作借给任务的页面时暂停的原因(界面据此认出这种暂停)。 */
+        /** The reason for the pause when the user operates, in the browser, the page lent to the task (the UI recognises this kind of pause by it). */
         val USER_ON_PAGE: String get() = tr(R.string.gate_user_on_page)
     }
 }
 
-/** 无人值守任务无法通过系统锁屏；保留不含凭据的状态码,由任务服务转成有结果通知的失败终态。 */
+/** An unattended task cannot get past the system lock screen; keep a status code with no credentials, and the task service turns it into a failed terminal state with a result notification. */
 internal class UnattendedLockException(message: String, val status: String) : Exception("$message [$status]")

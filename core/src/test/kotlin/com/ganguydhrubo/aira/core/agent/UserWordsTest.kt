@@ -7,46 +7,46 @@ import com.ganguydhrubo.aira.core.tool.FakeScreen
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 用户一句话里他自己的话:这次打的字([UserWords.typed])和记忆、技能的引文认的那份([UserWords.said]),按对话页和浏览器页的拼法。 */
+/** The user's own words in one sentence: the words typed this time ([UserWords.typed]) and the part accepted by memory and skill quotes ([UserWords.said]), by how the chat page and the browser page assemble them. */
 class UserWordsTest {
     private val tools = toolDispatcher(FakeScreen(), web = FakeWebPort())
-    private val aira = QuoteMessage.Quote(QuoteMessage.From.Aira, "你常用的收货地址是幸福路 8 号")
-    private val own = QuoteMessage.Quote(QuoteMessage.From.You, "我家猫叫团子")
+    private val aira = QuoteMessage.Quote(QuoteMessage.From.Aira, "Your usual delivery address is 8 Happiness Road")
+    private val own = QuoteMessage.Quote(QuoteMessage.From.You, "my cat is called Dumpling")
     private val pdf = listOf("/workspace/inbox/a.pdf" to "2 KB")
 
     private fun words(text: String) = UserWords.typed(text, tools) to UserWords.said(text, tools)
 
-    // 引了 Aira 的回答:引的那段两样都不算;附件行也不算,只带了附件、没打字时都为空
+    // Aira's answer was quoted: the quoted part counts for neither; attachment lines do not count either, and when only an attachment is carried and nothing typed both are empty
     @Test fun aQuotedReplyIsNotTheUserWords() {
-        assertEquals("照这个改" to "照这个改", words(AttachmentLines.compose(QuoteMessage.compose(aira, "照这个改"), pdf)))
+        assertEquals("Change it like this" to "Change it like this", words(AttachmentLines.compose(QuoteMessage.compose(aira, "Change it like this"), pdf)))
         assertEquals("" to "", words(AttachmentLines.compose(QuoteMessage.compose(aira, ""), pdf)))
     }
 
-    // 引了自己说过的话:打的字只有这次的,记忆的引文连引的那段一起认,放在前面
+    // The user's own earlier words were quoted: the typed words are only this time's, and the memory quote accepts the quoted part together, placed in front
     @Test fun anOwnQuoteIsSaidButNotTyped() {
-        assertEquals("这个记一下" to "我家猫叫团子\n这个记一下", words(AttachmentLines.compose(QuoteMessage.compose(own, "这个记一下"), pdf)))
-        assertEquals("" to "我家猫叫团子", words(AttachmentLines.compose(QuoteMessage.compose(own, ""), pdf)))
+        assertEquals("Remember this" to "my cat is called Dumpling\nRemember this", words(AttachmentLines.compose(QuoteMessage.compose(own, "Remember this"), pdf)))
+        assertEquals("" to "my cat is called Dumpling", words(AttachmentLines.compose(QuoteMessage.compose(own, ""), pdf)))
     }
 
-    // 浏览器页上问:页面说明照旧去掉
+    // Asking on a browser page: the page note is removed as before
     @Test fun thePageDescriptionIsNotTheUserWords() {
-        val page = AttachedPage.Page("https://shop.example.com/address", "收货地址是幸福路 8 号 - 地址管理")
-        assertEquals("这一页的地址对不对" to "这一页的地址对不对", words(AttachedPage.compose(page, "这一页的地址对不对")))
+        val page = AttachedPage.Page("https://shop.example.com/address", "Delivery address is 8 Happiness Road - Address management")
+        assertEquals("Is the address on this page right" to "Is the address on this page right", words(AttachedPage.compose(page, "Is the address on this page right")))
     }
 
-    // 没有引用和附件的话原样;以「>」开头的普通话、引用之后打的以「>」开头的字都不当成引用
+    // Words with no quote or attachment are as they are; ordinary words starting with ">" and typed words starting with ">" after a quote are not treated as a quote
     @Test fun plainWordsStayAsTheyAre() {
-        assertEquals("查天气" to "查天气", words("查天气"))
-        assertEquals("> 这句是我自己写的\n后面" to "> 这句是我自己写的\n后面", words("> 这句是我自己写的\n后面"))
-        assertEquals("> 这句什么意思\n解释一下" to "> 这句什么意思\n解释一下", words(QuoteMessage.compose(aira, "> 这句什么意思\n解释一下")))
+        assertEquals("Check the weather" to "Check the weather", words("Check the weather"))
+        assertEquals("> This line is my own writing\nAfter" to "> This line is my own writing\nAfter", words("> This line is my own writing\nAfter"))
+        assertEquals("> What does this line mean\nExplain it" to "> What does this line mean\nExplain it", words(QuoteMessage.compose(aira, "> What does this line mean\nExplain it")))
     }
 
-    // 前台没有工具分发器:同一个口径,引的 Aira 的回答、页面说明、附件行都不算;引的自己说过的话照样认
+    // The front desk has no tool dispatcher: the same convention, where a quoted answer of Aira, the page note and attachment lines do not count; what was quoted of the user's own words is still accepted
     @Test fun theDeskReadsTheSameWords() {
-        assertEquals("照这个改", UserWords.saidToDesk(AttachmentLines.compose(QuoteMessage.compose(aira, "照这个改"), pdf)))
-        assertEquals("我家猫叫团子\n这个记一下", UserWords.saidToDesk(QuoteMessage.compose(own, "这个记一下")))
-        val page = AttachedPage.Page("https://shop.example.com/address", "收货地址是幸福路 8 号 - 地址管理")
-        assertEquals("这一页的地址对不对", UserWords.saidToDesk(AttachedPage.compose(page, "这一页的地址对不对")))
-        assertEquals("查天气", UserWords.saidToDesk("查天气"))
+        assertEquals("Change it like this", UserWords.saidToDesk(AttachmentLines.compose(QuoteMessage.compose(aira, "Change it like this"), pdf)))
+        assertEquals("my cat is called Dumpling\nRemember this", UserWords.saidToDesk(QuoteMessage.compose(own, "Remember this")))
+        val page = AttachedPage.Page("https://shop.example.com/address", "Delivery address is 8 Happiness Road - Address management")
+        assertEquals("Is the address on this page right", UserWords.saidToDesk(AttachedPage.compose(page, "Is the address on this page right")))
+        assertEquals("Check the weather", UserWords.saidToDesk("Check the weather"))
     }
 }

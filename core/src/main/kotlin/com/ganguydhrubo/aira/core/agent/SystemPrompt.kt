@@ -6,19 +6,19 @@ import com.ganguydhrubo.aira.core.prompt.PersonaPrompt
 import com.ganguydhrubo.aira.core.prompt.Prompts
 
 /**
- * 系统提示词:P0 身份(prompts/system/identity.md)、P1 通用准则(system/principles.md,不点名工具),
- * 接通用工具的总规则(capabilities/general.md,通用工具一直都在),再接核心自己与各能力给的段落。
- * 段落只在那组工具出现在本任务发给模型的工具列表里时才有:说明和工具出自同一个判断。
- * 任务开始时拼一次,任务内一字不变。
+ * System prompt: P0 identity (prompts/system/identity.md), P1 general guidelines (system/principles.md, which names no tools),
+ * followed by the overall rules for the general tools (capabilities/general.md, the general tools are always there), then the paragraphs given by the core itself and by each capability.
+ * A paragraph is present only when that group of tools appears in the tool list sent to the model in this task: the description and the tools come from the same judgement.
+ * Assembled once at the start of a task, and not one character different within the task.
  */
 object SystemPrompt {
     /**
-     * [assistant] 是助理的自称(人格里的「称呼」),默认 Aira;进提示词前在这里由 [PersonaPrompt.nickname] 清洗。
-     * 不是 Aira 时身份句用它,并紧跟一段说明:Aira 是所在 App 的名字,后文和工具说明里的 Aira 指这个 App 和它自己。
-     * 是 Aira 时和没有这个参数之前逐字节一样。
+     * [assistant] is the assistant's name for itself (the "nickname" in the persona), default Aira; cleaned here by [PersonaPrompt.nickname] before it goes into the prompt.
+     * When it is not Aira the identity sentence uses it, followed right away by a note: Aira is the name of the App it runs in, and Aira in the later text and tool descriptions means this App and itself.
+     * When it is Aira it is byte-for-byte the same as before this parameter existed.
      */
     fun identity(assistant: String = PersonaPrompt.DEFAULT_NICKNAME): String {
-        // 称呼落在围栏之外,这里自己再清洗一遍,不指望调用方洗过
+        // The nickname falls outside the persona fence, so it is cleaned again here, without relying on the caller having cleaned it
         val name = PersonaPrompt.nickname(assistant)
         return listOfNotNull(
             Prompts.fill(Prompts.system("identity"), mapOf("assistant" to name)),
@@ -28,13 +28,13 @@ object SystemPrompt {
         ).joinToString("\n\n")
     }
 
-    /** 在身份、准则、通用规则之后接人格层;没有人格时原样返回。 */
+    /** After identity, guidelines and general rules the persona layer is attached; without a persona it is returned as it is. */
     fun withPersona(base: String, layer: String?): String = if (layer == null) base else "$base\n\n$layer"
 
     /**
-     * 根据语言偏好生成语言指令段落。
-     * 当选定特定语言时（如 English, 中文），指示模型思考、步骤说明、工具用意及最终回复均使用该语言。
-     * 为空或系统自适应时，指示模型严格跟随用户提示词的语言。
+     * Generates the language directive paragraph from the language preference.
+     * When a specific language is chosen (such as English, Japanese), tells the model to use that language for thinking, step notes, tool reasons and the final reply.
+     * When empty or system-adaptive, tells the model to follow strictly the language of the user's prompt.
      */
     fun languageDirective(languageTag: String?): String {
         val tag = languageTag?.trim()?.lowercase()
@@ -43,8 +43,6 @@ object SystemPrompt {
                 "## Communication & Reasoning Language\nAlways mirror the language of the user's prompt for all internal thinking, progress notes, tool call reasons, and final replies."
             tag.startsWith("en") ->
                 "## Communication & Reasoning Language\nYou must think, formulate all progress notes, tool call reasons, and final replies in English."
-            tag.startsWith("zh") ->
-                "## 语言设定\n所有思考过程、动作用意、执行进度与最终回复均使用中文。"
             tag.startsWith("ja") ->
                 "## 言語設定\nすべての思考、進捗メモ、ツールの理由、および回答は日本語で行ってください。"
             tag.startsWith("es") ->
@@ -68,7 +66,7 @@ object SystemPrompt {
         }
     }
 
-    /** 在 base 提示词后接语言指令层。 */
+    /** After the base prompt, attach the language directive layer. */
     fun withLanguage(base: String, languageTag: String?): String {
         val directive = languageDirective(languageTag)
         return if (directive.isBlank()) base else "$base\n\n$directive"
@@ -78,14 +76,14 @@ object SystemPrompt {
 
     private const val GENERAL = "general"
 
-    /** 一段能力说明。 */
+    /** A paragraph of capability description. */
     internal fun read(name: String): String = Prompts.capability(name)
 }
 
 /**
- * 核心自己的段落,排在各能力之前:用到才展开的几组从哪个入口进(groups,只列本任务给了入口的;展开后照旧留着,系统提示词少变);
- * 有两块以上的屏时怎么选、怎么在两块屏之间配合(channels);有屏展开后交给用户、下单发送前的核对(handover);
- * 动作结果自带屏幕时怎么读它(inline-screen);一次多步(batch)。
+ * The core's own paragraphs, placed before each capability's: which entry the groups expanded on use come from (groups, listing only those given an entry in this task; kept as before after expansion, so the system prompt changes less);
+ * how to choose and cooperate between two screens when there are two or more (channels); the handover to the user after a screen is expanded, and the check before ordering or sending (handover);
+ * how to read a result that carries the screen itself (inline-screen); and multi-step execution (batch).
  */
 internal object CoreSections : PromptSections {
     override fun sections(env: PromptEnv): List<String> = listOfNotNull(

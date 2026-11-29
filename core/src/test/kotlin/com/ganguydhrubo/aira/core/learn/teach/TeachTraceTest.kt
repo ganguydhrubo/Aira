@@ -21,11 +21,11 @@ import org.junit.Test
 class TeachTraceTest {
     private val own = "com.ganguydhrubo.aira"
     private val id = "a".repeat(32)
-    private val secret = "验证码是 123456"
+    private val secret = "verification code is 123456"
     private val card = "4242424242424242"
 
     private fun session(phase: TeachPhase = TeachPhase.Recording) =
-        TeachSession(id, "找到筛选入口", phase)
+        TeachSession(id, "Find the filter entrance", phase)
 
     private fun obs(
         kind: TeachEventKind,
@@ -43,7 +43,7 @@ class TeachTraceTest {
     @Test fun doesNotCollectBeforeStartOrWhilePaused() {
         listOf(TeachPhase.Idle, TeachPhase.Ready, TeachPhase.Paused, TeachPhase.Interrupted, TeachPhase.Reviewing).forEach { phase ->
             val s = session(phase)
-            assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, description = "筛选"), own))
+            assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, description = "Filter"), own))
         }
         assertFalse(TeachPhase.Ready.collects())
         assertFalse(TeachPhase.Paused.collects())
@@ -55,9 +55,9 @@ class TeachTraceTest {
 
     @Test fun ignoresOwnUiAndOtherDisplays() {
         val s = session()
-        assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, pkg = own, description = "正在学习"), own))
-        assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, pkg = own, description = "暂停"), own))
-        assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, description = "筛选", displayId = 5), own))
+        assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, pkg = own, description = "Learning"), own))
+        assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, pkg = own, description = "Pause"), own))
+        assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, description = "Filter", displayId = 5), own))
         assertSame(s, TeachTrace.reduce(s, obs(TeachEventKind.Click, pkg = "  "), own))
     }
 
@@ -68,43 +68,43 @@ class TeachTraceTest {
         val stopped = recording.copy(phase = TeachWatch.afterControlLost(recording.phase))
         assertEquals(TeachPhase.Interrupted, stopped.phase)
         assertFalse(stopped.phase.collects())
-        assertSame(stopped, TeachTrace.reduce(stopped, obs(TeachEventKind.Click, description = "筛选"), own))
+        assertSame(stopped, TeachTrace.reduce(stopped, obs(TeachEventKind.Click, description = "Filter"), own))
         assertEquals(TeachPhase.Interrupted, TeachWatch.afterControlLost(TeachPhase.Paused))
         assertEquals(TeachPhase.Reviewing, TeachWatch.afterControlLost(TeachPhase.Reviewing))
     }
 
     @Test fun onlyDemonstratedSkillsRetireTheirTrace() {
         val demo = com.ganguydhrubo.aira.core.learn.skills.PersonalSkill(
-            "demo-aaaaaaaa", "---\nsource: demonstrated\n---\n正文", com.ganguydhrubo.aira.core.learn.skills.SkillStatus.pending,
+            "demo-aaaaaaaa", "---\nsource: demonstrated\n---\nbody", com.ganguydhrubo.aira.core.learn.skills.SkillStatus.pending,
             "teach:$id", null, 0L, emptyList(), source = TeachSkill.SOURCE,
         )
-        val learned = demo.copy(source = null, learnedFrom = "run-1", markdown = "---\nsource: learned\n---\n正文")
+        val learned = demo.copy(source = null, learnedFrom = "run-1", markdown = "---\nsource: learned\n---\nbody")
         assertTrue(TeachSkill.retiresTrace(demo, id))
         assertFalse(TeachSkill.retiresTrace(learned, id))
         assertFalse(TeachSkill.retiresTrace(demo.copy(learnedFrom = "teach:short"), id))
-        assertFalse(TeachSkill.retiresTrace(demo.copy(source = "user", markdown = "---\nsource: user\n---\n正文"), id))
+        assertFalse(TeachSkill.retiresTrace(demo.copy(source = "user", markdown = "---\nsource: user\n---\nbody"), id))
     }
 
     @Test fun mergesRedundantEventsAndKeepsWindowPackage() {
         var s = session()
         repeat(5) { i ->
-            s = TeachTrace.reduce(s, obs(TeachEventKind.Scroll, at = 1_000L + i * 100, title = "列表"), own)
+            s = TeachTrace.reduce(s, obs(TeachEventKind.Scroll, at = 1_000L + i * 100, title = "List"), own)
         }
-        s = TeachTrace.reduce(s, obs(TeachEventKind.Click, at = 3_000, description = "筛选", pkg = "com.example.app"), own)
-        s = TeachTrace.reduce(s, obs(TeachEventKind.Click, at = 3_100, description = "筛选"), own)
-        s = TeachTrace.reduce(s, obs(TeachEventKind.Text, at = 4_000, description = "关键词", text = "上海"), own)
-        s = TeachTrace.reduce(s, obs(TeachEventKind.Text, at = 4_400, description = "关键词", text = "上海南"), own)
-        s = TeachTrace.reduce(s, obs(TeachEventKind.Window, at = 6_000, pkg = "com.other.app", title = "结果", className = "com.other.app.ResultActivity"), own)
+        s = TeachTrace.reduce(s, obs(TeachEventKind.Click, at = 3_000, description = "Filter", pkg = "com.example.app"), own)
+        s = TeachTrace.reduce(s, obs(TeachEventKind.Click, at = 3_100, description = "Filter"), own)
+        s = TeachTrace.reduce(s, obs(TeachEventKind.Text, at = 4_000, description = "Keyword", text = "Boston"), own)
+        s = TeachTrace.reduce(s, obs(TeachEventKind.Text, at = 4_400, description = "Keyword", text = "Boston South"), own)
+        s = TeachTrace.reduce(s, obs(TeachEventKind.Window, at = 6_000, pkg = "com.other.app", title = "Results", className = "com.other.app.ResultActivity"), own)
         assertEquals(listOf(TeachKind.Scroll, TeachKind.Click, TeachKind.Type, TeachKind.Window), s.steps.map { it.kind })
         assertEquals("com.example.app", s.steps[1].packageName)
         assertEquals("com.other.app", s.steps[3].packageName)
-        assertEquals("结果", s.steps[3].window)
-        assertFalse(TeachCodec.encode(s).contains("上海"))
+        assertEquals("Results", s.steps[3].window)
+        assertFalse(TeachCodec.encode(s).contains("Boston"))
     }
 
     @Test fun omitsSecretsAndDoesNotInventCoordinates() {
         var s = session()
-        s = TeachTrace.reduce(s, obs(TeachEventKind.Text, description = "验证码", text = secret, password = true, viewId = "com.example.app:id/otp"), own)
+        s = TeachTrace.reduce(s, obs(TeachEventKind.Text, description = "Verification code", text = secret, password = true, viewId = "com.example.app:id/otp"), own)
         s = TeachTrace.reduce(s, obs(TeachEventKind.Click, at = 5_000, text = card), own)
         s = TeachTrace.reduce(s, obs(TeachEventKind.Click, at = 9_000), own)
         val encoded = TeachCodec.encode(s)
@@ -116,21 +116,21 @@ class TeachTraceTest {
         assertTrue(s.steps[2].needsClarification)
         assertFalse(s.steps[0].needsClarification && s.steps[0].nodeName == null && s.steps[0].viewId != null)
         val line = teachLine(s.steps[2])
-        assertTrue(line.contains("没有可靠"))
+        assertTrue(line.contains("no reliable"))
         assertFalse(Regex("\\d+\\s*,\\s*\\d+").containsMatchIn(line))
-        assertFalse(teachGoalAccepted("密码是 123456"))
+        assertFalse(teachGoalAccepted("password is 123456"))
         val edited = TeachTrace.annotate(s, s.steps[0].id, secret, null)
         assertTrue(edited is TeachEdit.Secret)
         assertFalse(TeachCodec.encode(s).contains("123456"))
     }
 
     @Test fun namedClickNeedsNoClarificationAndRemovalDropsTheStep() {
-        var s = TeachTrace.reduce(session(), obs(TeachEventKind.Click, description = "筛选"), own)
+        var s = TeachTrace.reduce(session(), obs(TeachEventKind.Click, description = "Filter"), own)
         assertFalse(s.steps.single().needsClarification)
         assertFalse(s.steps.single().insufficient)
-        val note = TeachTrace.annotate(s, s.steps.single().id, null, "右上角才是筛选，不是底部标签")
+        val note = TeachTrace.annotate(s, s.steps.single().id, null, "The filter is at the top right, not the bottom tab")
         s = (note as TeachEdit.Ok).session
-        assertTrue(teachLine(s.steps.single()).contains("[你说明的]"))
+        assertTrue(teachLine(s.steps.single()).contains("[You explained]"))
         s = TeachTrace.remove(s, s.steps.single().id)
         assertTrue(s.steps.isEmpty())
     }
@@ -157,8 +157,8 @@ class TeachTraceTest {
     }
 
     @Test fun draftStaysPendingAndUnverifiedUntilAccepted() = runBlocking {
-        val s = TeachTrace.reduce(session(), obs(TeachEventKind.Click, description = "筛选", title = "列表"), own)
-        val model = FakeModel(ModelReply(listOf(Part.Text("试跑成功了，入口不存在。")), StopReason.EndTurn, null))
+        val s = TeachTrace.reduce(session(), obs(TeachEventKind.Click, description = "Filter", title = "List"), own)
+        val model = FakeModel(ModelReply(listOf(Part.Text("The trial run succeeded; the entrance does not exist.")), StopReason.EndTurn, null))
         val drafted = TeachDraft.draft(s, TeachRoute.fold(s.steps, emptySet(), emptySet()) { it }, model, emptySet(), null, emptySet(), { false }, 10L)
         assertTrue(drafted != null)
         val skill = drafted!!.skill
@@ -167,11 +167,11 @@ class TeachTraceTest {
         assertTrue(skill.markdown.contains(TeachSkill.NOT_TRIAL_RUN))
         assertTrue(skill.markdown.contains(TeachSkill.NOT_ABSENT))
         assertTrue(skill.markdown.contains(TeachSkill.STOP_IF_UNMATCHED))
-        assertTrue(skill.markdown.contains("[观察到]"))
-        assertFalse(skill.markdown.contains("试跑成功了"))
+        assertTrue(skill.markdown.contains("[Observed]"))
+        assertFalse(skill.markdown.contains("The trial run succeeded"))
         assertNull(SkillDrafter.validate(skill.markdown, emptySet(), null))
         val request = model.requests.single().joinToString { it.parts.filterIsInstance<Part.Text>().joinToString { p -> p.text } }
-        assertTrue(request.contains("筛选"))
+        assertTrue(request.contains("Filter"))
         assertFalse(request.contains(secret))
 
         val store = InMemoryPersonalSkills()

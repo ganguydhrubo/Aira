@@ -8,8 +8,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * stdio 包下载确认:同意绑定「包名 + 精确版本 + 来源」(数据类相等,含生态),任何一项变了都要重新确认。
- * 确认是持久的用户决定:传入 [file] 时写盘,重装 App 后仍有效;不传则进程内暂存(测试用)。
+ * stdio package download confirmation: the consent is bound to "package name + exact version + source" (data-class equality, including the ecosystem), and a change in any one requires confirming again.
+ * Confirmation is a persistent user decision: when [file] is passed in it is written to disk and remains valid after reinstalling the App; when not passed it is kept in-process (for tests).
  */
 class McpPackageConsent(private val file: File? = null) {
     private val accepted = mutableSetOf<McpPackageSpec>()

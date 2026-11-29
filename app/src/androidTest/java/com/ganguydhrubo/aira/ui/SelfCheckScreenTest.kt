@@ -22,10 +22,10 @@ import org.junit.runner.RunWith
 import com.ganguydhrubo.aira.selfcheck.ui.SelfCheckContent
 import com.ganguydhrubo.aira.selfcheck.ui.SelfCheckCopy
 
-/** 设置 › 恢复与修复 › 兼容性自检:不带真实自检的页面,看各状态下显示什么、按钮交给谁。 */
+/** Settings > Recovery and repair > Compatibility self-check: a page without a real self-check, showing what appears in each state and who handles the buttons. */
 @RunWith(AndroidJUnit4::class)
 class SelfCheckScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 

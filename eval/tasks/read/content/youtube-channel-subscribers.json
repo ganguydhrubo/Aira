@@ -1,0 +1,25 @@
+{
+  "id": "youtube-channel-subscribers",
+  "goal": "Search YouTube for the channel 'NASA' and tell me its subscriber count. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.google.android.youtube"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.google.android.youtube"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    },
+    {
+      "type": "answer_regex",
+      "pattern": "(?i)(followers?|members?|subscribers?)[^\\n\\d]{0,8}\\d|\\d[\\d.,]*\\s*[KMB]?\\s*(followers?|members?|subscribers?)"
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

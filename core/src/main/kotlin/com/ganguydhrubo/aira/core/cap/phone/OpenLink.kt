@@ -20,8 +20,8 @@ import com.ganguydhrubo.aira.core.screen.uistate.action
 import com.ganguydhrubo.aira.core.screen.uistate.session
 
 /**
- * 打开链接或设置页;只在提速开关 deepLinks 打开时提供。不可逆判定里它只是打开页面;
- * 落到付款页时让模型交给用户,页面上的操作照常过关卡。
+ * Opens a link or settings page; provided only when the speed-up switch deepLinks is on. In the irreversibility judgement it is just opening a page;
+ * when it lands on a payment page the model is told to hand over to the user, and actions on the page go through the gate as usual.
  */
 internal object OpenLink : PhoneTool {
     override val verb = Verb.OpenLink
@@ -48,7 +48,7 @@ internal object OpenLink : PhoneTool {
         if (action == null && (uri to pkg) !in ctx.allowedLinks) {
             return fail("invalid_link", Feedback["link_not_listed"])
         }
-        // 换了页面,之前被拒的付款申报就不是这次的了
+        // After switching pages, a payment declaration that was refused earlier is no longer for this one
         ctx.refusedPay = null
         val r = ctx.action(ctx.phone.screen.openLink(action, uri, pkg))
         if (r.content["ok"] != JsonPrimitive(true)) return r

@@ -3,9 +3,9 @@ package com.ganguydhrubo.aira.core.run
 import com.ganguydhrubo.aira.core.action.ConfirmChoice
 
 /**
- * 渠道入站在这里验主人、问题编号与确认权限；普通新消息始终新开任务。
- * 用户暂停了 Aira([paused])时新消息不开任务、也不留着等恢复:先确认收到,再尽力回一句「已暂停」([Route.paused]);
- * 回复发不出去也不影响确认,渠道不会把这条重交、恢复后也不会自动跑起来;要办的事恢复后重新发。
+ * Inbound channel messages are checked here for owner, question number and confirm permission; a normal new message always starts a new task.
+ * When the user paused Aira ([paused]) a new message starts no task and is not kept for later: first acknowledge it, then try to reply "paused" ([Route.paused]);
+ * a failed reply does not affect the acknowledgement, the channel will not resend it, and it will not run after resume; send the request again after resume.
  */
 class ChannelGateway(
     private val owners: OwnerIdentity,
@@ -15,7 +15,7 @@ class ChannelGateway(
 ) {
     interface Route {
         suspend fun newTask(peer: ChannelPeer, messageId: String, text: String)
-        /** 暂停期间收到的新消息(已确认收到):尽力告诉对方 Aira 已暂停、这条没有开始办。发不出去就算了,不重试。 */
+        /** A new message received while paused (already acknowledged): try to tell the sender Aira is paused and this was not started. If it cannot be sent, give up without retrying. */
         suspend fun paused(peer: ChannelPeer, messageId: String)
         suspend fun answer(threadId: String, askId: String, text: String): Boolean
         suspend fun confirm(threadId: String, askId: String, choice: ConfirmChoice): Boolean

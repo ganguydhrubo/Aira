@@ -14,7 +14,7 @@ class HttpServerHeadTest {
     private val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
 
     @Test fun headPreservesHeadersAndClosesWithoutSendingTheBody() {
-        withServer({ HttpResponse(200, "你好".toByteArray(Charsets.UTF_8), mapOf("Content-Type" to "text/plain; charset=utf-8")) }) { port ->
+        withServer({ HttpResponse(200, "ééé".toByteArray(Charsets.UTF_8), mapOf("Content-Type" to "text/plain; charset=utf-8")) }) { port ->
             val reply = exchange(port, "HEAD / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
             assertEquals(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n" +
@@ -76,7 +76,7 @@ class HttpServerHeadTest {
         socket.connect(InetSocketAddress(loopback, port), 2_000)
         socket.soTimeout = 2_000
         socket.getOutputStream().write(request.toByteArray(Charsets.ISO_8859_1))
-        // 读取至连接关闭，同时验证 HEAD 没有正文和后续 GET 的完整响应。
+        // Read until the connection closes, and also verify that HEAD has no body and the full response of the following GET.
         socket.getInputStream().bufferedReader(Charsets.UTF_8).readText()
     }
 }

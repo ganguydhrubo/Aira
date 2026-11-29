@@ -14,8 +14,8 @@ import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.READ_CLIPBOA
 import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.EXTRA_IS_SENSITIVE
 import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.EXTRA_SUPPRESS_CLIPBOARD_OVERLAY
 
-// 助手服务:剪贴板读写保护与设备文件策略
-/** 剪贴板此刻是不是 Aira 放进去的 [ours];读不到(有内容但取不到)时不当成空的。 */
+// Helper service: clipboard read/write protection and device file policy
+/** Whether the clipboard now is what Aira put in [ours]; when unreadable (has content but cannot be obtained) it is not treated as empty. */
 internal fun ShellService.nowState(ours: String?): ShellClip.Now {
     val now = clipboard.primaryClip
     return when (ShellClip.read(now != null, clipboard.hasPrimaryClip(), clipboard.primaryClipDescription != null)) {
@@ -29,7 +29,7 @@ internal fun ShellService.nowState(ours: String?): ShellClip.Now {
     }
 }
 
-/** shell 要有后台读剪贴板的权限、且读剪贴板的权限操作没被关掉,才算读得到。 */
+/** Shell must have the permission to read the clipboard in the background and the app-op for reading the clipboard must not be turned off, for it to count as readable. */
 internal fun ShellService.canReadClipboard(): Boolean = runCatching {
     val granted = context.checkPermission(READ_CLIPBOARD_IN_BACKGROUND, Process.myPid(), Process.myUid()) ==
         PackageManager.PERMISSION_GRANTED
@@ -46,8 +46,8 @@ internal fun ShellService.suppressOverlay(clip: ClipData): ClipData {
 }
 
 /**
- * Aira 粘贴的内容(可能是地址、手机号等)标成敏感:系统和输入法的剪贴板预览、历史不显示原文。
- * 只标 Aira 自己放进去的,还原用户的剪贴板时保持原样。
+ * What Aira pastes (possibly addresses, phone numbers and the like) is marked sensitive: the clipboard previews and history of the system and input methods do not show the original text.
+ * Only what Aira itself put in is marked, and when restoring the user's clipboard it is left as it was.
  */
 internal fun ShellService.markSensitive(clip: ClipData): ClipData {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return clip

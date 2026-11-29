@@ -79,31 +79,31 @@ import com.ganguydhrubo.aira.settings.ui.models.pickSpeech
 import com.ganguydhrubo.aira.settings.ui.models.pickSpeechModel
 import com.ganguydhrubo.aira.settings.ui.models.pickSttModel
 
-/** 选择页上的动作。 */
+/** The actions on the selection page. */
 class SpeechPickActions(
-    /** 「手机自带」或「不用」:当场生效并返回。 */
+    /** "Built-in" or "Off": takes effect on the spot and returns. */
     val pick: (SpeechChoice) -> Unit = {},
-    /** 迁移后的目录模型:只保存引用,不联网。 */
+    /** A catalog model after migration: only the reference is saved, not going online. */
     val pickRef: (VoiceModelRef) -> Unit = {},
-    /** (服务商 id, 模型名):先试转,通了才选上并返回;列表里点的和手填的都走这里。 */
+    /** (provider id, model name): a trial transcription first, and only if it works is it selected and returned; both ones tapped in the list and typed by hand go through here. */
     val pickModel: (String, String) -> Unit = { _, _ -> },
-    /** 进豆包流式识别的设置页。 */
+    /** Go to the settings page of Doubao streaming recognition. */
     val openDoubao: () -> Unit = {},
-    /** (API Key, App ID, Access Token, 计费方式):加密存下凭据并选用;不联网。 */
+    /** (API key, App ID, Access Token, billing mode): stores the credentials encrypted and uses them; not going online. */
     val saveDoubao: (String, String, String, String) -> Unit = { _, _, _, _ -> },
-    /** 沿用已存的凭据,换成这种计费方式并选用。 */
+    /** Keeps the stored credentials, changes to this billing mode and uses it. */
     val useDoubao: (String) -> Unit = {},
     val clearDoubao: () -> Unit = {},
-    /** 进自建 Fun-ASR、百炼的设置页。 */
-    /** 进「千问实时语音识别」的设置页(自建、百炼北京、百炼新加坡三个分页)。 */
+    /** Go to the settings page of self-hosted Fun-ASR and Bailian. */
+    /** Go to the settings page of "Qwen real-time speech recognition" (three tabs: self-hosted, Bailian Beijing, Bailian Singapore). */
     val openFunAsr: () -> Unit = {},
-    /** 沿用上次那种(自建的地址,或百炼某个地域的模型),当场选用。 */
+    /** Keeps the last kind (the self-hosted address, or a model of a Bailian region) and uses it on the spot. */
     val useFunAsr: () -> Unit = {},
 )
 
 /**
- * 设置 › 模型 › 语音转文字:自己带一个模型状态,可以从别处(例如输入框的「还不能语音输入」)直接进入。
- * 选好(手机自带、不用、试转通过的服务商模型)后回到进来的那一页。
+ * Settings > Models > Speech to text: carries its own model state, and can be entered directly from elsewhere (for example "Voice input not available yet" in the input field).
+ * After choosing (built-in, off, or a provider model that passed the trial transcription) it goes back to the page it came from.
  */
 @Composable
 fun SpeechModelScreen(
@@ -114,9 +114,9 @@ fun SpeechModelScreen(
     val settings = (context.applicationContext as? AiraApp)?.speech
     val voiceModels = remember { VoiceModelEnvironment.get(context) }
     var doubaoConfigured by remember { mutableStateOf(settings?.hasDoubaoCredentials == true) }
-    // 豆包的设置页叠在这一页上面;返回键先关它
+    // Doubao's settings page is stacked on top of this page; the back key closes it first
     var doubaoOpen by remember { mutableStateOf(false) }
-    // 「千问实时语音识别」三个分页的已存内容;存、删之后重读
+    // The stored content of the three tabs of "Qwen real-time speech recognition"; re-read after storing or deleting
     fun funAsrSaved() = settings?.let { s ->
         FunAsrSaved(
             s.funAsrUrl, BailianRegion.entries.filter(s::hasBailianKey).toSet(),
@@ -128,7 +128,7 @@ fun SpeechModelScreen(
     var funAsrLast by remember { mutableStateOf(settings?.lastLive) }
     var funAsrOpen by remember { mutableStateOf(false) }
     var liveProbe by remember { mutableStateOf(LiveProbeUi()) }
-    // 先连一次走一遍开场和收尾,通了才存;失败留在设置页上说原因
+    // First connect once and go through the opening and the closing, and only if that works is it stored; on failure it stays on the settings page and states the reason
     fun probeThen(protocol: com.ganguydhrubo.aira.voice.LiveAsrProtocol, url: String, headers: Map<String, String>, save: () -> Unit) {
         if (liveProbe.testing) return
         liveProbe = LiveProbeUi(testing = true)
@@ -163,7 +163,7 @@ fun SpeechModelScreen(
         pickRef = { vm.pickSttModel(it) },
         pickModel = { pid, model -> vm.pickSpeechModel(pid, model, onPicked = onBack) },
         openDoubao = { doubaoOpen = true },
-        // 存好后回到语音转文字页,看得到它已选上
+        // After storing it goes back to the speech-to-text page, where it can be seen to be selected
         saveDoubao = { key, appId, token, resource ->
             checkNotNull(settings).saveDoubao(DoubaoCredentials(key, appId, token), resource)
             doubaoConfigured = true
@@ -178,7 +178,7 @@ fun SpeechModelScreen(
             doubaoOpen = false
         },
         openFunAsr = { liveProbe = LiveProbeUi(); funAsrOpen = true },
-        // 沿用上次那种(自建或百炼的某个地域);用不了时进设置页
+        // Keeps the last kind (self-hosted or a certain Bailian region); when it cannot be used it goes to the settings page
         useFunAsr = {
             when (val last = settings?.lastLive) {
                 is SpeechChoice.FunAsr -> { settings.saveFunAsr(last.url, last.language); vm.pickSpeech(settings.choice.value) }
@@ -223,7 +223,7 @@ fun SpeechModelScreen(
     }
 }
 
-/** 迁移后只选择目录里的模型;系统健康说明保留,模型选择本身不发送请求。 */
+/** After migration only models in the catalog are chosen; the system health note is kept, and the model choice itself sends no request. */
 @Composable
 private fun MigratedSpeechModelContent(
     ui: ModelSetupUi, actions: SpeechPickActions, onBack: () -> Unit, onOpenServices: (() -> Unit)?,
@@ -232,7 +232,7 @@ private fun MigratedSpeechModelContent(
     val context = LocalContext.current
     val environment = remember { VoiceModelEnvironment.get(context) }
     val voiceVm = rememberVoiceCatalogViewModel(environment)
-    // 文件可能在别处被删(或下好了):回到这一页时重看「需要下载」
+    // The file may have been deleted elsewhere (or finished downloading): when coming back to this page, look again at "needs a download"
     val resumed = rememberResumeCount()
     val packsAvailable = remember { environment.hasRunnableVoicePacks() }
     val catalog = requireNotNull(ui.sttCatalog)
@@ -294,7 +294,7 @@ private fun MigratedSpeechModelContent(
     }
 }
 
-/** 不带状态的选择页,便于测试:顶上一段说明,「手机自带」「不用」,下面按服务商分组单选。 */
+/** The selection page without state, convenient for tests: an explanation at the top, "Built-in" and "Off", and below them single choices grouped by provider. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SpeechModelContent(
@@ -304,8 +304,8 @@ fun SpeechModelContent(
     val c = AiraTheme.colors
     val system = ui.systemSpeech
     val choice = ui.speech
-    // 没选过时有手机自带就是在用它,所以「没选过」也把它标成选中
-    // 记成不响应时不标选中;行仍可点,重新选它就清掉记号再试
+    // When nothing was ever chosen and the phone has built-in recognition, it is the one in use, so "never chosen" also marks it as selected
+    // When recorded as not responding it is not marked selected; the row can still be tapped, and choosing it again clears the record and tries again
     val systemSelected = system.usable && (choice == SpeechChoice.System || choice == SpeechChoice.Auto)
     Page(tr(R.string.role_speech), onBack) {
         Text(
@@ -341,7 +341,7 @@ fun SpeechModelContent(
             val p = g.provider
             val testing = ui.speechTesting == p.id
             GroupLabel(ModelsCopy.providerName(p))
-            // 手填选上的模型不在列表里,也补一行标成选中,让人看得出现在用的是哪个
+            // A model chosen by hand that is not in the list also gets a row added and marked as selected, so people can see which one is in use now
             val picked = (choice as? SpeechChoice.Provider)
                 ?.takeIf { it.providerId == p.id }?.model
             val rows = if (picked != null && picked !in g.models) g.models + picked else g.models
@@ -353,14 +353,14 @@ fun SpeechModelContent(
                         trailing = { CapabilityTag(tr(R.string.speech_tag_speech)) },
                     )
                 }
-                // 列表里没有的(列表不全、或这家不给列表)手填
+                // For ones not in the list (the list is incomplete, or this provider gives no list) type by hand
                 Box(Modifier.testTag("speech-manual-${p.name}")) {
                     ManualModel(p, if (testing) ListState.Running else null, first = rows.isEmpty()) { actions.pickModel(p.id, it) }
                 }
             }
             when {
                 probe[p.id] != null -> {
-                    // 列表长时原因落在屏幕外,点了像没反应:出来时滚到看得见
+                    // When the list is long the reason falls off the screen and tapping looks like nothing happened: when it appears, scroll it into view
                     val why = probe.getValue(p.id)
                     val into = remember { BringIntoViewRequester() }
                     LaunchedEffect(why) { into.bringIntoView() }
@@ -374,9 +374,9 @@ fun SpeechModelContent(
 }
 
 /**
- * 「边说边转的语音服务」一组:豆包和「千问实时语音识别」(自建服务、百炼北京、百炼新加坡三选一,在它的设置页里分页)各一行。
- * 没设置过时点行进设置页;设置过以后点圆圈就用它(Fun-ASR 沿用上次那种),右边「设置」进去改或删掉。
- * 凭据和聊天服务商分开存,不列模型、不试转。
+ * The "Voice services that transcribe as you speak" group: Doubao and "Qwen real-time speech recognition" (one of self-hosted service, Bailian Beijing, Bailian Singapore, paged within its settings page) each get one row.
+ * When not set up tapping the row goes to the settings page; once set up, tapping the circle uses it (Fun-ASR keeps the last kind), and "Settings" on the right goes in to change or delete it.
+ * Credentials are stored separately from chat providers, and no models are listed and no trial transcription is done.
  */
 @Composable
 private fun LiveRows(choice: SpeechChoice, doubao: Boolean, funAsr: Boolean, actions: SpeechPickActions) {
@@ -407,8 +407,8 @@ private fun planName(resource: String): Int =
     if (resource == DoubaoProtocol.CONCURRENT) R.string.speech_doubao_concurrent else R.string.speech_doubao_duration
 
 /**
- * 豆包流式识别的设置页:填凭据(新版控制台的 API Key,或旧版的 App ID + Access Token)、选计费方式。
- * 保存不联网;已存的凭据不回填,输入框也不进可恢复的状态。只改计费方式、不重填凭据时沿用已存的凭据。
+ * The settings page of Doubao streaming recognition: fill in credentials (the new console's API key, or the old App ID + Access Token) and choose the billing mode.
+ * Saving does not go online; stored credentials are not filled back, and the input boxes do not go into recoverable state either. When only the billing mode is changed without refilling credentials, the stored credentials are kept.
  */
 @Composable
 fun DoubaoSetupPage(choice: SpeechChoice, configured: Boolean, actions: SpeechPickActions, onBack: () -> Unit) {

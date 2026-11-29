@@ -23,7 +23,7 @@ import com.ganguydhrubo.aira.chat.ui.draft
 import com.ganguydhrubo.aira.memory.ui.Row
 import com.ganguydhrubo.aira.settings.ui.models.edit
 
-/** A local draft only: no contact lookup, WeChat launch or send action. */
+/** A local draft only: no contact lookup, app launch or send action. */
 @Composable
 internal fun CallFollowUpDraft(
     recordId: String,

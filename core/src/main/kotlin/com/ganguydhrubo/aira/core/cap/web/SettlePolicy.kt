@@ -3,10 +3,10 @@ package com.ganguydhrubo.aira.core.cap.web
 import kotlinx.coroutines.delay
 
 /**
- * 网页动作之后等多久。等页面安静和以前一样([domQuiet] 带旧上限 [domCapMs],页面一直在变就等满这个上限,不报);
- * 网络是另一个条件:只有本次动作发出的请求还在途时([networkBusy])才往后等,自动作开始合计至多 [netCapMs],
- * 请求结束后在剩余时间里再看一眼页面安静。网络本来就空闲时,和没有网络记录时等得一样久。
- * 返回网络是否在上限内静下来(没等网络时为 true)。
+ * How long to wait after a web action. Waiting for page quiet is as before ([domQuiet] with the old limit [domCapMs]; if the page keeps changing it waits the full limit, without reporting);
+ * the network is another condition: it waits further only when requests sent by this action are still in flight ([networkBusy]), at most [netCapMs] in total from the start of the action,
+ * and after the requests end it looks once more at page quiet in the remaining time. When the network was idle anyway it waits as long as when there is no network record.
+ * Returns whether the network went quiet within the limit (true when it did not wait for the network).
  */
 object SettlePolicy {
     suspend fun settle(
@@ -30,9 +30,9 @@ object SettlePolicy {
     }
 
     /**
-     * 读页之前等正文稳定(不只是页面安静:懒加载、分批渲染时 DOM 可能一会儿静一会儿动)。
-     * 每隔 [intervalMs] 取一次正文的(长度, 摘要),连续 [stableIntervals] 次都和上一次一样算稳定;
-     * 还一个字都没有时要连续 [emptyIntervals] 次(页面多半还在加载)。到 [capMs] 还不稳定返回 false;取不到样本也返回 false。
+     * Before reading a page, waits for the body to stabilise (not just page quiet: with lazy loading and batched rendering the DOM may be quiet for a moment and moving again the next).
+     * Every [intervalMs] it samples the body's (length, digest), and [stableIntervals] samples in a row identical to the previous one count as stable;
+     * when there is not a single character yet it needs [emptyIntervals] in a row (the page is probably still loading). If still not stable at [capMs] it returns false; when no sample can be taken it also returns false.
      */
     suspend fun contentStable(
         clock: () -> Long,

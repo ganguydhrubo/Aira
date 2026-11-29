@@ -120,10 +120,8 @@
     <string name="speech_bailian_workspace_invalid">ID không gian làm việc chỉ có thể chứa chữ cái, chữ số và dấu gạch ngang.</string>
     <string name="speech_asr_language">Ngôn ngữ nhận dạng</string>
     <string name="speech_asr_language_auto">Tự động</string>
-    <string name="speech_asr_language_zh">Tiếng Trung</string>
     <string name="speech_asr_language_en">Tiếng Anh</string>
     <string name="speech_asr_language_ja">Tiếng Nhật</string>
-    <string name="speech_asr_language_yue">Tiếng Quảng Đông</string>
     <string name="speech_asr_language_ko">Tiếng Hàn</string>
     <string name="terminal_title">Terminal</string>
     <string name="terminal_open">Terminal</string>

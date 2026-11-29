@@ -4,11 +4,11 @@ import com.ganguydhrubo.aira.core.action.ApprovalSettings
 import com.ganguydhrubo.aira.core.safety.gate.ConfirmationGate
 
 /**
- * 一个任务自己的审批设置:自主与否是开工时取全局的,之后跟着开发者选项里的「自主模式」变([set])。
- * 询问时只有付款先问;自主时连付款也不问。
+ * A task's own approval setting: whether it is autonomous is taken from the global setting at start, then follows "Autonomous mode" in developer options ([set]).
+ * In ask mode only payments are asked about first; in autonomous mode even payments are not asked.
  */
 class RunApproval(startAutonomous: Boolean) : ApprovalSettings {
-    /** 开工时就是自主:这个任务没有确认关卡,也不给 request_confirmation;中途关掉自主留给下一个任务。 */
+    /** Autonomous at start: this task has no confirmation gate and is not given request_confirmation; turning autonomous off midway applies to the next task. */
     val startedAutonomous: Boolean = startAutonomous
     @Volatile private var auto = startAutonomous
 
@@ -18,21 +18,21 @@ class RunApproval(startAutonomous: Boolean) : ApprovalSettings {
         auto = autonomous
     }
 
-    /** 这个任务(和它的子任务)用的付款确认关卡:开工时是询问才有,每次一份新的。 */
+    /** The payment confirmation gate used by this task (and its subtasks): it exists only if the task started in ask mode, and each task gets a fresh one. */
     fun gate(): ConfirmationGate? = if (startedAutonomous) null else ConfirmationGate()
 }
 
 /**
- * 询问 / 自主是一个全局开关,存在 [ApprovalStore.autonomous],默认询问。每个任务开工时拿一份自己的([start]);
- * 换开关([setAutonomous]):存下来管之后的任务,正在跑的任务也跟着换(从询问换成自主,下一步起付款也不再问)。
+ * Ask / autonomous is one global switch, stored in [ApprovalStore.autonomous], default ask. Each task takes its own copy at start ([start]);
+ * when the switch changes ([setAutonomous]): it is saved for later tasks, and running tasks follow too (from ask to autonomous, payments are no longer asked from the next step).
  */
 class ApprovalControl(private val store: ApprovalStore) {
     private val runs = mutableSetOf<RunApproval>()
 
     /**
-     * [alwaysAsk] 为 true 的任务不管开关,一律按询问开工、也不跟着开关变。两种:
-     * - 电脑经 MCP 交来的任务:付款这一步在这类任务里永远不做(审批判定对非手机发起的一律拒绝),远端没有办法让它放行。
-     * - 对话里有通知提醒的任务(见 [com.ganguydhrubo.aira.core.agent.NoticeTurn]):对话里带着别人写的字,付款照样先问用户。
+     * Tasks with [alwaysAsk] true ignore the switch: they always start in ask mode and do not follow switch changes. Two kinds:
+     * - Tasks handed over by a computer via MCP: the payment step is never done in these tasks (approval decisions always refuse requests not started on the phone), and the remote side has no way to let it through.
+     * - Tasks with a notification reminder in the conversation (see [com.ganguydhrubo.aira.core.agent.NoticeTurn]): the conversation carries text written by someone else, so payments still ask the user first.
      */
     @Synchronized fun start(alwaysAsk: Boolean = false): RunApproval =
         if (alwaysAsk) RunApproval(false) else RunApproval(store.autonomous.value).also { runs += it }

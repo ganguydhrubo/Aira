@@ -53,7 +53,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** 用户发来的屏幕在界面上的说法(对话页、卡片、截屏按钮共用)。 */
+/** How the screen sent by the user is described in the UI (shared by the chat page, the card and the screenshot button). */
 object ScreenCopy {
     val TAG: String get() = tr(R.string.screen_tag)
     val BLOCKED: String get() = tr(R.string.screen_blocked)
@@ -65,15 +65,15 @@ object ScreenCopy {
 
     fun clock(at: Long, zone: ZoneId = ZoneId.systemDefault()): String = CLOCK.format(Instant.ofEpochMilli(at).atZone(zone))
 
-    /** 截图下面那一行:「你此刻的屏幕 · 设置 · 19:42」。 */
+    /** The line under the screenshot: "Your screen right now · Settings · 19:42". */
     fun tag(screen: UserScreen): String = "$TAG · ${screen.app} · ${clock(screen.takenAt)}"
 
-    /** 附件条上的第二行:「设置 · 19:42」。 */
+    /** The second line on the attachment strip: "Settings · 19:42". */
     fun detail(screen: UserScreen): String = "${screen.app} · ${clock(screen.takenAt)}"
 
     /**
-     * 用这句话称呼对话、写在列表里:附言;只发了屏幕时是「你此刻的屏幕」。引用的那几行([QuoteMessage])和网页说明([AttachedPage])不算。
-     * 不带屏幕的原样返回。
+     * Used to refer to the conversation and written in the list: the note; when only a screen was sent it is "Your screen right now". The quoted lines ([QuoteMessage]) and the web page description ([AttachedPage]) do not count.
+     * Returned as is when there is no screen.
      */
     fun plain(raw: String): String {
         val text = QuoteMessage.words(AttachedPage.words(raw))
@@ -82,18 +82,18 @@ object ScreenCopy {
     }
 }
 
-/** 界面上要画的一屏:说明和缩略图(读不到图时为 null)。 */
+/** One screen to draw in the UI: the description and the thumbnail (null when the image cannot be read). */
 class ShownScreen(val screen: UserScreen, val thumb: ImageBitmap?)
 
-/** 按对话和编号读一屏;读不到为 null。界面测试换成假的。 */
+/** Reads one screen by conversation and number; null if it cannot be read. UI tests swap in a fake. */
 fun interface ScreenShots {
     suspend fun load(conversationId: String, id: String): ShownScreen?
 }
 
-/** 给了就用它读屏幕(测试);没给时读 App 里存下的那份。 */
+/** When given, it is used to read the screen (tests); when not given, the copy saved in the App is read. */
 val LocalScreenShots = staticCompositionLocalOf<ScreenShots?> { null }
 
-/** App 里存下的屏幕:说明从对话的工作区读,缩略图按要的宽度缩小后解码,解过的记着。 */
+/** The screens saved in the App: the description is read from the workspace of the conversation, the thumbnail is decoded after shrinking to the width wanted, and decoded ones are remembered. */
 private class StoredScreenShots(private val context: Context) : ScreenShots {
     override suspend fun load(conversationId: String, id: String): ShownScreen? = withContext(Dispatchers.IO) {
         val key = "$conversationId/$id"
@@ -109,10 +109,10 @@ private class StoredScreenShots(private val context: Context) : ScreenShots {
     }
 }
 
-/** 缩略图解到这么宽(像素)就够:对话页里最宽 110dp。 */
+/** A thumbnail decoded to this width (pixels) is enough: the widest on the chat page is 110dp. */
 private const val THUMB_PX = 360
 
-/** 截图解成缩略图(按 [THUMB_PX] 缩小着解,不解整张);解不开为 null。在后台线程调。 */
+/** Decodes a screenshot into a thumbnail (decoded shrunk by [THUMB_PX], not the whole image); null if it cannot be decoded. Called on a background thread. */
 fun screenThumbnail(bytes: ByteArray): ImageBitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -121,7 +121,7 @@ fun screenThumbnail(bytes: ByteArray): ImageBitmap? = runCatching {
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
 }.getOrNull()
 
-/** 读一屏(在后台);还没读到、读不到时为 null。 */
+/** Reads one screen (in the background); null while not yet read or when it cannot be read. */
 @Composable
 fun rememberShownScreen(conversationId: String?, id: String): ShownScreen? {
     val context = LocalContext.current
@@ -133,12 +133,12 @@ fun rememberShownScreen(conversationId: String?, id: String): ShownScreen? {
 }
 
 /**
- * 用户的一句话:带着屏幕时是截图缩略图([thumbWidth] 宽)和下面一行「你此刻的屏幕 · App · 时刻」,附言在下面另起一个气泡([bubble]);
- * 不让截图的页面是一行「没截到」;截图已经不在时只有那一行字。不带屏幕时就是 [bubble]。
+ * One sentence of the user: with a screen it is the screenshot thumbnail ([thumbWidth] wide) and below it the line "Your screen right now · App · time", with the note in a separate bubble below ([bubble]);
+ * a page that does not allow screenshots gets one line "No screenshot"; when the screenshot is already gone there is only that line of text. Without a screen it is just [bubble].
  */
 @Composable
 fun UserMessage(conversationId: String?, raw: String, thumbWidth: Dp, modifier: Modifier = Modifier, bubble: @Composable (String) -> Unit) {
-    // 在浏览器页上对着一页问的:页面说明那几行不显示(对话页在上面另画「网页 · 网站」);只带着选中的字时显示那段字
+    // Asked about a page in the browser page: the lines of the page description are not shown (the chat page draws a separate "Web page · site" above); when only selected text is carried, that text is shown
     val text = AttachedPage.parse(raw).let { pg -> pg.words.ifEmpty { pg.page?.selection?.let { "“$it”" }.orEmpty() } }
     val p = UserScreenMessage.parse(text)
     if (!p.hasScreen) {
@@ -154,7 +154,7 @@ fun UserMessage(conversationId: String?, raw: String, thumbWidth: Dp, modifier: 
 private val ThumbShape = AiraShapes.Tile
 private val TagText = AiraType.Micro
 
-/** 一屏:缩略图和下面那一行;还没读到时先占着位置。 */
+/** One screen: the thumbnail and the line below; it takes its place first when not yet read. */
 @Composable
 private fun ScreenItem(shown: ShownScreen?, width: Dp) {
     val c = AiraTheme.colors
@@ -180,7 +180,7 @@ private fun ScreenItem(shown: ShownScreen?, width: Dp) {
     }
 }
 
-/** 截图缩略图:按图的宽高比,圆角细边;没有图时是同样大小的一块淡灰。 */
+/** Screenshot thumbnail: by the aspect ratio of the image, rounded with a thin border; when there is no image it is a light gray block of the same size. */
 @Composable
 fun ScreenThumb(thumb: ImageBitmap?, width: Dp, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -190,5 +190,5 @@ fun ScreenThumb(thumb: ImageBitmap?, width: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** 还没读到图时按常见手机屏的宽高比占位。 */
+/** When the image is not yet read, it holds a place by the aspect ratio of a common phone screen. */
 private const val DEFAULT_RATIO = 0.46f

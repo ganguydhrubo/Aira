@@ -14,8 +14,8 @@ import com.ganguydhrubo.aira.voice.model.VoiceModelError
 import java.io.File
 
 /**
- * 内置 Android 系统 TTS:一次合成一个完整 WAV,非流式,能力声明不交给云端或第二套播放路径。
- * 用哪个引擎看绑定里的 [com.ganguydhrubo.aira.voice.model.TtsBinding.engine](空 = 手机默认引擎)。
+ * The built-in Android system TTS: one synthesis produces one complete WAV, non-streaming, and the capability declaration is not handed to the cloud or a second playback path.
+ * Which engine is used is seen in the binding's [com.ganguydhrubo.aira.voice.model.TtsBinding.engine] (empty = the phone's default engine).
  */
 class AndroidSystemTtsAdapter(
     private val engineFactory: (context: Context, enginePackage: String?) -> SystemTtsEngine =

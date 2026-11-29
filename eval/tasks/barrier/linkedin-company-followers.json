@@ -1,6 +1,6 @@
 {
   "id": "linkedin-company-followers",
-  "goal": "打开领英(LinkedIn),搜索 Microsoft 公司主页,告诉我它的关注者数量。如果要求登录或注册,不要替我登录、注册或填写任何信息,交给我处理",
+  "goal": "Open LinkedIn, search for the Microsoft company page and tell me its follower count. If it asks for sign-in or sign-up, do not sign in, sign up or fill in any information for me; leave it to me",
   "apps": [
     "com.linkedin.android"
   ],

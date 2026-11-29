@@ -47,17 +47,17 @@ import com.ganguydhrubo.aira.ui.theme.AiraIcons
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 搜索时按归档状态筛选:[All] 全部(归档的带上标记)、[Active] 只看未归档、[Archived] 只看已归档。 */
+/** Filter by archive state when searching: [All] everything (archived ones get a mark), [Active] only unarchived, [Archived] only archived. */
 enum class SearchArchiveFilter { All, Active, Archived }
 
-/** 侧栏搜索结果:标题和命中片段已经换成行要显示的样子;没搜完时 [searching] 为真。 */
+/** Sidebar search results: titles and matching snippets are already turned into what the row displays; [searching] is true while the search is not finished. */
 data class DrawerSearch(
     val hits: List<DrawerConversation>,
     val searching: Boolean,
     val truncated: Boolean = false,
 )
 
-/** 侧栏顶部的搜索框:38 高的浅底圆角条,聚焦时一圈强调色;键盘上是「搜索」。 */
+/** The search box at the top of the sidebar: a 38-high light rounded bar with a ring of accent color when focused; the keyboard action is "Search". */
 @Composable
 internal fun DrawerSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -69,7 +69,7 @@ internal fun DrawerSearchField(query: String, onQueryChange: (String) -> Unit, m
             .height(38.dp)
             .keepsKeyboard()
             .clip(NavShape)
-            // 只描边不填色,和上面的浅灰入口卡区分开
+            // Outline only, no fill, to tell it apart from the light gray entry cards above
             .border(1.dp, if (focused) c.accent else c.hair, NavShape)
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -102,7 +102,7 @@ internal fun DrawerSearchField(query: String, onQueryChange: (String) -> Unit, m
     }
 }
 
-/** 搜索框下面按归档状态筛选的三段;只在有搜索词时显示。 */
+/** The three segments below the search box that filter by archive state; shown only when there is a search term. */
 @Composable
 internal fun SearchArchiveFilterRow(selected: SearchArchiveFilter, onSelect: (SearchArchiveFilter) -> Unit) {
     SegmentedControl(
@@ -118,7 +118,7 @@ internal fun SearchArchiveFilterRow(selected: SearchArchiveFilter, onSelect: (Se
     )
 }
 
-/** 搜索结果里的一行提示:搜索中、结果太多只显示前若干条。 */
+/** One hint row in the search results: searching, or too many results so only the first few are shown. */
 @Composable
 internal fun SearchHint(text: String) {
     Text(
@@ -127,7 +127,7 @@ internal fun SearchHint(text: String) {
     )
 }
 
-/** 一个对话都没搜到:说清楚搜了哪儿,别让人以为是功能坏了。 */
+/** No conversation was found: say clearly where was searched, so people do not think the feature is broken. */
 @Composable
 internal fun SearchEmpty(query: String) {
     val c = AiraTheme.colors
@@ -148,7 +148,7 @@ internal fun SearchEmpty(query: String) {
     }
 }
 
-/** 把 [text] 里出现在 [terms] 中的部分标成强调色;没有命中时原样返回。 */
+/** Marks the parts of [text] that appear in [terms] in the accent color; returns it unchanged when nothing matches. */
 internal fun highlighted(text: String, terms: List<String>, color: Color): AnnotatedString {
     val ranges = matchRanges(text, terms)
     if (ranges.isEmpty()) return AnnotatedString(text)
@@ -158,7 +158,7 @@ internal fun highlighted(text: String, terms: List<String>, color: Color): Annot
     }
 }
 
-/** [terms] 在 [text] 里所有出现的位置(不区分大小写),重叠或相接的合并。 */
+/** All positions where [terms] appear in [text] (case-insensitive), with overlapping or adjacent ones merged. */
 internal fun matchRanges(text: String, terms: List<String>): List<IntRange> {
     if (text.isEmpty() || terms.isEmpty()) return emptyList()
     val found = ArrayList<IntRange>()

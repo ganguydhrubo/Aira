@@ -10,9 +10,9 @@ import com.ganguydhrubo.aira.voice.model.VoiceModelRef
 import com.ganguydhrubo.aira.voice.model.VoiceService
 
 /**
- * 已安装的语音包在语音目录里的样子:固定服务 [SERVICE] 下,每个包一个模型(模型 id 就是包 id)。
- * 和其他模型一样存进目录快照(不像 android-system 那样每次临时生成),备援链、整理规则都不用特殊处理;
- * 文件不在时模型和选择照留,用到时报 [com.ganguydhrubo.aira.voice.model.VoiceModelError.PackMissing]。
+ * What an installed voice pack looks like in the voice catalog: under the fixed service [SERVICE], one model per pack (the model id is the pack id).
+ * It is stored in the catalog snapshot like other models (not generated temporarily every time like android-system), so fallback chains and tidying rules need no special handling;
+ * when the files are missing the model and choices are still kept, and using it reports [com.ganguydhrubo.aira.voice.model.VoiceModelError.PackMissing].
  */
 object OnDeviceCatalog {
     const val SERVICE_ID = "on-device"

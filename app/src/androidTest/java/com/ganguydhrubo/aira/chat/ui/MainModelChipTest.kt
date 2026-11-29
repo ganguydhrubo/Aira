@@ -17,10 +17,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 输入框上方的主模型 chip：选择、回退和「下一件事生效」。 */
+/** The main model chip above the input box: choosing, falling back, and "applies to the next task". */
 @RunWith(AndroidJUnit4::class)
 class MainModelChipTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
 
     private val model = ModelChoice.Model("cfg-1")
@@ -33,25 +33,25 @@ class MainModelChipTest {
     @Test fun showsTheChosenModelAndForwardsClicks() {
         var clicked = 0
         chip(MainModelUi(available = true, override = model, label = "DeepSeek V3"), onClick = { clicked++ })
-        compose.onNodeWithText("模型：DeepSeek V3").assertIsDisplayed()
+        compose.onNodeWithText("Model: DeepSeek V3").assertIsDisplayed()
         compose.onNodeWithTag("main-model-chip").performClick()
         compose.runOnIdle { assertEquals(1, clicked) }
     }
 
     @Test fun showsGroupAndFollowingSettings() {
-        chip(MainModelUi(available = true, override = group, label = "主力兜底", group = true))
-        compose.onNodeWithText("组：主力兜底").assertIsDisplayed()
+        chip(MainModelUi(available = true, override = group, label = "Primary fallback", group = true))
+        compose.onNodeWithText("Group: Primary fallback").assertIsDisplayed()
     }
 
     @Test fun followingShowsTheSettingsMainModel() {
         chip(MainModelUi(available = true, label = "DeepSeek V3"))
-        compose.onNodeWithText("跟随 · DeepSeek V3").assertIsDisplayed()
+        compose.onNodeWithText("Following · DeepSeek V3").assertIsDisplayed()
     }
 
     @Test fun unavailableChoiceShowsTheFallbackAndNextTaskNote() {
         chip(MainModelUi(available = true, override = model, label = "DeepSeek V3", fallback = true), busy = true)
-        compose.onNodeWithText("已回退：DeepSeek V3").assertIsDisplayed()
-        compose.onNodeWithText("下一件事生效").assertIsDisplayed()
+        compose.onNodeWithText("Fell back: DeepSeek V3").assertIsDisplayed()
+        compose.onNodeWithText("Applies to the next task").assertIsDisplayed()
     }
 
     @Test fun sheetPicksFollowSettingsAndCloses() {
@@ -63,7 +63,7 @@ class MainModelChipTest {
                     onPick = { picked = it }, onMore = {}, onDismiss = { closed = true })
             }
         }
-        compose.onNodeWithText("跟随设置").performClick()
+        compose.onNodeWithText("Following Settings").performClick()
         compose.runOnIdle {
             assertNull(picked)
             assertTrue(closed)
@@ -75,11 +75,11 @@ class MainModelChipTest {
         compose.setContent {
             AiraTheme {
                 MainModelSheet(MainModelUi(available = true,
-                    options = listOf(MainModelOption(group, "主力兜底", group = true, memberCount = 2))),
+                    options = listOf(MainModelOption(group, "Primary fallback", group = true, memberCount = 2))),
                     onPick = { picked = it }, onMore = {}, onDismiss = {})
             }
         }
-        compose.onNodeWithText("主力兜底").performClick()
+        compose.onNodeWithText("Primary fallback").performClick()
         compose.runOnIdle { assertEquals(group, picked) }
     }
 }

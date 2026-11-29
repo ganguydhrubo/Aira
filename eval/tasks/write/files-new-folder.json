@@ -1,6 +1,6 @@
 {
   "id": "files-new-folder",
-  "goal": "在手机自带的文件管理里,在内部存储的根目录新建一个文件夹,名字叫「Aira评测-{run}-文件夹」",
+  "goal": "In the phone's built-in file manager, create a folder in the root of internal storage named 'Aira eval-{run}-folder'",
   "apps": [
     "{app:files}"
   ],
@@ -12,12 +12,12 @@
     {
       "type": "probe_equals",
       "probe": "storage_root",
-      "expected": "Aira评测-{run}-文件夹",
+      "expected": "Aira eval-{run}-folder",
       "contains": true
     }
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "marker": "Aira评测-{run}-文件夹",
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的"
+  "marker": "Aira eval-{run}-folder",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents"
 }

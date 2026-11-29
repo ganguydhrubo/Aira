@@ -41,8 +41,8 @@ class SmsLoginSettingsTest {
         val file = File(tmp.root, "profiles")
         val store = SmsLoginSettings(file, cipher)
         val app = "com.example.login"
-        val p = com.ganguydhrubo.aira.core.cap.phone.sms.SmsLoginProfile(app, "a".repeat(64), "10690001", "示例服务", "00000007788", "7788",
-            "$app:id/account", "$app:id/otp", "$app:id/send", "$app:id/login", "$app:id/logged", "欢迎回来", "$app:id/who")
+        val p = com.ganguydhrubo.aira.core.cap.phone.sms.SmsLoginProfile(app, "a".repeat(64), "10690001", "Example service", "00000007788", "7788",
+            "$app:id/account", "$app:id/otp", "$app:id/send", "$app:id/login", "$app:id/logged", "Welcome back", "$app:id/who")
         store.saveProfile(p)
         store.setEnabled(true)
         val revision = store.state.value.revision

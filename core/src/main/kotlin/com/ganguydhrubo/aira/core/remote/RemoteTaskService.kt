@@ -4,7 +4,7 @@ import com.ganguydhrubo.aira.core.run.PauseFlag
 import kotlinx.coroutines.delay
 import java.util.UUID
 
-/** 远程入口共用的业务错误;HTTP 状态和 MCP isError 由各自适配器决定。 */
+/** Business errors shared by the remote entries; the HTTP status and the MCP isError are decided by each adapter. */
 sealed class RemoteTaskError(val code: Code, message: String) : Exception(message) {
     enum class Code { INVALID_ARGUMENT, NOT_FOUND, GONE, CONFLICT, UNAVAILABLE }
     class General(code: Code, message: String) : RemoteTaskError(code, message)
@@ -17,8 +17,8 @@ sealed class RemoteTaskError(val code: Code, message: String) : Exception(messag
 }
 
 /**
- * 电脑来的请求(MCP 与 CLI 接口共用)在用户暂停了 Aira 时的唯一拒法:UNAVAILABLE 加 [PauseFlag.REMOTE_MESSAGE]。
- * 不记回执、不排队;恢复后电脑要重新发。
+ * The only way to refuse requests from the computer (shared by MCP and the CLI interface) when the user has paused Aira: UNAVAILABLE plus [PauseFlag.REMOTE_MESSAGE].
+ * No receipt is recorded and nothing is queued; after resuming the computer must send again.
  */
 fun PauseFlag.refuseRemote() {
     if (paused()) throw RemoteTaskError.General(RemoteTaskError.Code.UNAVAILABLE, PauseFlag.REMOTE_MESSAGE)
@@ -28,12 +28,12 @@ data class RemoteWait(val task: RemoteTask, val changed: Boolean)
 data class RemoteCancellation(val taskId: String, val accepted: Boolean, val status: String? = null)
 data class RemoteSteerReceipt(val taskId: String, val messageId: String)
 
-/** CLI API 与 MCP 共用的任务用例。归属由传入的已 scope 的 [tasks] 与 [records] 共同保证。 */
+/** The task use cases shared by the CLI API and MCP. Ownership is guaranteed jointly by the scoped [tasks] and [records] passed in. */
 class RemoteTaskService(
     private val tasks: RemoteTasks,
     private val pollMs: Long = 250,
     private val records: RunExportSource? = null,
-    /** 用户暂停了 Aira:回答和插话直接拒([refuseRemote]);开始新任务由 [tasks] 在查过重发之后拒,同一请求的重发照样拿到原来的任务。 */
+    /** The user paused Aira: answers and interjections are refused directly ([refuseRemote]); starting a new task is refused by [tasks] after it checks for a resend, and a resend of the same request still gets the original task. */
     val paused: PauseFlag = PauseFlag.Never,
 ) {
     init { require(pollMs > 0) }

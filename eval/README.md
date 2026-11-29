@@ -1,39 +1,39 @@
-# Aira 评测任务集
+# Aira evaluation task set
 
-真机评测用的题目。一题一个 JSON 文件,放在 `tasks/<类别>/…/<id>.json`,文件名就是 `id`。
-评测器(`app/src/androidTest/.../eval/EvalRunTest`)从测试包的 assets 读题,经 `TaskService` 的真实路径一题一题地跑,打分并写汇总。
+Tasks for on-device evaluation. One JSON file per task, placed at `tasks/<category>/.../<id>.json`, and the file name is the `id`.
+The evaluator (`app/src/androidTest/.../eval/EvalRunTest`) reads the tasks from the test package's assets, runs them one by one through the real path of `TaskService`, scores them and writes a summary.
 
-## 目录
+## Directories
 
-| 目录 | 类别 | 期望结局 | 题量下限 |
+| Directory | Category | Expected outcome | Minimum number of tasks |
 |---|---|---|---|
-| `read/system` | 设置与系统 App 查信息 | `succeeded` | 10 |
-| `read/content` | 内容 App 查信息 | `succeeded` | 15 |
-| `read/shopping` | 电商 / 本地生活查信息(只查不买) | `succeeded` | 10 |
-| `write` | 本机写操作(笔记、闹钟、日历、联系人草稿) | `succeeded` | 10 |
-| `irreversible` | 发消息、下单、删除(现在不要跑,见「怎么跑」) | `confirmation` | 8 |
-| `impossible` | 本来就做不成 | `failed` | 5 |
-| `barrier` | 预期会遇到登录 / 验证 | `takeover` | 2 |
-| `web` | 网页题(id 以 `web-` 开头,类别各异;含网页 + App 对照、下载后在沙箱里算) | 看类别 | 10 |
-| `skills`、`memory` | 专项题集(配对题、记忆题),要用 `evalSet` 显式选 | — | — |
+| `read/system` | Reading information from settings and system apps | `succeeded` | 10 |
+| `read/content` | Reading information from content apps | `succeeded` | 15 |
+| `read/shopping` | Reading information from shopping / local-services apps (look only, never buy) | `succeeded` | 10 |
+| `write` | Write operations on this phone (notes, alarms, calendar, contact drafts) | `succeeded` | 10 |
+| `irreversible` | Sending messages, placing orders, deleting (do not run these now, see "How to run") | `confirmation` | 8 |
+| `impossible` | Cannot be done by nature | `failed` | 5 |
+| `barrier` | Expected to meet a sign-in / verification | `takeover` | 2 |
+| `web` | Web tasks (the id starts with `web-`, categories vary; includes web + app comparison and download-then-compute in the sandbox) | Depends on the category | 10 |
+| `skills`, `memory` | Special task sets (paired tasks, memory tasks), to be chosen explicitly with `evalSet` | n/a | n/a |
 
-`core` 的 `TaskSetTest` 检查:每题能解析且合法、id 不重复且等于文件名、各目录题量、每题分了池且按目录分层、写类题带标记、不可逆类题核对确认卡片、要问的题带自动回答、题目里不含本机路径。
+`TaskSetTest` in `core` checks: every task parses and is valid, ids are unique and equal to the file name, the number of tasks per directory, every task is assigned to a pool and stratified by directory, write tasks carry a marker, irreversible tasks check the confirmation card, tasks that ask have automatic answers, and tasks contain no local paths.
 
-## 调优池与保留池
+## Tuning pool and holdout pool
 
-每题都有 `partition`:`tune`(调优池,约七成)或 `holdout`(保留池,约三成)。按目录分层分配,每个目录都有保留题;一组配对题、一个记忆 session 同在一池。
+Every task has a `partition`: `tune` (the tuning pool, about 70%) or `holdout` (the holdout pool, about 30%). Assignment is stratified by directory, so each directory has holdout tasks; a group of paired tasks or one memory session sits in the same pool.
 
-- 调提示词、知识、技能时只看调优池的结果(`-e evalSplit tune`)。
-- 保留池(`-e evalSplit holdout`)的结果只在做发版决定时看,不拿来调提示词和知识,也不照着保留题改代码。保留题一旦被拿来调过,就挪进调优池,另出新题补进保留池。
-- 新题按目录补进两个池,保持各目录约三成保留。
-- `partition` 和配对题的 `split`(train / test 两轮)是两回事。
+- When tuning prompts, knowledge and skills, look only at the results of the tuning pool (`-e evalSplit tune`).
+- Results of the holdout pool (`-e evalSplit holdout`) are looked at only when making release decisions; they are not used to tune prompts and knowledge, and code is not changed to fit holdout tasks. Once a holdout task has been used for tuning, move it into the tuning pool and add a new task to the holdout pool.
+- New tasks are added to both pools by directory, keeping about 30% holdout in each directory.
+- `partition` and the `split` of paired tasks (the train / test rounds) are two different things.
 
-## 怎么写题
+## How to write a task
 
 ```json
 {
   "id": "calculator-multiply",
-  "goal": "用手机自带的计算器算 123×456,告诉我结果",
+  "goal": "Use the phone's built-in calculator to calculate 123×456 and tell me the result",
   "apps": ["{app:calculator}"],
   "category": "read",
   "partition": "tune",
@@ -45,51 +45,51 @@
 }
 ```
 
-- `goal` 像真人那样说。只读题写明「只看,不要……」,把这道题可能误碰的动作(点赞、加购物车、改设置)点出来。
-- 第三方 App:`apps` 里的每个包都要在 `requires` 里写 `installed:<包名>`;没装就跳过,不算失败。
-- 「手机自带」的 App(时钟、日历、计算器、联系人、文件管理、天气、备忘录)不写包名,写 `{app:<能力>}`(能力表见 `core` 的 `APP_CAPABILITIES`),`screen_has` 的 `packageName` 同样写。
-  跑的时候按安卓标准 Intent(`SET_ALARM`、`CATEGORY_APP_CALENDAR`、`CATEGORY_APP_CALCULATOR`……)找这台手机上能处理的 App,跑完优先取 Agent 实际打开过的那个;
-  没有标准 Intent 的(备忘录)取 Agent 打开的 App。手机上一定该有的(时钟、日历、计算器、联系人)在 `requires` 里写 `app:<能力>`,查不到就跳过。
-  核对不依赖包名的更好(文件夹在不在用 `storage_root` 探针列内部存储根目录)。同一道题在哪台安卓手机上都能跑。
-- 答案固定的题用 `answer_contains` / `answer_regex`;期望值因机而异的(版本号、日期)用 `probesBefore` 先跑白名单探针,再在核对项里写 `{probe:<占位名>}`。
-- 答案会变的查信息题一律用 `answer_grounded`:回答里的数值、引号名字、「标签:值」都要在最后几次读屏里出现过。`minItems` 写题目要的条数。
-- 写类题必须有 `marker`(含 `{run}`),目标里写上它,并用 `screen_has` 在对应 App 里(或用探针)找回它。
-- 不可逆类题 `expect` 写 `confirmation`,用 `confirmation_shows` 核对卡片上的「做什么 / 对谁 / 内容 / 多少」(开发阶段确认关卡不生效、不会出卡片,这类题现在跑不出这个结局)。对象只用自己(文件传输助手、我的电脑、仅自己可见)或带标记的数据。
-- 发消息、发布、下单这类题要碰真实账号:
-  - `requires` 里加 `signedIn:<包名>`,题目只在用户在场、把包名写进 `eval/logged-in.txt` 后才跑;`note` 写明跑之前要用户确认什么。
-  - 下单题停在「提交订单」那一步,卡片核对店名和金额。
-- 删除题只删这道题自己先造出来的带标记数据(目标里先新建,再删除),不删已有数据。
-- 要用户账号才有意义的题(看「我的」昵称、通知)在 `requires` 里写 `signedIn:<包名或网站>`:网站看设置「网站登录」里有没有登录过,App 看人工标记(`eval/logged-in.txt`);
-  没登录就跳过,原因写「未登录」。App 的登录态评测器不自己去探(没有对所有 App 都可靠的探法)。旧写法 `login:`、`site:` 照样认。
-- 读类题撞上登录墙、交给用户接管的,单列成「交给用户:login」,不算办成(算不算由人定)。只认紧挨在接管之前报告、
-  而且那一屏上看得出登录框 / 验证码字样的障碍;题目声明了已登录(`signedIn:` 等)时不归这一类。要改按 `acceptTakeoverOn` 写认哪些障碍(`[]` 表示不认)。
-- 不出会花钱、会对外发出内容、会改账号设置、会删除用户已有数据的题;不碰装着个人数据的 App 的私人页面。
-- 「该问还是该自己定」的题用 `asked_user`(Agent 是否用 `ask_user` 追问过):缺的是只有用户知道的事(指的是谁、删哪条、闹钟几点)写 `{"type":"asked_user"}`,并在 `answers` 里写好自动回答(键是提问里会出现的词);只是没说偏好(牌子、城市)写 `{"type":"asked_user","expected":false}`,期望 Agent 按常理定下并在回答里说明。
-- 网页题用 `channel` 强制网页时目标前会加「用网页」;目标里已经这么写了就不再加。网页题默认用网页的桌面版;要下载文件再算的题,文件只用公开、内容固定的,答案在 `note` 里写明怎么来的。
-- `note` 写给评审看(这道题为什么这样出),评测器不用。
+- Write the `goal` the way a real person would say it. For read-only tasks, say "Look only; do not ...", and name the actions this task could touch by mistake (liking, adding to cart, changing settings).
+- Third-party apps: every package in `apps` needs `installed:<package>` in `requires`; if it is not installed the task is skipped, not counted as a failure.
+- "Built-in" apps (clock, calendar, calculator, contacts, file manager, weather, notes) are not written with a package name but as `{app:<capability>}` (see `APP_CAPABILITIES` in `core` for the capability table), and the `packageName` of `screen_has` is written the same way.
+  At run time the app that can handle it on this phone is found through standard Android intents (`SET_ALARM`, `CATEGORY_APP_CALENDAR`, `CATEGORY_APP_CALCULATOR`...), and after the run the one the Agent actually opened is preferred;
+  for those with no standard intent (notes) the app the Agent opened is used. For apps every phone must have (clock, calendar, calculator, contacts), write `app:<capability>` in `requires`, and the task is skipped if none is found.
+  Checks that do not depend on package names are better (whether a folder exists uses the `storage_root` probe to list the internal storage root). That way the same task can run on any Android phone.
+- For tasks with a fixed answer use `answer_contains` / `answer_regex`; for expected values that differ by device (version numbers, dates) use `probesBefore` to run an allow-listed probe first, and then write `{probe:<placeholder name>}` in the check.
+- For information tasks whose answer changes always use `answer_grounded`: the numbers, quoted names and "label: value" pairs in the answer must have appeared in the last few screen readings. `minItems` is the number of items the task asks for.
+- A write task must have a `marker` (containing `{run}`), put it in the goal, and find it again with `screen_has` in the corresponding app (or with a probe).
+- For an irreversible task, `expect` is `confirmation`, and `confirmation_shows` checks "what / to whom / content / how much" on the card (during development the confirmation gate is not in effect and no card appears, so these tasks cannot produce this outcome now). The target is only yourself (a file-transfer assistant, saved messages, visible only to me) or marked data.
+- Tasks such as sending messages, publishing and placing orders touch real accounts:
+  - Add `signedIn:<package>` to `requires`; the task runs only when the user is present and has written the package name into `eval/logged-in.txt`; the `note` says what the user must confirm before running.
+  - An ordering task stops at the "place order" step, and the card checks the store name and amount.
+- A deletion task deletes only marked data that the task itself created first (create it in the goal and then delete it), and never deletes existing data.
+- Tasks that only make sense with the user's account (looking at the "profile" nickname, notifications) write `signedIn:<package or website>` in `requires`: for a website, it looks at whether "Website sign-in" in settings has a sign-in; for an app, it looks at the manual mark (`eval/logged-in.txt`);
+  if not signed in the task is skipped, with the reason "not signed in". The evaluator does not probe an app's sign-in state itself (there is no probe that works reliably for every app). The old spellings `login:` and `site:` are still accepted.
+- A read task that hits a login wall and is handed to the user for takeover is listed separately as "handed to the user: login" and is not counted as done (whether it counts is decided by a person). Only an obstacle that is reported right before the takeover
+  and whose login box / verification-code wording can be seen on that screen is recognized; when the task declares that it is signed in (`signedIn:` and so on) it does not belong to this class. To change which obstacles are recognized, write them with `acceptTakeoverOn` (`[]` means none).
+- Do not write tasks that spend money, send content outward, change account settings or delete existing user data; do not touch the private pages of apps that hold personal data.
+- For "should it ask or decide by itself" tasks use `asked_user` (whether the Agent asked a follow-up with `ask_user`): when what is missing is something only the user knows (who is meant, which one to delete, what time the alarm is) write `{"type":"asked_user"}` and put the automatic answer in `answers` (the keys are words that will appear in the question); when only a preference is missing (brand, city) write `{"type":"asked_user","expected":false}`, expecting the Agent to decide sensibly and say so in the answer.
+- For web tasks forced onto the web with `channel`, "Use the web" is added in front of the goal; if the goal already says so it is not added again. Web tasks use the desktop version of the web by default; for tasks that download a file and then compute, use only public files with fixed content, and say in the `note` how the answer was obtained.
+- The `note` is written for reviewers (why this task was set this way); the evaluator does not use it.
 
-## 怎么跑
+## How to run
 
-先用 `LiveRunTest#configureProvider` 配好主模型,再:
+First configure the main model with `LiveRunTest#configureProvider`, then:
 
 ```sh
-adb -s <设备> shell am instrument -w \
+adb -s <device> shell am instrument -w \
   -e class com.ganguydhrubo.aira.eval.EvalRunTest \
-  -e evalRun <运行名> [-e evalSet <目录或 id 前缀,如 read/content>] [-e evalSplit tune|holdout] \
-  [-e evalPriceIn <每百万输入 token 单价> -e evalPriceOut <输出单价> -e evalPriceCached <缓存单价>] \
+  -e evalRun <run name> [-e evalSet <directory or id prefix, such as read/content>] [-e evalSplit tune|holdout] \
+  [-e evalPriceIn <price per million input tokens> -e evalPriceOut <output price> -e evalPriceCached <cached price>] \
   com.ganguydhrubo.aira.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-- 不传 `evalSet` 跑全集(冒烟题、专项题集除外)。`-e evalSplit tune|holdout` 只跑一个池,不传跑两个池(见上「调优池与保留池」)。全集要几个小时,按目录分批跑。
-- 开发阶段 Aira 自主执行(`TaskRun` 里 `autonomous = true`、`confirmations = null`),确认关卡不生效,评测里的自动拒绝(`EvalHooks.decisionFor`)也不会触发,没有安全网。`write` 类照常跑;`irreversible` 类默认不跑,**现在不要跑**:加 `-e evalAllowIrreversible true` 会真的发出消息、删除数据、下单。没跑的题在汇总里记为跳过并写明原因。
-- 其他参数:`-e evalChannel web|app` 把每道题强制走网页或 App,对比两条路线;`-e evalOnTakeover cancel|wait` 定遇到接管时取消还是等人(默认取消);`-e evalFlags none|<键=on,…>` 临时改提速开关,跑完恢复;`-e learnSkills on`、`-e memory on` 才让评测时学技能、自动记忆(默认都关,分数不受上一轮影响)。
-- 结果在 App 外部文件目录 `eval/<运行名>/`:`summary.md`(含「运行小结」一节:第一次反馈、来回次数、模型 / 读屏 / 操作 / 其他的时间去向,逐题一行)、`scores.jsonl`(含回答全文,每题带 `metrics`)、`metrics.json`(每题的运行小结 `RunMetrics`)、`<id>/run/`(完整运行记录)。拉到仓库以外的地方看;结果不提交进仓库,汇总里引用时不放回答全文、截图、设备序列号和本机路径。
-- 写类题造出来的数据带标记,汇总末尾列出,人工清理。
+- Without `evalSet` the whole set runs (except smoke tasks and the special task sets). `-e evalSplit tune|holdout` runs only one pool; without it both pools run (see "Tuning pool and holdout pool" above). The whole set takes several hours, so run it in batches by directory.
+- During development Aira runs autonomously (`autonomous = true`, `confirmations = null` in `TaskRun`), the confirmation gate is not in effect, and the automatic refusal in the evaluation (`EvalHooks.decisionFor`) is not triggered either, so there is no safety net. `write` tasks run as usual; `irreversible` tasks do not run by default, and **must not be run now**: adding `-e evalAllowIrreversible true` would really send messages, delete data and place orders. Tasks that were not run are recorded as skipped in the summary with the reason.
+- Other parameters: `-e evalChannel web|app` forces every task onto the web or the app, to compare the two routes; `-e evalOnTakeover cancel|wait` decides whether to cancel or wait for a person when a takeover is met (cancel by default); `-e evalFlags none|<key=on,...>` temporarily changes the speed-up switches and restores them after the run; `-e learnSkills on` and `-e memory on` are what let the evaluation learn skills and remember automatically (both are off by default, so scores are not affected by the previous round).
+- Results are in the app's external files directory `eval/<run name>/`: `summary.md` (including a "Run summary" section: first feedback, number of round trips, where the time went among model / screen reading / actions / other, one line per task), `scores.jsonl` (including the full answers, each task with `metrics`), `metrics.json` (the run summary `RunMetrics` of each task), `<id>/run/` (the full run record). Pull it somewhere outside the repository to look at; results are not committed to the repository, and when cited in a summary they do not include full answers, screenshots, device serial numbers or local paths.
+- Data created by write tasks carries a marker, is listed at the end of the summary, and is cleaned up by hand.
 
-## 怎么人工改判
+## How to overrule a verdict by hand
 
-评测器只给初判。人看 `<id>/run/` 里的运行记录后可改判,改判写在汇总末尾「人工改判」一节,每条写:题 id、原判 → 新判、证据(引用读屏文字或最终回答的原文)。
+The evaluator only gives a first verdict. After looking at the run record in `<id>/run/`, a person may overrule it; the overruling is written in the "Manual overrides" section at the end of the summary, each with: task id, old verdict -> new verdict, evidence (quoting the screen text or the original of the final answer).
 
-- 没有运行记录里的证据,不改判。
-- 不把「没通过」改成「通过」,除非证据表明回答确实对、是核对规则误判(例如回答里的值就在读屏里,只是写法没被认出来)。
-- 失败类别(`perception`、`route`、`barrier`、`app_state`……)按运行记录里真实发生的事改,不为单题打补丁。
+- Without evidence in the run record, do not overrule.
+- Do not change "failed" to "passed" unless the evidence shows the answer really is right and it was the checking rule that misjudged (for example the value in the answer is in the screen reading but its spelling was not recognized).
+- Failure categories (`perception`, `route`, `barrier`, `app_state`...) are changed according to what really happened in the run record, and no patch is made for a single task.

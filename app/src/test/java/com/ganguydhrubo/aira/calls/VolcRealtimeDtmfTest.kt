@@ -37,7 +37,7 @@ class VolcRealtimeDtmfTest {
             val update = nextMessage()
             assertEquals("session.update", update.type)
             val tools = update["session"]!!.jsonObject["tools"]!!.jsonArray.map { it.jsonObject }
-            // 电话里只多一个请示主人,用户前台那套工具不在
+            // In the phone call there is only one extra, asking the owner, and the user's front-desk tools are not there
             assertEquals(listOf("send_dtmf", "ask_owner"), tools.map { it["name"]!!.jsonPrimitive.content })
             val tool = tools.first()
             assertEquals("function", tool["type"]!!.jsonPrimitive.content)
@@ -49,7 +49,7 @@ class VolcRealtimeDtmfTest {
             // event_id identifies this server event; it need not echo the request ID.
             peer().send("""{"type":"session.updated","event_id":"server-generated-update-event"}""")
             val session = withTimeout(3_000) { connecting.await() }
-            assertTrue(session.sendGreeting("你好"))
+            assertTrue(session.sendGreeting("Hello"))
             assertEquals("speech_text_buffer.commit", nextMessage().type)
             finish(session)
         }
@@ -127,7 +127,7 @@ class VolcRealtimeDtmfTest {
             val session = connectTools()
             val events = Channel<VolcRealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
-            peer().send("""{"type":"response.output_text.delta","response_id":"old","delta":"等待菜单"}""")
+            peer().send("""{"type":"response.output_text.delta","response_id":"old","delta":"waiting for the menu"}""")
             peer().send("""{"type":"conversation.item.input_audio_transcription.started","item_id":"menu"}""")
             peer().send(functionFrame(call("stale", "1"), responseId = "old"))
             assertTrue(nextMessage().toString().contains("stale_response"))

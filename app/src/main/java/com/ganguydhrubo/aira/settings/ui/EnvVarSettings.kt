@@ -25,7 +25,7 @@ import com.ganguydhrubo.aira.ui.components.PageScaffold
 import com.ganguydhrubo.aira.ui.components.RowChevron
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 
-/** 设置 › 环境变量:插件脚本(如 translate)读的名字=值键值对;增删改,空值即删除。 */
+/** Settings > Environment variables: name=value pairs read by plugin scripts (such as translate); add, edit, delete, an empty value deletes it. */
 @Composable
 fun EnvVarSettingsScreen(store: EnvVarStore, onBack: () -> Unit) {
     val vars by store.changes.collectAsState(initial = store.all())

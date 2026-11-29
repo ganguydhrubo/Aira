@@ -48,7 +48,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraType
 import kotlinx.coroutines.launch
 import com.ganguydhrubo.aira.memory.ui.Link
 
-/** 设置 › MCP 服务器 › 服务管理:查看真实工具、启停、重新测试、重新授权、替换凭据、删除。 */
+/** Settings > MCP servers > service management: view the real tools, enable/disable, retest, re-authorise, replace credentials, delete. */
 @Composable
 fun McpServerManageScreen(
     store: McpServerStore,

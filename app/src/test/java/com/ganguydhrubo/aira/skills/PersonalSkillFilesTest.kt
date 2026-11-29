@@ -19,7 +19,7 @@ class PersonalSkillFilesTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private fun files() = PersonalSkillFiles(tmp.root)
-    private fun skill(name: String, body: String = "正文", status: SkillStatus = SkillStatus.active, replaces: String? = null) =
+    private fun skill(name: String, body: String = "Body", status: SkillStatus = SkillStatus.active, replaces: String? = null) =
         PersonalSkill(name, "---\nname: $name\n---\n$body", status, "run-7", replaces, 123L, listOf("pass", "fail"))
 
     @Test fun roundTripActiveAndPending() {
@@ -41,17 +41,17 @@ class PersonalSkillFilesTest {
     @Test fun approveMovesDraftAndAppliesEdit() {
         val f = files()
         f.putPending("d1", skill("draft-one"))
-        val got = f.approve("d1", editedMarkdown = "---\nname: draft-one\n---\n改过的正文")!!
+        val got = f.approve("d1", editedMarkdown = "---\nname: draft-one\n---\nEdited body")!!
         assertEquals(SkillStatus.trial, got.status)
         assertEquals(listOf(got), files().list())
-        assertEquals("---\nname: draft-one\n---\n改过的正文", files().get("draft-one")!!.markdown)
+        assertEquals("---\nname: draft-one\n---\nEdited body", files().get("draft-one")!!.markdown)
         assertFalse(File(tmp.root, "skills/pending/d1").exists())
         assertNull(f.approve("d1"))
-        // 更新草稿覆盖已有技能,不新增一份
-        f.putPending("d2", skill("draft-two", body = "新版本", replaces = "draft-one"))
+        // An update draft overwrites the existing skill and does not add a new one
+        f.putPending("d2", skill("draft-two", body = "New version", replaces = "draft-one"))
         f.approve("d2")
         assertEquals(listOf("draft-one"), files().list().map { it.name })
-        assertTrue(files().get("draft-one")!!.markdown.endsWith("新版本"))
+        assertTrue(files().get("draft-one")!!.markdown.endsWith("New version"))
         assertNull(files().get("draft-one")!!.replacesDraftOf)
     }
 
@@ -59,19 +59,19 @@ class PersonalSkillFilesTest {
         val f = files()
         f.put(skill("draft-one"))
         f.putPending("d2", skill("other-name", replaces = "draft-one"))
-        f.approve("d2", editedMarkdown = "---\nname: typed-by-user\n---\n改过")
-        assertEquals("---\nname: draft-one\n---\n改过", files().get("draft-one")!!.markdown)
+        f.approve("d2", editedMarkdown = "---\nname: typed-by-user\n---\nEdited")
+        assertEquals("---\nname: draft-one\n---\nEdited", files().get("draft-one")!!.markdown)
     }
 
     @Test fun staleUpdateDraftDoesNotOverwriteChangedOriginal() {
         val f = files()
-        val original = skill("draft-one", body = "原文")
+        val original = skill("draft-one", body = "Original")
         f.put(original)
         f.putPending("d2", skill("other-name", replaces = "draft-one")
             .copy(baseHash = PersonalSkills.fingerprint(original.markdown)))
-        f.put(skill("draft-one", body = "别人改过"))
+        f.put(skill("draft-one", body = "Edited by someone else"))
         assertNull(f.approve("d2"))
-        assertTrue(f.get("draft-one")!!.markdown.endsWith("别人改过"))
+        assertTrue(f.get("draft-one")!!.markdown.endsWith("Edited by someone else"))
         assertEquals(1, f.pending().size)
     }
 
@@ -86,12 +86,12 @@ class PersonalSkillFilesTest {
 
     @Test fun overwrittenSkillCanBeRestoredFromAppendOnlyJournal() {
         val f = files()
-        f.put(skill("my-trip", body = "旧版本"))
-        f.put(skill("my-trip", body = "新版本"))
+        f.put(skill("my-trip", body = "Old version"))
+        f.put(skill("my-trip", body = "New version"))
         val lines = File(tmp.root, "skills/changes.jsonl").readLines()
         val revision = (Json.parseToJsonElement(lines.last()) as JsonObject)["revision"] as JsonPrimitive
         assertTrue(f.restore(revision.content))
-        assertTrue(files().get("my-trip")!!.markdown.endsWith("旧版本"))
+        assertTrue(files().get("my-trip")!!.markdown.endsWith("Old version"))
         assertTrue(File(tmp.root, "skills/changes.jsonl").readLines().size > lines.size)
         f.remove("my-trip")
         assertTrue(File(tmp.root, "skills/archive").listFiles().orEmpty().isNotEmpty())
@@ -100,6 +100,6 @@ class PersonalSkillFilesTest {
     @Test fun missingSkillFileStillListed() {
         files().put(skill("lao-ma-msg"))
         File(tmp.root, "skills/personal/lao-ma-msg/SKILL.md").delete()
-        assertEquals("", files().get("lao-ma-msg")!!.markdown) // 技能目录据此报「坏了」
+        assertEquals("", files().get("lao-ma-msg")!!.markdown) // the skill directory reports "broken" from this
     }
 }

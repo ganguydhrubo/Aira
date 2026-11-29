@@ -32,16 +32,16 @@ class IncomingCallNotificationTest {
             }
             return reader.read(service, event, number, evidence)
         }
-        assertFalse(read(context.packageName, number, "快递", Notification.CATEGORY_CALL))
-        assertFalse(read(dialer!!, number, "快递", Notification.CATEGORY_MISSED_CALL))
-        assertFalse(read(dialer, "13800138001", "快递", Notification.CATEGORY_CALL))
-        assertFalse(read(dialer, "快递", number, Notification.CATEGORY_CALL))
+        assertFalse(read(context.packageName, number, "Parcel", Notification.CATEGORY_CALL))
+        assertFalse(read(dialer!!, number, "Parcel", Notification.CATEGORY_MISSED_CALL))
+        assertFalse(read(dialer, "13800138001", "Parcel", Notification.CATEGORY_CALL))
+        assertFalse(read(dialer, "Parcel", number, Notification.CATEGORY_CALL))
         assertNull(evidence.typeFor(number))
-        assertTrue(read(dialer, "+86$number", "被12人标记为快递", Notification.CATEGORY_CALL))
+        assertTrue(read(dialer, "+86$number", "Marked by 12 users as Parcel", Notification.CATEGORY_CALL))
         val config = CallConfig(enabled = true, autoAnswer = true, credentialsConfigured = true, audioVerified = true,
             incomingScope = IncomingScope.TYPES, allowedCallTypes = setOf(IncomingCallType.PARCEL))
         assertTrue(CallPolicy.canStartAutoAnswer(config, config, number, 300, type = evidence.typeFor(number)))
-        assertTrue(read(dialer, number, "广告推销", Notification.CATEGORY_CALL))
+        assertTrue(read(dialer, number, "Sales call", Notification.CATEGORY_CALL))
         assertFalse(CallPolicy.callerAllowed(config, number, type = evidence.typeFor(number)))
     }
 }

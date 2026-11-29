@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.ui
 
-/** 让还没输出完的行也能按 Markdown 预览；这些临时字符不会进入消息记录。 */
+/** Lets lines that have not finished streaming also preview as Markdown; these temporary characters never enter the message record. */
 internal object StreamingMarkdown {
     private data class Open(val marker: String, val index: Int)
     private val unfinishedLink = Regex("""!?\[([^\]\n]*)\]\([^\)\n]*$""")
@@ -9,9 +9,9 @@ internal object StreamingMarkdown {
 
     fun preview(markdown: String): String {
         if (markdown.isEmpty()) return markdown
-        // 代码块里的标点就是内容，不能把尚未闭合的链接或表格当排版语法改掉。
+        // Punctuation inside a code block is content, so an unclosed link or table must not be rewritten as layout syntax.
         if (insideFence(markdown)) return markdown
-        // URL 尚未收完时先显示链接文字，避免 [文字](https://... 直接露出来。
+        // While a URL has not fully arrived, show the link text first, so that [text](https://... is not exposed as-is.
         val link = unfinishedLink.find(markdown) ?: unfinishedLabel.find(markdown)
         val visible = if (link == null) markdown else markdown.replaceRange(link.range, link.groupValues[1])
         return closeInline(softenPendingTable(visible))
@@ -80,7 +80,7 @@ internal object StreamingMarkdown {
             if (fence != null) { i++; continue }
             if (c == '\\') { i = (i + 2).coerceAtMost(source.length); continue }
             if (c == ']' && source.getOrNull(i + 1) == '(') {
-                // 已闭合链接的地址不是可见正文，里面的强调符号不用处理。
+                // The address of a closed link is not visible body text, so emphasis symbols inside it need no handling.
                 val end = source.indexOf(')', i + 2)
                 if (end >= 0) { i = end + 1; continue }
             }

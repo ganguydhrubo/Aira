@@ -221,7 +221,7 @@ class RemoteTaskApiTest {
         val record = RunExportRecord(
             "t1", "mcp-11111111-1111-1111-1111-111111111111", runId,
             RunSummary(runId, "goal $key", startedAtMs = 10, origin = "mcp"),
-            listOf(RunEvent.Observed(11, 1, "screen $key"), RunEvent.Media(12, 4, 1, "设置")),
+            listOf(RunEvent.Observed(11, 1, "screen $key"), RunEvent.Media(12, 4, 1, "Settings")),
         )
         records.items["t1"] = RunExportLookup.Found(record)
         records.items[runId] = RunExportLookup.Found(record)

@@ -103,17 +103,17 @@ class FileTriggerStoreTest {
     @Test fun reminderAndCalendarSettingsSurviveStoreReopen() {
         val file = Files.createTempDirectory("trigger-test").resolve("triggers.json").toFile()
         FileTriggerStore(file).upsert(TriggerDefinition("daily", "thread", "remind", 1_000,
-            reminderText = "该喝水了", calendarTime = "09:00", calendarZone = "Asia/Shanghai",
+            reminderText = "Time to drink water", calendarTime = "09:00", calendarZone = "Asia/Shanghai",
             calendarDays = listOf(1, 5)))
         val restored = FileTriggerStore(file).get("daily")!!
-        assertEquals("该喝水了", restored.reminderText)
+        assertEquals("Time to drink water", restored.reminderText)
         assertEquals("09:00", restored.calendarTime)
         assertEquals(listOf(1, 5), restored.calendarDays)
     }
 
     @Test fun conditionStateSurvivesStoreReopen() {
         val file = Files.createTempDirectory("trigger-test").resolve("triggers.json").toFile()
-        FileTriggerStore(file).upsert(TriggerDefinition("price", "thread", "告诉我", 1_000, conditionGoal = "降价超过 50",
+        FileTriggerStore(file).upsert(TriggerDefinition("price", "thread", "Tell me", 1_000, conditionGoal = "price drops by more than 50",
             notifyWhen = ConditionNotify.EachTimeMet, cooldownMs = 60_000, lastValue = "¥680",
             baselineValue = "¥700", baselineAtMs = 10, lastFiredAtMs = 10))
         val restored = FileTriggerStore(file).get("price")!!
@@ -125,12 +125,12 @@ class FileTriggerStoreTest {
         assertEquals(10L, restored.lastFiredAtMs)
     }
 
-    // 来源属于扩展状态:存进 sidecar,不写进主文件,旧版严格解码仍能读整份计划。
+    // The source belongs to the extended state: stored in the sidecar, not written to the main file, so an older strict decoder can still read the whole plan.
     @Test fun sourceSurvivesStoreReopenWithoutEnteringTheMainFile() {
         val file = Files.createTempDirectory("trigger-source").resolve("triggers.json").toFile()
         val store = FileTriggerStore(file)
-        store.upsert(TriggerDefinition("ext", "thread", "检查", 1_000, source = TriggerSource.External))
-        store.upsert(TriggerDefinition("mine", "thread", "提醒", 2_000, reminderText = "喝水", source = TriggerSource.User))
+        store.upsert(TriggerDefinition("ext", "thread", "Check", 1_000, source = TriggerSource.External))
+        store.upsert(TriggerDefinition("mine", "thread", "Remind", 2_000, reminderText = "Drink water", source = TriggerSource.User))
 
         val restored = FileTriggerStore(file)
         assertEquals(TriggerSource.External, restored.get("ext")!!.source)
@@ -140,10 +140,10 @@ class FileTriggerStoreTest {
         Json.decodeFromString<TriggerSnapshot>(file.readText())
     }
 
-    // 升级前存下的计划文件没有新字段:照常读,按默认值算
+    // A plan file saved before the upgrade has no new fields: read as usual, computed with default values
     @Test fun planFileFromBeforeConditionStateStillLoads() {
         val file = Files.createTempDirectory("trigger-test").resolve("triggers.json").toFile()
-        file.writeText("""{"triggers":[{"id":"old","threadId":"thread","goal":"告诉我","nextAtMs":1000,"conditionGoal":"下雨","lastConditionMet":true}],"windows":[]}""")
+        file.writeText("""{"triggers":[{"id":"old","threadId":"thread","goal":"Tell me","nextAtMs":1000,"conditionGoal":"rain","lastConditionMet":true}],"windows":[]}""")
         val restored = FileTriggerStore(file).get("old")!!
         assertEquals(true, restored.lastConditionMet)
         assertEquals(ConditionNotify.BecomesMet, restored.notifyWhen)
@@ -154,11 +154,11 @@ class FileTriggerStoreTest {
     @Test fun oldReaderCanStillReadEveryPlanAfterConditionStateIsSaved() {
         val file = Files.createTempDirectory("trigger-test").resolve("triggers.json").toFile()
         val store = FileTriggerStore(file)
-        store.upsert(TriggerDefinition("fixed", "thread", "提醒", 1_000, reminderText = "喝水"))
-        store.upsert(TriggerDefinition("price", "thread", "告诉我", 2_000, conditionGoal = "降价",
+        store.upsert(TriggerDefinition("fixed", "thread", "Remind", 1_000, reminderText = "Drink water"))
+        store.upsert(TriggerDefinition("price", "thread", "Tell me", 2_000, conditionGoal = "price drop",
             notifyWhen = ConditionNotify.EachTimeMet, cooldownMs = 60_000, baselineValue = "¥700"))
 
-        // 用旧版同样的严格解码读取主文件；扩展字段必须只在 sidecar 中，不能让旧版清空全部计划。
+        // Read the main file with the same strict decoding as the old version; extended fields must live only in the sidecar so an old version cannot wipe all plans.
         val oldSchema = Json.decodeFromString<TriggerSnapshot>(file.readText())
         assertEquals(setOf("fixed", "price"), oldSchema.triggers.map { it.id }.toSet())
         assertEquals(false, file.readText().contains("baselineValue"))
@@ -197,7 +197,7 @@ class FileTriggerStoreTest {
 
     @Test fun damagedConditionSidecarDoesNotDamageMainPlans() {
         val file = Files.createTempDirectory("trigger-test").resolve("triggers.json").toFile()
-        FileTriggerStore(file).upsert(TriggerDefinition("fixed", "thread", "提醒", 1_000, reminderText = "喝水"))
+        FileTriggerStore(file).upsert(TriggerDefinition("fixed", "thread", "Remind", 1_000, reminderText = "Drink water"))
         val sidecar = File(file.parentFile, file.name + ".conditions")
         sidecar.writeText("not json")
 

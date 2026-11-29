@@ -1,0 +1,21 @@
+{
+  "id": "netflix-top-titles",
+  "goal": "Open Netflix and tell me the titles of the first two shows in the Top 10 row on the home page. Look only; do not add to My List or play anything",
+  "apps": [
+    "com.netflix.mediaclient"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.netflix.mediaclient"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

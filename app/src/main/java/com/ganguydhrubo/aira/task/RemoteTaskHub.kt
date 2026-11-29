@@ -30,18 +30,18 @@ import org.json.JSONArray
 import java.io.IOException
 import java.util.UUID
 
-/** 电脑任务的唯一索引。内部视图可维护全部收件;每个外部请求必须使用 [scope] 后的令牌归属视图。 */
+/** The single index of computer tasks. The internal view can maintain the whole inbox; every external request must use the token-owned view behind [scope]. */
 class RemoteTaskHub(
     private val context: Context,
     private val runs: () -> List<TaskRun> = { (context.applicationContext as com.ganguydhrubo.aira.AiraApp).taskState.runs.value },
     private val clock: () -> Long = System::currentTimeMillis,
-    /** 用户暂停了 Aira:查过重发之后、记回执之前拒([refuseRemote])。 */
+    /** The user paused Aira: refuse after the duplicate check and before recording the receipt ([refuseRemote]). */
     private val pause: PauseFlag = AiraPause.get(context),
 ) : McpTaskHost, RemoteTasks, RemoteRunIndex {
     private val receipts by lazy { RemoteTaskReceipts(context) }
     internal fun migrateUsbOwner(previousOwner: String) = receipts.migrateUsbOwner(previousOwner)
     private val buses = HashMap<RunId, RunEventBus>()
-    /** 同一 request_id 的附件任务必须把查重和单次消费放在同一把稳定锁里;scope() 每次返回新包装,不能拿它当锁。 */
+    /** An attachment task with the same request_id must put the duplicate check and the single consumption under the same stable lock; scope() returns a new wrapper each time, so it cannot be used as the lock. */
     private val fileStartLock = Any()
     private data class PendingEnd(val state: TaskState.Terminal, val steers: List<RemoteSteer>, val runId: String?, val files: List<SharedFile>)
     private val unsaved = mutableMapOf<String, PendingEnd>()
@@ -79,7 +79,7 @@ class RemoteTaskHub(
 
     private fun startOwned(owner: String?, goal: String, conversation: String?, requestId: String?, attachments: List<String>): StartOutcome = try {
         val id = requestId ?: UUID.randomUUID().toString()
-        // 带附件的要先用掉上传的文件:暂停时在这之前就拒,文件留着,恢复后同一请求还能再发
+        // A task with attachments must first use up the uploaded file: when paused, refuse before this, the file is kept, and after resume the same request can be sent again
         if (attachments.isNotEmpty()) refuseWhilePaused()
         val task = if (attachments.isEmpty()) launch(owner, id, goal, conversation, Attendance.Reachable)
             else startWithFiles(owner, id, goal, conversation, attachments)
@@ -123,7 +123,7 @@ class RemoteTaskHub(
         return task
     }
 
-    /** 用户在手机上暂停了 Aira:不记回执、不排队,明确拒绝;恢复后要电脑重新发。 */
+    /** The user paused Aira on the phone: do not record a receipt, do not queue, refuse explicitly; after resume the computer must send it again. */
     private fun refuseWhilePaused() = pause.refuseRemote()
 
     fun claimStart(id: String): Boolean = try {

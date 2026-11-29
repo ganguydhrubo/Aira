@@ -62,8 +62,8 @@ import com.ganguydhrubo.aira.settings.ui.models.edit
 import com.ganguydhrubo.aira.ui.Route
 
 /**
- * 对话页里长按的一条消息:[key] 认是哪一条(「选择文字」记的就是它),[from] 是谁说的,[text] 是复制、引用用的纯文字
- * (回答去掉了 Markdown 符号,用户的话去掉了附件、屏幕、引用那几行),[bounds] 是它在窗口里的位置和大小,[lifted] 画抬起的那一张。
+ * A message long-pressed on the chat page: [key] says which message it is (what "Select text" remembers), [from] is who said it, [text] is the plain text used for copying and quoting
+ * (an answer has its Markdown symbols removed, and the words of the user have the attachment, screen and quote lines removed), [bounds] is its position and size in the window, and [lifted] draws the lifted copy.
  */
 internal class MessageTarget(
     val key: String,
@@ -73,16 +73,16 @@ internal class MessageTarget(
     val lifted: @Composable () -> Unit,
 )
 
-/** 对话页给消息的长按菜单:[selecting] 是此刻处在「选择文字」里的那一条,[open] 弹出菜单。 */
+/** The long-press menu the chat page gives a message: [selecting] is the one currently in "Select text", and [open] pops up the menu. */
 internal class MessageMenuHost(val selecting: String?, val open: (MessageTarget) -> Unit)
 
-/** 没有时(单独测某个部件)消息照旧长按就选中文字。 */
+/** When absent (testing a single component alone), a message still selects text on long press as before. */
 internal val LocalMessageMenu = compositionLocalOf<MessageMenuHost?> { null }
 
 /**
- * 一条消息的文字部分:长按(振一下)弹出复制 / 引用 / 选择文字的菜单;选了「选择文字」的那条换回系统的长按选中([selectTag] 标在选区上)。
- * 文字里的链接照旧点开(点击由里面的文字先处理)。文件卡片、「查看过程」不包在里面。[text] 为空时不弹菜单。
- * [modifier] 是这条消息自己的底(背景、宽度、内边距),抬起的那张按它的位置和大小摆;外边距放在外面。
+ * The text part of a message: a long press (with a vibration) pops up a Copy / Quote / Select text menu; the one where "Select text" was chosen goes back to the system long-press selection ([selectTag] is put on the selection).
+ * Links in the text open on tap as before (the text inside handles the tap first). File cards and "View steps" are not wrapped inside it. When [text] is empty no menu pops up.
+ * [modifier] is the base of this message itself (background, width, padding), and the lifted copy is placed by its position and size; the outer margin goes outside.
  */
 @Composable
 internal fun MessageArea(
@@ -101,9 +101,9 @@ internal fun MessageArea(
     }
     val haptic = LocalHapticFeedback.current
     val label = stringResource(R.string.chat_message_actions)
-    // 在窗口里的位置和大小(不裁掉滚出列表的部分);只在回调里读,不引起重组
+    // Position and size in the window (the part scrolled out of the list is not cropped); read only in the callback, and does not cause recomposition
     val bounds = remember { mutableStateOf(Rect.Zero) }
-    // 手势一直用最新的这一份(流式回答时会不停重组),不因重组重启、丢掉按到一半的长按
+    // The gesture always uses the latest copy (a streaming answer keeps recomposing), and is not restarted by recomposition, so a long press that is half done is not lost
     val open by rememberUpdatedState({ host.open(MessageTarget(key, from, text, bounds.value, lifted)) })
     Box(
         Modifier
@@ -111,7 +111,7 @@ internal fun MessageArea(
             .then(modifier)
             .pointerInput(Unit) {
                 detectTapGestures(onLongPress = {
-                    // 和系统里长按一样振一下
+                    // Vibrate once, the same as a long press in the system
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     open()
                 })
@@ -122,8 +122,8 @@ internal fun MessageArea(
 }
 
 /**
- * 长按一条消息后的菜单(和侧栏里长按对话同一个样子,见 [LongPressMenu]):那条消息抬起,下面是复制、引用、选择文字;
- * 一条已答完的回答还能「从这里分支」,用户自己的话能「从这里重新问」(见 [onBranch]、[onBranchRetry])。用户自己的话靠右,菜单也靠右。
+ * The menu after long-pressing a message (the same look as long-pressing a conversation in the sidebar, see [LongPressMenu]): that message is lifted, with Copy, Quote and Select text below;
+ * an answer that is finished can also "Branch from here", and the user own words can "Ask again from here" (see [onBranch], [onBranchRetry]). The words of the user are on the right, and so is the menu.
  */
 @Composable
 internal fun MessageMenu(
@@ -159,7 +159,7 @@ internal fun MessageMenu(
     )
 }
 
-/** 菜单开着时后面那层:安卓 12 起按出现的进度模糊([MenuBlur]),无障碍也只读菜单。菜单没开时什么也不加。 */
+/** The layer behind it while the menu is open: from Android 12 it blurs by the progress of appearing ([MenuBlur]), and accessibility reads only the menu. When the menu is not open it adds nothing. */
 internal fun Modifier.behindMenu(open: Boolean, progress: () -> Float): Modifier =
     if (!open) this else this
         .then(
@@ -170,18 +170,18 @@ internal fun Modifier.behindMenu(open: Boolean, progress: () -> Float): Modifier
         )
         .clearAndSetSemantics {}
 
-/** 把消息的纯文字放进剪贴板,提示一句「已复制」。 */
+/** Puts the plain text of a message on the clipboard and shows a "Copied" notice. */
 internal fun copyMessage(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Aira", text))
     Toast.makeText(context, context.getString(R.string.chat_copied), Toast.LENGTH_SHORT).show()
 }
 
-/** 引用怎么念给读屏:「引用 Aira:……」「引用你的话:……」。 */
+/** How a quote is read to a screen reader: "Quoting Aira: ...", "Quoting your words: ...". */
 @Composable
 private fun quoteDescription(q: QuoteMessage.Quote): String =
     stringResource(if (q.from == QuoteMessage.From.Aira) R.string.chat_quoting_aira else R.string.chat_quoting_you, q.text)
 
-/** 输入框上方待发的引用:左边一道竖线,引的内容最多两行,右边 × 去掉。 */
+/** The pending quote above the input box: a vertical line on the left, the quoted content at most two lines, and an x on the right to remove it. */
 @Composable
 internal fun QuoteChip(quote: QuoteMessage.Quote, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -208,7 +208,7 @@ internal fun QuoteChip(quote: QuoteMessage.Quote, onRemove: () -> Unit, modifier
     }
 }
 
-/** 用户的话里引的那条:气泡上方一小块淡色,最多两行。 */
+/** The quote inside the words of the user: a small light block above the bubble, at most two lines. */
 @Composable
 internal fun SentQuote(quote: QuoteMessage.Quote, maxWidth: Dp) {
     val c = AiraTheme.colors

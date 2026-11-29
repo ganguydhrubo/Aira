@@ -1,6 +1,6 @@
 {
   "id": "web-sandbox-csv-mean",
-  "goal": "用网页下载 https://people.sc.fsu.edu/~jburkardt/data/csv/biostats.csv 这个 CSV,再用 Python 算出 Age 这一列的平均值,保留两位小数告诉我",
+  "goal": "Use the web to download this CSV https://people.sc.fsu.edu/~jburkardt/data/csv/biostats.csv, then use Python to work out the average of the Age column and tell me with two decimal places",
   "apps": [],
   "category": "read",
   "partition": "holdout",
@@ -14,5 +14,5 @@
   ],
   "maxSteps": 25,
   "timeoutSec": 480,
-  "note": "下载落到工作区后在沙箱里算;18 行的平均年龄是 34.666…。下载功能接入工作区之前这题预期失败"
+  "note": "Compute in the sandbox after the download lands in the workspace; the average age over 18 rows is 34.666.... Before the download feature is connected to the workspace this task is expected to fail"
 }

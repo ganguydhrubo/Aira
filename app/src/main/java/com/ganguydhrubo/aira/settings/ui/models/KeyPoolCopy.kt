@@ -5,47 +5,47 @@ import com.ganguydhrubo.aira.i18n.tr
 import com.ganguydhrubo.aira.i18n.trPlural
 
 /**
- * 模型设置里密钥池的文字中,按 Key 数量选说法的几处(纯函数,便于测试)。
- * 只写一次的静态文案在界面上直接用 stringResource。
+ * Wording in the model settings' key pool text that depends on the number of keys (pure functions, easy to test).
+ * Static text written only once is used directly in the UI via stringResource.
  */
 object KeyPoolCopy {
-    /** 「N keys」;带数量的其他说法都引用它,各语言按自己的复数规则变化。 */
+    /** "N keys"; other wordings with a count refer to it, each language follows its own plural rules. */
     fun keys(count: Int): String = trPlural(R.plurals.model_keys_count, count)
 
-    /** 服务商详情里密钥区的标题:没配 Key、一把、多把各一种。 */
+    /** Title of the key area in the provider details: one for no Key set, one Key, several Keys. */
     fun sectionTitle(count: Int): String = when (count) {
         0 -> tr(R.string.model_keys_title)
         1 -> tr(R.string.model_keys_pool_one)
         else -> tr(R.string.model_keys_pool_many, keys(count))
     }
 
-    /** 密钥区下面的脚注:一把 Key 时劝再添,多把时说明轮换规则;没配 Key 时没有。 */
+    /** Footnote under the key area: with one Key it suggests adding more, with several it explains the rotation rule; none when no Key is set. */
     fun footerNote(count: Int): String? = when {
         count > 1 -> tr(R.string.model_keys_rotate_note)
         count == 1 -> tr(R.string.model_keys_add_more_note)
         else -> null
     }
 
-    /** 添加 Key 弹窗里粘贴了多把 Key 时的反馈。 */
+    /** Feedback when several Keys are pasted in the Add Key dialog. */
     fun detectedAdd(count: Int): String = tr(R.string.model_keys_detected_add, keys(count))
 
-    /** 更换 Key 弹窗里粘贴了多把 Key 时的反馈。 */
+    /** Feedback when several Keys are pasted in the Replace Key dialog. */
     fun detectedChange(count: Int): String = trPlural(R.plurals.model_keys_detected_change, count)
 
-    /** 接入向导填 Key 处粘贴了多把 Key 时的反馈。 */
+    /** Feedback when several Keys are pasted in the Key field of the setup wizard. */
     fun detectedSetup(count: Int): String = tr(R.string.model_keys_detected_setup, keys(count))
 
-    /** 添加 Key 弹窗的确认按钮:多把时写明把数,一把时就是「保存」。 */
+    /** Confirm button of the Add Key dialog: with several Keys it states the count, with one it is just "Save". */
     fun addConfirm(count: Int, save: String): String =
         if (count > 1) trPlural(R.plurals.model_key_add_count, count) else save
 
-    /** 服务商列表里一行的副标题:池里有多把 Key 时在 [line] 后面带上密钥池说明,最多一把时就是 [line]。 */
+    /** Subtitle of a provider list row: when the pool has several Keys the key pool note follows [line]; with at most one Key it is just [line]. */
     fun providerLine(line: String, count: Int): String =
         if (count > 1) tr(R.string.model_provider_line_pool, line, keys(count)) else line
 
     /**
-     * 服务商入口的副标题:没连服务商、池里有多把 Key、只有服务商数三种。
-     * 服务商数量按当前语言的复数规则说,只有一家但池里有多把时不再写成「1 providers」。
+     * Subtitle of the provider entry: three cases, no provider connected, several Keys in the pool, only the provider count.
+     * The provider count follows the current language's plural rules; with only one provider but several Keys in the pool it is no longer written as "1 providers".
      */
     fun providersSubtitle(providers: Int, keysInPool: Int): String {
         if (providers == 0) return tr(R.string.model_providers_none)

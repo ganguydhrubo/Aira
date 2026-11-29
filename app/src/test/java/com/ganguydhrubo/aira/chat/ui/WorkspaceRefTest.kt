@@ -6,7 +6,7 @@ import org.junit.Test
 class WorkspaceRefTest {
     @Test
     fun outputRefsParsedSplitsPhotosAndFiles() {
-        val p = outputRefsParsed("看图 ![图](/workspace/a.png) 和 [报告](/workspace/b.csv)")
+        val p = outputRefsParsed("See the picture ![pic](/workspace/a.png) and [report](/workspace/b.csv)")
         assertEquals(listOf("/workspace/a.png"), p.photos.map { it.path })
         assertEquals(listOf("/workspace/b.csv"), p.files.map { it.path })
     }
@@ -19,8 +19,8 @@ class WorkspaceRefTest {
 
     @Test
     fun outputRefsParsedDecodesPercentEscapes() {
-        val p = outputRefsParsed("[a](/workspace/my%20report.csv) ![图](/workspace/%E6%8A%A5%E5%91%8A.png)")
-        assertEquals(listOf("/workspace/报告.png"), p.photos.map { it.path })
+        val p = outputRefsParsed("[a](/workspace/my%20report.csv) ![pic](/workspace/caf%C3%A9.png)")
+        assertEquals(listOf("/workspace/café.png"), p.photos.map { it.path })
         assertEquals(listOf("/workspace/my report.csv"), p.files.map { it.path })
     }
 

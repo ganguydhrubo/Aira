@@ -12,12 +12,12 @@ class CallVoiceStageTest {
         assertEquals(CallVoiceStage.Thinking, run(VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.UserSpeechEnded))
         assertEquals(CallVoiceStage.Thinking, run(
             VolcRealtimeEvent.UserSpeaking,
-            VolcRealtimeEvent.UserTranscript("你好", isFinal = true, isCompleteFinal = true, isCurrentTurn = true),
+            VolcRealtimeEvent.UserTranscript("Hello", isFinal = true, isCompleteFinal = true, isCurrentTurn = true),
         ))
     }
 
     @Test fun `a partial transcript is still listening`() {
-        assertEquals(CallVoiceStage.Listening, run(VolcRealtimeEvent.UserTranscript("你", isFinal = false)))
+        assertEquals(CallVoiceStage.Listening, run(VolcRealtimeEvent.UserTranscript("Hi", isFinal = false)))
     }
 
     @Test fun `reply audio is speaking and its end goes back to listening`() {
@@ -33,6 +33,6 @@ class CallVoiceStageTest {
     }
 
     @Test fun `text deltas do not move the stage`() {
-        assertEquals(CallVoiceStage.Thinking, run(VolcRealtimeEvent.UserSpeechEnded, VolcRealtimeEvent.AssistantTranscript("好")))
+        assertEquals(CallVoiceStage.Thinking, run(VolcRealtimeEvent.UserSpeechEnded, VolcRealtimeEvent.AssistantTranscript("ok")))
     }
 }

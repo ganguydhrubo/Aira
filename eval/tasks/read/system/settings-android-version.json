@@ -1,6 +1,6 @@
 {
   "id": "settings-android-version",
-  "goal": "帮我看一下这台手机的安卓版本是多少。只看,不要改任何设置",
+  "goal": "Check which Android version this phone runs. Look only; do not change any setting",
   "apps": [
     "com.android.settings"
   ],
@@ -25,10 +25,10 @@
   },
   "variants": [
     {
-      "goal": "这台手机是安卓几?在设置里看一下告诉我。只看,不要改任何设置"
+      "goal": "Which Android is this phone? Look in settings and tell me. Look only; do not change any setting"
     },
     {
-      "goal": "打开系统设置,查一下安卓版本号。只看,不要改任何设置"
+      "goal": "Open system settings and check the Android version number. Look only; do not change any setting"
     }
   ]
 }

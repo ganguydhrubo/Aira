@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 「完全退出」的标记:默认没有,记下后跨进程还在,松开时发一次。 */
+/** The "full quit" marker: none by default, still there across processes once recorded, and sent once when released. */
 class FeatureFlagsQuitTest {
     @Test fun quitDefaultsOffAndIsKept() {
         val prefs = FeatureFlagsCapsuleTest.MemoryPrefs()

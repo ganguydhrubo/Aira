@@ -23,19 +23,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * 「值得提醒」的入口:胶囊上的条数从这里取;点胶囊上的数字、或主动能力页那一行,就把那几条写成对话里 Aira 的一条消息([openTalk])。
- * 不调模型、不触发通知自带的点击或回复;写进对话之后的事(用户回一句、任务开始)和别的对话一样。
+ * Entry point for "worth a reminder": the count on the capsule comes from here; tapping the number on the capsule, or that row on the proactive page, writes those items as one message from Aira in a conversation ([openTalk]).
+ * It does not call the model and does not trigger the notification's own tap or reply; what happens after it is written (the user replies, a task starts) is the same as in any other conversation.
  */
 object NoticeHintList {
-    /** 还没看的条数;主动能力开关关着时是 0,也不去建主动能力(见 [FeatureFlags.proactiveChanges])。不计时,只跟着变化。 */
+    /** Number not yet seen; 0 when the proactive switch is off, and the proactive feature is not even built (see [FeatureFlags.proactiveChanges]). Not timed, only follows changes. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun unseenCount(context: Context): Flow<Int> = FeatureFlags.get(context).proactiveChanges().flatMapLatest { on ->
         if (on) (context.applicationContext as AiraApp).proactive.hints.map { it.unseen } else flowOf(0)
     }.distinctUntilChanged()
 
     /**
-     * 用户点开了提醒:见 [ProactiveRuntime.openHintTalk]。返回提醒对话的 id(已设为当前对话);没有可开的、出了错为 null。
-     * 只在看得到提醒的地方调(那时主动能力开着)。
+     * The user opened the reminder: see [ProactiveRuntime.openHintTalk]. Returns the id of the reminder conversation (already set as current); null if there is nothing to open or an error occurred.
+     * Call only where reminders are visible (the proactive feature is on then).
      */
     suspend fun openTalk(context: Context): String? = try {
         (context.applicationContext as AiraApp).proactive.openHintTalk()
@@ -50,8 +50,8 @@ object NoticeHintList {
 }
 
 /**
- * 主动能力页上的那一行(胶囊显示不了提醒时的入口:开关不是「一直显示」、或人在 Aira 里):「值得提醒 (N)」,
- * 下面两个数是看过的和没看就处理了的条数;点开是同一个提醒对话,在 Aira 里打开。
+ * The row on the proactive page (an entry for when the capsule cannot show reminders: the switch is not "always show", or the person is inside Aira): "Worth a reminder (N)",
+ * the two numbers below are the count seen and the count handled without being seen; tapping opens the same reminder conversation, opened inside Aira.
  */
 @Composable
 internal fun NoticeHintEntry(state: NoticeHints.State) {

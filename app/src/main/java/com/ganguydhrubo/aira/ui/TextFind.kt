@@ -1,12 +1,12 @@
 package com.ganguydhrubo.aira.ui
 
-/** 页内查找一次最多数这么多处,显示时也只标这么多处:再多也没法一个个看。 */
+/** In-page find counts at most this many matches and marks only this many when displayed: more than that cannot be looked at one by one anyway. */
 internal const val FIND_LIMIT = 1000
 
 /**
- * 页内查找:在 [text] 里不区分大小写地找 [query] 的每一处,最多 [limit] 处。
- * 返回的位置按出现先后排列,紧挨着的两处不合并(例如在 "aaaa" 里找 "aa" 得到两处)。
- * 空词不找 —— 否则每个字前面都算一处,没有意义。
+ * In-page find: finds every occurrence of [query] in [text], ignoring case, up to [limit] occurrences.
+ * Returned positions are in order of appearance, and two adjacent occurrences are not merged (for example, searching "aa" in "aaaa" gives two).
+ * An empty query finds nothing -- otherwise every position would count as a match, which is meaningless.
  */
 internal fun findRanges(text: CharSequence, query: String, limit: Int = Int.MAX_VALUE): List<IntRange> {
     if (query.isEmpty() || limit <= 0) return emptyList()

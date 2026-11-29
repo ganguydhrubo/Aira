@@ -21,15 +21,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 真机测试:Aira 屏上的页面经另一个进程里的服务打开另一个 App(和从后台打开一样),系统把它放到主屏;
- * 点的那一下的结果要报 opened、它要被挪回 Aira 的屏,主屏最上面回到原来那个。
- * 打开哪个 App 由仪器参数 spillTarget 指定(默认系统设置);它已经有任务时不跑(挪过来再随屏销毁会丢掉那个任务)。
- * 装了两份的 App 会先问打开哪一个:那个问题不挪、留在主屏,报 picker、onUserScreen,任务等用户选;
- * 仪器参数 pickOption 给了时测试当用户在主屏上选(或 back 关掉),再看选出来的被挪回 Aira 的屏、报开的是哪一份。
+ * On-device test: a page on Aira's display opens another app through a service in another process (the same as opening from the background), and the system puts it on the main screen;
+ * the result of that tap must report opened, it must be moved back to Aira's display, and the top of the main screen returns to what it was.
+ * Which app is opened is given by the instrumentation argument spillTarget (default system settings); it does not run when it already has a task (moving it over and destroying it with the display would lose that task).
+ * An app installed twice first asks which one to open: that question is not moved but stays on the main screen, reporting picker, onUserScreen, and the task waits for the user to choose;
+ * when the instrumentation argument pickOption is given the test acts as the user choosing on the main screen (or closing with back), and then checks that the chosen one is moved back to Aira's display and which copy it reports.
  */
 @RunWith(AndroidJUnit4::class)
 class MainScreenSpillDeviceTest {
-    // 和任务里一样,屏的尺寸、密度同主屏:挪过来的页面不必因尺寸变了重建(系统的选择框重建时会自己关掉)
+    // As in a task, the display size and density are the same as the main screen: the moved page need not rebuild because the size changed (the system's chooser closes itself when rebuilt)
     private val agent = run {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val m = android.util.DisplayMetrics().also {
@@ -46,15 +46,15 @@ class MainScreenSpillDeviceTest {
 
     @After
     fun tearDown() {
-        // 没挪回来时,把留在主屏上的那个挪到 Aira 的屏,随屏一起销毁
+        // If not moved back, move the one left on the main screen to Aira's display, to be destroyed with the display
         val main = shell.topTaskId(Display.DEFAULT_DISPLAY)
-        // 中途失败、问题还留在主屏上:按返回关掉它
+        // Failed midway and the question is still on the main screen: press back to close it
         screen.userPick.value?.let { p -> if (main >= 0 && shell.packageOfTask(main) == p.packageName) sh("input keyevent 4") }
         if (main >= 0 && shell.packageOfTask(main) == target) shell.moveTask(main, agent.display.displayId)
         agent.release()
     }
 
-    /** 仪器参数 allowExisting=true 时也跑(那个任务会被挪过来、随屏关掉,和从最近任务里划掉一样)。 */
+    /** When the instrumentation argument allowExisting=true it runs too (that task is moved over and closed with the display, the same as swiping it away in recents). */
     private fun noTaskYet() {
         if (InstrumentationRegistry.getArguments().getString("allowExisting") == "true") return
         assumeFalse("$target already has a task",
@@ -69,7 +69,7 @@ class MainScreenSpillDeviceTest {
         return s!!
     }
 
-    /** 对照:不经 Aira 的动作、直接往 Aira 的屏上注入一下点按,开出来的落在主屏(这就是要修的现象)。 */
+    /** Control: without going through Aira's actions, inject a tap directly onto Aira's display, and what opens lands on the main screen (this is the phenomenon to fix). */
     @Test
     fun withoutTheWatchTheLaunchLandsOnTheMainScreen() = runBlocking<Unit> {
         noTaskYet()
@@ -104,13 +104,13 @@ class MainScreenSpillDeviceTest {
             assertEquals("main screen top did not come back", mainBefore, pollUntil(3_000) { shell.topTaskId(Display.DEFAULT_DISPLAY).takeIf { it == mainBefore } })
             return@runBlocking
         }
-        // 系统在用户屏上问打开哪一个:不挪、不重开,留在主屏等用户选
+        // The system asks which one to open on the user's screen: not moved, not reopened, left on the main screen for the user to choose
         assertTrue("question was moved: $opened", !opened.pulledBack && opened.onUserScreen)
         val chooserTask = shell.topTaskId(Display.DEFAULT_DISPLAY)
         assertEquals("question is not on the main screen", opened.packageName, shell.packageOfTask(chooserTask))
         assertNotNull("run is not waiting for the user", screen.userPick.value)
         assertEquals("Aira's screen changed", SpillTestActivity::class.java.name, shell.topActivity(vd))
-        // 仪器参数 pickOption=<第几个,从 0 起> 或 back:这时测试当用户,在主屏上点那个选项(或按返回关掉问题)
+        // Instrumentation argument pickOption=<which one, from 0> or back: the test then acts as the user, tapping that option on the main screen (or pressing back to close the question)
         val pick = InstrumentationRegistry.getArguments().getString("pickOption") ?: return@runBlocking
         if (pick == "back") sh("input keyevent 4")
         else {
@@ -124,7 +124,7 @@ class MainScreenSpillDeviceTest {
             sh("input tap ${option!!.centerX} ${option.centerY}")
         }
         val settled = screen.awaitUserPick()
-        // 选出来的要用户亲手处理:这时测试当用户点了继续
+        // What was chosen needs the user's own handling: the test then acts as the user tapping continue
         if (settled is AndroidScreen.PickResult.NeedsUser) screen.afterUserStep(settled)
         val after = screen.snapshot()
         val top = shell.topTaskId(vd)
@@ -138,7 +138,7 @@ class MainScreenSpillDeviceTest {
         assertEquals("main screen top did not come back", mainBefore, pollUntil(3_000) { shell.topTaskId(Display.DEFAULT_DISPLAY).takeIf { it == mainBefore } })
     }
 
-    /** 真实任务栈里先回桌面、再打开 App：即使没有语义点击，这条用户导航也不能判成 Agent 外溢。 */
+    /** In a real task stack, first go to the home screen and then open the app: even with no semantic tap, this user navigation must not be judged as an agent spill. */
     @Test
     fun returningHomeBeforeOpeningAnAppIsUserNavigation() = runBlocking<Unit> {
         noTaskYet()

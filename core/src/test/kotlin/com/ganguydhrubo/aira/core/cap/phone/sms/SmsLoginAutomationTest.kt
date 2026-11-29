@@ -9,8 +9,8 @@ import org.junit.Test
 
 class SmsLoginAutomationTest {
     private val app = "com.example.login"
-    private fun profile() = SmsLoginProfile(app, "a".repeat(64), "10690001", "示例服务", "00000007788", "7788",
-        "$app:id/account", "$app:id/otp", "$app:id/send", "$app:id/login", "$app:id/logged", "欢迎回来", "$app:id/who")
+    private fun profile() = SmsLoginProfile(app, "a".repeat(64), "10690001", "Example Service", "00000007788", "7788",
+        "$app:id/account", "$app:id/otp", "$app:id/send", "$app:id/login", "$app:id/logged", "Welcome back", "$app:id/who")
     private class Device : SmsLoginDevice {
         val events = mutableListOf<String>()
         val secret = "246810".toCharArray()
@@ -47,10 +47,10 @@ class SmsLoginAutomationTest {
     @Test fun wrongMessageOrExpiredWindowNeverFillsOrSubmits() = runTest {
         val p = profile()
         val window = SmsLoginWindow(p.scope, 10_000)
-        assertNull(window.accept(p.sender, "【其他服务】账户7788登录验证码246810", 11_000, 11_000))
-        assertNull(window.accept(p.sender, "【示例服务】账户7799登录验证码246810", 11_000, 11_000))
-        assertNull(window.accept(p.sender, "【示例服务】账户7788支付验证码246810", 11_000, 11_000))
-        assertNull(window.accept(p.sender, "【示例服务】账户7788登录验证码246810", 9_000, 11_000))
+        assertNull(window.accept(p.sender, "[Other Service] Account 7788 login verification code: 246810", 11_000, 11_000))
+        assertNull(window.accept(p.sender, "[Example Service] Account 7799 login verification code: 246810", 11_000, 11_000))
+        assertNull(window.accept(p.sender, "[Example Service] Account 7788 payment verification code: 246810", 11_000, 11_000))
+        assertNull(window.accept(p.sender, "[Example Service] Account 7788 login verification code: 246810", 9_000, 11_000))
         val d = Device().apply { received = false }
         assertEquals(SmsLoginStatus.NOT_FILLED, SmsLoginAutomation(d) { true }.run())
         assertFalse("fill" in d.events); assertFalse("submit" in d.events)
@@ -81,20 +81,20 @@ class SmsLoginAutomationTest {
         }
     }
     private fun element(id: String, text: String) = UiElement("@e1", "TextView", text, 0, 0, emptyList(), "$app:id/$id", false, false, false)
-    private fun landing() = ScreenSnapshot("p1", app, listOf(element("logged", "欢迎回来"), element("who", "尾号7788")), 1080, 2400)
+    private fun landing() = ScreenSnapshot("p1", app, listOf(element("logged", "Welcome back"), element("who", "Ending 7788")), 1080, 2400)
     @Test fun successRequiresRegisteredLandingExactAccountAndNoResidualCode() {
         val p = profile(); val code = "246810".toCharArray(); val s = landing()
         assertTrue(p.valid)
         assertEquals(SmsLoginOutcome.Verified, SmsLoginEvidence.outcome(p, s, code))
-        assertEquals(SmsLoginOutcome.Pending, SmsLoginEvidence.outcome(p, s.copy(elements = listOf(element("logged", "欢迎回来"), element("who", "尾号7799"))), code))
-        for (text in listOf("246810", "2 4 6 8 1 0", "２４６８１０"))
+        assertEquals(SmsLoginOutcome.Pending, SmsLoginEvidence.outcome(p, s.copy(elements = listOf(element("logged", "Welcome back"), element("who", "Ending 7799"))), code))
+        for (text in listOf("246810", "2 4 6 8 1 0", "246810".map { (it.code + 0xFEE0).toChar() }.joinToString("")))
             assertEquals(SmsLoginOutcome.Pending, SmsLoginEvidence.outcome(p, s.copy(elements = s.elements + element("toast", text)), code))
         assertEquals(SmsLoginOutcome.Pending, SmsLoginEvidence.outcome(p, s.copy(elements = s.elements + element("otp", "")), code))
         assertEquals(SmsLoginOutcome.Unsafe, SmsLoginEvidence.outcome(p, s.copy(packageName = "com.other"), code))
-        assertEquals(SmsLoginOutcome.Unsafe, SmsLoginEvidence.outcome(p, s.copy(elements = s.elements + element("pay", "支付确认")), code))
+        assertEquals(SmsLoginOutcome.Unsafe, SmsLoginEvidence.outcome(p, s.copy(elements = s.elements + element("pay", "Confirm payment")), code))
     }
     @Test fun verifiedLoginRestoresTextButNeverExposesResidualCodeOrImages() = runTest {
-        val raw = landing().copy(elements = landing().elements + element("toast", "7788 246810 2 4 6 8 1 0 ２４６８１０"))
+        val raw = landing().copy(elements = landing().elements + element("toast", "7788 246810 2 4 6 8 1 0 " + "246810".map { (it.code + 0xFEE0).toChar() }.joinToString("")))
         val screen = SmsPrivateScreen(object : ScreenPort by FakeScreen() {
             override suspend fun snapshot() = raw
             override suspend fun screenshotPng(): ByteArray = error("image must stay local")
@@ -104,7 +104,7 @@ class SmsLoginAutomationTest {
         assertFalse(screen.privateLogin)
         val safe = screen.snapshot()
         assertEquals(app, safe.packageName)
-        assertTrue(safe.elements.any { it.name == "欢迎回来" })
+        assertTrue(safe.elements.any { it.name == "Welcome back" })
         assertFalse(safe.toString().contains("246810")); assertFalse(safe.toString().contains("2 4 6 8 1 0"))
         assertNull(screen.screenshotPng())
         screen.close()

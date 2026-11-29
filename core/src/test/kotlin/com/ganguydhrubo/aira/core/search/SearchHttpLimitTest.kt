@@ -15,11 +15,11 @@ import java.util.zip.GZIPOutputStream
 
 class SearchHttpLimitTest {
     private val limit = 1_000_000
-    private val hit = WebSearchHit("标题", "https://example.com/", "摘要")
+    private val hit = WebSearchHit("Title", "https://example.com/", "Summary")
 
     @Test fun rejectsOversizedChunkedResponseBeforeTheServerFinishes() =
         withResponse(json(limit + 1).toByteArray(), chunked = true, holdOpen = true) { search ->
-            assertTooLarge(search.search("测试", 1))
+            assertTooLarge(search.search("test", 1))
         }
 
     @Test fun rejectsOversizedGzipResponseBeforeTheServerFinishes() {
@@ -28,29 +28,29 @@ class SearchHttpLimitTest {
         }.toByteArray()
         assertTrue(compressed.size < limit)
         withResponse(compressed, chunked = true, holdOpen = true, gzip = true) { search ->
-            assertTooLarge(search.search("测试", 1))
+            assertTooLarge(search.search("test", 1))
         }
     }
 
     @Test fun acceptsUtf8ResponseAtTheCharacterLimit() =
         withResponse(json(limit).toByteArray()) { search ->
-            assertEquals(WebSearchResult.Success(listOf(hit)), search.search("测试", 1))
+            assertEquals(WebSearchResult.Success(listOf(hit)), search.search("test", 1))
         }
 
     @Test fun acceptsUtf16BomResponseAtTheCharacterLimit() =
         withResponse(json(limit).toByteArray(Charsets.UTF_16)) { search ->
-            assertEquals(WebSearchResult.Success(listOf(hit)), search.search("测试", 1))
+            assertEquals(WebSearchResult.Success(listOf(hit)), search.search("test", 1))
         }
 
     @Test fun rejectsResponseOneCharacterOverTheLimit() =
         withResponse(json(limit + 1).toByteArray()) { search ->
-            assertTooLarge(search.search("测试", 1))
+            assertTooLarge(search.search("test", 1))
         }
 
     private fun json(length: Int): String {
-        val prefix = """{"results":[{"title":"标题","url":"https://example.com/","content":"摘要"}],"padding":""""
+        val prefix = """{"results":[{"title":"Title","url":"https://example.com/","content":"Summary"}],"padding":""""
         val suffix = "\"}"
-        return prefix + "中".repeat(length - prefix.length - suffix.length) + suffix
+        return prefix + "x".repeat(length - prefix.length - suffix.length) + suffix
     }
 
     private fun assertTooLarge(result: WebSearchResult) {
@@ -77,7 +77,7 @@ class SearchHttpLimitTest {
                 exchange.sendResponseHeaders(200, if (chunked) 0 else body.size.toLong())
                 exchange.responseBody.write(body)
                 exchange.responseBody.flush()
-                // 保持 HTTP 正文未结束，客户端应当在超限时自行返回。
+                // Keep the HTTP body unfinished, and the client should return by itself when the limit is exceeded.
                 if (holdOpen) check(release.await(10, TimeUnit.SECONDS))
             } finally {
                 exchange.close()

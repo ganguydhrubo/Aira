@@ -8,15 +8,15 @@ import android.os.Bundle
 import android.provider.Settings
 
 /**
- * 引导要看的系统开关,以及跳到对应设置页的 Intent。
- * 「USB 调试」「无线调试」没有公开的跳转入口:进开发者选项,并按原版设置的做法高亮那一行;不认这个参数的手机就停在开发者选项顶部。
+ * The system switches the guide needs to look at, and the Intents that jump to the matching settings pages.
+ * "USB debugging" and "wireless debugging" have no public jump entry: go into developer options and highlight that row the way stock settings does; a phone that does not recognise this argument stays at the top of developer options.
  */
 object DeveloperSettings {
-    /** 原版的全局设置项;未公开常量,按名字读。 */
+    /** Stock global settings items; not public constants, read by name. */
     const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
-    /** 原版开发者选项里「无线调试」一行的 key,用来高亮。 */
+    /** The key of the "wireless debugging" row in stock developer options, used for highlighting. */
     private const val WIRELESS_DEBUGGING_KEY = "toggle_adb_wireless"
-    /** 原版开发者选项里「USB 调试」一行的 key。 */
+    /** The key of the "USB debugging" row in stock developer options. */
     private const val USB_DEBUGGING_KEY = "enable_adb"
     private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
     private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
@@ -28,41 +28,41 @@ object DeveloperSettings {
     fun developerOptions(cr: ContentResolver): Boolean =
         Settings.Global.getInt(cr, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
 
-    /** 没写过这一项(从没开过)按关着算;读不准的手机由引导页的「我已经打开了」兜底。 */
+    /** Never written for this item (never turned on) counts as off; phones where it cannot be read accurately are covered by "I have turned it on" on the guide page. */
     fun wirelessDebugging(cr: ContentResolver): Boolean = Settings.Global.getInt(cr, ADB_WIFI_ENABLED, 0) == 1
 
     /**
-     * 系统里没有无线调试这一项。原版(安卓 11 起)开机时总会把这项设置按当前状态写成 0 或 1,所以开着关着都读得到;
-     * 一直没有这一项,说明系统没带无线调试。读的时候出错(系统不让读)不下结论,按有算。
+     * The system has no wireless debugging item. Stock Android (from Android 11) always writes this setting as 0 or 1 by the current state at boot, so it can be read whether on or off;
+     * if the item has never existed, the system does not ship wireless debugging. An error when reading (the system does not allow reading) draws no conclusion and counts as present.
      */
     fun wirelessDebuggingMissing(cr: ContentResolver): Boolean =
         runCatching { Settings.Global.getString(cr, ADB_WIFI_ENABLED) == null }.getOrDefault(false)
 
     /**
-     * 系统里打不开「开发者选项」页:跳过去的 Intent 没有页面接(有的运行环境不带安卓的系统设置)。
-     * 问不到(系统不让问)不下结论,按有算。
+     * The "Developer options" page cannot be opened on the system: the jump Intent has no page to take it (some runtime environments do not ship Android's system settings).
+     * If it cannot be asked (the system does not allow asking) no conclusion is drawn and it counts as present.
      */
     fun developerOptionsPageMissing(pm: PackageManager): Boolean =
         runCatching { pm.resolveActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), 0) == null }.getOrDefault(false)
 
     /**
-     * 把无线调试开关写成打开(要有修改系统设置的授权)。写入被拒(抛异常或返回 false)返回 false;
-     * 写进去之后系统还可能马上拨回去(见 [com.ganguydhrubo.aira.core.device.shell.WirelessDebuggingAutoOn]),由调用方再读。
+     * Turns the wireless debugging switch on (needs the authorisation to modify system settings). A refused write (throws or returns false) returns false;
+     * after it is written the system may still flip it back at once (see [com.ganguydhrubo.aira.core.device.shell.WirelessDebuggingAutoOn]), so the caller reads again.
      */
     fun turnOnWirelessDebugging(cr: ContentResolver): Boolean =
         runCatching { Settings.Global.putInt(cr, ADB_WIFI_ENABLED, 1) }.getOrDefault(false)
 
     /**
-     * 把无线调试开关写成关闭(要有修改系统设置的授权,和打开同一条路)。
-     * 只关开关,不解除配对:配对钥匙、端口缓存和系统里的授权记录都留着,
-     * 再打开时直接用已配对的连接重连,不用重新配对。写入被拒返回 false。
+     * Turns the wireless debugging switch off (needs the authorisation to modify system settings, the same path as turning on).
+     * Only the switch is turned off, and pairing is not removed: the pairing key, port cache and the authorisation record in the system are all kept,
+     * and when it is turned on again the paired connection is used to reconnect directly, with no need to pair again. A refused write returns false.
      */
     fun turnOffWirelessDebugging(cr: ContentResolver): Boolean =
         runCatching { Settings.Global.putInt(cr, ADB_WIFI_ENABLED, 0) }.getOrDefault(false)
 
     fun usbDebugging(cr: ContentResolver): Boolean = Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) == 1
 
-    /** 「关于手机」,版本号在这里(有的手机在它下面的「软件信息」里)。 */
+    /** "About phone", where the version number is (on some phones it is under "Software information" below it). */
     fun aboutPhone(): List<Intent> = listOf(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 
     fun developerOptionsPage(): List<Intent> = listOf(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), Intent(Settings.ACTION_SETTINGS))

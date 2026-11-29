@@ -18,7 +18,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-/** 附加进来的一批文件:[added] 是 (沙箱路径, 大小),[rejected] 是没收下的文件名(太大或读不了)。 */
+/** A batch of attached files: [added] is (sandbox path, size), [rejected] is the names of files not taken (too large or unreadable). */
 data class ImportResult(
     val added: List<Pair<String, Long>>,
     val rejected: List<String>,
@@ -29,7 +29,7 @@ data class AttachmentFailure(val name: String, val reason: AttachmentFailureReas
 
 enum class AttachmentFailureReason { TOO_LARGE, LOW_DEVICE_SPACE, WORKSPACE_LIMIT, IO_ERROR }
 
-/** 单文件与工作区两道存储上限;设置里调档后由调用方注入,默认与历史写死值一致。 */
+/** The two storage limits, per file and per workspace; after they are adjusted in settings the caller injects them, and by default they match the historical hardcoded values. */
 data class AttachmentLimits(
     val maxFileBytes: Long = Attachments.MAX_BYTES,
     val workspaceMaxBytes: Long = Attachments.WORKSPACE_MAX,
@@ -37,7 +37,7 @@ data class AttachmentLimits(
     companion object { val DEFAULT = AttachmentLimits() }
 }
 
-/** 用户在聊天里附加的文件:复制进当前对话工作区的 inbox/,沙箱里在 /workspace/inbox/。 */
+/** Files the user attached in chat: copied into inbox/ of the current conversation's workspace, and /workspace/inbox/ in the sandbox. */
 object Attachments {
     const val MAX_BYTES = 200L shl 20
     const val MIN_FREE = 500L shl 20
@@ -46,7 +46,7 @@ object Attachments {
     private const val MAX_NAME = 120
     private const val TAG = "AiraAttachments"
 
-    /** 去掉路径分隔符、控制字符和格式字符,保留中文与空格,不超过 120 字;什么都不剩时叫 attachment。 */
+    /** Removes path separators, control characters and format characters, keeps non-ASCII letters and spaces, at most 120 characters; when nothing is left it is called attachment. */
     fun safeName(display: String): String {
         val sb = StringBuilder()
         var i = 0
@@ -57,23 +57,23 @@ object Attachments {
             sb.appendCodePoint(cp)
         }
         val name = sb.toString().trim().trimStart('.')
-        // 文件系统按字节算长度:中文名 120 字也可能超过 255 字节;截短时保留扩展名
+        // The file system counts length in bytes: a 120-character name in a multi-byte script may also exceed 255 bytes; when shortened the extension is kept
         return ShareRules.fitName(name.ifEmpty { "attachment" }, maxChars = MAX_NAME)
     }
 
-    /** 已有同名文件时加「 (2)」「 (3)」……,扩展名留在最后。 */
+    /** When a file of the same name exists " (2)", " (3)" ... is added, with the extension kept at the end. */
     fun numbered(name: String, n: Int): String = WorkspaceFileGate.numbered(name, n)
 
     /**
-     * 复制到 [workspace] 下的 inbox/;每个文件 ≤ [AttachmentLimits.maxFileBytes](超过的删掉、记进 rejected)。
-     * 每个文件开始前(复制中每 16 MB 也)看一次空间:手机可用空间低于 500 MB、或工作区超过 [AttachmentLimits.workspaceMaxBytes] 就不收。
-     * 经 [gate] 在 inbox/ 里新建(不覆盖、按句柄核实):inbox 被沙箱里的命令换成链接也写不出去;失败时只删自己建的那个文件。
+     * Copies into inbox/ under [workspace]; each file <= [AttachmentLimits.maxFileBytes] (ones over are deleted and recorded in rejected).
+     * Before each file starts (and every 16 MB during copying) the space is checked: if the phone's free space is below 500 MB, or the workspace exceeds [AttachmentLimits.workspaceMaxBytes], nothing more is accepted.
+     * Created new in inbox/ through [gate] (not overwriting, verified by handle): even if inbox is replaced by a link by a command in the sandbox nothing can be written out; on failure only the file it created itself is deleted.
      */
     suspend fun importInto(
         context: Context, uris: List<Uri>, workspace: File, gate: WorkspaceFileGate, tree: SandboxTree,
         freeBytes: () -> Long = { workspace.usableSpace }, workspaceBytes: () -> Long = { 0L },
         limits: AttachmentLimits = AttachmentLimits.DEFAULT,
-    ): ImportResult = tree.shared { withContext(Dispatchers.IO) { // 写进 files/sandbox/:和重置互斥
+    ): ImportResult = tree.shared { withContext(Dispatchers.IO) { // Writes into files/sandbox/: mutually exclusive with reset
         val added = mutableListOf<Pair<String, Long>>()
         val failures = mutableListOf<AttachmentFailure>()
         for (uri in uris) {

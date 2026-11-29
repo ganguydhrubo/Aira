@@ -334,7 +334,7 @@
         <item quantity="other">%1$d دقيقة</item>
     </plurals>
     <string name="settings_attachment_file_limit">حد الملف الواحد عند الرفع</string>
-    <string name="settings_attachment_file_limit_sub">أكبر حجم لملف واحد يُقبل من مرفقات المحادثة واستيراد ملفات الجهاز؛ صور WeChat وملفات الكمبيوتر تبقى بحدود ثابتة. الافتراضي 200 MB.</string>
+    <string name="settings_attachment_file_limit_sub">أكبر حجم لملف واحد يُقبل من مرفقات المحادثة واستيراد ملفات الجهاز؛ صور قنوات الدردشة وملفات الكمبيوتر تبقى بحدود ثابتة. الافتراضي 200 MB.</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="zero">%1$d MB</item>
         <item quantity="one">%1$d MB</item>

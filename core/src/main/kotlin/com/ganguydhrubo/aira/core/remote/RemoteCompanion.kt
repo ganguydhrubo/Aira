@@ -3,17 +3,17 @@ package com.ganguydhrubo.aira.core.remote
 import com.ganguydhrubo.aira.core.agent.TaskState
 
 /**
- * Web 控制台要用的只读入口。和 [RemoteTasks] 分开:任务入口只认电脑交来的任务,
- * 这里看到的是手机上的对话和正在跑的任务,由 App 一侧从现有的对话存储与任务中心读取,不另存一份。
+ * The read-only entry the web console uses. Kept apart from [RemoteTasks]: the task entry accepts only tasks handed over by the computer,
+ * while what is seen here is the conversations and running tasks on the phone, read by the App side from the existing conversation store and task centre, with no second copy kept.
  */
 interface RemoteCompanion {
-    /** 最近的对话在前;没有内容的对话不列。 */
+    /** The most recent conversations first; conversations with no content are not listed. */
     fun conversations(limit: Int): List<RemoteConversation>
 
-    /** 一个对话的轮次;对话不存在返回 null。[from] 小于 0 时取最后一段。 */
+    /** The turns of one conversation; null if the conversation does not exist. When [from] is less than 0, take the last segment. */
     fun conversation(id: String, from: Int, limit: Int): RemoteConversationPage?
 
-    /** 此刻在跑、排队或等用户的任务,包含手机上发起的。 */
+    /** Tasks running, queued or waiting for the user right now, including those started on the phone. */
     fun running(): List<RemoteRunning>
 
     companion object {
@@ -21,10 +21,10 @@ interface RemoteCompanion {
         const val MAX_LIST = 50
         const val DEFAULT_PAGE = 8
         const val MAX_PAGE = 10
-        /** 轮次分页的 from 用它表示「取最后一段」。 */
+        /** In turn paging, from uses this to mean "take the last segment". */
         const val TAIL = -1
-        // 一页最多 10 轮、单轮各项合计上限约 35 KB(按 3 字节/UTF-16 单元的 CJK 估算),
-        // 整页留在 relay 单帧 1 MiB 以内;截断过的字段由 truncated 标出。
+        // At most 10 turns per page, and the items of a single turn add up to a cap of about 35 KB (estimated at 3 bytes per UTF-16 unit for CJK text),
+        // so the whole page stays within one relay frame of 1 MiB; fields that were truncated are marked by truncated.
         const val MAX_USER_TEXT = 2_000
         const val MAX_OUTCOME = 4_000
         const val MAX_NOTE = 500
@@ -53,7 +53,7 @@ data class RemoteConversationPage(
     val turns: List<RemoteTurn>,
 )
 
-/** 一轮对话;超长的字段截断并标 [truncated]。 */
+/** One turn of conversation; over-long fields are truncated and marked [truncated]. */
 data class RemoteTurn(
     val index: Int,
     val userText: String,
@@ -65,7 +65,7 @@ data class RemoteTurn(
     val truncated: Boolean = false,
 )
 
-/** 一个正在跑的任务,状态沿用 [RemoteStatus] 的说法。 */
+/** A running task, with its status wording following [RemoteStatus]. */
 data class RemoteRunning(
     val conversationId: String,
     val goal: String,
@@ -79,7 +79,7 @@ data class RemoteRunning(
     val truncated: Boolean = false,
 )
 
-/** 截断文本时守住代理对(emoji 不会被截成半个),截了就在末尾加省略号。 */
+/** When truncating text, guard surrogate pairs (an emoji is not cut in half), and add an ellipsis at the end if it was cut. */
 object RemoteText {
     data class Clipped(val text: String, val truncated: Boolean)
 
@@ -92,8 +92,8 @@ object RemoteText {
 }
 
 /**
- * 把手机上的任务状态翻成控制台的说法。纯函数,放在 core:App 只提供对话编号、目标和当前状态,
- * 状态怎么读、截断多少都只有这一处,Web 端和以后别的客户端不会各说各的。
+ * Translate a task state on the phone into the console's wording. A pure function, placed in core: the App supplies only the conversation id, the goal and the current state,
+ * and how the state is read and how much is truncated lives in this one place, so the web side and other clients later do not each say it differently.
  */
 object RemoteRunningView {
     fun of(conversationId: String, goal: String, state: TaskState, runId: String? = null): RemoteRunning {

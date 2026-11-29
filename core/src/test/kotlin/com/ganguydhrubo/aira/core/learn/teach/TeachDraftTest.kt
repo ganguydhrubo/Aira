@@ -29,12 +29,12 @@ class TeachDraftTest {
 
     private fun session() = TeachSession(
         id = id,
-        goal = "在小红书搜索装修并收藏第一条",
+        goal = "Search Example Feed for home renovation and save the first post",
         phase = TeachPhase.Reviewing,
         steps = listOf(
             TeachStep(
-                id = 1, atMs = 1_000L, packageName = "com.xingin.xhs", window = "首页",
-                kind = TeachKind.Click, nodeName = "搜索", viewId = null,
+                id = 1, atMs = 1_000L, packageName = "com.example.feed", window = "Home",
+                kind = TeachKind.Click, nodeName = "Search", viewId = null,
                 insufficient = false, sensitiveOmitted = false, needsClarification = false,
             ),
         ),
@@ -42,55 +42,55 @@ class TeachDraftTest {
 
     private fun route() = TeachRoute(
         steps = listOf(
-            RouteStep("com.xingin.xhs", "启动 com.xingin.xhs", null),
-            RouteStep("com.xingin.xhs", "[观察到] 点了「搜索」（com.xingin.xhs · 首页）", TeachKind.Click),
+            RouteStep("com.example.feed", "Launch com.example.feed", null),
+            RouteStep("com.example.feed", "[Observed] Clicked \"Search\" (com.example.feed · Home)", TeachKind.Click),
         ),
-        apps = listOf(RouteApp("com.xingin.xhs", "com.xingin.xhs", false)),
-        folded = listOf("切到「桌面」", "点了「小红书」"),
+        apps = listOf(RouteApp("com.example.feed", "com.example.feed", false)),
+        folded = listOf("Switched to \"Home screen\"", "Clicked \"Example Feed\""),
     )
 
     @Test fun requestTellsTheModelToUseDirectLaunchesAndLinks() {
         val req = TeachDraft.request(session(), route())
-        assertTrue(req.contains("启动 com.xingin.xhs"))
-        assertTrue(req.contains("直接打开"))
-        assertTrue(req.contains("不要写") && req.contains("桌面"))
+        assertTrue(req.contains("Launch com.example.feed"))
+        assertTrue(req.contains("open <link> directly"))
+        assertTrue(req.contains("do not write the home screen"))
     }
 
     @Test fun requestCarriesTheFoldedHumanSteps() {
         val req = TeachDraft.request(session(), route())
-        assertTrue(req.contains("已按 Aira 的直达能力省掉"))
-        assertTrue(req.contains("点了「小红书」"))
-        assertTrue(req.contains("输入的文字没有保存"))
+        assertTrue(req.contains("Already omitted because Aira can open things directly"))
+        assertTrue(req.contains("Clicked \"Example Feed\""))
+        assertTrue(req.contains("The typed text was not saved"))
     }
 
     @Test fun localAssemblyNeverMentionsTheDesktop() {
-        val md = TeachDraft.assemble(session(), route(), "xhs-search")
-        assertFalse(md.contains("桌面"))
-        assertTrue(md.contains("启动 com.xingin.xhs"))
+        val md = TeachDraft.assemble(session(), route(), "feed-search")
+        assertFalse(md.contains("Home screen"))
+        assertTrue(md.contains("Launch com.example.feed"))
     }
 
     @Test fun localAssemblyKeepsTheEvidenceCaveats() {
-        val md = TeachDraft.assemble(session(), route(), "xhs-search")
+        val md = TeachDraft.assemble(session(), route(), "feed-search")
         assertTrue(md.contains(TeachSkill.NOT_ABSENT))
         assertTrue(md.contains(TeachSkill.NOT_TRIAL_RUN))
         assertTrue(md.contains(TeachSkill.STOP_IF_UNMATCHED))
     }
 
-    /** 目标是什么语言，模型就按什么语言写；技能正文不带中文的「观察到」也不能因此丢掉模型稿。 */
-    @Test fun modelDraftInTheGoalLanguageIsKeptWithoutChineseEvidenceLabels() = runBlocking {
+    /** The model writes in the language of the goal; a skill body without the local evidence labels must not cause the model draft to be dropped. */
+    @Test fun modelDraftInTheGoalLanguageIsKeptWithoutEvidenceLabels() = runBlocking {
         val reply = """
             ---
-            name: xhs-search-save
-            display: Search Xiaohongshu and save the first note
-            description: When the user wants to search Xiaohongshu and save a note.
-            apps: [com.xingin.xhs]
-            aliases: [save a xiaohongshu note]
+            name: feed-search-save
+            display: Search Example Feed and save the first note
+            description: When the user wants to search Example Feed and save a note.
+            apps: [com.example.feed]
+            aliases: [save a example feed note]
             source: demonstrated
             ---
             ## Entry
-            Open Xiaohongshu directly. The search icon is at the top of the home feed.
+            Open Example Feed directly. The search icon is at the top of the home feed.
             ## Steps
-            1. Open Xiaohongshu.
+            1. Open Example Feed.
             2. Search for the requested keyword and open the first note.
             3. Tap the star at the bottom right to save it.
             ## Common mistakes
@@ -103,50 +103,51 @@ class TeachDraftTest {
         val skill = drafted(reply)
         assertNotNull(skill)
         assertTrue(skill!!.skill.markdown.contains("The star is the third icon in the bottom bar"))
-        assertFalse(skill.skill.markdown.contains("这份由本机按示范路线整理"))
-        assertTrue("保留的模型稿要标成模型写的", skill.byModel)
+        assertFalse(skill.skill.markdown.contains("assembled on this device from the demonstrated route"))
+        assertTrue("a kept model draft must be marked as written by the model", skill.byModel)
     }
 
-    /** 模型稿不成形时仍然退回本机整理，不因此丢掉整次示范。 */
+    /** When the model draft is malformed it still falls back to the local assembly, so the whole demonstration is not lost. */
     @Test fun brokenModelDraftFallsBackToLocalAssembly() = runBlocking {
         val skill = drafted("Just a sentence, no sections at all.")
         assertNotNull(skill)
-        assertTrue(skill!!.skill.markdown.contains("这份由本机按示范路线整理"))
-        assertFalse("本机整理的稿不能被标成模型写的", skill.byModel)
+        assertTrue(skill!!.skill.markdown.contains("assembled on this device from the demonstrated route"))
+        assertFalse("a draft organised on this device must not be marked as written by the model", skill.byModel)
     }
 
-    /** 模型说「试跑成功」就不收它的稿：补上的出处提示不能把这句话洗白。 */    @Test fun modelClaimingATrialRunFallsBackToTheLocalAssembly() = runBlocking {
+    /** A model draft that says "trial run succeeded" is not accepted: the added source note must not whitewash that sentence. */
+    @Test fun modelClaimingATrialRunFallsBackToTheLocalAssembly() = runBlocking {
         val reply = """
             ---
-            name: xhs-search-save
-            display: 小红书搜装修并收藏
-            description: 当我说「帮我找装修案例并收藏第一条」时用
-            apps: [com.xingin.xhs]
+            name: feed-search-save
+            display: Search Example Feed and save
+            description: Use when asked to find renovation examples and save the first one
+            apps: [com.example.feed]
             aliases: []
             source: demonstrated
             ---
             ## Entry
-            直接打开小红书。
+            Open Example Feed directly.
             ## Steps
-            1. 点搜索，输入关键词。
+            1. Tap search and type the keyword.
             ## Common mistakes
-            收藏在右下角，不是小心心。
+            Saving is at the bottom right, not the little heart.
             ## Done when (proof)
-            已经试跑成功，底部显示已收藏。
+            The trial run succeeded, and the bottom shows it is saved.
             ## When to stop and hand over
-            遇到登录页就停。
+            Stop at a login page.
         """.trimIndent()
         val skill = drafted(reply)
         assertNotNull(skill)
-        assertFalse("声称试跑成功的模型稿不能收", skill!!.skill.markdown.contains("已经试跑成功"))
-        assertTrue(skill.skill.markdown.contains("这份由本机按示范路线整理"))
+        assertFalse("a model draft claiming a successful trial run must not be accepted", skill!!.skill.markdown.contains("The trial run succeeded"))
+        assertTrue(skill.skill.markdown.contains("assembled on this device from the demonstrated route"))
     }
 
-    /** 只剩「启动 App」的路线整不出技能:没有真实操作的示范不该变成一份空壳。 */
+    /** A route that has only "launch app" cannot be organised into a skill: a demonstration with no real operation must not become an empty shell. */
     @Test fun aRouteWithoutAnyRealActionProducesNoSkill() = runBlocking {
         val onlyLaunch = TeachRoute(
-            steps = listOf(RouteStep("com.xingin.xhs", "启动 com.xingin.xhs", null)),
-            apps = listOf(RouteApp("com.xingin.xhs", "com.xingin.xhs", false)),
+            steps = listOf(RouteStep("com.example.feed", "Launch com.example.feed", null)),
+            apps = listOf(RouteApp("com.example.feed", "com.example.feed", false)),
             folded = emptyList(),
         )
         assertNull(TeachDraft.draft(session(), onlyLaunch, null, emptySet(), null, emptySet(), { false }, 1_000L))

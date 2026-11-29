@@ -11,7 +11,7 @@ class DownloadUrlsTest {
     private val release = "https://github.com/ganguydhrubo/Aira/releases/download/voice-models-v1/sensevoice-small-int8--tokens.txt"
     private val upstream = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt"
 
-    /** 和更新原来的规则一模一样:官方附件,或「镜像前缀 + 官方地址」,都得是 .apk。 */
+    /** Exactly the same as the original update rules: an official attachment, or "mirror prefix + official address", and both must be .apk. */
     @Test fun apkRulesUnchanged() {
         val official = "https://github.com/ganguydhrubo/Aira/releases/download/v0.2.0/Aira.apk"
         DownloadUrls.requireTrusted(official, official, mirrors, ".apk")
@@ -34,7 +34,7 @@ class DownloadUrlsTest {
             "https://github.com/ganguydhrubo/Aira/releases/download/v0.2.0/Aira.zip",
             "https://user:pass@github.com/ganguydhrubo/Aira/releases/download/v0.2.0/Aira.apk",
             "https://github.com:8443/ganguydhrubo/Aira/releases/download/v0.2.0/Aira.apk",
-            // 语音包的上游主机不能拿来当更新包的官方地址。
+            // The upstream host of a voice pack cannot be used as the official address of an update package.
             "https://huggingface.co/x/y/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/Aira.apk",
         )) rejects { DownloadUrls.requireTrusted(url, url, mirrors, ".apk") }
     }
@@ -45,7 +45,7 @@ class DownloadUrlsTest {
         DownloadUrls.requireTrusted(upstream, upstream, mirrors, null)
     }
 
-    /** 随 APK 带的清单里每个文件的 Release、镜像和上游地址都能过。 */
+    /** Every file's Release, mirror and upstream addresses in the manifest shipped with the APK can pass. */
     @Test fun packAcceptsEveryBundledCatalogUrl() {
         val catalog = VoicePackCatalog.parse(File("src/main/assets/voice-models/catalog.json").readText()) { _, _ -> true }
         for (entry in catalog.packs) for (f in entry.files) {
@@ -65,7 +65,7 @@ class DownloadUrlsTest {
             "https://user:pass@github.com/ganguydhrubo/Aira/releases/download/voice-models-v1/x",
             "https://huggingface.co:8443/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
             "https://huggingface.co.evil.test/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
-            // 上游只认固定提交,不认会变的分支。
+            // Upstream accepts only pinned commits, not branches that change.
             "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-tokens.txt",
             "https://github.com/other/Aira/releases/download/voice-models-v1/x",
             "https://raw.githubusercontent.com/openai/whisper/main/LICENSE",
@@ -76,7 +76,7 @@ class DownloadUrlsTest {
             Triple("https://user@ghfast.top/$release", release, mirrors),
             Triple("https://ghfast.top/$release?x=1", release, mirrors),
             Triple(release, upstream, mirrors),
-            // 镜像只镜像 GitHub 发布附件,不拿来转 HuggingFace。
+            // A mirror mirrors only GitHub release attachments, and is not used to relay HuggingFace.
             Triple("https://ghfast.top/$upstream", upstream, mirrors),
         )) rejects { DownloadUrls.requireTrusted(url, official, allowed, null) }
     }

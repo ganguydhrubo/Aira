@@ -47,9 +47,9 @@ class ProviderStoreGroupTest {
         val p = s.connectOne(models = arrayOf("m1", "m2"))
         val a = s.member(p, "m1")
         val b = s.member(p, "m2")
-        val g = ModelGroup("g", "主力兜底", members = listOf(GroupMember(a, 0), GroupMember(b, 1)))
+        val g = ModelGroup("g", "Main fallback", members = listOf(GroupMember(a, 0), GroupMember(b, 1)))
         assertTrue(s.saveGroup(g))
-        // 没选用途,组成员也不会被 prune 掉
+        // No purpose chosen, group members are not pruned either
         assertEquals(setOf(a, b), s.configs.value.map { it.id }.toSet())
         assertTrue(s.choose(ModelRole.Main, RoleChoice.Group("g")))
         assertEquals("g", s.roles.value.mainGroup)
@@ -60,7 +60,7 @@ class ProviderStoreGroupTest {
         assertEquals("g", reloaded.roles.value.resolveGroup(ModelRole.Main))
         val pool = reloaded.modelFor(ModelRole.Main, ModelSession.of("conv")) as GroupPool
         assertEquals(listOf("m1", "m2"), pool.members.map { it.model.name })
-        assertEquals("主力兜底", pool.groupName)
+        assertEquals("Main fallback", pool.groupName)
     }
 
     @Test
@@ -72,7 +72,7 @@ class ProviderStoreGroupTest {
         val g = ModelGroup("g", "g", members = listOf(GroupMember(a), GroupMember(b)))
         assertTrue(s.saveGroup(g))
         assertFalse(s.choose(ModelRole.Main, RoleChoice.Group("g")))
-        // 看图组只要有能看图的成员就能选
+        // A vision group can be chosen as long as it has a member that can see images
         val v = ModelGroup("v", "v", members = listOf(GroupMember(a), GroupMember(s.member(p, "eye", vision = true))))
         assertTrue(s.saveGroup(v))
         assertTrue(s.choose(ModelRole.Vision, RoleChoice.Group("v")))
@@ -142,9 +142,9 @@ class ProviderStoreGroupTest {
         assertTrue(s.saveGroup(ModelGroup("g", "g", members = listOf(GroupMember(a), GroupMember(b)))))
         assertTrue(s.choose(ModelRole.Main, RoleChoice.Group("g")))
         assertTrue(s.choose(ModelRole.Vision, RoleChoice.SameAsMain))
-        // Vision=SameAsMain 会跟随主组,但不该拿「主组没有视觉成员」来拦保存
-        assertTrue(s.saveGroup(ModelGroup("g", "主力改名", members = listOf(GroupMember(a), GroupMember(b)))))
-        assertEquals("主力改名", s.group("g")!!.name)
+        // Vision=SameAsMain follows the main group, but the fact that "the main group has no vision member" must not block saving
+        assertTrue(s.saveGroup(ModelGroup("g", "Main renamed", members = listOf(GroupMember(a), GroupMember(b)))))
+        assertEquals("Main renamed", s.group("g")!!.name)
         assertEquals("g", s.roles.value.resolveGroup(ModelRole.Main))
     }
 

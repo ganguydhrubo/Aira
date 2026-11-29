@@ -85,14 +85,14 @@ class CascadeVoiceSession internal constructor(
     private var turnSerial = 0
     private val turns = Channel<Pair<Int, CompletableDeferred<Heard>>>(Channel.UNLIMITED)
     private var held = ""
-    /** 开了头、还没想完的用户话数:有这样的话在,说明用户在说或刚说完还没回。 */
+    /** The number of user utterances that were started and not yet thought through: while there are such, the user is speaking or just finished and has not been answered. */
     private var unheard = 0
 
     // Speaking state.
     @Volatile private var reply: Job? = null
     // Keep cancelled replies until they finish, even if a replacement is itself interrupted while waiting.
     private val replyJobs = mutableSetOf<Job>() // guarded by lock
-    // 等着说的后台消息及各自的收尾回调:手上的回复说完、用户也没在说时才轮到;排着的用户插话也不丢。guarded by lock
+    // Background messages waiting to be said and their respective wrap-up callbacks: they take their turn only when the current reply is finished and the user is not speaking; queued user interjections are not lost either. guarded by lock
     private val notices = ArrayDeque<Pair<String, (Boolean) -> Unit>>()
     @Volatile private var audibleUntil = 0L
     private val failures = AtomicInteger(0)
@@ -169,7 +169,7 @@ class CascadeVoiceSession internal constructor(
         return true
     }
 
-    /** 标准通话的汇报本来就是记进模型历史、由模型自己回的一轮(见 [DeskBrain.notice]),不是照念:提示走同一条路。 */
+    /** A standard call's report is already a turn recorded into the model history and answered by the model itself (see [DeskBrain.notice]), not read out as it is: the hint goes the same way. */
     override fun sendCue(text: String, ended: (spoken: Boolean) -> Unit): Boolean = sendNotice(text, ended)
 
     override fun sendUserText(text: String): Boolean {
@@ -189,7 +189,7 @@ class CascadeVoiceSession internal constructor(
             notices.toList().also { notices.clear() }
         }
         scope.cancel()
-        // 没轮到说的消息也要有交代:算没说出去,调用方改走别的路
+        // A message whose turn did not come must also be accounted for: it counts as not said, and the caller takes another route
         unspoken.forEach { (_, ended) -> ended(false) }
         pendingTools.values.forEach { it.cancel() }
         out.trySend(VolcRealtimeEvent.Closed)
@@ -260,7 +260,7 @@ class CascadeVoiceSession internal constructor(
             val stop = try {
                 think(result, current)
             } finally {
-                // 这句想完了(回复已经起头,或没听清):用户这会儿不在说话的话,轮到排着的消息
+                // This sentence is thought through (the reply has already started, or it was not understood): if the user is not speaking right now, the queued messages get their turn
                 synchronized(lock) {
                     unheard--
                     nextNotice()
@@ -326,8 +326,8 @@ class CascadeVoiceSession internal constructor(
     }
 
     /**
-     * 没在回复、用户也没在说(没有说到一半或刚说完还没回的话)时说下一条后台消息;
-     * 不然就等(回复结束、用户这句想完时会再来叫)。Called under [lock].
+     * When there is no reply and the user is not speaking (no utterance in the middle or just finished and not yet answered), says the next background message;
+     * otherwise waits (it is called again when the reply ends or when the user's sentence is thought through). Called under [lock].
      */
     private fun nextNotice() {
         if (closed || reply?.isActive == true || detector.inSpeech || unheard > 0) return
@@ -335,7 +335,7 @@ class CascadeVoiceSession internal constructor(
         startReply(interruptCurrent = false, ended = ended) { brain.notice(text, it) }
     }
 
-    /** [ended] 在这段回复收尾时回一次:完整说完为 true,被打断、出错或通话断了为 false。 */
+    /** [ended] is called back once when this reply ends: true when fully said, false when interrupted, errored or the call dropped. */
     private fun startReply(
         interruptCurrent: Boolean = true,
         ended: ((Boolean) -> Unit)? = null,
@@ -350,7 +350,7 @@ class CascadeVoiceSession internal constructor(
                 previous.forEach { it.join() }
                 try {
                     speakReply(block)
-                    // 要交代说没说完的,等已经排出去的声音真的播完;这段里被插话打断照样算没说完
+                    // Messages that must account for whether they were said wait until the voice already queued really finishes playing; being interrupted in this stretch still counts as not said
                     if (ended != null) while (isAudible()) delay(chunkMs.toLong())
                     spoken = true
                 } catch (e: CancellationException) {

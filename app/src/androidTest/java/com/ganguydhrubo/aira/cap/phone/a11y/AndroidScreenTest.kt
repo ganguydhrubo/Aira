@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 真机测试:在 Agent 虚拟屏上用系统设置验证读屏、操作和各项核实机制。 */
+/** On-device test: verifies screen reading, actions and the verification mechanisms with system settings on the agent's virtual display. */
 @RunWith(AndroidJUnit4::class)
 class AndroidScreenTest {
     private val agent = DeviceSupport.newAgent()
@@ -88,8 +88,8 @@ class AndroidScreenTest {
     @Test
     fun tapReportsChangedAndUnchanged() = runBlocking<Unit> {
         val s = openSettings()
-        // 标题文字不可点,点上去页面不变
-        val title = s.elements.first { !it.clickable && !it.editable && !it.scrollable && it.name == "设置" }
+        // The title text is not clickable, and tapping it leaves the page unchanged
+        val title = s.elements.first { !it.clickable && !it.editable && !it.scrollable && it.name == "Settings" }
         val miss = ok(screen.tapXY(title.centerX, title.centerY))
         assertEquals(false, miss.changed)
 
@@ -103,11 +103,11 @@ class AndroidScreenTest {
     @Test
     fun staleRefRelocatesAfterMinorChange() = runBlocking<Unit> {
         val old = openSettings()
-        // 屏幕中部一个有名字、名字唯一的可点条目
+        // A clickable item in the middle of the screen with a unique name
         val target = old.elements.first { e ->
             e.clickable && e.name.isNotBlank() && e.centerY in 800..1300 && old.elements.count { it.clickable && it.name == e.name } == 1
         }
-        // 慢慢往上拖一小段,界面轻微挪动;再读一次屏,旧快照就过期了
+        // Drag slowly up a short distance so the UI moves slightly; read the screen again, and the old snapshot has expired
         ok(screen.swipe(360, 1000, 360, 960))
         val now = screen.snapshot()
         val moved = now.elements.first { it.clickable && it.name == target.name }
@@ -123,12 +123,12 @@ class AndroidScreenTest {
     fun typeTextVerifiesReadback() = runBlocking<Unit> {
         val s = openSettings()
         val field = s.elements.first { it.editable }
-        val r = ok(screen.typeText(field.ref, s.snapshotId, "蓝牙"))
+        val r = ok(screen.typeText(field.ref, s.snapshotId, "Bluetooth"))
         assertEquals(r.toString(), Verification.MATCH, r.verification)
-        val after = snapUntil { snap -> snap.elements.any { it.editable && it.name == "蓝牙" } }
+        val after = snapUntil { snap -> snap.elements.any { it.editable && it.name == "Bluetooth" } }
 
         ok(screen.clearText(after.elements.first { it.editable }.ref, after.snapshotId))
-        snapUntil { snap -> snap.elements.none { it.editable && it.name == "蓝牙" } }
+        snapUntil { snap -> snap.elements.none { it.editable && it.name == "Bluetooth" } }
     }
 
     @Test
@@ -143,20 +143,20 @@ class AndroidScreenTest {
         val s = openSettings()
         val p = screen.peek()
         val wlan = p.elements.first { it.clickable && it.name.startsWith("WLAN") }
-        // peek 的读屏不进编号登记表
+        // The screen read by peek does not enter the index registry
         assertEquals(ActionResult.Failed("ref_expired"), screen.tapRef(wlan.ref, p.snapshotId))
-        val search = s.elements.first { it.editable || it.name.contains("搜索") }
+        val search = s.elements.first { it.editable || it.name.contains("Search") }
         ok(screen.tapRef(search.ref, s.snapshotId))
-        // 搜索框拿到输入焦点后,读屏标出 focused
+        // After the search box gets input focus, the screen read marks focused
         assertNotNull("no focused field", pollUntil(5_000) { runBlocking { screen.peek() }.elements.firstOrNull { it.editable && it.focused } })
     }
 
     @Test
     fun typeTextInSearch() = runBlocking<Unit> {
         val s = openSettings()
-        val search = s.elements.first { it.editable || it.name.contains("搜索") }
+        val search = s.elements.first { it.editable || it.name.contains("Search") }
         ok(screen.tapRef(search.ref, s.snapshotId))
-        // 搜索页的输入框拿到焦点后直接往焦点框里打字
+        // After the input field on the search page gets focus, type straight into the focused field
         val typed = pollUntil(5_000) {
             runBlocking { screen.typeText(null, null, "WLAN") }.takeIf { it is ActionResult.Ok }
         }
@@ -182,8 +182,8 @@ class AndroidScreenTest {
 
         DeviceSupport.startTestActivity(agent.display.displayId, SecureTestActivity::class.java)
         snapUntil { s -> s.packageName == TEST_PACKAGE && s.elements.any { it.name == "secure page" } }
-        // 虚拟屏上安全窗口合成出来是黑的,但黑像素区分不了「防截屏」和「没合成出内容」:
-        // 只报画面不可用;树读得到(secure page)就走控件,不用人接管
+        // A secure window composed on the virtual display is black, but black pixels cannot tell "screenshot-protected" from "nothing was composed":
+        // only report the picture as unusable; if the tree can be read (secure page) go by the controls, with no handover to a person
         val check = pollUntil(5_000) {
             runBlocking { screen.checkScreen() }.takeIf { it.state == ScreenState.CAPTURE_UNAVAILABLE }
         }
@@ -201,7 +201,7 @@ class AndroidScreenTest {
         assertEquals(true, r.changed)
         val wlan = snapUntil { snap -> snap.elements.any { it.role == "Switch" } }
         assertTrue(wlan.elements.any { it.name == "WLAN" && !it.clickable })
-        assertTrue("still on the home page", wlan.elements.none { it.clickable && it.name.startsWith("蓝牙") })
+        assertTrue("still on the home page", wlan.elements.none { it.clickable && it.name.startsWith("Bluetooth") })
         assertEquals("main screen changed", main, DeviceSupport.mainScreenState(shell))
     }
 
@@ -226,7 +226,7 @@ class AndroidScreenTest {
         val s = openSettings()
         ok(screen.tapRef(s.clickable("WLAN").ref, s.snapshotId))
         snapUntil { snap -> snap.elements.any { it.role == "Switch" } }
-        // 普通启动回到上次的页面,冷启动回到首页
+        // An ordinary start returns to the last page, a cold start returns to the home page
         ok(screen.openApp(SETTINGS, cold = true))
         snapUntil { snap -> snap.elements.any { it.clickable && it.name.startsWith("WLAN") } }
     }

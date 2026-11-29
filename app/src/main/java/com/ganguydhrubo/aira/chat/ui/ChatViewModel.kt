@@ -65,9 +65,9 @@ import com.ganguydhrubo.aira.settings.ui.models.refresh
 import com.ganguydhrubo.aira.ui.ToolLabels
 
 /**
- * 聊天界面的状态。步骤列表来自运行事件里实际做过的事(活动);进展那一行是模型这一步的话,
- * 等待模型时仅显示状态。输入框发的话交给这条会话的前台(见 [DeskChatOps]),前台派出的任务在各自的子会话里跑。
- * 整个进程只用一个实例,界面关掉再打开时正在跑的任务的步骤还在。
+ * State of the chat UI. The step list comes from what was actually done in run events (activity); the progress line is the model words for this step,
+ * while waiting for the model only the status is shown. Text sent from the input box goes to the foreground of this session (see [DeskChatOps]), tasks the foreground dispatches run in their own child sessions.
+ * Only one instance for the whole process, so when the UI is closed and reopened the steps of the running task are still there.
  */
 class ChatViewModel(
     internal val scope: CoroutineScope,
@@ -76,120 +76,120 @@ class ChatViewModel(
     internal val actions: TaskActions,
     internal val store: ConversationStore,
     /**
-     * 服务还有任务(这个对话上一个任务还在收尾,或别处开始的任务在跑);并行关着时新任务等它收完再交给服务,
-     * 免得这个对话的新一句被当成上一个任务的插话。等着时那条消息下面写「等前一个任务做完再开始」。
+     * The service still has a task (the previous task of this conversation is still finishing, or a task started elsewhere is running); with parallel off a new task waits for it to finish before going to the service,
+     * so the new message of this conversation is not taken as an interjection into the previous task. While waiting, the message shows "Waiting for the previous task to finish" below it.
      */
     internal val serviceBusy: StateFlow<Boolean> = MutableStateFlow(false),
-    /** 包名换成 App 显示名(确认卡片用)。 */
+    /** Turns a package name into the app display name (for the confirmation card). */
     internal val appLabel: (String) -> String = { it },
     /**
-     * 当前任务有没有虚拟屏。屏到第一次打开 App 才建,没建过屏的任务(纯对话、不用手机就能答)不出画中画,
-     * 问答和确认都在聊天卡片里。
+     * Whether the current task has a virtual screen. The screen is built only at the first app open; a task that never built one (pure conversation, answerable without the phone) gets no picture-in-picture,
+     * questions and confirmations are all in the chat cards.
      */
     internal val screenOpen: StateFlow<Boolean> = MutableStateFlow(false),
     /**
-     * 刚结束的那个任务的运行记录编号,服务在报结束之前写好;收到结束状态时挂到那一问一答上,
-     * 卡片上就有「查看过程」。之后它再变也不改已结束的那条。
+     * Run record id of the task that just ended, written by the service before it reports the end; when the end state arrives it is attached to that question and answer,
+     * so the card has "View process". If it changes later the ended one is not changed.
      */
     internal val endedRunId: StateFlow<String?> = MutableStateFlow(null),
     /**
-     * 对话里正在跑的那个任务的运行记录编号(任务一开头就有;还没分到时为 null)。按对话取,和 [endedRunIds] 一样
-     * 不看服务对外的「显示中的任务」:并行时那可能是别的对话的。在跑时挂上它,「运行过程」当场就能打开。
+     * Run record id of the task running in the conversation (available from the very start of the task; null while not assigned yet). Taken per conversation, like [endedRunIds],
+     * not looking at the "displayed task" the service exposes: with parallel that may be another conversation. Attached while running, so "Run process" can be opened right away.
      */
     internal val liveRunId: (conversationId: String) -> String? = { null },
-    /** 每个对话最近结束的任务的运行记录编号;给了就按卡片所在的对话取,不用上面那个(它只跟显示中的任务)。 */
+    /** Run record id of the most recently ended task of each conversation; when given, it is taken by the conversation the card is in, not the one above (which only follows the displayed task). */
     internal val endedRunIds: StateFlow<Map<String, String?>>? = null,
-    /** 开关 parallelTasks:打开时不同对话的任务可以同时跑,界面只跟着屏上这个对话的任务。界面没在跟任务时重读。 */
+    /** Switch parallelTasks: when on, tasks of different conversations can run at once, and the UI follows only the task of the on-screen conversation. Re-read when the UI is not following a task. */
     internal val parallelFlag: () -> Boolean = { false },
-    /** 服务显示中的任务:(对话, 状态),两者一起写;并行时用它代替 [taskState],别的对话的状态不进来。 */
+    /** The task the service is displaying: (conversation, state), written together; with parallel it replaces [taskState], state of other conversations does not come in. */
     internal val shownTask: StateFlow<Pair<String, TaskState>?> = MutableStateFlow(null),
-    /** 正在跑或排队的任务所在的对话。 */
+    /** The conversation of the task running or queued. */
     internal val activeConversations: StateFlow<List<String>> = MutableStateFlow(emptyList()),
-    /** 该对话正在跑的任务的原话;切过去接着显示时用。 */
+    /** The original words of the task running in that conversation; used when switching over to keep displaying it. */
     internal val runGoal: (String) -> String? = { null },
-    /** 该对话正在跑的任务自己的状态(不论服务此刻显示的是谁);切走后靠它接着记那一问一答的步骤。 */
+    /** The own state of the task running in that conversation (whoever the service is displaying now); after switching away it is used to keep recording that question and answer steps. */
     internal val runState: (String) -> StateFlow<TaskState>? = { null },
-    /** 该对话正在跑的任务自己的接管进度;主聊天的问题卡替正在办的一件事画接管按钮时用。 */
+    /** The own takeover progress of the task running in that conversation; used when the question card of the main chat draws takeover buttons for the job being handled. */
     internal val runStage: (String) -> StateFlow<Takeover.Stage>? = { null },
-    /** 任务结束后补上的记忆与技能提示,按运行编号。 */
+    /** Memory and skill hints added after the task ends, by run id. */
     internal val runNotes: StateFlow<Map<String, RunNotes>> = MutableStateFlow(emptyMap()),
     internal val learning: LearningActions? = null,
-    /** 此刻的记忆条目(从加密存储读出);提示的文字和「用到」的内容从这里现取,对话文件里不存内容。 */
+    /** The memory entries now (read from encrypted storage); the hint text and the "used" content are fetched from here on demand, the conversation file stores no content. */
     internal val memoryItems: StateFlow<List<MemoryItem>> = MutableStateFlow(emptyList()),
-    /** 沙箱是否就绪。 */
+    /** Whether the sandbox is ready. */
     internal val sandboxReady: StateFlow<Boolean> = MutableStateFlow(false),
-    /** 当前任务导出的文件;任务开始时由服务清空。 */
+    /** Files exported by the current task; cleared by the service when the task starts. */
     internal val sharedFiles: StateFlow<List<SharedFile>> = MutableStateFlow(emptyList()),
-    /** 当前任务生成并留在工作区里的音频;任务开始时由服务清空。 */
+    /** Audio generated by the current task and kept in the workspace; cleared by the service when the task starts. */
     internal val generatedAudios: StateFlow<List<com.ganguydhrubo.aira.core.chat.GeneratedAudio>> = MutableStateFlow(emptyList()),
-    /** 当前任务生成并留在工作区里的图;任务开始时由服务清空。 */
+    /** Images generated by the current task and kept in the workspace; cleared by the service when the task starts. */
     internal val generatedPhotos: StateFlow<List<com.ganguydhrubo.aira.core.chat.GeneratedPhoto>> = MutableStateFlow(emptyList()),
-    /** 当前任务生成并留在工作区里的视频;任务开始时由服务清空。 */
+    /** Videos generated by the current task and kept in the workspace; cleared by the service when the task starts. */
     internal val generatedVideos: StateFlow<List<com.ganguydhrubo.aira.core.chat.GeneratedVideo>> = MutableStateFlow(emptyList()),
-    /** 把选中的文件(内容 URI 字符串)复制进对话工作区的 inbox/。 */
+    /** Copies the selected files (content URI strings) into inbox/ of the conversation workspace. */
     internal val importAttachments: suspend (conversationId: String, uris: List<String>) -> ImportResult = { _, _ -> ImportResult(emptyList(), emptyList()) },
-    /** 读出选中文件(内容 URI 字符串)的名字、大小和是不是照片;读盘的活由调用方放到后台线程。 */
+    /** Reads the name, size and whether it is a photo of the selected file (content URI string); the disk reading is put on a background thread by the caller. */
     internal val describeAttachments: suspend (uris: List<String>) -> List<PendingAttachment> = { uris -> uris.map { PendingAttachment(it, it.substringAfterLast('/'), 0L) } },
-    /** 步骤行里工具的说法。 */
+    /** Wording of the tool in the step row. */
     internal val toolLabels: ToolLabels = ToolLabels(knownTools()),
-    /** 显示中的任务实际做过的事(运行事件里的活动)。 */
+    /** What the displayed task actually did (activity in run events). */
     internal val activities: StateFlow<List<RunEvent.Activity>> = MutableStateFlow(emptyList()),
-    /** 显示中的任务收到的插话和去向。 */
+    /** Interjections received by the displayed task and where they went. */
     internal val steers: StateFlow<List<SteerNote>> = MutableStateFlow(emptyList()),
-    /** 通话里在等主人回话时,这个对话里发的下一句交给通话(返回 true,不开任务也不插话);没在等就返回 false。 */
+    /** When a call is waiting for the owner to reply, the next message sent in this conversation goes to the call (returns true, no task and no interjection); returns false when not waiting. */
     internal val ownerAnswer: (conversationId: String, text: String) -> Boolean = { _, _ -> false },
-    /** 整个进程的排队队列;这里只取当前对话、还没被服务取走的项。 */
+    /** The queue of the whole process; here only the items of the current conversation not yet taken by the service. */
     private val followUps: StateFlow<List<QueuedFollowUp>> = MutableStateFlow(emptyList()),
-    /** 停止之后正在写交代的那几次运行(运行编号);那一轮下面显示「正在整理已做的事…」。 */
+    /** The runs (run ids) still writing a note after being stopped; the "Summarising what was done..." shows under that turn. */
     internal val summarizing: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
-    /** 算用时的时钟(毫秒)。 */
+    /** Clock for computing elapsed time (milliseconds). */
     internal val clock: () -> Long = System::currentTimeMillis,
-    /** 删掉一个对话会连带什么(见 `ConversationDeleter.impact`)。 */
+    /** What deleting a conversation takes along (see `ConversationDeleter.impact`). */
     internal val deletionImpact: (String) -> DeleteImpact = { DeleteImpact(runningTask = false, schedules = 0) },
-    /** 删掉一个对话和属于它的一切(见 `ConversationDeleter.delete`)。 */
+    /** Deletes a conversation and everything belonging to it (see `ConversationDeleter.delete`). */
     internal val removeConversation: suspend (String) -> Unit = {},
-    /** 任务结束后留在后台运行的那一页(全局至多一页);对话页在它来自的那一轮下面显示一行,顶栏写「后台保持着 1 个网页」。 */
+    /** The page kept running in the background after the task ends (at most one globally); the conversation page shows a line under the turn it came from, and the top bar says "1 web page kept in the background". */
     val keptPage: StateFlow<KeptPage?> = MutableStateFlow(null),
-    /** 关掉留着的那一页(用户点了那一行上的「关闭」)。 */
+    /** Closes the kept page (the user tapped "Close" on that line). */
     private val closeKept: () -> Unit = {},
-    /** 分支时复制源对话工作区的 inbox/(附件)和生成的音频、图片、视频(out/audio、out/images、out/video);没注入就只复制轮次。 */
+    /** On branching, copies inbox/ (attachments) of the source conversation workspace and the generated audio, images and videos (out/audio, out/images, out/video); when not injected only the turns are copied. */
     internal val branchWorkspace: BranchWorkspace? = null,
-    /** 分支标题:在源标题或第一句话后面加本地化后缀(太长时截断);默认原样。 */
+    /** Branch title: appends a localised suffix after the source title or the first message (truncated when too long); as is by default. */
     internal val branchTitle: (String) -> String = { it },
-    /** 系统分享草稿的持久化;内部图片文件名变成本 App provider 的内容地址。 */
+    /** Persistence of the system share draft; internal image file names become content addresses of this app provider. */
     internal val sharedDrafts: SharedDraftStore? = null,
     internal val sharedDraftUri: (SharedDraftAttachment) -> String = { it.fileName },
-    /** 读写对话记录、复制分支在哪儿做。 */
+    /** Where reading and writing the conversation record and copying a branch is done. */
     internal val io: CoroutineContext = Dispatchers.IO,
-    /** 正在跟用户学习时不另开任务，也不把这句话记成已经开始。 */
+    /** While learning from the user no other task is started, and the message is not recorded as already started. */
     internal val teaching: () -> Boolean = { false },
     internal val onTeachingBlocked: () -> Unit = {},
-    /** 用户暂停了 Aira:这句话不发出去(不进前台、不开任务),提示一声。 */
+    /** The user paused Aira: this message is not sent (not into the foreground, no task started), and a hint is shown. */
     internal val paused: () -> Boolean = { false },
     internal val onPausedBlocked: () -> Unit = {},
-    /** 朗读一条回答;没配置声音模型时不做。 */
+    /** Reads an answer aloud; does nothing when no voice model is configured. */
     private val speakText: suspend (String) -> Unit = {},
     private val stopVoice: () -> Unit = {},
     private val voicePlayback: StateFlow<com.ganguydhrubo.aira.voice.VoicePlayback> =
         MutableStateFlow(com.ganguydhrubo.aira.voice.VoicePlayback.Idle),
     private val voiceReady: StateFlow<Boolean> = MutableStateFlow(false),
-    /** 每条完成的回答自动朗读;默认关。 */
+    /** Every finished answer is read aloud automatically; off by default. */
     internal val autoRead: StateFlow<Boolean> = MutableStateFlow(false),
-    /** 播放工作区里的一段音频(对话编号, 路径);默认不做。 */
+    /** Plays an audio clip in the workspace (conversation id, path); does nothing by default. */
     private val playAudio: suspend (String, String) -> Unit = { _, _ -> },
-    /** 用系统播放器打开工作区里的一段视频(对话编号, 路径);默认不做。 */
+    /** Opens a video in the workspace with the system player (conversation id, path); does nothing by default. */
     private val playVideo: suspend (String, String) -> Unit = { _, _ -> },
-    /** 取工作区一段视频的首帧当封面(对话编号, 路径);取不到时为 null。 */
+    /** Takes the first frame of a video in the workspace as a cover (conversation id, path); null when it cannot be taken. */
     private val videoPosterLoader: suspend (String, String) -> android.graphics.Bitmap? = { _, _ -> null },
     private val voiceFailed: (String) -> Unit = {},
-    /** 项目分组列表与删项目入口;为 null 时仅按普通对话显示。 */
+    /** Project group list and the entry to delete a project; when null only shown as plain conversations. */
     internal val projectStore: ProjectStore? = null,
     internal val projectDeletionImpact: (String) -> ProjectDeleteImpact = { ProjectDeleteImpact(0, 0, 0) },
     internal val removeProject: suspend (String) -> Unit = {},
     internal val workspaceResolver: WorkspaceResolver? = null,
-    /** 对话主模型的只读目录;未注入时(旧测试/预览)不显示模型入口。 */
+    /** Read-only catalogue of conversation main models; when not injected (old tests/previews) the model entry is not shown. */
     internal val mainModels: MainModelCatalog? = null,
-    /** 聊天走前台:打的字交给这条会话的前台,派出的任务挂成卡片;没给时(只在测试里)照旧直接开任务。 */
+    /** Chat goes through the foreground: what is typed goes to the foreground of this session, dispatched tasks hang as cards; when not given (only in tests) tasks start directly as before. */
     desk: DeskChatDeps? = null,
 ) {
     internal val session = ChatSession(this)
@@ -202,7 +202,7 @@ class ChatViewModel(
     internal val noting = ChatNoteOps(this, session)
     internal val desking: ChatDesk? = desk?.let { ChatDesk(this, session, it) }
 
-    /** 接这条会话的前台;没接前台、或这是前台派出的子任务的对话时为 null(照旧直接对任务说,见 [ChatDesk.handles])。 */
+    /** Attaches to the foreground of this session; null when there is no foreground attached, or this is the conversation of a task dispatched by the foreground (talk straight to the task as before, see [ChatDesk.handles]). */
     internal fun deskFor(conversationId: String?): ChatDesk? = desking?.takeIf { it.handles(conversationId) }
     private var autoReadKey by session::autoReadKey
     private val _ui = session._ui
@@ -213,7 +213,7 @@ class ChatViewModel(
     private val _branchCopy = session._branchCopy
     private val _deleteBatch = session._deleteBatch
 
-    /** 项目分组列表;为空或不注入时不展示项目分组。 */
+    /** Project group list; empty or not injected means no project groups are shown. */
     val projects: StateFlow<List<Project>> = projectStore?.projects ?: MutableStateFlow(emptyList())
     private val _collapsedProjects = MutableStateFlow<Set<String>>(emptySet())
     val collapsedProjects: StateFlow<Set<String>> = _collapsedProjects.asStateFlow()
@@ -222,13 +222,13 @@ class ChatViewModel(
         _collapsedProjects.update { if (projectId in it) it - projectId else it + projectId }
     }
 
-    /** 用户在对话页上关掉留在后台的那一页。 */
+    /** The user closed on the conversation page the page kept in the background. */
     fun closeKeptPage() = closeKept()
 
-    /** 说话状态;回答下面的「朗读/停止」按它显示。 */
+    /** Speaking state; the "Read aloud / Stop" under an answer is shown by it. */
     val voice: StateFlow<com.ganguydhrubo.aira.voice.VoicePlayback> get() = voicePlayback
 
-    /** 有没有可用的声音模型;没有时不显示朗读入口。 */
+    /** Whether a voice model is available; when not, the read-aloud entry is not shown. */
     val canSpeak: StateFlow<Boolean> get() = voiceReady
 
     fun speak(text: String) {
@@ -245,19 +245,19 @@ class ChatViewModel(
 
     fun stopSpeaking() = stopVoice()
 
-    /** 播放这一轮生成的一段音频;没有对话编号时不做。 */
+    /** Plays one audio clip generated in this turn; does nothing without a conversation id. */
     fun playAudio(path: String) {
         val id = _ui.value.conversationId ?: return
         scope.launch { playAudio(id, path) }
     }
 
-    /** 用系统播放器打开这一轮生成的一段视频;没有对话编号时不做。 */
+    /** Opens one video generated in this turn with the system player; does nothing without a conversation id. */
     fun playVideo(path: String) {
         val id = _ui.value.conversationId ?: return
         scope.launch { playVideo(id, path) }
     }
 
-    /** 视频卡片的封面(首帧);取不到返回 null。 */
+    /** Cover (first frame) of a video card; returns null when it cannot be taken. */
     suspend fun loadVideoPoster(path: String): android.graphics.Bitmap? {
         val id = _ui.value.conversationId ?: return null
         return videoPosterLoader(id, path)
@@ -266,7 +266,7 @@ class ChatViewModel(
     val ui: StateFlow<ChatUi> = _ui.asStateFlow()
     val jump: StateFlow<ChatJump?> = _jump.asStateFlow()
 
-    /** 未物化对话的选择由进程级 [ConversationStore] 保存；首句被收下时才写入旁文件。 */
+    /** The choice of a not yet materialised conversation is kept by the process-level [ConversationStore]; it is written to the side file only when the first message is accepted. */
     private val materializedMainChoices = mutableSetOf<String>()
 
     internal fun refreshMainModel() {
@@ -296,7 +296,7 @@ class ChatViewModel(
         _ui.update { it.copy(mainModel = model) }
     }
 
-    /** 选择只影响下一次任务；正在执行的任务继续使用启动时冻结的模型快照。 */
+    /** The choice affects only the next task; a task being executed keeps using the model snapshot frozen at its start. */
     fun chooseMainModel(choice: ModelChoice?) {
         val catalog = mainModels ?: return
         if (choice != null && catalog.usable(choice) == null) return
@@ -310,12 +310,12 @@ class ChatViewModel(
         refreshMainModel()
     }
 
-    /** 前台构造模型时读取这一刻的有效选择；未落盘的首句选择也包含在内。 */
+    /** When the foreground builds the model it reads the effective choice at this moment; a first-message choice not yet saved is included. */
     internal fun effectiveMainModelChoice(id: String?): ModelChoice? =
         if (store.hasPendingMainChoice(id)) store.pendingMainChoice(id)
         else id?.let { runCatching { store.settings(it).main }.getOrNull() }
 
-    /** 草稿编号确定时绑定选择；前台拒绝后再移回 null 键。 */
+    /** Binds the choice when the draft id is settled; moved back to the null key after the foreground refuses. */
     internal fun bindPendingMainModel(id: String) = store.movePendingMainChoice(null, id)
 
     internal fun unbindPendingMainModel(id: String) = store.movePendingMainChoice(id, null)
@@ -331,7 +331,7 @@ class ChatViewModel(
 
     internal fun clearUnnumberedMainChoice() = store.clearPendingMainChoice(null)
 
-    /** 尚未发送第一句话的草稿也能从侧栏找回来;已有历史的对话由侧栏沿用原标题。 */
+    /** A draft whose first message has not been sent can also be found again from the sidebar; a conversation with history keeps its original title in the sidebar. */
     val draftConversations = combine(drafts, _ui) { saved, current ->
         val all = saved + listOfNotNull(current.conversationId?.let { it to current.draft() }).toMap()
         all.filterValues { it.hasContent }.map { (id, draft) ->
@@ -345,17 +345,17 @@ class ChatViewModel(
     val deleted: StateFlow<Set<String>> = _deleted.asStateFlow()
     val branchCopy: StateFlow<BranchCopyResult?> = _branchCopy.asStateFlow()
 
-    /** 屏上这个对话以外、有任务在跑或排队的对话(顶部「另 n 个任务进行中」)。 */
+    /** Conversations other than the on-screen one that have a task running or queued (the "n more tasks in progress" at the top). */
     val otherRunning: StateFlow<List<String>> = combine(activeConversations, _ui.map { it.conversationId }.distinctUntilChanged()) { active, current ->
         active.filter { it != current }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     init {
-        // 开关关着时也按状态带的对话认:别的对话的任务(悬浮胶囊、定时任务开始的)不接到屏上这个对话里
+        // With the switch off it is also recognised by the conversation carried in the state: tasks of other conversations (started by the floating pill or scheduled tasks) are not attached to the on-screen conversation
         scope.launch { taskState.collect { s -> if (!session.parallel()) shownTask.value?.let { live.onShown(it.first, s) } ?: live.onState(s) } }
         scope.launch { shownTask.collect { t -> if (t != null && session.parallel()) live.onShown(t.first, t.second) } }
-        // 排队条:只显示当前对话、明确排队、还没被服务取走的项;fallback 由穿插话那行 SteerState.Next 表示。
-        // 和整个 ChatUi 组合(不只是 conversationId):换对话/重建 ChatUi 时即使编号没变,也要把队列补回去。
+        // Queue strip: only shows items of the current conversation that are explicitly queued and not yet taken by the service; the fallback is represented by the SteerState.Next line of interjections.
+        // Combined with the whole ChatUi (not only conversationId): when switching conversation / rebuilding ChatUi the queue must be filled back even if the id did not change.
         scope.launch {
             combine(followUps, _ui) { list, ui ->
                 val id = ui.conversationId
@@ -364,23 +364,23 @@ class ChatViewModel(
                 }
             }.collect { queued -> _ui.update { if (it.queued == queued) it else it.copy(queued = queued) } }
         }
-        // 不论是谁存进屏上这个对话的(悬浮胶囊、定时任务、这里),都按存下的那份补上
+        // Whoever saved into the on-screen conversation (floating pill, scheduled task, here), it is filled in from the saved copy
         scope.launch {
             store.changes.collect { id ->
                 if (id == _ui.value.conversationId) {
                     live.syncSaved(id)
                     refreshMainModel()
                 }
-                // 删掉的对话又有人往里存了:重新列出来
+                // A deleted conversation was saved into again by someone: list it again
                 if (id in _deleted.value && id !in deleting && store.turns(id).isNotEmpty()) _deleted.update { it - id }
             }
         }
-        // 并行时只收屏上这个对话的任务的接管进度
+        // With parallel only the takeover progress of the task of the on-screen conversation is taken
         scope.launch {
             takeoverStage.collect { s -> if (session.ownTask()) _ui.update { it.copy(takeoverStage = s) } }
         }
-        // 只认任务进行中新列出的标准:订阅时的旧值可能是上一个任务的
-        // 有没有屏和状态一样是每个任务各自的:并行时只收屏上这个对话的任务的
+        // Only the criteria newly listed while a task is in progress are recognised: the old value at subscription may be from the previous task
+        // Whether there is a screen, like the state, is per task: with parallel only that of the task of the on-screen conversation is taken
         scope.launch { screenOpen.collect { if (it && session.ownTask()) live.onScreenOpened() } }
         scope.launch { sandboxReady.collect { r -> _ui.update { it.copy(attachEnabled = r) } } }
         scope.launch { sharedFiles.collect { if (session.ownTask()) live.onSharedFiles(it) } }
@@ -391,11 +391,11 @@ class ChatViewModel(
         scope.launch { runNotes.collect { notes -> _ui.update { ui -> ui.copy(exchanges = ui.exchanges.map { session.withNotes(it, notes) }) } } }
         scope.launch { activities.collect { if (session.ownTask()) live.onActivities(it) } }
         scope.launch { steers.collect { if (session.ownTask()) live.onSteers(it) } }
-        // 任务登记进任务列表(原话可以取了)可能晚于它的第一个状态:那时接上的那一问一答补上原话
+        // Registering the task in the task list (original words become available) may be later than its first state: then the question and answer attached at that time is filled with the original words
         scope.launch { activeConversations.collect { live.fillGoal() } }
         scope.launch { summarizing.collect { set -> _ui.update { ui -> ui.copy(exchanges = ui.exchanges.map { session.withSummarizing(it, set) }) } } }
         mainModels?.let { catalog -> scope.launch { catalog.changes.collect { refreshMainModel() } } }
-        // 分享附件有私有副本,可以恢复;只把当前对话那份放到输入框,其余留在各自草稿里。
+        // Shared attachments have a private copy and can be restored; only the one of the current conversation goes into the input box, the rest stay in their own drafts
         sharedDrafts?.readAll()?.forEach { draft ->
             drafts.update { it + (draft.conversationId to ComposerDraft(input = draft.text,
                 attachments = session.sharedAttachments(draft), sharedDraft = draft)) }
@@ -412,14 +412,14 @@ class ChatViewModel(
 
     val deleteBatch: StateFlow<DeleteBatch?> = _deleteBatch.asStateFlow()
 
-    /** 正在操作的 App 或网站(最近一件有对象的事);顶栏副标题「正在操作 …」用。没有时为 null。 */
+    /** The app or site being operated (the most recent thing that had a target); used by the top bar subtitle "Working in ...". null when none. */
     fun livePlace(ex: Exchange): String? =
         ex.activities.lastOrNull { !it.target.isNullOrBlank() }?.target?.let { where(it, appLabel) }
 
-    /** 该对话正在跑的任务的原话;侧栏「进行中」里还没存进对话列表的那条用它当标题。 */
+    /** The original words of the task running in that conversation; used as the title of the entry in the sidebar "In progress" that is not yet saved in the conversation list. */
     fun runningGoal(conversationId: String): String? = runGoal(conversationId)
 
-    /** 能不能换到别的对话:并行时随时能换,否则要等这个对话的任务结束。 */
+    /** Whether we can switch to another conversation: any time with parallel, otherwise wait until the task of this conversation ends. */
     fun canSwitch() = session.parallel() || !session.busy()
 
     // ChatSession
@@ -434,10 +434,10 @@ class ChatViewModel(
     fun openPersonalTask(conversationId: String) = chats.openPersonalTask(conversationId)
     fun openConversationAt(id: String, target: ChatTarget) = chats.openConversationAt(id, target)
 
-    /** 这个对话的语音通话记录(聊天页画通话起止线用);没有对话为空。 */
+    /** Voice call records of this conversation (used by the chat page to draw the call start/end lines); empty when there is no conversation. */
     fun calls(conversationId: String?): kotlinx.coroutines.flow.Flow<List<com.ganguydhrubo.aira.chat.ConversationCall>> =
         conversationId?.let(store::observeCalls) ?: kotlinx.coroutines.flow.flowOf(emptyList())
-    /** 前台派过的几件事各自会话起好的标题(「这个对话里的事」用);没起好的不在里面。 */
+    /** The titles generated by the session of each job the foreground dispatched (used for "things in this conversation"); ones not generated yet are not in it. */
     suspend fun deskTaskTitles(ids: List<String>): Map<String, String> =
         kotlinx.coroutines.withContext(io) { ids.mapNotNull { id -> store.title(id)?.let { id to it } }.toMap() }
     fun consumeJump(jump: ChatJump) = chats.consumeJump(jump)
@@ -471,7 +471,7 @@ class ChatViewModel(
     internal fun importDeviceAttachments(conversationId: String, paths: List<String>, copy: suspend (String, String) -> com.ganguydhrubo.aira.core.workspace.DeviceFileImport) = attaching.importDeviceAttachments(conversationId, paths, copy)
     fun libraryTargetConversation(): String = attaching.libraryTargetConversation()
 
-    /** 当前会话的编号;还是空白新对话时占下一条(聊天页停到这条上),给通话这类要落进当前会话的入口用。 */
+    /** The id of the current session; when it is still a blank new conversation it reserves the next one (the chat page stays on it), for entries like calls that must land in the current session. */
     fun claimConversation(): String = session.draftConversation()
     fun planLibraryAttachments(conversationId: String, sources: List<LibraryFileHandle>): LibraryAddPlan? = attaching.planLibraryAttachments(conversationId, sources)
     fun addLibraryAttachments(conversationId: String, items: List<LibraryStaged>, overLimit: Int = 0): LibraryMergeResult = attaching.addLibraryAttachments(conversationId, items, overLimit)
@@ -520,29 +520,29 @@ class ChatViewModel(
     fun reopenPip() = sending.reopenPip()
     fun togglePipSound() = sending.togglePipSound()
 
-    /** 让服务显示前台派出的那件任务 [taskId](它的对话编号就是任务编号):小窗的画面跟着换,屏上的对话不变。 */
+    /** Makes the service show task [taskId] dispatched by the foreground (its conversation id is the task id): the mini window picture follows, the on-screen conversation does not change. */
     fun showDeskScreen(taskId: String) = actions.show(taskId)
 
-    /** 前台派出的那件任务小窗里的声音开关。 */
+    /** Sound switch in the mini window of the task dispatched by the foreground. */
     fun togglePipSoundIn(taskId: String) = actions.togglePipSoundIn(taskId)
 
     // ChatDesk
-    /** 聊天页在不在屏上:在的时候后台的汇报由前台在页面上说一句,不在时交给兜底(写回会话、发通知)。 */
+    /** Whether the chat page is on screen: when it is, background reports are spoken by the foreground on the page, when not they go to the fallback (written back to the session, notification sent). */
     fun pageShown(shown: Boolean) { desking?.pageShown(shown) }
 
-    /** 前台派出的一件在问问题,用户在问题卡上点了 [words]。 */
+    /** One job dispatched by the foreground is asking a question, the user tapped [words] on the question card. */
     fun answerDeskTask(taskId: String, words: String) { desking?.answer(taskId, words) }
 
-    /** 输入框的停止键:这条会话里在干的全停下——直接跑的任务、前台没回完的话、前台派出去的每一件。 */
+    /** The stop key of the input box: stops everything this session is doing: directly running tasks, words the foreground has not finished replying to, every item the foreground dispatched. */
     fun stopAll() {
         if (ui.value.composer == ComposerMode.Busy) cancel()
         desking?.stopAll()
     }
 
-    /** 停下前台派出的一件。 */
+    /** Stops one job dispatched by the foreground. */
     fun cancelDeskTask(taskId: String) { desking?.cancel(taskId) }
 
-    /** 正在办的一件事([taskId] 即它跑的那个对话)要你动手时,问题卡上的按钮:只作用于这一件;停止照样经由 Aira。 */
+    /** Buttons on the question card when a job being handled ([taskId] is the conversation it runs in) needs you to act: only affects this one; stop still goes through Aira. */
     internal fun deskNeedOps(taskId: String) = NeedOps(
         cancel = { cancelDeskTask(taskId) }, resume = { actions.resumeIn(taskId) }, takeOver = { actions.takeOverIn(taskId) },
         handBack = { actions.handBackIn(taskId) }, finishedMyself = { actions.finishedMyselfIn(taskId) }, skip = { actions.skipIn(taskId) },

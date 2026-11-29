@@ -21,9 +21,9 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import kotlinx.coroutines.delay
 
 /**
- * 给竖向的懒加载列表画一条细滚动条:贴在右边,长短反映看得见的部分占整个列表的多少,位置反映滚到哪。
- * 列表放得下时不画;滚动时和内容刚变化时出现,停下来一会儿后淡出。画在内容上面,不占布局。
- * 总长按已显示那几项的平均高度估算,各项高度差得不大时足够准。
+ * Draws a thin scrollbar for a vertical lazy list: on the right edge, its length shows how much of the whole list is visible, its position shows where you have scrolled to.
+ * Not drawn when the list fits; appears while scrolling and when content has just changed, and fades out a little after stopping. Drawn above the content and takes no layout space.
+ * Total length is estimated from the average height of the items already shown, which is accurate enough when item heights do not differ much.
  */
 @Composable
 fun Modifier.lazyListScrollbar(

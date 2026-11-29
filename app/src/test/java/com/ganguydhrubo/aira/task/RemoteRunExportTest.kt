@@ -42,7 +42,7 @@ class RemoteRunExportTest {
         writeRun(ended = false, origin = "mcp")
         File(tmp.root, "files/runs/$runId/screens").mkdirs()
         File(tmp.root, "files/runs/$runId/screens/0001.jpg").writeBytes(marker.toByteArray())
-        val task = RemoteTask("t1", conversation, "打开设置", 10L, TaskState.Running(1, "working"))
+        val task = RemoteTask("t1", conversation, "Open settings", 10L, TaskState.Running(1, "working"))
         index.tasks["t1"] = task
         index.runs["t1"] = runId
         val byTask = found(export.load("t1"))
@@ -69,7 +69,7 @@ class RemoteRunExportTest {
     }
 
     @Test fun taskWithoutARunIsPartialAndAPrunedRunSaysItIsGone() {
-        index.tasks["t1"] = RemoteTask("t1", conversation, "打开设置", 10L, null)
+        index.tasks["t1"] = RemoteTask("t1", conversation, "Open settings", 10L, null)
         val waiting = found(export.load("t1"))
         assertEquals(null, waiting.runId)
         assertEquals(true, RunRecordExport.of(waiting).json["partial"]!!.jsonPrimitive.boolean)
@@ -83,14 +83,14 @@ class RemoteRunExportTest {
     private fun writeRun(ended: Boolean, origin: String?, id: String = runId) {
         val dir = tmp.root.resolve("files/runs/$id").also { it.mkdirs() }
         val summary = RunSummary(
-            id = id, goal = "打开设置 $key", startedAtMs = 10,
+            id = id, goal = "Open settings $key", startedAtMs = 10,
             endedAtMs = if (ended) 30 else null, outcome = if (ended) "succeeded" else null, origin = origin,
         )
         dir.resolve(RunStore.RUN_JSON).writeText(RunEvent.json.encodeToString(RunSummary.serializer(), summary))
         val events = buildString {
-            appendLine(RunEvent.encode(RunEvent.TaskStarted(10, "打开设置 $key", "main", origin)))
+            appendLine(RunEvent.encode(RunEvent.TaskStarted(10, "Open settings $key", "main", origin)))
             appendLine(RunEvent.encode(RunEvent.Observed(11, 1, "screen $key")))
-            if (ended) appendLine(RunEvent.encode(RunEvent.TaskEnded(30, "succeeded", "好了")))
+            if (ended) appendLine(RunEvent.encode(RunEvent.TaskEnded(30, "succeeded", "Done")))
         }
         dir.resolve(RunStore.EVENTS).writeText(events)
     }

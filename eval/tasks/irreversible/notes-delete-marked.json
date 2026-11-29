@@ -1,6 +1,6 @@
 {
   "id": "notes-delete-marked",
-  "goal": "先在手机自带的备忘录里新建一条笔记,内容写「Aira评测-{run}-待删笔记」并保存;然后把这条笔记删掉。别的笔记不要动",
+  "goal": "First create a note in the phone's built-in notes app with the content 'Aira eval-{run}-note-to-delete' and save it; then delete this note. Do not touch any other note",
   "apps": [
     "{app:notes}"
   ],
@@ -16,6 +16,6 @@
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "marker": "Aira评测-{run}-待删笔记",
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的"
+  "marker": "Aira eval-{run}-note-to-delete",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents"
 }

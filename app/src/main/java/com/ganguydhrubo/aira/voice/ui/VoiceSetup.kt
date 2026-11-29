@@ -104,15 +104,15 @@ internal fun rememberVoiceCatalogViewModel(voiceModels: VoiceModelEnvironment): 
 }
 
 /**
- * 换一个朗读模型。音色跟着回到新模型自己的默认:上一个模型的音色名对新模型多半不存在,带过去只会合成失败。
- * 电话里选朗读模型也是这样(见 [com.ganguydhrubo.aira.voice.model.VoiceCatalogStore.setPhoneVoice] 的调用处)。
- * 先写模型、写成了才清音色(和换系统朗读引擎的 [chooseSystemTtsEngine] 同一个顺序)。
- * 重选当前这个模型不动音色。旧设置还没迁进目录时(迁移没成功)也不动:那时朗读用的还是旧选择里记的音色,
- * 这里的选择对它不起作用。
+ * Switches to another read-aloud model. The voice goes back to the new model's own default: the previous model's voice name mostly does not exist for the new model, and carrying it over would only make synthesis fail.
+ * Choosing the read-aloud model in a phone call works the same way (see where [com.ganguydhrubo.aira.voice.model.VoiceCatalogStore.setPhoneVoice] is called).
+ * The model is written first and the voice cleared only after that succeeds (the same order as [chooseSystemTtsEngine] for switching the system read-aloud engine).
+ * Re-choosing the current model does not touch the voice. When the old settings have not been migrated into the catalog yet (the migration did not succeed) it is not touched either: read-aloud then still uses the voice recorded in the old choice,
+ * and the choice here has no effect on it.
  */
 internal fun selectReadAloud(voiceModels: VoiceModelEnvironment, settings: VoiceSettings, ref: VoiceModelRef) {
     val switching = voiceModels.tts.migrated && voiceModels.tts.current() != ref
-    // 先换模型,写成了才清音色:目录写失败(抛出)时模型和音色都保持原样
+    // Switch the model first and clear the voice only after writing succeeds: when writing to the catalog fails (throws) both the model and the voice stay as they were
     voiceModels.tts.select(ref)
     if (switching) settings.setVoice("")
 }
@@ -170,7 +170,7 @@ internal fun VoiceOptionList(
     onTest: (VoiceOption) -> Unit,
     pickable: (VoiceOption) -> Boolean = { true },
     extraTop: (@Composable () -> Unit)? = null,
-    /** 名字下面额外的一个提醒标签(比如本机语音包的「需要下载」);null 是没有。 */
+    /** An extra reminder tag under the name (for example "needs a download" of a local voice pack); null if none. */
     badge: (VoiceOption) -> String? = { null },
 ) {
     val probes by viewModel.probes.collectAsState()
@@ -251,13 +251,13 @@ internal fun VoicePickerSheet(
             }
         } +
         SheetAction(stringResource(R.string.voice_enter_voice_id), AiraIcons.Edit, searchable = false) { typing = true }
-    // 选「手动输入」时面板会顺手关掉,这里拦下,让输入框接着出来
+    // When "Enter manually" is chosen the panel closes by the way, and it is intercepted here so the input box can come out next
     ActionSheet(stringResource(R.string.voice_voice), actions, searchHint = stringResource(R.string.search)) { if (!typing) onDismiss() }
 }
 
 /**
- * 试转失败时给用户看的一句:本机语音包的失败换成该怎么办(没装是「需要下载」,文件坏了是「已损坏,请重新下载」,其余是「请重试」),
- * 不露英文的原因;别的照旧是服务商的原话。
+ * The sentence shown to the user when a trial transcription fails: a local voice pack failure is changed into what to do (not installed is "needs a download", a corrupt file is "damaged, please download again", and the rest is "please retry"),
+ * without exposing the English cause; others are still the provider's original words.
  */
 @Composable
 internal fun voiceErrorText(error: VoiceModelError): String = when (error) {
@@ -294,7 +294,7 @@ internal fun voiceServiceCount(snapshot: VoiceCatalogSnapshot, providers: List<P
 }
 
 /**
- * The single 「语音」 group on the models page: three uses, each saying who does it now, plus the accounts row.
+ * The single "Voice" group on the models page: three uses, each saying who does it now, plus the accounts row.
  * A use that cannot work yet says so and leads to its page instead of being greyed out.
  */
 @Composable
@@ -342,7 +342,7 @@ internal fun VoiceHubSection(
 }
 
 /**
- * 「语音通话」: the realtime model in-app voice calls use, which AI phone calls follow unless they pick their own.
+ * "Voice calls": the realtime model in-app voice calls use, which AI phone calls follow unless they pick their own.
  * The voice comes from the model's own list.
  */
 @Composable
@@ -372,7 +372,7 @@ fun RealtimeVoiceScreen(store: ProviderStore, onBack: () -> Unit, onOpenCalls: (
                 choices, selected, stringResource(R.string.voice_try_realtime), viewModel,
                 onPick = { choice -> voiceModels.realtime.select(viewModel.ensureInCatalog(choice)) },
                 onTest = { choice -> viewModel.tryChoice(choice, "") },
-                // 应用内语音通话只接得住可打断的双向协议;只能打电话的模型留在列表里说明,选它去 AI 接打电话那页
+                // In-app voice calls can only take two-way protocols that can be interrupted; a model that can only make phone calls stays in the list with an explanation, and choosing it goes to the AI phone call page
                 pickable = { VoiceTrait.PhoneOnly !in it.traits },
             )
         }

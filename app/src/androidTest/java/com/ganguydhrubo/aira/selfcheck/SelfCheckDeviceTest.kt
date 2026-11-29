@@ -20,9 +20,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 真机:把兼容性自检完整跑一遍,和设置里点「开始自检」走的是同一个 [AndroidSelfCheck]。
- * 要内置助手在运行、Aira 的无障碍开着;报告打在 logcat(标签 AiraSelfCheck)。默认只要求跑完、每项都有结论;
- * 带 `-e selfcheck.strict true` 时还要求没有一项失败。
+ * On a real device: run the compatibility self-check through completely, using the same [AndroidSelfCheck] as tapping "Start self-check" in settings.
+ * Needs the built-in helper running and Aira's accessibility on; the report is printed to logcat (tag AiraSelfCheck). By default it only requires the run to finish and every item to have a conclusion;
+ * with `-e selfcheck.strict true` it also requires that no item fails.
  */
 @RunWith(AndroidJUnit4::class)
 class SelfCheckDeviceTest {
@@ -31,7 +31,7 @@ class SelfCheckDeviceTest {
 
     @Test
     fun wholeSelfCheckCompletes() = runBlocking<Unit> {
-        // 和别的真机测试一样先占住共用的助手连接、促使无障碍重绑(启动测试时系统会强停 App)
+        // Like other real-device tests, first take hold of the shared helper connection, and prompt accessibility to rebind (the system force-stops the app when the test starts)
         DeviceSupport.shell()
         DeviceSupport.service()
         val monitor = SystemStatusMonitor(context, PhoneServices.of(context).shellControl)

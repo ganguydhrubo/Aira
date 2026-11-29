@@ -44,12 +44,12 @@ import com.ganguydhrubo.aira.chat.ui.ChatWithDrawer
 import com.ganguydhrubo.aira.chat.ui.TaskActions
 
 /**
- * 侧栏项目分组 UI 测试:新建项目并在其中发起对话、聊天页顶部显示项目胶囊、
- * 折叠/展开项目、重命名项目、以及删除项目时清理成员对话并保留独立对话。
+ * Drawer project grouping UI test: create a project and start a conversation in it, the project pill at the top of the chat page,
+ * collapse/expand a project, rename a project, and when deleting a project clean up its member conversations while keeping standalone conversations.
  */
 @RunWith(AndroidJUnit4::class)
 class ProjectDrawerUiTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -85,7 +85,7 @@ class ProjectDrawerUiTest {
         store,
         deletionImpact = { DeleteImpact(runningTask = false, schedules = 0) },
         removeConversation = { store.delete(it) },
-        branchTitle = { "$it · 分支" },
+        branchTitle = { "$it · branch" },
         parallelFlag = { parallel },
         sandboxReady = MutableStateFlow(false),
         io = Dispatchers.Main.immediate,
@@ -119,81 +119,81 @@ class ProjectDrawerUiTest {
         show(vm, drawerOpen = true)
 
         compose.onNodeWithTag("drawer-new-project").performClick()
-        compose.onNodeWithTag("project-name-field").performTextReplacement("Aira 研发")
+        compose.onNodeWithTag("project-name-field").performTextReplacement("Aira Engineering")
         compose.onNodeWithTag("confirm-create-project").performClick()
         compose.waitForIdle()
 
         val created = projects.projects.value.single()
-        assertEquals("Aira 研发", created.name)
+        assertEquals("Aira Engineering", created.name)
         assertEquals(created.id, vm.ui.value.projectId)
-        compose.onNode(hasText("Aira 研发") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
+        compose.onNode(hasText("Aira Engineering") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
 
-        compose.onNodeWithContentDescription("菜单").performClick()
-        compose.onNode(hasTestTag("project-header") and hasText("Aira 研发")).assertExists()
+        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNode(hasTestTag("project-header") and hasText("Aira Engineering")).assertExists()
         compose.onNode(hasTestTag("project-new-chat") and hasAnyAncestor(hasTestTag("drawer"))).performClick()
         compose.waitForIdle()
 
         assertEquals(created.id, vm.ui.value.projectId)
-        compose.onNode(hasText("Aira 研发") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
+        compose.onNode(hasText("Aira Engineering") and hasAnyAncestor(hasTestTag("chat-project-pill"))).assertIsDisplayed()
     }
 
     @Test fun collapseRenameAndDeleteProjectRemoveMembersOnly() {
-        val existing = projects.create("客户端").getOrThrow()
-        store.append("c1", Turn("架构讨论", "好", "succeeded"))
-        store.setTitle("c1", "架构讨论")
+        val existing = projects.create("Client app").getOrThrow()
+        store.append("c1", Turn("Architecture discussion", "OK", "succeeded"))
+        store.setTitle("c1", "Architecture discussion")
         store.setProject("c1", existing.id)
-        store.append("c2", Turn("成员聊天", "好", "succeeded"))
-        store.setTitle("c2", "成员聊天")
+        store.append("c2", Turn("Member chat", "OK", "succeeded"))
+        store.setTitle("c2", "Member chat")
         store.setProject("c2", existing.id)
-        store.append("c3", Turn("独立对话", "好", "succeeded"))
-        store.setTitle("c3", "独立对话")
+        store.append("c3", Turn("Standalone chat", "OK", "succeeded"))
+        store.setTitle("c3", "Standalone chat")
 
         val vm = vm(projectImpact = ProjectDeleteImpact(conversations = 2, runningTasks = 1, schedules = 2))
         show(vm, drawerOpen = true)
 
-        // 展开/收起项目会隐藏和重新显示成员对话
-        compose.onNode(hasTestTag("conversation-row") and hasText("成员聊天")).assertExists()
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performClick()
+        // Collapsing/expanding a project hides and re-shows its member conversations
+        compose.onNode(hasTestTag("conversation-row") and hasText("Member chat")).assertExists()
+        compose.onNode(hasTestTag("project-header") and hasText("Client app")).performClick()
         compose.waitForIdle()
-        assertEquals(0, compose.onAllNodesWithText("成员聊天").fetchSemanticsNodes().size)
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performClick()
+        assertEquals(0, compose.onAllNodesWithText("Member chat").fetchSemanticsNodes().size)
+        compose.onNode(hasTestTag("project-header") and hasText("Client app")).performClick()
         compose.waitForIdle()
-        compose.onNode(hasTestTag("conversation-row") and hasText("成员聊天")).assertExists()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Member chat")).assertExists()
 
-        // 长按项目头重命名为「端侧内核」
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performTouchInput { longClick() }
+        // Long-press the project header to rename it to "On-device core"
+        compose.onNode(hasTestTag("project-header") and hasText("Client app")).performTouchInput { longClick() }
         compose.onNodeWithTag("project-menu-rename").performClick()
-        compose.onNodeWithTag("project-name-field").performTextReplacement("端侧内核")
+        compose.onNodeWithTag("project-name-field").performTextReplacement("On-device core")
         compose.onNodeWithTag("confirm-rename-project").performClick()
         compose.waitForIdle()
-        compose.onNode(hasTestTag("project-header") and hasText("端侧内核")).assertExists()
+        compose.onNode(hasTestTag("project-header") and hasText("On-device core")).assertExists()
 
-        // 长按项目头删除项目:确认弹窗写明影响并保留原有对话
-        compose.onNode(hasTestTag("project-header") and hasText("端侧内核")).performTouchInput { longClick() }
+        // Long-press the project header to delete the project: the confirm dialog states the impact and keeps the original conversations
+        compose.onNode(hasTestTag("project-header") and hasText("On-device core")).performTouchInput { longClick() }
         compose.onNodeWithTag("project-menu-delete").performClick()
         compose.onNodeWithTag("delete-project-body").assertExists()
         val body = compose.onNodeWithTag("delete-project-body").fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        assertTrue(body, "端侧内核" in body && "停止" in body && "2" in body)
+        assertTrue(body, "On-device core" in body && "stopped" in body && "2" in body)
 
         compose.onNodeWithTag("confirm-delete-project").performClick()
         compose.waitUntil(5_000) { existing.id in removedProjects }
         compose.waitForIdle()
 
-        assertEquals(0, compose.onAllNodesWithText("端侧内核").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("架构讨论").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("成员聊天").fetchSemanticsNodes().size)
-        compose.onNode(hasTestTag("conversation-row") and hasText("独立对话")).assertExists()
+        assertEquals(0, compose.onAllNodesWithText("On-device core").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Architecture discussion").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Member chat").fetchSemanticsNodes().size)
+        compose.onNode(hasTestTag("conversation-row") and hasText("Standalone chat")).assertExists()
     }
 
     @Test fun archivedListShowsProjectNameForProjectChats() {
-        val project = projects.create("科研项目").getOrThrow()
-        store.append("c-arch", Turn("归档成员", "好", "succeeded"))
-        store.setTitle("c-arch", "归档成员")
+        val project = projects.create("Research project").getOrThrow()
+        store.append("c-arch", Turn("Archive member chat", "OK", "succeeded"))
+        store.setTitle("c-arch", "Archive member chat")
         store.setProject("c-arch", project.id)
         store.setArchived("c-arch", true)
-        store.append("c-solo", Turn("归档独立", "好", "succeeded"))
-        store.setTitle("c-solo", "归档独立")
+        store.append("c-solo", Turn("Archive standalone chat", "OK", "succeeded"))
+        store.setTitle("c-solo", "Archive standalone chat")
         store.setArchived("c-solo", true)
 
         val vm = vm()
@@ -202,7 +202,7 @@ class ProjectDrawerUiTest {
         compose.onNodeWithTag("drawer-archive").performClick()
         compose.waitForIdle()
 
-        compose.onNode(hasTestTag("conversation-row") and hasText("归档成员") and hasText("科研项目")).assertExists()
-        compose.onNode(hasTestTag("conversation-row") and hasText("归档独立")).assertExists()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Archive member chat") and hasText("Research project")).assertExists()
+        compose.onNode(hasTestTag("conversation-row") and hasText("Archive standalone chat")).assertExists()
     }
 }

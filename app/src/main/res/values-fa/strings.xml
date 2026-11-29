@@ -104,10 +104,8 @@
     <string name="speech_bailian_workspace_invalid">شناسهٔ فضای کاری فقط می‌تواند شامل حروف، عدد و خط تیره باشد.</string>
     <string name="speech_asr_language">زبان تشخیص</string>
     <string name="speech_asr_language_auto">خودکار</string>
-    <string name="speech_asr_language_zh">چینی</string>
     <string name="speech_asr_language_en">انگلیسی</string>
     <string name="speech_asr_language_ja">ژاپنی</string>
-    <string name="speech_asr_language_yue">کانتونی</string>
     <string name="speech_asr_language_ko">کره‌ای</string>
     <string name="terminal_title">ترمینال</string>
     <string name="terminal_open">ترمینال</string>

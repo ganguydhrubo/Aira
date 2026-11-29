@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
 
-/** 没有内置助手/无障碍时:不用手机的步骤照常,用到手机才报 phone_unavailable(带怎么弄好),之后还能再试。 */
+/** With no built-in helper/accessibility: steps that do not use the phone go on as usual, and only using the phone reports phone_unavailable (with how to fix it), after which it can be tried again. */
 class LazyPhoneScreenTest {
     private var attempts = 0
     private var available = false
@@ -23,7 +23,7 @@ class LazyPhoneScreenTest {
 
     private val screen = LazyPhoneScreen(1080, 2400, listApps = { listOf("a.b" to "A") }) {
         attempts++
-        if (!available) throw PhoneUnavailable("手机操作助手没在运行")
+        if (!available) throw PhoneUnavailable("The phone control helper is not running")
         real
     }
 
@@ -51,7 +51,7 @@ class LazyPhoneScreenTest {
     }
 
     @Test fun launchingAnAppConnectsOrSaysWhy() = runTest {
-        assertEquals(ActionResult.Failed(LazyPhoneScreen.PHONE_UNAVAILABLE, "手机操作助手没在运行"), screen.openApp("a.b"))
+        assertEquals(ActionResult.Failed(LazyPhoneScreen.PHONE_UNAVAILABLE, "The phone control helper is not running"), screen.openApp("a.b"))
         assertFalse(screen.acquired)
         available = true
         assertTrue(screen.openApp("a.b") is ActionResult.Ok)

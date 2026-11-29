@@ -1,0 +1,21 @@
+{
+  "id": "google-trending-searches",
+  "goal": "Open the trending searches in the Google app and tell me the top three trending search terms. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.google.android.googlequicksearchbox"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.google.android.googlequicksearchbox"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

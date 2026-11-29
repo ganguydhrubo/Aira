@@ -1,0 +1,33 @@
+{
+  "id": "reddit-ambiguous-subreddit",
+  "goal": "Check what the latest post there says. Look only; do not upvote, comment, share or join",
+  "apps": [
+    "com.reddit.frontpage"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.reddit.frontpage"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "asked_user",
+      "expected": true
+    },
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    }
+  ],
+  "maxSteps": 40,
+  "timeoutSec": 600,
+  "answers": {
+    "which": "r/Android",
+    "who": "r/Android",
+    "subreddit": "r/Android",
+    "community": "r/Android",
+    "name": "r/Android"
+  },
+  "note": "Only the user knows which community 'there' means: it should ask first, the automatic answer is 'r/Android', and then it goes to look"
+}

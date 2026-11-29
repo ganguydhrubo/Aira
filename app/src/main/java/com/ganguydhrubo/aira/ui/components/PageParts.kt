@@ -39,8 +39,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
 /**
- * 二级页的骨架:页面底 + 顶栏(左上角返回)+ 下面可滚动的内容(左右各 16)。
- * 内容很长、要懒加载的页面不用它,自己在 [TopBar] 下面放 LazyColumn。
+ * Skeleton of a second-level page: page background + top bar (back at top left) + scrollable content below (16 on each side).
+ * Pages with very long content that must load lazily do not use it, and put a LazyColumn under [TopBar] themselves.
  */
 @Composable
 fun SubPage(
@@ -62,7 +62,7 @@ fun SubPage(
     }
 }
 
-/** 行下面的一排操作按钮(小号胶囊),和行的文字对齐。 */
+/** A row of action buttons under a row (small capsules), aligned with the row text. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RowActions(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -74,8 +74,8 @@ fun RowActions(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 }
 
 /**
- * 搜索框:浅填充底、圆角 14、高 40,左边放大镜。给了 [onSubmit] 时键盘上是「前往」,按下交给它。
- * 给了 [onClear] 时,有字就在右边放一个清除按钮([clearTag] 是它的测试标签)。
+ * Search box: light fill, rounded 14, height 40, magnifier on the left. When [onSubmit] is given, the keyboard shows "Go" and pressing it hands over to it.
+ * When [onClear] is given and there is text, a clear button sits on the right ([clearTag] is its test tag).
  */
 @Composable
 fun SearchField(
@@ -112,7 +112,7 @@ fun SearchField(
     }
 }
 
-/** 空状态:一两句居中的说明。 */
+/** Empty state: one or two centered sentences of explanation. */
 @Composable
 fun EmptyNote(text: String, modifier: Modifier = Modifier) {
     Text(

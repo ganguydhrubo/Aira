@@ -28,7 +28,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraIcons
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 侧栏顶部的三项主要能力:浏览器、教 Aira、AI 电话,一排三块等宽。 */
+/** The three main abilities at the top of the sidebar: Browser, Teach Aira, AI calls, in a row of three equal-width blocks. */
 @Composable
 internal fun DrawerShortcuts(onBrowser: () -> Unit, onTeach: () -> Unit, onCalls: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -40,7 +40,7 @@ internal fun DrawerShortcuts(onBrowser: () -> Unit, onTeach: () -> Unit, onCalls
 
 private val ShortcutShape = RoundedCornerShape(14.dp)
 
-/** 一张浅灰小卡:图标在上、文字在下,都靠左。 */
+/** A small light-gray card: icon on top, text below, both left-aligned. */
 @Composable
 private fun Shortcut(icon: ImageVector, label: String, tag: String, onClick: () -> Unit, modifier: Modifier) {
     val c = AiraTheme.colors
@@ -55,7 +55,7 @@ private fun Shortcut(icon: ImageVector, label: String, tag: String, onClick: () 
     }
 }
 
-/** 底部的设置:浅灰圆底的齿轮 + 文字。 */
+/** Settings at the bottom: a gear on a light-gray round background + text. */
 @Composable
 internal fun SettingsEntry(onClick: () -> Unit) {
     val c = AiraTheme.colors

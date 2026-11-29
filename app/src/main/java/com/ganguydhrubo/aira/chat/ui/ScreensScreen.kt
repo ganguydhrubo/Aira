@@ -66,9 +66,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
 
 /**
- * 这一页列的一个任务和它的虚拟屏:[displayId] 为 -1 是还没建屏(排队中,或者纯对话、还没打开过 App)。
- * [foreground] 是那块屏最上面那个 App 的显示名;还没查到、或手机操作没连着时为 null。[web] 为 true 时在用内置浏览器。
- * 屏号只用来排序和取画面,不给用户看。
+ * A task listed on this page and its virtual screen: a [displayId] of -1 means no screen is built yet (queued, or a pure chat that has not opened any App).
+ * [foreground] is the display name of the App at the very top of that screen; null when it has not been found yet, or phone control is not connected. When [web] is true the built-in browser is in use.
+ * The screen number is used only for sorting and fetching the picture, and is not shown to the user.
  */
 data class ScreenRow(
     val key: String,
@@ -78,20 +78,20 @@ data class ScreenRow(
     val state: TaskState,
     val foreground: String? = null,
     val web: Boolean = false,
-    /** 这个任务到此刻做过几件事;变了就重查一次最上面的 App。 */
+    /** How many things this task has done so far; when it changes, the top App is looked up again. */
     val acted: Int = 0,
 )
 
-/** 列表的顺序:建了屏的在前(按建屏先后),还没建屏的排在后面(保持原来的先后)。 */
+/** The order of the list: ones with a screen built come first (in build order), and ones with no screen yet go after (keeping their original order). */
 fun orderedScreens(rows: List<ScreenRow>): List<ScreenRow> =
     rows.filter { it.displayId >= 0 }.sortedBy { it.displayId } + rows.filter { it.displayId < 0 }
 
 /**
- * 侧栏「进行中」旁边进来的「后台屏」页:每个在跑的任务一张卡,写它在做什么、正在用哪个 App、状态,能展开看实时画面。
- * 只读——停任务、回对话还是在对话页和胶囊里做;点卡片回到任务所在的对话。
+ * The "Background screens" page entered from beside "In progress" in the sidebar: one card per running task, saying what it is doing, which App it is using and its state, and it can be expanded to see the live picture.
+ * Read-only -- stopping a task and going back to the conversation are still done on the chat page and in the capsule; tapping a card returns to the conversation the task belongs to.
  *
- * 数据取自各任务自己的流(状态、屏、画面、做过的事),不是服务对外的「显示中的任务」那一份:
- * 并行时没在显示的那几块屏照样是实的。最上面的 App 只在任务又做了一件事时重查,不轮询。
+ * The data is taken from the own flows of each task (state, screen, picture, things done), not from the "displayed task" copy that the service exposes:
+ * under parallel tasks the screens that are not being displayed are real all the same. The top App is looked up again only when the task has done one more thing, and is not polled.
  */
 @Composable
 fun ScreensScreen(taskState: TaskCenterState, onBack: () -> Unit, onOpenConversation: (String) -> Unit) {
@@ -104,7 +104,7 @@ fun ScreensScreen(taskState: TaskCenterState, onBack: () -> Unit, onOpenConversa
             rows = emptyList()
             return@LaunchedEffect
         }
-        // 每个任务的状态、屏、浏览器、做过的事各有自己的流:合起来,哪一个变了都跟着重排
+        // Each task state, screen, browser and things done have their own flow: combined, a change in any one of them triggers a re-sort
         combine(list.map { run ->
             combine(run.state, run.displayId, run.webOpen, run.activities) { s, id, web, acts ->
                 ScreenRow(run.key, run.conversationId, run.goal, id, s, web = web, acted = acts.size)
@@ -112,7 +112,7 @@ fun ScreensScreen(taskState: TaskCenterState, onBack: () -> Unit, onOpenConversa
         }) { it.toList() }.collect { rows = it }
     }
 
-    // 有屏的任务和它们做过几件事:任何一个又做了一件事,才重问一次各块屏最上面的 App
+    // Tasks with a screen and how many things they have done: only when any of them has done one more thing is the top App of each screen asked again
     val probe = remember(rows) { rows.filter { it.displayId >= 0 }.map { it.displayId to it.acted } }
     var foreground by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     LaunchedEffect(probe) { foreground = foregroundOf(context, probe.map { it.first }) }
@@ -126,8 +126,8 @@ fun ScreensScreen(taskState: TaskCenterState, onBack: () -> Unit, onOpenConversa
 }
 
 /**
- * 不带状态的那一页,便于测试:[rows] 已经排好序、已经填好最上面的 App。
- * [frames] 按任务编号给出那块屏的画面;给了才在展开时订阅。
+ * The page without state, for easy testing: [rows] is already sorted and the top App is already filled in.
+ * [frames] gives the picture of that screen by task number; only when given is it subscribed to on expanding.
  */
 @Composable
 fun ScreensContent(
@@ -146,7 +146,7 @@ fun ScreensContent(
     }
 }
 
-/** 一个任务:在做什么、正在用哪个 App、状态;点这一行回到它的对话,点「看画面」展开实时画面。 */
+/** One task: what it is doing, which App it is using, its state; tapping the row goes back to its conversation, and tapping "Show the live screen" expands the live picture. */
 @Composable
 private fun ScreenCard(row: ScreenRow, frames: StateFlow<Bitmap?>?, onOpenConversation: (String) -> Unit) {
     val c = AiraTheme.colors
@@ -169,8 +169,8 @@ private fun ScreenCard(row: ScreenRow, frames: StateFlow<Bitmap?>?, onOpenConver
 }
 
 /**
- * 这块屏的实时画面:每秒最多 5 张,和上一张一样就不换(见 [previewFrames])。收起时不订阅。
- * 点一下放大到整屏,可以捏合缩放、拖动——字小的界面在这一小块里看不清。
+ * The live picture of this screen: at most 5 per second, and if it is the same as the last one it is not swapped (see [previewFrames]). Not subscribed when collapsed.
+ * Tap once to enlarge to the whole screen, where you can pinch to zoom and drag -- an interface with small text is hard to read in this small block.
  */
 @Composable
 private fun LiveFrame(source: StateFlow<Bitmap?>) {
@@ -188,7 +188,7 @@ private fun LiveFrame(source: StateFlow<Bitmap?>) {
     if (zoom) FrameZoom(bmp) { zoom = false }
 }
 
-/** 放大的那块屏:整屏、捏合缩放(1–6 倍)、拖动看边角;点外面或按返回关掉。 */
+/** The enlarged screen: the whole screen, pinch to zoom (1 to 6 times), drag to see the corners; tap outside or press back to close. */
 @Composable
 private fun FrameZoom(frame: Bitmap, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -218,7 +218,7 @@ internal fun ZoomableFrame(frame: Bitmap, description: String?, modifier: Modifi
     )
 }
 
-/** 问内置助手每块屏最上面是哪个 App,再换成显示名。助手没连着就都不查(这只影响前景那一行)。 */
+/** Asks the built-in helper which App is at the top of each screen, and converts it into a display name. When the helper is not connected nothing is looked up (this only affects the foreground row). */
 private suspend fun foregroundOf(context: Context, ids: List<Int>): Map<Int, String> {
     if (ids.isEmpty()) return emptyMap()
     val hub = runCatching { PhoneServices.of(context).hub }.getOrNull() ?: return emptyMap()
@@ -234,10 +234,10 @@ private suspend fun foregroundOf(context: Context, ids: List<Int>): Map<Int, Str
     }
 }
 
-/** 目标在列表里只占一行:换行和连续空白并成一个空格。 */
+/** A goal takes only one line in the list: line breaks and consecutive whitespace are merged into one space. */
 private fun String.oneLine(): String = replace(Regex("\\s+"), " ").trim()
 
-/** 页面上的全部文字:不写屏号、像素、密度这些开发用的东西,只说任务在做什么、在用什么、到哪一步了。 */
+/** All the text on the page: no screen numbers, pixels, density or other developer things, only what the task is doing, what it is using, and how far it has got. */
 object ScreensCopy {
     val TITLE: String get() = tr(R.string.screens_title)
     val EMPTY: String get() = tr(R.string.screens_empty)
@@ -245,7 +245,7 @@ object ScreensCopy {
     val PREVIEW: String get() = tr(R.string.screens_preview)
     val HIDE_PREVIEW: String get() = tr(R.string.screens_hide_preview)
 
-    /** 卡片第二行:正在用哪个 App(或浏览器);还没打开 App、或暂时看不到时各有一句。 */
+    /** The second line of the card: which App (or the browser) is in use; there is a line each for no App opened yet, or not visible for the moment. */
     fun place(row: ScreenRow): String = when {
         row.web -> tr(R.string.screens_using_browser)
         row.displayId < 0 -> tr(R.string.screens_no_app)
@@ -256,7 +256,7 @@ object ScreensCopy {
     fun state(state: TaskState): String = when (state) {
         TaskState.Idle -> tr(R.string.screens_waiting)
         is TaskState.Running -> tr(R.string.task_running)
-        // 只是等条件(锁屏、助手重连)的不算要你处理;要你在手机上动一下手的才算
+        // Ones only waiting on a condition (screen locked, helper reconnecting) do not count as needing you; only those that need you to do something on the phone count
         is TaskState.Held -> if (state.reason.needsYou) tr(R.string.screens_needs_you) else tr(R.string.screens_waiting)
         is TaskState.WaitingTakeover, is TaskState.WaitingInput, is TaskState.WaitingConfirmation -> tr(R.string.screens_needs_you)
         is TaskState.Succeeded -> tr(R.string.task_done)

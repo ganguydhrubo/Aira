@@ -11,7 +11,7 @@ import com.ganguydhrubo.aira.R
 import com.ganguydhrubo.aira.i18n.tr
 import com.ganguydhrubo.aira.core.learn.teach.TeachPhase
 
-/** 采集或暂停时的常驻通知。没有这条通知就不算在看；进程没了不会自己再采。 */
+/** The ongoing notification during capture or pause. Without this notification it does not count as watching; if the process is gone it does not resume capturing by itself. */
 object TeachNotifier {
     const val PAUSE = "com.ganguydhrubo.aira.teach.PAUSE"
     const val RESUME = "com.ganguydhrubo.aira.teach.RESUME"
@@ -20,7 +20,7 @@ object TeachNotifier {
     private const val CHANNEL = "teach"
     private const val ID = 7
 
-    /** 通知只是附加提示。失败（例如没有通知权限）不影响采集；采集靠 [TeachChip]。 */
+    /** The notification is only an extra hint. A failure (for example no notification permission) does not affect capture; capture relies on [TeachChip]. */
     fun tryShow(context: Context, phase: TeachPhase) {
         runCatching { show(context, phase) }
     }

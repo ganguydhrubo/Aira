@@ -7,9 +7,9 @@ import com.ganguydhrubo.aira.core.learn.skills.PluginSkills
 import java.io.File
 
 /**
- * 从 `files/plugins/<id>/skills/<name>/SKILL.md` 读已启用插件的技能。
- * 技能名是 `<pluginId>/<name>`;坏掉的技能跳过,不让整个插件消失。
- * [plugins] 每次调用现取,停用后下一次查找就看不到;任务开始时可用 [snapshot] 固定一份。
+ * Read the skills of enabled plugins from `files/plugins/<id>/skills/<name>/SKILL.md`.
+ * A skill name is `<pluginId>/<name>`; a broken skill is skipped, and does not make the whole plugin disappear.
+ * [plugins] is fetched afresh on every call, and after one is disabled the next lookup no longer sees it; when a task starts [snapshot] can be used to fix one copy.
  */
 class PluginSkillsProvider(
     private val plugins: () -> List<PluginRecord>,
@@ -24,7 +24,7 @@ class PluginSkillsProvider(
     override fun read(info: GuideInfo, file: String): String? =
         load().firstOrNull { it.info.name == info.name }?.let { readFile(it, file) }
 
-    /** 任务开始时的固定快照:本次任务里启用/停用从下一次任务生效。 */
+    /** The fixed snapshot at the start of a task: enabling/disabling during this task takes effect from the next task. */
     fun snapshot(): PluginSkills {
         val refs = load()
         return object : PluginSkills {
@@ -58,7 +58,7 @@ class PluginSkillsProvider(
         if (!dir.path.startsWith(base.path + File.separator)) return null
         val markdown = File(dir, SKILL_FILE)
         if (!markdown.isFile) return null
-        // 防符号链接把 SKILL.md 指到插件目录外
+        // Guard against a symbolic link pointing SKILL.md outside the plugin directory
         if (!markdown.canonicalFile.path.startsWith(dir.path + File.separator)) return null
         val (meta, body) = FrontMatter.parse(markdown.readText())
         if (body.isBlank()) return null

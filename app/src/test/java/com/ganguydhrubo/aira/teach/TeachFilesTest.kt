@@ -31,23 +31,23 @@ class TeachFilesTest {
 
     @Test fun traceStaysLocalUntilTheDraftIsRejectedOrAccepted() = runBlocking {
         val id = "c".repeat(32)
-        val secret = "验证码是 654321"
+        val secret = "The verification code is 654321"
         val files = TeachFiles(tmp.root)
-        var session = TeachSession(id, "找到筛选入口", TeachPhase.Recording)
+        var session = TeachSession(id, "Find the filter entry", TeachPhase.Recording)
         session = TeachTrace.reduce(
             session,
-            TeachObservation(1_000, TeachEventKind.Text, "com.example.app", null, null, secret, "验证码", "otp", true, 0),
+            TeachObservation(1_000, TeachEventKind.Text, "com.example.app", null, null, secret, "Verification code", "otp", true, 0),
             "com.ganguydhrubo.aira",
         )
         session = TeachTrace.reduce(
             session,
-            TeachObservation(2_000, TeachEventKind.Click, "com.example.app", "com.example.Filter", "列表", null, "筛选", null, false, 0),
+            TeachObservation(2_000, TeachEventKind.Click, "com.example.app", "com.example.Filter", "List", null, "Filter", null, false, 0),
             "com.ganguydhrubo.aira",
         )
         files.save(session)
         val raw = File(tmp.root, "teach/session.json").readText()
         assertFalse(raw.contains("654321"))
-        assertTrue(raw.contains("筛选"))
+        assertTrue(raw.contains("Filter"))
 
         val skills = PersonalSkillFiles(File(tmp.root, "skills-root"))
         val drafted = TeachDraft.draft(session, TeachRoute.fold(session.steps, emptySet(), emptySet()) { it }, null, emptySet(), null, emptySet(), { false }, 5L)

@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AiraDialogTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
 
     @Test
@@ -26,15 +26,15 @@ class AiraDialogTest {
         var dismissed by mutableStateOf(false)
         compose.setContent {
             AiraTheme {
-                if (!dismissed) AiraNoticeDialog("已完成 **整理**\n\n- 第一项\n- 第二项", onDismiss = { dismissed = true })
+                if (!dismissed) AiraNoticeDialog("Finished **tidying**\n\n- First item\n- Second item", onDismiss = { dismissed = true })
             }
         }
-        compose.onNodeWithText("已完成 整理").assertIsDisplayed()
-        compose.onNodeWithText("第一项").assertIsDisplayed()
-        compose.onNodeWithText("第二项").assertIsDisplayed()
-        compose.onNodeWithText("已完成 **整理**").assertDoesNotExist()
-        compose.onNodeWithText("知道了").performClick()
+        compose.onNodeWithText("Finished tidying").assertIsDisplayed()
+        compose.onNodeWithText("First item").assertIsDisplayed()
+        compose.onNodeWithText("Second item").assertIsDisplayed()
+        compose.onNodeWithText("Finished **tidying**").assertDoesNotExist()
+        compose.onNodeWithText("Got it").performClick()
         compose.runOnIdle { assertTrue(dismissed) }
-        compose.onNodeWithText("已完成 整理").assertDoesNotExist()
+        compose.onNodeWithText("Finished tidying").assertDoesNotExist()
     }
 }

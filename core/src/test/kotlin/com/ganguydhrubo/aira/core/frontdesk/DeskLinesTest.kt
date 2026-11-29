@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DeskLinesTest {
-    // 单词里的撇号不是引号:「don't」「it's」之间那段不能被当成引号段剥掉
+    // An apostrophe inside a word is not a quote: the stretch between "don't" and "it's" must not be stripped as a quoted segment
     @Test
     fun apostrophesInsideWordsAreNotQuotes() {
         assertEquals("I don't think it's ready", stripDetails("I don't think it's ready"))
@@ -17,6 +17,6 @@ class DeskLinesTest {
 
     @Test
     fun quotedTitlesAndCoordinatesAreStripped() {
-        assertEquals("打开了 点了", stripDetails("打开了「周五晚饭」 点了 [120, 340]"))
+        assertEquals("Opened Tapped", stripDetails("Opened \"Friday dinner\" Tapped [120, 340]"))
     }
 }

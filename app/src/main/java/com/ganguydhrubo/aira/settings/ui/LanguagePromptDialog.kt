@@ -64,7 +64,7 @@ internal fun filterLanguages(query: String): List<AppLanguage> {
         name.contains(q) || tag.contains(q) || when (l) {
             AppLanguage.System -> "system follow device"
             AppLanguage.English -> "english"
-            AppLanguage.Japanese -> "japanese 日本語"
+            AppLanguage.Japanese -> "japanese \u65E5\u672C\u8A9E"
             AppLanguage.Korean -> "korean 한국어"
             AppLanguage.Spanish -> "spanish español"
             AppLanguage.Portuguese -> "portuguese português"

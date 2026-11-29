@@ -45,14 +45,14 @@ class LegacyVoiceMigrationTest {
                 SttBinding(SttProtocol.FunAsrStreaming, endpoint = "wss://asr.example/ws", language = "ja"),
             ),
             SpeechCase(
-                SpeechChoice.Bailian("fun-asr-realtime", BailianRegion.Singapore, "llm-workspace", AsrLanguage.Cantonese),
+                SpeechChoice.Bailian("fun-asr-realtime", BailianRegion.Singapore, "llm-workspace", AsrLanguage.Korean),
                 SttSelection.Model(VoiceModelRef("stt-bailian:singapore", "fun-asr-realtime", VoiceCapability.STT)),
                 SttBinding(
                     SttProtocol.BailianStreaming,
                     endpoint = BailianRegion.Singapore.endpoint("llm-workspace"),
                     region = "Singapore",
                     businessSpace = "llm-workspace",
-                    language = "yue",
+                    language = "ko",
                 ),
             ),
             SpeechCase(
@@ -132,7 +132,7 @@ class LegacyVoiceMigrationTest {
         )
         speech.saveBailian(
             "test-singapore-credential",
-            SpeechChoice.Bailian("qwen3-asr-flash-realtime", BailianRegion.Singapore, "", AsrLanguage.Cantonese),
+            SpeechChoice.Bailian("qwen3-asr-flash-realtime", BailianRegion.Singapore, "", AsrLanguage.Korean),
         )
         val legacySelection = SpeechChoice.Provider("provider-1", "shared-model", TranscribeMethod.ChatInputAudioOnly)
         speech.set(legacySelection)
@@ -237,7 +237,7 @@ class LegacyVoiceMigrationTest {
         )
         val singapore = snapshot.models.single { it.serviceId == "stt-bailian:singapore" }
         assertEquals("qwen3-asr-flash-realtime", singapore.id)
-        assertEquals("yue", singapore.stt?.language)
+        assertEquals("ko", singapore.stt?.language)
         assertEquals(legacyVoiceState, voice.state.value)
         assertEquals("alloy", voice.state.value.choice?.voice)
         assertEquals(1.25f, voice.state.value.choice?.speed)

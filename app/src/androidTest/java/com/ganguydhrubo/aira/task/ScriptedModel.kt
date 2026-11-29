@@ -15,7 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 
-/** 真机测试用的脚本模型:每次 complete 先报到(第几次、收到的历史),再等测试喂下一步工具调用。 */
+/** A scripted model for device tests: each complete call first reports in (which call, the history received), then waits for the test to feed the next tool call. */
 class ScriptedModel : ChatModel {
     class Call(val number: Int, val messages: List<Message>)
 
@@ -23,23 +23,23 @@ class ScriptedModel : ChatModel {
     private val calls = Channel<Call>(Channel.UNLIMITED)
     private val replies = Channel<List<Part>>(Channel.UNLIMITED)
     private val n = AtomicInteger()
-    /** 收到的完成前核查请求次数。 */
+    /** The number of pre-completion check requests received. */
     val verifierRequests = AtomicInteger()
-    /** 停止后写交代的请求次数;回 [stopSummary](默认空白,交代按记录直接拼),不占脚本也不计次。 */
+    /** The number of requests to write the account after a stop; replies with [stopSummary] (blank by default, so the account is assembled from the record directly), and uses no script and is not counted. */
     val summaryRequests = AtomicInteger()
     @Volatile var stopSummary: String = ""
-    /** 核查的固定回答;默认通过。 */
+    /** The fixed answer of the check; passes by default. */
     @Volatile var verdict: String = PASS
     /**
-     * 从界面发起的任务在提议第一个工具调用时,会另问一次模型「用户是在讨论、要读还是要操作」;没配轻量模型时问的就是这个模型。
-     * 默认固定回答 ACT(测试脚本都是操作任务),不占脚本也不计次;要测别的判断时改成 READ / DISCUSS,
-     * 设为 null 时这一问和别的调用一样要测试来喂。
+     * When a task started from the UI proposes its first tool call, the model is asked once more "is the user discussing, wanting to read, or wanting to operate"; when no light model is set, this model is asked.
+     * It answers ACT by default (the test scripts are all operating tasks), using no script and not counted; to test another judgement change it to READ / DISCUSS,
+     * and when set to null this question needs the test to feed it like any other call.
      */
     @Volatile var intent: String? = "ACT"
 
     override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         if (system == Prompts.role("task_stages")) return ModelReply(listOf(Part.Text("[]")), StopReason.EndTurn, null)
-        // 回答交出前的核查:固定回答,不占脚本也不计次
+        // Check before handing over the answer: fixed answer, uses no script and is not counted
         if (system == Verifier.PROMPT) {
             verifierRequests.incrementAndGet()
             return ModelReply(listOf(Part.Text(verdict)), StopReason.EndTurn, null)
@@ -48,27 +48,27 @@ class ScriptedModel : ChatModel {
             summaryRequests.incrementAndGet()
             return ModelReply(listOf(Part.Text(stopSummary)), StopReason.EndTurn, null)
         }
-        // 给新对话起标题:固定回答,不占脚本也不计次
-        if (system == TITLE_PROMPT) return ModelReply(listOf(Part.Text("测试对话")), StopReason.EndTurn, null)
+        // Title for a new conversation: fixed answer, uses no script and is not counted
+        if (system == TITLE_PROMPT) return ModelReply(listOf(Part.Text("Test conversation")), StopReason.EndTurn, null)
         intent?.let { if (system == INTENT_PROMPT) return ModelReply(listOf(Part.Text(it)), StopReason.EndTurn, null) }
         calls.send(Call(n.incrementAndGet(), messages))
         val parts = replies.receive()
         return ModelReply(parts, if (parts.any { it is Part.ToolCall }) StopReason.ToolUse else StopReason.EndTurn, null)
     }
 
-    /** [say] 是模型在这一步顺带说的话(界面上显示在步骤下面)。 */
+    /** [say] is what the model says in passing at this step (shown under the step in the UI). */
     fun feed(name: String, args: String = "{}", say: String? = null) =
         replies.trySend(listOfNotNull(say?.let { Part.Text(it) }, Part.ToolCall("c${n.get()}", name, args)))
 
-    /** 不带调用的回复:交给用户的最终回答,任务就此结束(核对没对上时会被退回一次)。 */
+    /** A reply with no calls: the final answer handed to the user, and the task ends there (if the check does not match it is sent back once). */
     fun answer(text: String) = replies.trySend(listOf(Part.Text(text)))
 
     companion object {
         private val INTENT_PROMPT by lazy { Prompts.role("intent_gate") }
         private val SUMMARY_PROMPT by lazy { Prompts.role("stop_summary") }
         private val TITLE_PROMPT by lazy { Prompts.role("conversation_title") }
-        const val PASS = """{"checks": [{"criterion": "屏幕上显示了要的结果", "status": "met", "quote": null}], "verdict": "pass", "reason": "脚本"}"""
-        const val CANNOT_VERIFY = """{"checks": [{"criterion": "屏幕上显示了要的结果", "status": "unknown", "quote": null}], "verdict": "cannot_verify", "reason": "脚本:看不到结果"}"""
+        const val PASS = """{"checks": [{"criterion": "The screen shows the wanted result", "status": "met", "quote": null}], "verdict": "pass", "reason": "script"}"""
+        const val CANNOT_VERIFY = """{"checks": [{"criterion": "The screen shows the wanted result", "status": "unknown", "quote": null}], "verdict": "cannot_verify", "reason": "script: cannot see the result"}"""
     }
 
     fun awaitCall(): Call = runBlocking {

@@ -3,9 +3,9 @@ package com.ganguydhrubo.aira.core.screen.uistate
 import kotlin.math.hypot
 
 /**
- * 用来在新界面里认出「同一个元素」的特征。[context] 是遍历顺序里它前面最近一个有名字的元素,
- * 防止滚动后别处的同名按钮顶上来被误认。[hint]:名字是输入框的提示语/预置词(会轮换);
- * [inList]:元素在列表容器里(列表项会复用,同一位置可能换成别的条目)。
+ * Features used to recognise "the same element" in a new UI. [context] is the nearest named element before it in traversal order,
+ * to prevent a same-named button from elsewhere moving up after scrolling being mistaken for it. [hint]: the name is the input field's hint/preset text (it rotates);
+ * [inList]: the element is in a list container (list items are reused, and the same position may become another entry).
  */
 data class ElementLocator(
     val role: String,
@@ -19,31 +19,31 @@ data class ElementLocator(
 )
 
 sealed interface Relocation {
-    /** [index] 是新列表里的下标。 */
+    /** [index] is the index in the new list. */
     data class Found(val index: Int) : Relocation
-    /** 还在,但上下文变了或挪得太远。 */
+    /** Still there, but the context changed or it moved too far. */
     data object Moved : Relocation
-    /** 没名字也没资源 ID,或有好几个一样的。 */
+    /** Has no name or resource ID, or there are several identical ones. */
     data object Ambiguous : Relocation
-    /** 新界面里没有了。 */
+    /** No longer in the new UI. */
     data object Gone : Relocation
 }
 
-/** 找回时允许的最大中心偏移:屏幕短边的这个比例。 */
+/** Largest center shift allowed when relocating: this fraction of the screen's short side. */
 const val RELOCATE_MAX_SHIFT = 0.15
 
-/** 「还在原地」的偏移上限:屏幕短边的这个比例。 */
+/** Upper limit of the shift for "still in place": this fraction of the screen's short side. */
 const val SAME_SPOT_SHIFT = 0.02
 
 /**
- * 编号过期后在 [after] 里找 [previous] 的唯一对应者。同时满足才算找到:类型、名字、资源 ID 相同,
- * 且在旧列表 [before] 和新列表里都只有这一个;上下文相同;中心挪动不超过短边的 [RELOCATE_MAX_SHIFT]。
+ * After a ref expires, find the unique counterpart of [previous] in [after]. It counts as found only if all hold: same type, name and resource ID,
+ * and it is the only one in both the old list [before] and the new list; same context; center moved no more than [RELOCATE_MAX_SHIFT] of the short side.
  *
- * 页面整体没动(见 [stationary])时再放宽两点,应对轮播、倒计时这类只有局部在变的页面:
- * - 上下文变了但元素还在原地,且不在列表容器里(列表项会复用),照样算找到;
- * - 名字变了,但新旧都有同一个资源 ID、类型相同、还在原地且原地只有它,并且名字只差数字和空白
- *   (「跳过 3」→「跳过 2」),或旧名字是输入框轮换的预置词(hint),也算找到。
- *   「关注」→「已关注」、「下一步」→「确认支付」这类换了含义的不算。
+ * When the page as a whole did not move (see [stationary]), two things are relaxed, for carousels, countdowns and pages where only parts change:
+ * - the context changed but the element is still in place and not in a list container (list items are reused): it still counts as found;
+ * - the name changed, but both old and new have the same resource ID, same type, still in place and the only one in that place, and the names differ only in digits and whitespace
+ *   ("Skip 3" -> "Skip 2"), or the old name was the field's rotating preset hint: also counts as found.
+ *   Ones whose meaning changed, like "Follow" -> "Following", "Next" -> "Confirm payment", do not count.
  */
 fun relocate(previous: ElementLocator, before: List<ElementLocator>, after: List<ElementLocator>, shortSide: Int): Relocation {
     if (previous.name.isBlank() && previous.resourceId.isNullOrBlank()) return Relocation.Ambiguous
@@ -74,8 +74,8 @@ private fun shift(a: ElementLocator, b: ElementLocator) =
     hypot((a.centerX - b.centerX).toDouble(), (a.centerY - b.centerY).toDouble())
 
 /**
- * 页面整体没动:前后都唯一出现的有名元素至少 2 个(开屏页这类页面元素很少),其中八成以上还在原地。
- * 列表滚动、换页时大部分元素都挪了或没了,不满足。
+ * The page as a whole did not move: at least 2 named elements appear uniquely both before and after (pages like a splash screen have few elements), and over 80% of them are still in place.
+ * When a list scrolls or the page changes, most elements moved or are gone, so this does not hold.
  */
 internal fun stationary(before: List<ElementLocator>, after: List<ElementLocator>, spot: Double): Boolean {
     fun key(e: ElementLocator) = Triple(e.role, e.name, e.resourceId)
@@ -91,20 +91,20 @@ internal fun stationary(before: List<ElementLocator>, after: List<ElementLocator
     return shared >= 2 && inPlace >= shared * 0.8
 }
 
-/** 输入框读写。[read] 返回用户可见的实际文字(显示提示语时为空串),读不出(密码框、节点已不在)为 null。 */
+/** Input field read and write. [read] returns the actual text visible to the user (empty string when a hint is shown), null when it cannot be read (password field, node gone). */
 interface TextField {
     fun read(): String?
     fun write(text: String): Boolean
-    /** 第一次写入后读回不一致时的换通道重试;没有另一通道的字段默认照原方式再写。 */
+    /** Retry through a different channel when the read-back after the first write does not match; a field with no other channel defaults to writing the same way again. */
     fun retry(text: String): Boolean = write(text)
 }
 
-/** 比较前去掉所有空白:输入框可能自动给号码分组加空格。 */
+/** Remove all whitespace before comparing: input fields may add spaces to group numbers. */
 private fun normText(s: String) = s.filterNot { it.isWhitespace() }
 
 /**
- * 读回是不是「原提示语 + 空白 + 目标文字」这种有歧义的形式。
- * 它可能是控件把标签和正文拼在了一起,也可能用户正文本来就以标签开头;不能删前缀或判成匹配,调用方应停止重试并报 UNKNOWN。
+ * Whether the read-back is the ambiguous form "original hint + whitespace + target text".
+ * It may be the control joining the label and the body, or the user's body text may begin with the label; the prefix must not be removed nor judged a match, and the caller should stop retrying and report UNKNOWN.
  */
 fun ambiguousFieldReadback(shown: String, placeholder: String?, typing: String?): Boolean {
     val label = placeholder?.trim()?.takeIf { it.isNotEmpty() } ?: return false
@@ -117,13 +117,13 @@ fun ambiguousFieldReadback(shown: String, placeholder: String?, typing: String?)
 }
 
 /**
- * 写入 [text] 并读回核对,不一致重试,最多 [attempts] 次;[settle] 在每次写入后等输入框更新。
- * 只认「写入后读到的文字恰好是目标」;写入前就已经是目标时先清空,清不掉就无法区分写没写进去,返回 UNKNOWN。
- * 空串表示清空,读回为空即 MATCH。
- * 有的输入框对无障碍一直报同一段文字(如提示语),读回永远对不上:每次读回都和写入前一样、
- * 至少有一次写入成功、而 [reacted] 说界面在输入后出现了含所输文字的新文字(联想词等)时,
- * App 其实收到了输入,返回 UNKNOWN 而不是 MISMATCH。
- * [secret](密码框)只写一次、不重试、不读回:密码框读不回原文,重试只会把同一段字又往框里写一遍。
+ * Write [text] and read back to verify, retry if it does not match, up to [attempts] times; [settle] waits for the input field to update after each write.
+ * Only accepts "the text read after writing is exactly the target"; when it was already the target before writing, clear first, and if it cannot be cleared it is impossible to tell whether the write went in, so return UNKNOWN.
+ * An empty string means clear, and an empty read-back is MATCH.
+ * Some input fields keep reporting the same text to accessibility (such as the hint), so the read-back never matches: when every read-back is the same as before writing,
+ * at least one write succeeded, and [reacted] says new text containing the typed text appeared in the UI after typing (suggestions etc.),
+ * the app actually received the input, so return UNKNOWN instead of MISMATCH.
+ * [secret] (password field) is written only once, not retried and not read back: a password field does not give back the original text, and retrying would only write the same text into the field again.
  */
 suspend fun typeAndVerify(
     field: TextField,
@@ -138,7 +138,7 @@ suspend fun typeAndVerify(
     }
     val want = normText(text)
     var baseline = field.read() ?: run {
-        // 读不出也照常写一次,但无法核对;写入本身被拒绝不能说成未知
+        // If it cannot be read, still write once but it cannot be verified; the write itself being refused must not be called unknown
         return if (field.write(text)) Verification.UNKNOWN else Verification.MISMATCH
     }
     if (want.isNotEmpty() && normText(baseline) == want) {

@@ -27,10 +27,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UnseenClipboardDeviceTest {
     @Test
-    fun chineseUsesAppPasteMenuAfterFocusChangesWithoutIme() = runBlocking {
+    fun nonAsciiUsesAppPasteMenuAfterFocusChangesWithoutIme() = runBlocking {
         withEditor(rejectPasteShortcut = true) { screen ->
             val field = screen.awaitEditor("Description")
-            val text = "中文测试"
+            val text = "Café test"
             val result = toolDispatcher(screen).typeAtTestPoint(field, text, pressEnter = true)
             assertEquals(result.toString(), "true", result["ok"]?.jsonPrimitive?.content)
             assertEquals(result.toString(), "unknown", result["verification"]?.jsonPrimitive?.content)
@@ -45,7 +45,7 @@ class UnseenClipboardDeviceTest {
     fun selectionRepaintDoesNotCutOffAnAsynchronousClipboardRead() = runBlocking {
         withEditor { screen ->
             val field = screen.awaitEditor("Shortcut")
-            val text = "延迟读取"
+            val text = "Delayed read"
             val result = toolDispatcher(screen).typeAtTestPoint(field, text)
             assertEquals(result.toString(), "true", result["ok"]?.jsonPrimitive?.content)
             screen.awaitEditor("Shortcut: $text")

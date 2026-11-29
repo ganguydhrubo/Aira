@@ -39,7 +39,7 @@ import com.ganguydhrubo.aira.settings.ui.UsagePreset
 
 @RunWith(AndroidJUnit4::class)
 class UsageScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -57,11 +57,11 @@ class UsageScreenTest {
             row("p1", "chat-small", UsagePurpose.Vision, 3_000, 1_000),
             row("old", "legacy", UsagePurpose.Main, 500, 100),
         ),
-        mapOf("old" to "旧服务商"),
+        mapOf("old" to "Old provider"),
     )
 
     private fun report(range: UsageRange = UsageRange.LastDays(7)): UsageReport =
-        UsageQuery.report(snapshot, range, now, ZoneOffset.UTC, mapOf("p1" to "服务商甲"))
+        UsageQuery.report(snapshot, range, now, ZoneOffset.UTC, mapOf("p1" to "Provider A"))
 
     private fun content(
         r: UsageReport = report(), preset: UsagePreset = UsagePreset.Week, dark: Boolean = false,
@@ -75,22 +75,22 @@ class UsageScreenTest {
     @Test
     fun showsTotalTrendRankingsAndNotes() {
         content()
-        compose.onNodeWithText("10 月 21 日 – 今天").assertIsDisplayed()
-        compose.onNodeWithText("总用量").assertIsDisplayed()
-        compose.onNodeWithTag("usage-total").assertTextEquals("12 万")
-        compose.onNodeWithText("10 次").assertIsDisplayed()
-        compose.onNodeWithText("每天").assertIsDisplayed()
+        compose.onNodeWithText("Oct 21 – today").assertIsDisplayed()
+        compose.onNodeWithText("Total").assertIsDisplayed()
+        compose.onNodeWithTag("usage-total").assertTextEquals("120K")
+        compose.onNodeWithText("10 times").assertIsDisplayed()
+        compose.onNodeWithText("Daily").assertIsDisplayed()
         compose.onNodeWithTag("usage-chart").assertIsDisplayed()
         compose.onNodeWithTag("usage-rank-provider-p1").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("点一家看它的模型").assertExists()
-        // 图例、服务商排行、胶囊各一处
-        compose.onAllNodesWithText("旧服务商（已删除）").assertCountEquals(3)
+        compose.onNodeWithText("Tap one to see its models").assertExists()
+        // One each for the legend, the provider ranking and the capsule
+        compose.onAllNodesWithText("Old provider (deleted)").assertCountEquals(3)
         compose.onNodeWithTag("usage-rank-model-p1-chat-large").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("usage-rank-model-old-legacy").assertExists()
-        compose.onNodeWithText("有 2 次调用服务商没报用量，没算进去。").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("2 calls had no usage reported by the provider and aren’t counted.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(UsageCopy.NOTE).performScrollTo().assertIsDisplayed()
-        // 不分用途
-        compose.onAllNodesWithText("主模型").assertCountEquals(0)
+        // Not split by purpose
+        compose.onAllNodesWithText("Main model").assertCountEquals(0)
     }
 
     @Test
@@ -99,8 +99,8 @@ class UsageScreenTest {
         compose.onAllNodesWithTag("usage-chart-tip").assertCountEquals(0)
         compose.onNodeWithTag("usage-chart").performClick()
         compose.onNodeWithTag("usage-chart-tip").assertIsDisplayed()
-        compose.onNodeWithText("10 月 27 日 · 12 万").assertIsDisplayed()
-        compose.onNodeWithText("服务商甲　11.9 万").assertIsDisplayed()
+        compose.onNodeWithText("Oct 27 · 120K").assertIsDisplayed()
+        compose.onNodeWithText("Provider A  119K").assertIsDisplayed()
     }
 
     @Test
@@ -117,7 +117,7 @@ class UsageScreenTest {
     fun customRangeOffersChangeDates() {
         var custom = 0
         content(report(UsageRange.Custom(LocalDate.of(2026, 10, 1), today)), UsagePreset.Custom, onPickCustom = { custom++ })
-        compose.onNodeWithText("10 月 1 日 – 10 月 27 日").assertIsDisplayed()
+        compose.onNodeWithText("Oct 1 – Oct 27").assertIsDisplayed()
         compose.onNodeWithTag("usage-change-dates").performClick()
         assertEquals(1, custom)
     }
@@ -131,7 +131,7 @@ class UsageScreenTest {
         compose.onAllNodesWithTag("usage-missing").assertCountEquals(0)
     }
 
-    /** 点排行里的一家选中它(再点取消),模型排行只列这家的;胶囊和排行是同一个选择,总用量不变。 */
+    /** Tap a provider in the ranking to select it (tap again to deselect), and the model ranking lists only this one; the capsule and the ranking are the same selection, and the total usage does not change. */
     @Test
     fun selectingAProviderNarrowsTheModelRanking() {
         var selected by mutableStateOf<String?>(null)
@@ -141,7 +141,7 @@ class UsageScreenTest {
         }
         compose.onNodeWithTag("usage-rank-provider-p1").performScrollTo().performClick()
         assertEquals("p1", selected)
-        compose.onNodeWithTag("usage-total").assertTextEquals("12 万")
+        compose.onNodeWithTag("usage-total").assertTextEquals("120K")
         compose.onAllNodesWithTag("usage-rank-model-old-legacy").assertCountEquals(0)
         compose.onNodeWithTag("usage-chip-p1").performScrollTo().assertIsSelected()
 

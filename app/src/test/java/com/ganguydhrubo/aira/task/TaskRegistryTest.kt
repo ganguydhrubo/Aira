@@ -19,24 +19,24 @@ class TaskRegistryTest {
     private val registry = TaskRegistry({ limit }, { it.conversationId }, { it.key }) { c, g -> Run(c, g) }
 
     @Test fun secondConversationStartsWhenLimitTwo() {
-        val a = registry.tryStart("a", "设置版本号")
-        val b = registry.tryStart("b", "新建闹钟")
+        val a = registry.tryStart("a", "Set the version number")
+        val b = registry.tryStart("b", "Create an alarm")
         assertTrue(a is StartResult.Started)
         assertTrue(b is StartResult.Started)
         assertEquals(listOf("a", "b"), registry.running().map { it.conversationId })
-        assertEquals(Run("b", "新建闹钟"), registry.byConversation("b"))
+        assertEquals(Run("b", "Create an alarm"), registry.byConversation("b"))
     }
 
     @Test fun sameConversationQueues() {
-        registry.tryStart("a", "一")
-        // 同一对话里已有任务:照 M1 规则交给对话自己排队,登记处不收
-        assertSame(StartResult.AlreadyRunningInConversation, registry.tryStart("a", "二"))
+        registry.tryStart("a", "one")
+        // A conversation already has a task: handed to the conversation to queue itself under rule M1, the registry does not take it
+        assertSame(StartResult.AlreadyRunningInConversation, registry.tryStart("a", "two"))
         assertEquals(1, registry.runs().size)
     }
 
     @Test fun scheduledRunsQueueBehindSameConversationEvenWithFreeParallelSlot() {
-        val first = (registry.tryStart("a", "现在的任务") as StartResult.Started).run
-        val scheduled = registry.tryStart("a", "到点的任务", queueInConversation = true) as StartResult.Queued
+        val first = (registry.tryStart("a", "current task") as StartResult.Started).run
+        val scheduled = registry.tryStart("a", "scheduled task", queueInConversation = true) as StartResult.Queued
         assertEquals(listOf(first), registry.running())
         assertEquals(listOf(scheduled.run), registry.queued())
         assertEquals(listOf(scheduled.run), registry.onEnded(first))
@@ -44,44 +44,44 @@ class TaskRegistryTest {
 
     @Test fun overLimitQueues() {
         limit = ParallelLimit(1, null)
-        registry.tryStart("a", "一")
-        val b = registry.tryStart("b", "二")
-        val c = registry.tryStart("c", "三")
+        registry.tryStart("a", "one")
+        val b = registry.tryStart("b", "two")
+        val c = registry.tryStart("c", "three")
         assertEquals(1, (b as StartResult.Queued).position)
         assertEquals(2, (c as StartResult.Queued).position)
         assertEquals(listOf("a"), registry.running().map { it.conversationId })
         assertEquals(listOf("b", "c"), registry.queued().map { it.conversationId })
         assertTrue(registry.isQueued(b.run))
-        // 排着队的对话也不能再收第二个
-        assertSame(StartResult.AlreadyRunningInConversation, registry.tryStart("c", "四"))
+        // A queued conversation also cannot take a second one
+        assertSame(StartResult.AlreadyRunningInConversation, registry.tryStart("c", "four"))
     }
 
     @Test fun endedRunStartsQueued() {
         limit = ParallelLimit(1, null)
-        val a = (registry.tryStart("a", "一") as StartResult.Started).run
-        val b = (registry.tryStart("b", "二") as StartResult.Queued).run
-        registry.tryStart("c", "三")
+        val a = (registry.tryStart("a", "one") as StartResult.Started).run
+        val b = (registry.tryStart("b", "two") as StartResult.Queued).run
+        registry.tryStart("c", "three")
         assertEquals(listOf(b), registry.onEnded(a))
         assertEquals(listOf("b"), registry.running().map { it.conversationId })
         assertEquals(listOf("c"), registry.queued().map { it.conversationId })
         assertNull(registry.byConversation("a"))
-        // 排队中的被取消:不放出新的,队伍往前挪
+        // A queued one is cancelled: nothing new is released, and the queue moves forward
         val c = registry.byConversation("c")!!
         assertEquals(emptyList<Run>(), registry.onEnded(c))
         assertEquals(emptyList<Run>(), registry.queued())
     }
 
-    // 两个任务同时要开同一个 App:先占到的那个才能开,另一个拿到「别的任务在用」
+    // Two tasks want to open the same app at the same time: only the one that got it first can open it, the other gets "used by another task"
     @Test fun sameAppReservedByFirstRun() {
-        val a = (registry.tryStart("a", "一") as StartResult.Started).run
-        val b = (registry.tryStart("b", "二") as StartResult.Started).run
+        val a = (registry.tryStart("a", "one") as StartResult.Started).run
+        val b = (registry.tryStart("b", "two") as StartResult.Started).run
         assertTrue(registry.reserve("settings", a.key) { true })
         assertTrue(registry.reserve("settings", a.key) { true })
         assertFalse(registry.reserve("settings", b.key) { true })
-        // 占着的任务已不在用它(App 自己关了):放给后来的
+        // The task holding it is no longer using it (the app closed itself): hand it to the later one
         assertTrue(registry.reserve("settings", b.key) { false })
         assertFalse(registry.reserve("settings", a.key) { true })
-        // 任务结束,占的包一起放掉
+        // When a task ends, the packages it holds are released together
         registry.onEnded(b)
         assertTrue(registry.reserve("settings", a.key) { true })
     }
@@ -93,8 +93,8 @@ class TaskRegistryTest {
 
     @Test fun cancelIfQueuedOnlyTakesQueuedRuns() {
         limit = ParallelLimit(1, null)
-        val a = (registry.tryStart("a", "一") as StartResult.Started).run
-        val b = (registry.tryStart("b", "二") as StartResult.Queued).run
+        val a = (registry.tryStart("a", "one") as StartResult.Started).run
+        val b = (registry.tryStart("b", "two") as StartResult.Queued).run
         assertFalse(registry.cancelIfQueued(a))
         assertTrue(registry.cancelIfQueued(b))
         assertFalse(registry.cancelIfQueued(b))
@@ -104,14 +104,14 @@ class TaskRegistryTest {
 
     @Test fun centerStoresTransitionsBeforeAndAfterDelivery() {
         limit = ParallelLimit(1, null)
-        val a = (registry.tryStart("a", "一") as StartResult.Started).run
-        val b = (registry.tryStart("b", "二") as StartResult.Queued).run
+        val a = (registry.tryStart("a", "one") as StartResult.Started).run
+        val b = (registry.tryStart("b", "two") as StartResult.Queued).run
         assertEquals(RunPhase.Preparing, registry.store.get(RunId(a.key))?.phase)
         assertEquals(RunPhase.Queued, registry.store.get(RunId(b.key))?.phase)
         registry.markRunning(a)
         assertEquals(true, registry.store.get(RunId(a.key))?.roundInProgress)
-        registry.markResult(a, "好了")
-        assertEquals("好了", registry.store.get(RunId(a.key))?.reply)
+        registry.markResult(a, "Done")
+        assertEquals("Done", registry.store.get(RunId(a.key))?.reply)
         registry.markDelivered(a)
         assertEquals(RunPhase.Ended, registry.store.get(RunId(a.key))?.phase)
         registry.onEnded(a)
@@ -119,10 +119,10 @@ class TaskRegistryTest {
     }
 
     @Test fun channelMessageIsExecutedOnlyOnceAndKeepsItsReplyAddress() {
-        val peer = ChannelPeer("wechat", "owner", "thread")
-        val first = registry.tryStart("thread", "任务", queueInConversation = true,
+        val peer = ChannelPeer("relaychat", "owner", "thread")
+        val first = registry.tryStart("thread", "task", queueInConversation = true,
             channelPeer = peer, channelMessageId = "message-1")
-        val duplicate = registry.tryStart("thread", "任务", queueInConversation = true,
+        val duplicate = registry.tryStart("thread", "task", queueInConversation = true,
             channelPeer = peer, channelMessageId = "message-1")
         assertTrue(first is StartResult.Started)
         assertSame(StartResult.DuplicateChannelMessage, duplicate)
@@ -133,39 +133,39 @@ class TaskRegistryTest {
     }
 
     @Test fun consecutiveChannelMessagesQueueInOrderWithoutMergingOrRepeatingRedeliveries() {
-        val peer = ChannelPeer("wechat", "owner", "thread")
-        val first = registry.tryStart("thread", "相同的话", queueInConversation = true,
+        val peer = ChannelPeer("relaychat", "owner", "thread")
+        val first = registry.tryStart("thread", "same words", queueInConversation = true,
             channelPeer = peer, channelMessageId = "message-1")
-        val second = registry.tryStart("thread", "相同的话", queueInConversation = true,
+        val second = registry.tryStart("thread", "same words", queueInConversation = true,
             channelPeer = peer, channelMessageId = "message-2")
-        val redelivered = registry.tryStart("thread", "相同的话", queueInConversation = true,
+        val redelivered = registry.tryStart("thread", "same words", queueInConversation = true,
             channelPeer = peer, channelMessageId = "message-2")
 
         assertTrue(first is StartResult.Started)
         assertTrue(second is StartResult.Queued)
         assertSame(StartResult.DuplicateChannelMessage, redelivered)
-        assertEquals(listOf("相同的话", "相同的话"), registry.runs().map { it.goal })
+        assertEquals(listOf("same words", "same words"), registry.runs().map { it.goal })
     }
 
     @Test fun messagesAtFinishingBoundaryAreKeptInOrder() {
-        val run = (registry.tryStart("thread", "原来的") as StartResult.Started).run
+        val run = (registry.tryStart("thread", "original") as StartResult.Started).run
         assertFalse(registry.deferOrStart("thread", "first", "id-1"))
         assertFalse(registry.deferOrStart("thread", "second", "id-2"))
-        // 对话还有任务:不交出
+        // The conversation still has a task: do not hand it over
         assertEquals(emptyList<QueuedFollowUp>(), registry.takeReady())
         registry.onEnded(run)
-        // 同一对话一次只取一件;第一件跑完之前第二件继续排着
+        // One item per conversation at a time; the second keeps waiting until the first finishes
         assertEquals(listOf("first"), registry.takeReady().map { it.text })
         assertEquals(listOf("second"), registry.takeReady().map { it.text })
         assertEquals(emptyList<QueuedFollowUp>(), registry.takeReady())
     }
 
-    // 收尾和留话同时发生:要么当场开始,要么留下后在收尾时交出,不会两头都落空
+    // Finishing and leaving a message happen at the same time: either it starts on the spot, or it is left and handed over at finish time, so neither side is missed
     @Test fun deferRacingWithEndNeverStrandsTheMessage() {
         repeat(200) { i ->
-            val run = (registry.tryStart("t$i", "原来的") as StartResult.Started).run
+            val run = (registry.tryStart("t$i", "original") as StartResult.Started).run
             var startedNow = false
-            val t = Thread { startedNow = registry.deferOrStart("t$i", "插话", "id-$i") }
+            val t = Thread { startedNow = registry.deferOrStart("t$i", "interjection", "id-$i") }
             t.start()
             registry.onEnded(run)
             t.join()
@@ -174,14 +174,14 @@ class TaskRegistryTest {
         }
     }
 
-    // 留下的话只等自己的对话空出来,不等别的对话的任务
+    // A left message waits only for its own conversation to be free, not for tasks of other conversations
     @Test fun deferredMessageStartsWhenItsConversationIsFree() {
-        val a = (registry.tryStart("a", "一") as StartResult.Started).run
-        registry.tryStart("b", "别的对话")
-        assertFalse(registry.deferOrStart("a", "下一件", "id-a"))
+        val a = (registry.tryStart("a", "one") as StartResult.Started).run
+        registry.tryStart("b", "another conversation")
+        assertFalse(registry.deferOrStart("a", "next one", "id-a"))
         registry.onEnded(a)
-        assertEquals(listOf("下一件"), registry.takeReady().map { it.text })
-        assertTrue(registry.deferOrStart("c", "空着的对话", "id-c"))
+        assertEquals(listOf("next one"), registry.takeReady().map { it.text })
+        assertTrue(registry.deferOrStart("c", "idle conversation", "id-c"))
     }
 
     @Test fun sameWorkspaceConversationsSerializeWhileOtherWorkspacesRunInParallel() {
@@ -194,20 +194,20 @@ class TaskRegistryTest {
             resolveWorkspace = { workspaces[it] ?: it },
         ) { c, g -> Run(c, g) }
 
-        val first = (shared.tryStart("p1-a", "步1") as StartResult.Started).run
-        val second = (shared.tryStart("p1-b", "步2") as StartResult.Queued)
-        val third = (shared.tryStart("p1-c", "步3") as StartResult.Queued)
-        val other = (shared.tryStart("other", "独立任务") as StartResult.Started).run
+        val first = (shared.tryStart("p1-a", "step 1") as StartResult.Started).run
+        val second = (shared.tryStart("p1-b", "step 2") as StartResult.Queued)
+        val third = (shared.tryStart("p1-c", "step 3") as StartResult.Queued)
+        val other = (shared.tryStart("other", "standalone task") as StartResult.Started).run
 
         assertEquals(1, second.position)
         assertEquals(2, third.position)
         assertEquals(listOf(first, other), shared.running())
 
-        // 结束 other 时，p1-b/p1-c 仍需等 p1-a 完成，不能并发跑进 p:proj-1
+        // When other ends, p1-b/p1-c still have to wait for p1-a to finish and must not run concurrently into p:proj-1
         assertEquals(emptyList<Run>(), shared.onEnded(other))
         assertEquals(listOf(first), shared.running())
 
-        // 结束 p1-a 时仅按 FIFO 放出 p1-b，p1-c 继续排队
+        // When p1-a ends, only p1-b is released in FIFO order, and p1-c keeps queuing
         assertEquals(listOf(second.run), shared.onEnded(first))
         assertEquals(listOf(second.run), shared.running())
         assertEquals(listOf(third.run), shared.queued())

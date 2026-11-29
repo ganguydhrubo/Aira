@@ -24,7 +24,7 @@ class ConversationDeleterTest {
 
     private val active = MutableStateFlow<List<String>>(emptyList())
     private val calls = mutableListOf<String>()
-    /** 定时任务编号 → 绑着的对话。 */
+    /** Scheduled task id -> the conversation it is tied to. */
     private val schedules = mutableMapOf("t1" to "a", "t2" to "a", "t3" to "b")
     private val workspaces = mutableSetOf("a", "b")
 
@@ -38,9 +38,9 @@ class ConversationDeleterTest {
     )
 
     private fun store(): ConversationStore = ConversationStore(tmp.newFolder()).also {
-        it.append("a", Turn("查天气", "晴", "succeeded"))
-        it.setTitle("a", "天气")
-        it.append("b", Turn("订票", "好了", "succeeded"))
+        it.append("a", Turn("Check the weather", "Sunny", "succeeded"))
+        it.setTitle("a", "Weather")
+        it.append("b", Turn("Book tickets", "Done", "succeeded"))
     }
 
     @Test fun impactCountsRunningTaskAndSchedules() {
@@ -51,7 +51,7 @@ class ConversationDeleterTest {
         assertEquals(DeleteImpact(runningTask = false, schedules = 0), d.impact("c"))
     }
 
-    /** 没有任务在跑:删它的工作区和记录,保留定时任务;别的对话不动;不去停任务。 */
+    /** No task running: delete its workspace and records, keep the scheduled tasks; other conversations are untouched; no task is stopped. */
     @Test fun deletesRecordsAndWorkspaceButKeepsSchedules() = runTest {
         val store = store()
         store.setPinned("a", true, at = 1L)
@@ -64,7 +64,7 @@ class ConversationDeleterTest {
         assertEquals(null, store.pinnedAt("a"))
     }
 
-    /** 有任务在跑:先停任务并等它收尾(收尾时存进的那一轮也删掉),然后才删文件。 */
+    /** A task is running: stop the task first and wait for it to finish (the turn saved on finishing is deleted too), and only then delete files. */
     @Test fun stopsTheRunningTaskAndWaitsForItToEnd() = runTest {
         val store = store()
         active.value = listOf("a", "b")
@@ -72,8 +72,8 @@ class ConversationDeleterTest {
         runCurrent()
         assertEquals(listOf("cancel:a"), calls)
         assertTrue("a" in workspaces)
-        // 任务收尾:存进停止的那一轮,再从进行中拿掉
-        store.append("a", Turn("查天气", "已停止", "cancelled"))
+        // The task finishes: the stopped turn is saved, then it is taken off the in-progress list
+        store.append("a", Turn("Check the weather", "Stopped", "cancelled"))
         active.value = listOf("b")
         job.join()
         assertEquals("workspace:a", calls.last())
@@ -81,7 +81,7 @@ class ConversationDeleterTest {
         assertFalse("a" in workspaces)
     }
 
-    /** 任务迟迟不收尾:等到上限照样删。 */
+    /** The task is slow to finish: wait up to the limit and delete anyway. */
     @Test fun givesUpWaitingAfterTheLimit() = runTest {
         val store = store()
         active.value = listOf("a")
@@ -94,16 +94,16 @@ class ConversationDeleterTest {
         assertFalse("a" in workspaces)
     }
 
-    /** 保留下来的计划以后触发时,在原编号下只留下新的结果,不复活已删除的历史。 */
+    /** When a kept plan fires later, only the new result is left under the original id, and the deleted history is not revived. */
     @Test fun futureScheduledResultStartsAFreshConversation() = runTest {
         val store = store()
         deleter(store).delete("a")
-        store.append("a", Turn("每天查天气", "今天晴", "succeeded"))
-        assertEquals(listOf("每天查天气"), store.turns("a").map { it.userText })
+        store.append("a", Turn("Check the weather daily", "Sunny today", "succeeded"))
+        assertEquals(listOf("Check the weather daily"), store.turns("a").map { it.userText })
         assertEquals(mapOf("t1" to "a", "t2" to "a", "t3" to "b"), schedules)
     }
 
-    /** 工作区删不掉(设备不支持运行环境等)也照样删记录。 */
+    /** Even when the workspace cannot be deleted (the device does not support the runtime and so on), the records are still deleted. */
     @Test fun recordsAreDeletedEvenIfTheWorkspaceFails() = runTest {
         val store = store()
         ConversationDeleter(store, active, {}, { emptyList() }, { error("no sandbox") }, io = EmptyCoroutineContext).delete("a")
@@ -113,7 +113,7 @@ class ConversationDeleterTest {
     @Test fun failedHistoryDeletionLeavesTheWorkspaceForRetry() = runTest {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir)
-        store.append("a", Turn("查天气", "晴", "succeeded"))
+        store.append("a", Turn("Check the weather", "Sunny", "succeeded"))
         assertTrue(File(dir, "a.json.tmp").mkdir())
 
         assertTrue(runCatching { deleter(store).delete("a") }.exceptionOrNull() is IOException)
@@ -137,7 +137,7 @@ class ConversationDeleterTest {
 
         assertEquals(listOf("b"), store.list().map { it.id })
         assertNull(store.projectId("a"))
-        assertTrue("项目成员删对话时不能删共享工作区", "a" in workspaces)
+        assertTrue("A project member deleting a conversation must not delete the shared workspace", "a" in workspaces)
         assertFalse(calls.any { it.startsWith("workspace:") })
         assertEquals("a", removedImportFor)
     }

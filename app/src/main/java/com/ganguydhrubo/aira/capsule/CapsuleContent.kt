@@ -77,28 +77,28 @@ import com.ganguydhrubo.aira.ui.theme.AiraShapes
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import kotlin.math.ceil
 
-/** 胶囊外面留给阴影的边:浮层窗口按内容大小,阴影画在窗口里面;留得越少,窗口挡住下面 App 的透明边越窄。 */
+/** Margin left outside the capsule for the shadow: the overlay window sizes to its content and the shadow is drawn inside it; the less margin, the narrower the transparent edge of the window that blocks the app below. */
 internal val CapsuleShadowRoom = 8.dp
 private val CapsuleHeight = 40.dp
 private val BarHeight = 48.dp
 private val LogoSize = 30.dp
 private const val FADE_MS = 400
-/** 截到屏幕时一颗上那一闪:多亮、多久退掉。 */
+/** The flash on a single dot when the screen is captured: how bright and how long until it fades. */
 private const val FLASH_ALPHA = 0.8f
 private const val FLASH_MS = 320
-/** 一颗展开成胶囊、缩回一颗的时长。 */
+/** How long a single dot takes to expand into a capsule and shrink back. */
 private const val MORPH_MS = 260
-/** 长按说话时放大多少、外圈多粗、变过去多久。 */
+/** How much it scales up while pressing to talk, how thick the outer ring is, and how long the change takes. */
 private const val HOLD_SCALE = 0.06f
 private val HoldRing = 3.dp
 private const val HOLD_MS = 180
-/** 干活中的圈转一周的时长。 */
+/** How long one turn of the working ring takes. */
 private const val SPIN_MS = 1_200
 private val CapsuleText = TextStyle(fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
 private val BarDetail = TextStyle(fontSize = 11.5.sp, lineHeight = 15.sp)
 private val CountText = TextStyle(fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold)
 
-/** 胶囊上的固定说法。 */
+/** Fixed wording on the capsule. */
 object CapsuleCopy {
     val STOP: String get() = tr(R.string.capsule_stop)
     val EXPAND: String get() = tr(R.string.capsule_expand)
@@ -106,7 +106,7 @@ object CapsuleCopy {
     val SWAP_SIDE: String get() = tr(R.string.capsule_swap_side)
     const val IDLE = "Aira"
 
-    /** 读屏时一颗图标的说法:在做什么、要不要你处理、结果;好几件时的件数已在 [CapsuleView.Shown.text] 里。 */
+    /** Screen-reader wording for a single icon: what is being done, whether you need to act, the result; with several items the count is already in [CapsuleView.Shown.text]. */
     fun describe(view: CapsuleView.Shown): String = when {
         view.kind == CapsuleKind.Idle -> IDLE
         view.kind == CapsuleKind.Notice -> tr(R.string.notice_hint_capsule_desc, view.count)
@@ -118,18 +118,18 @@ object CapsuleCopy {
 }
 
 /**
- * 悬浮胶囊,不带状态:平时是一颗 Aira 图标,状态画在外圈和角标上(干活中蓝弧绕着转、等条件灰圈、要你处理整颗变橙、
- * 外圈一呼一吸;好几件时角上写件数;办好了绿勾,没办成、已停止灰色角标;空闲时什么都没有);
- * [CapsuleView.Shown.pill] 时展开成一行字的胶囊(要你处理、刚办完),宽度慢慢变,图标贴着停靠的那一边([side])不动;
- * App 交到你手上时是顶部那一条「你来处理 · 不做了 · 处理好了」。
- * 胶囊只一行字,最宽到屏幕的 60%,超出截断;同一个 [CapsuleView.Shown.widthEpoch] 里只变宽不变窄。
- * 点一颗或胶囊交给 [onTap](展开卡片),读屏时这一下的说法是 [tapLabel];那一条上的两个按钮交给 [onStop]、[onHandBack]。
- * [onSwapSide] 给了时读屏软件多一个「移到屏幕另一边」,代替拖动。[alpha] 只淡底和图标,外圈和角标保持实色。
- * 双击由调用方从两次 [onTap] 认出来;读屏软件的双击就是点按,所以 [onSendScreen] 给了时另有一个截屏操作。
- * 两种截屏入口都只把屏幕放进卡片预览,明确按发送后才进对话。
- * [flash] 每加一,一颗上闪一下(截到了屏幕)。
- * [holding] 时是长按说话中:胶囊稍微放大、外面一圈蓝边。[onTalk] 给了时读屏软件多一个说话的操作([talkLabel]),代替长按:
- * 点一下开始、再点一下发出。
+ * Floating capsule, stateless: normally a single Aira icon, with state drawn on the outer ring and badge (working: a blue arc spins around; waiting for a condition: grey ring; needs you: the whole dot turns orange,
+ * the ring breathes; with several items the count is written on the corner; done: green tick; failed or stopped: grey badge; idle: nothing);
+ * with [CapsuleView.Shown.pill] it expands into a one-line capsule of text (needs you, just finished), the width changing slowly, the icon staying on the docked side ([side]);
+ * when an app is handed to you it is the bar at the top "Your turn · Stop · Done".
+ * The capsule is one line of text, at most 60% of the screen width, truncated beyond that; within the same [CapsuleView.Shown.widthEpoch] it only widens, never narrows.
+ * Tapping a dot or the capsule goes to [onTap] (expands the card); for screen readers the wording of this action is [tapLabel]; the two buttons on that bar go to [onStop] and [onHandBack].
+ * When [onSwapSide] is given, screen readers get an extra "Move to the other side of the screen" action in place of dragging. [alpha] fades only the base and icon; the ring and badge stay solid.
+ * Double tap is recognised by the caller from two [onTap]s; a screen reader double tap is just a tap, so when [onSendScreen] is given there is an extra screenshot action.
+ * Both screenshot entries only put the screen into the card preview; it enters the conversation only after an explicit send.
+ * Each increment of [flash] flashes a dot once (the screen was captured).
+ * With [holding] it is press-to-talk in progress: the capsule is slightly larger with a blue ring outside. When [onTalk] is given, screen readers get an extra talk action ([talkLabel]) in place of long press:
+ * tap once to start, tap again to send.
  */
 @Composable
 fun CapsuleContent(
@@ -148,7 +148,7 @@ fun CapsuleContent(
     onTalk: (() -> Unit)? = null,
     talkLabel: String = "",
 ) {
-    // 淡下去、恢复都慢慢来;关了动画时直接换
+    // Fade out and restore both slowly; with animation off, switch directly
     val shown = if (AiraTheme.reduceMotion) alpha else animateFloatAsState(alpha, tween(FADE_MS), label = "fade").value
     val a11y = Modifier.semantics {
         customActions = listOfNotNull(
@@ -163,15 +163,15 @@ fun CapsuleContent(
     }
 }
 
-/** 一颗或展开的胶囊:同一块玻璃底,看得见的宽度在两者之间慢慢变(只在画的时候变,见 [Morph]);[end] 时贴右边(图标在右)。 */
+/** A single dot or an expanded capsule: the same glass base, the visible width changing slowly between the two (only while drawing, see [Morph]); with [end] it sits on the right (icon on the right). */
 @Composable
 private fun Capsule(view: CapsuleView.Shown, end: Boolean, onTap: () -> Unit, tapLabel: String, a11y: Modifier, alpha: Float, flash: Int, holding: Boolean) {
     val c = AiraTheme.colors
-    // 长按说话中:放大一点、外面一圈蓝边(画在阴影边里,窗口大小不变)
+    // Press-to-talk in progress: slightly larger, blue ring outside (drawn in the shadow margin, window size unchanged)
     val press = if (AiraTheme.reduceMotion) (if (holding) 1f else 0f)
         else animateFloatAsState(if (holding) 1f else 0f, tween(HOLD_MS), label = "hold").value
     val need = view.kind.needsYou || view.needCount > 0
-    // 截到屏幕:白光从亮到无,和截图时屏幕闪一下一个意思;关了动画时不闪
+    // Screen captured: white light from bright to none, the same idea as the screen flashing on a screenshot; no flash when animation is off
     val glow = remember { Animatable(0f) }
     val still = AiraTheme.reduceMotion
     val morph = rememberMorph(animate = !still)
@@ -206,7 +206,7 @@ private fun Capsule(view: CapsuleView.Shown, end: Boolean, onTap: () -> Unit, ta
             else Box(Modifier.size(CapsuleHeight), contentAlignment = Alignment.Center) { CapsuleLogo() }
             if (glow.value > 0f) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.White.copy(alpha = glow.value)))
         }
-        // 外圈和角标不随底淡下去;缩回时贴着图标那一边,不跟着还没收完的宽度走
+        // The ring and badge do not fade with the base; when shrinking back they stay on the icon side and do not follow the width that has not finished retracting
         if (!view.pill) Box(Modifier.align(if (end) Alignment.CenterEnd else Alignment.CenterStart).size(CapsuleHeight)) {
             Ring(view.kind, need, Modifier.matchParentSize())
             Badge(view, need, Modifier.align(Alignment.TopEnd).offset(3.dp, (-3).dp))
@@ -214,12 +214,12 @@ private fun Capsule(view: CapsuleView.Shown, end: Boolean, onTap: () -> Unit, ta
     }
 }
 
-/** 展开的胶囊里那一行:图标、状态标记、字;贴右边时图标在最右,和一颗时的位置一样。 */
+/** The row inside the expanded capsule: icon, state marker, text; on the right the icon is at the far right, the same position as for a single dot. */
 @Composable
 private fun PillRow(view: CapsuleView.Shown, end: Boolean, need: Boolean) {
     val c = AiraTheme.colors
     val maxWidth = (LocalConfiguration.current.screenWidthDp * 0.6f).dp
-    // 同一件事、同一个状态里换句只变宽:记下这一段里最宽的时候
+    // Within the same item and state, a changed sentence only widens: record the widest so far in this stretch
     var widest by remember(view.widthEpoch) { mutableIntStateOf(0) }
     val minWidth = with(LocalDensity.current) { widest.toDp() }
     Row(
@@ -240,7 +240,7 @@ private fun PillRow(view: CapsuleView.Shown, end: Boolean, need: Boolean) {
     }
 }
 
-/** 文字前面的状态标记:要你处理是呼吸点,办好了是勾,没办成是叹号,已停止是停止,后台网页运行中是绿点。 */
+/** State marker before the text: needs you is a breathing dot, done is a tick, failed is an exclamation mark, stopped is a stop, a background web page running is a green dot. */
 @Composable
 private fun Leading(kind: CapsuleKind) {
     val c = AiraTheme.colors
@@ -254,7 +254,7 @@ private fun Leading(kind: CapsuleKind) {
     }
 }
 
-/** 后台网页运行中:绿色圆点,外面一圈淡绿。 */
+/** Background web page running: a green dot with a pale green ring outside. */
 @Composable
 private fun LiveDot(c: AiraColors) {
     Box(Modifier.size(14.dp).testTag("capsule-live-dot"), contentAlignment = Alignment.Center) {
@@ -263,7 +263,7 @@ private fun LiveDot(c: AiraColors) {
     }
 }
 
-/** 需要你:橙色圆点,外面一圈淡橙一呼一吸;关了动画时不动。 */
+/** Needs you: an orange dot with a pale orange ring outside breathing; no movement when animation is off. */
 @Composable
 private fun BreathingDot(c: AiraColors) {
     val halo = breathe(still = 0f)
@@ -273,13 +273,13 @@ private fun BreathingDot(c: AiraColors) {
     }
 }
 
-/** 一呼一吸(0..1 来回);关了动画时停在 [still]。 */
+/** Breathing (0..1 back and forth); with animation off it stays at [still]. */
 @Composable
 private fun breathe(still: Float): Float = if (AiraTheme.reduceMotion) still else rememberInfiniteTransition(label = "breathe").animateFloat(
     0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "breathe",
 ).value
 
-/** 一颗图标的外圈:干活中一段蓝弧绕着转(关了动画时是一整圈不动),等条件灰色一整圈,要你处理橙色一整圈一呼一吸;其余没有。 */
+/** Outer ring of a single icon: working is a blue arc spinning (a full still ring when animation is off), waiting for a condition is a full grey ring, needs you is a full orange ring breathing; otherwise none. */
 @Composable
 private fun Ring(kind: CapsuleKind, need: Boolean, modifier: Modifier) {
     val c = AiraTheme.colors
@@ -308,8 +308,8 @@ private fun Ring(kind: CapsuleKind, need: Boolean, modifier: Modifier) {
 }
 
 /**
- * 一颗图标角上的标:好几件时写件数(要你处理橙、等条件灰、其余蓝);只一件时办好了绿勾,没办成、已停止灰色。
- * 值得提醒([CapsuleKind.Notice])时写还没看的条数,一条也写。
+ * Badge on a single icon corner: with several items the count is written (needs you orange, waiting grey, others blue); with only one item, done is a green tick, failed or stopped grey.
+ * When worth a reminder ([CapsuleKind.Notice]) the number of unseen items is written, even if one.
  */
 @Composable
 private fun Badge(view: CapsuleView.Shown, need: Boolean, modifier: Modifier) {
@@ -345,9 +345,9 @@ private fun Badge(view: CapsuleView.Shown, need: Boolean, modifier: Modifier) {
 }
 
 /**
- * 一颗和胶囊之间宽度慢慢变,只变画出来的那块玻璃,不逐帧改布局:浮层窗口跟着内容大小,布局一变窗口就要跟着重排、换画布,
- * 逐帧变就一卡一卡。[target] 是内容此刻的宽,[width] 是看得见的宽(动画),[hold] 是动画期间布局占的宽——起点和终点里宽的那个,
- * 所以变宽时窗口一下到最宽、变窄时等画完才缩,一次变形窗口至多变一次。第一次出现和关了动画时直接是内容的宽度。
+ * Width changes slowly between a dot and a capsule, changing only the glass that is drawn, not the layout every frame: the overlay window follows the content size, so a layout change makes the window re-layout and swap its canvas,
+ * and changing every frame would stutter. [target] is the content width now, [width] is the visible width (animated), [hold] is the width the layout takes during animation, the wider of start and end,
+ * so when widening the window goes to the widest at once, when narrowing it shrinks only after drawing finishes, and one morph changes the window at most once. On first appearance and with animation off it is simply the content width.
  */
 private class Morph {
     val width = Animatable(0f)
@@ -371,7 +371,7 @@ private fun rememberMorph(animate: Boolean): Morph {
     return m
 }
 
-/** 布局占 [Morph.hold] 和内容里宽的那个,内容贴着停靠的那一边摆([end] 时贴右边):向里长、向边收,图标不动。 */
+/** The layout takes the wider of [Morph.hold] and the content, and places the content against the docked side (against the right when [end]): it grows inward and retracts toward the edge, the icon does not move. */
 private fun Modifier.morphLayout(m: Morph, end: Boolean): Modifier = layout { measurable, constraints ->
     val p = measurable.measure(constraints.copy(minWidth = 0))
     if (p.width != m.target) m.target = p.width
@@ -380,8 +380,8 @@ private fun Modifier.morphLayout(m: Morph, end: Boolean): Modifier = layout { me
 }
 
 /**
- * 玻璃底(同 [glass]),只画看得见的那一段宽、贴着停靠的那一边:阴影、裁切、底色和描边都按它,宽度变时只重画图层。
- * [alpha] 淡底和里面的图标。
+ * Glass base (same as [glass]), drawing only the visible stretch of width, against the docked side: shadow, clipping, fill and outline all follow it, and when the width changes only the layer is redrawn.
+ * [alpha] fades the base and the icon inside.
  */
 private fun Modifier.morphGlass(m: Morph, end: Boolean, c: AiraColors, need: Boolean, alpha: Float): Modifier =
     graphicsLayer {
@@ -402,7 +402,7 @@ private fun Modifier.morphGlass(m: Morph, end: Boolean, c: AiraColors, need: Boo
             if (need) c.warnSolid.copy(alpha = 0.5f) else c.glassEdge, style = Stroke(stroke))
     }
 
-/** 宽 [width](0 或超出时按整块)、贴着一边([end] 时逻辑末端)的胶囊形;[inset] 往里收(画描边用)。 */
+/** Capsule shape of width [width] (0 or beyond means the whole block), against one side (the logical end when [end]); [inset] pulls inward (used for drawing the outline). */
 private class EdgePill(private val width: Float, private val end: Boolean, private val inset: Float = 0f) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = if (width > 0f) width.coerceAtMost(size.width) else size.width
@@ -413,7 +413,7 @@ private class EdgePill(private val width: Float, private val end: Boolean, priva
     }
 }
 
-/** App 在你手上时顶部那一条:「你来处理」和下面一行小字,右边「不做了」「处理好了」。 */
+/** The bar at the top while an app is in your hands: "Your turn" with a small line below, and on the right "Stop" and "Done". */
 @Composable
 private fun TakeoverBar(view: CapsuleView.Shown, onStop: () -> Unit, onHandBack: () -> Unit) {
     val c = AiraTheme.colors
@@ -443,15 +443,15 @@ private fun TakeoverBar(view: CapsuleView.Shown, onStop: () -> Unit, onHandBack:
     }
 }
 
-/** 胶囊上的 Aira 图标(圆形)。 */
+/** Aira icon on the capsule (round). */
 @Composable
 private fun CapsuleLogo() {
     AiraLogo(LogoSize, corner = LogoSize / 2)
 }
 
 /**
- * 浮在别的 App 上的玻璃底:浮层窗口里拿不到下面 App 的画面做模糊,用接近不透明的卡片底、细描边和悬浮阴影;
- * 需要你时叠一层淡橙、描边变橙。
+ * Glass base floating over other apps: the overlay window cannot get the app picture below to blur, so it uses a nearly opaque card base, a thin outline and a floating shadow;
+ * when it needs you a pale orange is laid over and the outline turns orange.
  */
 internal fun Modifier.glass(c: AiraColors, shape: Shape, need: Boolean): Modifier =
     shadow(8.dp, shape, clip = false, ambientColor = c.floatShadow.copy(alpha = 0.25f), spotColor = c.floatShadow.copy(alpha = 0.3f))

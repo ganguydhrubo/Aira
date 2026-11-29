@@ -1,0 +1,19 @@
+{
+  "id": "web-amtrak-trains",
+  "goal": "On Amtrak, look up which trains run from New York to Washington DC tomorrow, and list at least three train numbers",
+  "apps": [],
+  "category": "read",
+  "partition": "tune",
+  "channel": "web",
+  "requires": [],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_regex",
+      "pattern": "(\\d{2,4}[\\s\\S]*){3}"
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480,
+  "note": "The train numbers must be findable in the page that was read"
+}

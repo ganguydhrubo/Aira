@@ -14,49 +14,49 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 远程(MCP)、定时等非 Ui 来源的运行也照常回放路线(TaskRun 对所有来源都接了 routes)。
- * 路线里记录过的付款步骤,在这些运行里此刻一律被拒(#217 的 approval_unavailable),
- * Replayer 应把它当作对不上交还模型,而不是和 AgentLoop 修掉的那次一样直接抛
- * "unexpected refusal" 崩掉整个任务(RouteReplay 的契约:路线出问题都不影响任务)。
+ * Runs from non-Ui sources such as remote (MCP) and scheduled ones also replay routes as usual (TaskRun wires routes for all sources).
+ * A payment step recorded in a route is always rejected in these runs right now (approval_unavailable of #217),
+ * and Replayer should treat it as a mismatch and hand back to the model, rather than throwing
+ * "unexpected refusal" and crashing the whole task like the case AgentLoop fixed (the RouteReplay contract: a problem with a route never affects the task).
  */
 class ReplayerDeniedApprovalTest {
     @Test fun deniedPaymentStepHandsBackToTheModelInsteadOfCrashing() = runTest {
         val shop = listOf(
-            ui("@e1", "text", "订单确认", listOf(0, 0, 999, 60), clickable = false),
-            ui("@e2", "button", "确认支付", listOf(300, 800, 700, 900), rid = "n:id/pay"),
+            ui("@e1", "text", "Order confirmation", listOf(0, 0, 999, 60), clickable = false),
+            ui("@e2", "button", "Confirm payment", listOf(300, 800, 700, 900), rid = "n:id/pay"),
         )
         val s = PagedScreen(mapOf("shop" to shop), start = "shop").apply { pkg = "com.shop" }
         val step = RouteStep("phone_tap", "{}",
-            Selector("button", "确认支付", "n:id/pay", listOf(300, 800, 700, 900), 0, true),
-            Anchors("com.shop", listOf("订单确认", "确认支付")),
-            Anchors("com.shop", listOf("已支付")))
-        val route = Route("r-pay", "买{1}", 1, listOf("com.shop"), emptyMap(), listOf(step), lastUsedMs = 0)
+            Selector("button", "Confirm payment", "n:id/pay", listOf(300, 800, 700, 900), 0, true),
+            Anchors("com.shop", listOf("Order confirmation", "Confirm payment")),
+            Anchors("com.shop", listOf("Paid")))
+        val route = Route("r-pay", "Buy {1}", 1, listOf("com.shop"), emptyMap(), listOf(step), lastUsedMs = 0)
         val sink = Events()
         val d: ToolDispatcher = toolDispatcher(s).also { it.captureTargets = true }
-        // 回放沿用这次运行的 provenance:远程来源付款一律拒绝(见 ApprovalPolicy)
+        // Replay keeps this run's provenance: payment from a remote source is always rejected (see ApprovalPolicy)
         val executor = ActionExecutor(d, OperationGuards(), ConfirmationGate(), {}, ActionRecorder(sink),
             provenance = RunProvenance(RunOrigin.Mcp, Attendance.Unattended))
-        val out = Replayer(d, executor, gate = {}, sink = sink).run(RouteChoice(route, listOf("矿泉水")))
+        val out = Replayer(d, executor, gate = {}, sink = sink).run(RouteChoice(route, listOf("water")))
         assertTrue("denied payment step should hand back to the model, got $out", out is ReplayOutcome.Diverged)
         assertTrue("the denied tap must not run", s.taps.isEmpty())
     }
 
-    /** 对照:同样的路线在 Ui/在场运行里走既有 confirmation_required 路径,照常交还模型、不崩。 */
+    /** For comparison: the same route in a Ui/present run goes through the existing confirmation_required path, handed back to the model as usual, without crashing. */
     @Test fun confirmationRequiredStepStillStopsForConfirmation() = runTest {
         val shop = listOf(
-            ui("@e1", "text", "订单确认", listOf(0, 0, 999, 60), clickable = false),
-            ui("@e2", "button", "确认支付", listOf(300, 800, 700, 900), rid = "n:id/pay"),
+            ui("@e1", "text", "Order confirmation", listOf(0, 0, 999, 60), clickable = false),
+            ui("@e2", "button", "Confirm payment", listOf(300, 800, 700, 900), rid = "n:id/pay"),
         )
         val s = PagedScreen(mapOf("shop" to shop), start = "shop").apply { pkg = "com.shop" }
         val step = RouteStep("phone_tap", "{}",
-            Selector("button", "确认支付", "n:id/pay", listOf(300, 800, 700, 900), 0, true),
-            Anchors("com.shop", listOf("订单确认", "确认支付")),
-            Anchors("com.shop", listOf("已支付")))
-        val route = Route("r-pay", "买{1}", 1, listOf("com.shop"), emptyMap(), listOf(step), lastUsedMs = 0)
+            Selector("button", "Confirm payment", "n:id/pay", listOf(300, 800, 700, 900), 0, true),
+            Anchors("com.shop", listOf("Order confirmation", "Confirm payment")),
+            Anchors("com.shop", listOf("Paid")))
+        val route = Route("r-pay", "Buy {1}", 1, listOf("com.shop"), emptyMap(), listOf(step), lastUsedMs = 0)
         val sink = Events()
         val d: ToolDispatcher = toolDispatcher(s).also { it.captureTargets = true }
         val executor = ActionExecutor(d, OperationGuards(), ConfirmationGate(), {}, ActionRecorder(sink))
-        val out = Replayer(d, executor, gate = {}, sink = sink).run(RouteChoice(route, listOf("矿泉水")))
+        val out = Replayer(d, executor, gate = {}, sink = sink).run(RouteChoice(route, listOf("water")))
         assertTrue("UI replay should stop for confirmation, got $out", out is ReplayOutcome.StoppedForConfirmation)
         assertTrue(s.taps.isEmpty())
     }

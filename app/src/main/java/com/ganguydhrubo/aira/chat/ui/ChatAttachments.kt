@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
 import com.ganguydhrubo.aira.browser.ui.findActivity
 import com.ganguydhrubo.aira.settings.ui.models.refresh
 
-/** 对话页附件的说法。 */
+/** Wording for chat page attachments. */
 object AttachCopy {
     val ADD: String get() = tr(R.string.attach_add)
     val CAMERA: String get() = tr(R.string.attach_camera)
@@ -105,11 +105,11 @@ object AttachCopy {
     fun overLimit(n: Int) = tr(R.string.attach_over_limit, AttachTray.LIMIT, n)
 }
 
-// ---------- ＋ 里要系统界面的活 ----------
+// ---------- Jobs in "+" that need system UI ----------
 
 /**
- * 「＋」面板里要系统界面或照片的那几件活:相机、相册、文件、照片权限(第一次打开时问一次)和最近的照片。
- * 挑完、拍完的结果交给 [onPicked];最近的照片点一下交给 [onToggle],满了(返回 false)时 [onFull]。
+ * The jobs in the "+" panel that need system UI or photos: camera, album, files, the photo permission (asked once the first time it opens) and recent photos.
+ * The result of picking or taking is handed to [onPicked]; tapping a recent photo hands it to [onToggle], and when full (returns false) [onFull] is called.
  */
 internal class AttachLaunchers(
     val camera: () -> Unit,
@@ -139,7 +139,7 @@ internal fun rememberAttachLaunchers(
         access = RecentPhotos.access(context)
         refresh++
     }
-    // 回到 App 时(可能刚在系统设置里改过照片权限、刚拍了照)重新看一眼;面板刚打开那一次上面已经在读
+    // When returning to the App (the photo permission may have just been changed in system settings, or a photo just taken) look again; the first time the panel opens it is already reading above
     var resumedOnce by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         val now = RecentPhotos.access(context)
@@ -159,7 +159,7 @@ internal fun rememberAttachLaunchers(
         cameraUri = null
         if (ok) onPicked(listOf(uri)) else AttachFiles.discardCamera(context, Uri.parse(uri))
     }
-    // 声明了 CAMERA 权限后,系统相机要求应用先拿到授权;没授权时 ACTION_IMAGE_CAPTURE 会抛 SecurityException
+    // After the CAMERA permission is declared, the system camera requires the app to be granted it first; without it ACTION_IMAGE_CAPTURE throws SecurityException
     fun startCamera() {
         val uri = AttachFiles.newCameraUri(context)
         cameraUri = uri.toString()
@@ -200,7 +200,7 @@ internal fun rememberAttachLaunchers(
             val blocked = access == PhotoAccess.None && RecentPhotos.asked(context) && activity != null &&
                 RecentPhotos.permissions().none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
             RecentPhotos.markAsked(context)
-            // 用户选过「不再询问」:系统不会再弹窗,只能去 App 信息里开
+            // The user chose "Do not ask again": the system will not show a dialog again, so the only way is to open it in the App info
             if (blocked) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             else permissions.launch(RecentPhotos.permissions())
         },
@@ -209,8 +209,8 @@ internal fun rememberAttachLaunchers(
 }
 
 /**
- * 最近的一张照片:方块缩略图;选中时蓝框、淡蓝罩、右上角蓝底序号,没选时右上角一个空心圈。
- * 点一下交给 [onClick](选上或取消);给了 [onPreview] 时长按看大图,选中状态不变。
+ * A recent photo: a square thumbnail; when selected a blue frame, a light blue overlay and a blue-backed number at the top right, when not selected an empty circle at the top right.
+ * A tap hands it to [onClick] (select or deselect); when [onPreview] is given a long press shows the large picture, and the selected state does not change.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -242,7 +242,7 @@ internal fun RecentCell(photo: PendingAttachment, order: Int?, onClick: () -> Un
     }
 }
 
-/** 预览一张还没发出的照片:在 App 的查看页看大图;读不到时提示一声。 */
+/** Previews a photo that has not been sent: the large picture in the viewer page of the App; a notice if it cannot be read. */
 @Composable
 internal fun rememberPhotoPreview(): (PendingAttachment) -> Unit {
     val context = LocalContext.current
@@ -258,9 +258,9 @@ internal fun rememberPhotoPreview(): (PendingAttachment) -> Unit {
     }
 }
 
-// ---------- 待发 ----------
+// ---------- Pending ----------
 
-/** 输入框上方一排待发的附件:照片是方块缩略图,文件是小卡片(类型、名字、大小),点一下预览或打开,右上角 × 去掉。 */
+/** A row of pending attachments above the input box: photos are square thumbnails, files are small cards (type, name, size), tapping previews or opens, and the x at the top right removes. */
 @Composable
 internal fun PendingTray(
     items: List<PendingAttachment>,
@@ -330,11 +330,11 @@ internal fun PendingTray(
     }
 }
 
-// ---------- 发出去的 ----------
+// ---------- Sent ----------
 
 /**
- * 用户消息里带的附件:照片排成格子(见 [PhotoGrid];1 张保持比例,2 张并排,3 张起三列),文件是卡片(类型、名字、大小);
- * 点照片或卡片交给 [onOpen](在 App 里的查看页打开)。最宽 [maxWidth]。
+ * Attachments carried in a user message: photos laid out in a grid (see [PhotoGrid]; 1 keeps its ratio, 2 side by side, 3 or more in three columns), files are cards (type, name, size);
+ * tapping a photo or card hands it to [onOpen] (opened in the viewer page in the App). At most [maxWidth] wide.
  */
 @Composable
 internal fun SentAttachments(parsed: AttachmentMessage.Parsed, conversationId: String?, maxWidth: Dp, onOpen: (AttachmentMessage.Item) -> Unit) {
@@ -344,7 +344,7 @@ internal fun SentAttachments(parsed: AttachmentMessage.Parsed, conversationId: S
     }
 }
 
-/** 回答里模型产出的 `/workspace/...` 引用:照片排格子、文件画卡片,和回答一起左对齐。 */
+/** The `/workspace/...` references produced by the model in an answer: photos in a grid, files as cards, left-aligned together with the answer. */
 @Composable
 internal fun OutputRefs(answer: String, conversationId: String?, onOpen: (AttachmentMessage.Item) -> Unit) {
     val parsed = remember(answer) { outputRefsParsed(answer) }
@@ -394,8 +394,8 @@ private fun SentPhotos(photos: List<AttachmentMessage.Item>, conversationId: Str
 }
 
 /**
- * Aira 生成的照片:和用户附件一样的格子(1 张一大张,2 张并排,3 张起三列),点开在 App 的查看页看。
- * 路径来自工具结果,不解析回答文字;conversationId 为 null(旧记录没有对话)时不解码。
+ * Photos generated by Aira: the same grid as user attachments (1 is one large one, 2 side by side, 3 or more in three columns), tap to view in the viewer page of the App.
+ * The path comes from the tool result and the answer text is not parsed; when conversationId is null (an old record has no conversation) it is not decoded.
  */
 @Composable
 internal fun GeneratedPhotos(photos: List<GeneratedPhoto>, conversationId: String?, maxWidth: Dp) {
@@ -447,7 +447,7 @@ private fun SentFileCard(f: AttachmentMessage.Item, maxWidth: Dp, onClick: () ->
     }
 }
 
-/** 文件类型角标:按扩展名配色,上面写扩展名。 */
+/** File type badge: colored by extension, with the extension written on it. */
 @Composable
 private fun TypeBadge(name: String, modifier: Modifier, small: Boolean) {
     val shape = RoundedCornerShape(if (small) AiraRadius.Micro else AiraRadius.Tile)
@@ -464,7 +464,7 @@ private fun badgeColor(kind: FileBadge.Kind, c: AiraColors): Color = when (kind)
     FileBadge.Kind.Archive, FileBadge.Kind.Other -> NeutralBadge
 }
 
-/** 缩略图解到这么大(像素):面板格子、待发的小方块、单张大图。 */
+/** Thumbnails are decoded to this size (pixels): the panel grid, the small squares of pending items, a single large picture. */
 private const val RECENT_PX = 256
 private const val TRAY_PX = 180
 private const val SINGLE_PX = 640

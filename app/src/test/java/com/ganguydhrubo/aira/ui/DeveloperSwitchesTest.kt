@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.ui
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.agent.SpeedFlags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,12 +10,12 @@ import org.junit.Test
 import com.ganguydhrubo.aira.settings.ui.DeveloperSwitches
 
 class DeveloperSwitchesTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val speed by lazy { DeveloperSwitches.speed(SpeedFlags.OFF) }
     private val experimental by lazy { DeveloperSwitches.experimental(SpeedFlags.OFF) }
 
-    /** 原「速度」下的开关,每个只在一组里出现一次,id 不重复。 */
+    /** Switches formerly under "Speed": each appears once in a group, and ids are not repeated. */
     @Test
     fun switchesInTwoGroups() {
         assertEquals(
@@ -26,7 +26,7 @@ class DeveloperSwitchesTest {
         assertEquals(9, (speed + experimental).map { it.id }.toSet().size)
     }
 
-    /** 拨动一个开关只改它自己那一项,其余保持原值。 */
+    /** Toggling one switch only changes that item; the others keep their values. */
     @Test
     fun toggleChangesOnlyItsOwnFlag() {
         val base = SpeedFlags(replay = true, deepLinks = true)

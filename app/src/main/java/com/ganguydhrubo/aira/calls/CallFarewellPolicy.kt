@@ -2,46 +2,54 @@ package com.ganguydhrubo.aira.calls
 
 /** Accepts only an unambiguous closing from a caller's final utterance. No transcript is retained. */
 internal object CallFarewellPolicy {
-    private const val THANKS = "谢谢(?:你|您)?(?:啊|了)?|多谢|辛苦了"
-    private const val COURTESY = "好(?:的|吧|啊)?|行(?:吧|啊)?|嗯{1,3}|那(?:好吧?)?|$THANKS"
-    private const val CLOSING_CONTEXT = "(?:那)?就(?:先)?这样吧|(?:我这边|我)?没(?:有)?别的事了|不打扰了|(?:改天|回头)再聊"
-    private const val GOODBYE = "(?:再见|拜拜)(?:啊|啦|了)?"
-    private const val SELF_HANGUP = "(?:我(?:们|这边)?)(?:就)?(?:先)?挂(?:断)?(?:电话)?了(?:啊|啦|吧)?"
-    private const val REQUEST_HANGUP = "(?:(?:麻烦|请)(?:你|您)?(?:帮我)?(?:先)?(?:挂断(?:电话)?(?:吧|了|一下)?|挂(?:一下)?电话(?:吧|了)?)|" +
-        "(?:你|您)(?:可以|先)?挂(?:断)?(?:电话)?(?:了|吧|了吧)|" +
-        "(?:可以|请)(?:直接)?结束(?:这次)?通话(?:了|吧)?|" +
-        "(?:可以|请)(?:直接)?挂断(?:电话)?(?:了|吧)?|挂(?:断)?电话吧|挂断吧|可以挂了)"
+    private const val THANKS = "thanks?(?: you)?(?: so much| very much| a lot)?|thank you(?: so much| very much)?|many thanks|much appreciated|cheers"
+    private const val COURTESY = "ok(?:ay)?|alright|all right|sure|fine|right|great|got it|yes|yeah|yep|well|um+|uh+|$THANKS"
+    private const val CLOSING_CONTEXT = "(?:ok(?:ay)? )?that(?:'s| is) (?:all|it)(?: for now)?|(?:i )?(?:have|got) nothing else|" +
+        "(?:i )?(?:won't|will not) (?:take|keep) (?:up )?(?:any )?more (?:of )?your time|" +
+        "(?:we(?:'ll| will)? )?(?:talk|speak|chat|catch up)(?: to you)? (?:later|another time|soon)|" +
+        "(?:let's|let us) (?:leave it|stop|end)(?: it)? (?:there|here|for now)"
+    private const val GOODBYE = "(?:good ?bye|bye(?: bye)?|see (?:you|ya)(?: later| soon| then)?|take care)(?: now)?"
+    private const val SELF_HANGUP = "(?:i(?:'ll| will)?|we(?:'ll| will)?) (?:go ahead and |just |am going to )?hang up(?: now| the phone| first)?"
+    private const val REQUEST_HANGUP = "(?:(?:please|kindly) )?(?:(?:you can|go ahead and|feel free to) )?hang up(?: now| the phone| please)?|" +
+        "(?:you can|please|go ahead and|feel free to) end the call(?: now| please)?|" +
+        "(?:we can|you can) hang up now"
 
-    private val splitClause = Regex("[,，、。.!！；;]+")
-    private val spaces = Regex("[ \\t\\r\\n　]+")
-    private val closing = Regex("(?:$COURTESY){0,4}(?:(?:$GOODBYE){1,2}|$SELF_HANGUP|$REQUEST_HANGUP)(?:$THANKS)?")
+    private val splitClause = Regex("[,.!;]+")
+    private val spaces = Regex("\\s+")
+    private val closing = Regex("(?:(?:$COURTESY) ?){0,4}(?:(?:$GOODBYE)(?: (?:$GOODBYE))?|$SELF_HANGUP|$REQUEST_HANGUP)(?: (?:$THANKS))?")
     private val beforeClosing = Regex("(?:$COURTESY)|(?:$CLOSING_CONTEXT)")
     private val afterClosing = Regex(THANKS)
-    private val quoteOrQuestion = "?？\"'“”‘’「」『』《》〈〉＂＇"
+    private val quoteOrQuestion = "?\"“”"
     private val reportedSpeech = Regex(
-        "例如|比如|举例|示例|假如|假设|假设说|引用|原话|(?:的|这)句(?:话)?|" +
-            "(?:可以|可|建议|不妨|就|应该|请|要|试着|用来)(?:先|直接|跟\\S{1,8}|对\\S{1,8}|这么|这样)?(?:说|回答|回复|念)|" +
-            "(?:他说|她说|对方说|他当时说|她当时说|转述|复述)[：:]?",
+        "for example|for instance|e\\.g\\.|such as|suppose|assuming|quote|quoting|verbatim|(?:the )?(?:phrase|sentence|words)|" +
+            "(?:can|could|should|may|might|would|will|just|simply|try to|to) (?:just |simply |first |directly )?(?:say|reply|respond|answer|read)|" +
+            "(?:he|she|they|the other party|the caller) (?:said|says|replied|answered)|(?:repeat|relay|paraphrase|repeating|paraphrasing)",
     )
 
     private val settledEnding = Regex(
-        "(?:那|好|行)?(?:我们)?(?:就(?:先)?这样|先这样|(?:就|先)(?:到这里|聊到这里|说到这里))(?:吧|了)?|" +
-            "(?:那)?(?:我)?(?:就)?(?:先)?不打扰(?:您|你)?了|祝您(?:顺利|生活愉快)",
+        "(?:(?:so|well|ok(?:ay)?|alright|then|right) ?)*" +
+            "(?:(?:let's|let us|we'll|we will) (?:leave it|stop|end|wrap up|finish)(?: it)?(?: there| here| for now| at that)?|" +
+            "that(?:'s| is) (?:all|it)(?: for now)?|" +
+            "i(?:'ll| will) (?:let you go|stop here)|" +
+            "i (?:won't|will not) (?:take|keep) (?:up )?(?:any )?more (?:of )?your time|" +
+            "(?:have|enjoy) (?:a|your) (?:good|nice|great|lovely) (?:day|one|evening|night|weekend))",
     )
+
+    private fun normalize(text: String) = text.trim().lowercase().replace(spaces, " ")
 
     /** A natural closing sentence, never a lone acknowledgement, a question or quoted words. */
     fun isAssistantClosing(text: String): Boolean {
         if (isExplicitCallerFarewell(text)) return true
         if (text.length !in 1..180 || text.any { it in quoteOrQuestion }) return false
-        val normalized = text.replace(spaces, "")
+        val normalized = normalize(text)
         if (reportedSpeech.containsMatchIn(normalized)) return false
-        val ending = normalized.split(splitClause).lastOrNull(String::isNotEmpty) ?: return false
+        val ending = normalized.split(splitClause).map(String::trim).lastOrNull(String::isNotEmpty) ?: return false
         return settledEnding.matches(ending)
     }
 
     fun isExplicitCallerFarewell(text: String): Boolean {
         if (text.length !in 1..100 || text.any { it in quoteOrQuestion }) return false
-        val clauses = text.split(splitClause).map { it.replace(spaces, "") }.filter(String::isNotEmpty)
+        val clauses = text.split(splitClause).map(::normalize).filter(String::isNotEmpty)
         if (clauses.size !in 1..8) return false
 
         var foundClosing = false

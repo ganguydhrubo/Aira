@@ -18,16 +18,16 @@
 </style>
 </head>
 <body>
-<button id="btn">按钮</button>
-<div id="menu" role="button" aria-label="悬停菜单">菜单<div class="items"><button id="item">菜单项</button></div></div>
-<select id="city" aria-label="城市">
-  <option value="">请选择</option>
-  <option value="bj">北京</option>
-  <option value="tj" disabled>天津</option>
-  <option value="sh">上海</option>
+<button id="btn">Button</button>
+<div id="menu" role="button" aria-label="Hover menu">Menu<div class="items"><button id="item">Menu item</button></div></div>
+<select id="city" aria-label="City">
+  <option value="">Please select</option>
+  <option value="bj">Boston</option>
+  <option value="tj" disabled>Tampa</option>
+  <option value="sh">Seattle</option>
 </select>
-<input id="text" aria-label="文本">
-<div id="track"><div id="knob" role="slider" aria-label="滑块" aria-valuenow="0"></div></div>
+<input id="text" aria-label="Text">
+<div id="track"><div id="knob" role="slider" aria-label="Slider" aria-valuenow="0"></div></div>
 <div id="log"></div>
 <script>
   window.clicks = 0; window.lastTrusted = null; window.lastPointer = null;
@@ -35,7 +35,7 @@
   window.dragX = 0; window.dragDone = false;
   var btn = document.getElementById('btn');
   btn.addEventListener('pointerdown', function (e) { window.lastPointer = e.pointerType; });
-  btn.addEventListener('click', function (e) { window.clicks++; window.lastTrusted = e.isTrusted; btn.textContent = '按钮 ' + window.clicks; });
+  btn.addEventListener('click', function (e) { window.clicks++; window.lastTrusted = e.isTrusted; btn.textContent = 'Button ' + window.clicks; });
   document.getElementById('item').addEventListener('click', function (e) { if (e.isTrusted) window.itemClicks++; });
   var city = document.getElementById('city');
   city.addEventListener('change', function (e) { window.change = city.value + ':' + e.isTrusted; });

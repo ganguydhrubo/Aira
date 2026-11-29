@@ -31,7 +31,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraIcons
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.settings.ui.models.refresh
 
-/** 设置 › 高级与其他 › Root。只有高级页检测到 su 才能进入;打开时再刷新一次能力。 */
+/** Settings > Advanced and other > Root. Only reachable when the advanced page detected su; the capability is refreshed once more when opened. */
 @Composable
 fun RootScreen(helperRow: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -43,7 +43,7 @@ fun RootScreen(helperRow: Boolean, onBack: () -> Unit) {
     }
 }
 
-/** 自动启动没有开关;首次或失败后点那一行明确请求。Root 命令开关开启前先展示高风险确认。 */
+/** Automatic start has no switch; tap that row to request it explicitly the first time or after a failure. A high-risk confirmation is shown before the Root command switch is turned on. */
 @Composable
 fun RootSection(
     state: RootControl.State,

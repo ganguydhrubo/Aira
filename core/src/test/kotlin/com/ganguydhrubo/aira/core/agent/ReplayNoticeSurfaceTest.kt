@@ -18,8 +18,8 @@ import org.junit.Test
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
 /**
- * 经验回放交还时告诉模型的说明,每种结局一条,经真的 AgentLoop 产生,原样写进金样(prompt-surface/feedback-replay.txt)。
- * 金样是在重构前的代码上生成的:说明改由反馈目录拼出后必须一字不差。
+ * The notes given to the model when experience replay hands back, one per outcome, produced through the real AgentLoop and written into the golden as they are (prompt-surface/feedback-replay.txt).
+ * The golden was generated on the code before the refactor: after the notes are assembled from the feedback directory they must be verbatim identical.
  */
 class ReplayNoticeSurfaceTest {
     private var seq = 0
@@ -30,12 +30,12 @@ class ReplayNoticeSurfaceTest {
         override suspend fun tapRef(ref: String, snapshotId: String): ActionResult = ActionResult.Failed("obscured")
     }
 
-    /** 交还时补进对话的说明(带「按以往」的那段文字)。 */
+    /** The note added to the conversation on handing back (the passage with "following before"). */
     private fun notice(screen: ScreenPort, route: com.ganguydhrubo.aira.core.learn.replay.Route = Notes.route()): String {
-        val main = FakeModel(text("写好了"))
+        val main = FakeModel(text("Written"))
         runBlocking {
             AgentLoop(main, toolDispatcher(screen), "BASE", flags = SpeedFlags(replay = true),
-                routes = RouteMatcher(FakeModel(text("""{"route": 1, "slots": ["今天天气不错"]}""")), MemRoutes(route), null)).run("在备忘录里写今天天气不错")
+                routes = RouteMatcher(FakeModel(text("""{"route": 1, "slots": ["The weather is nice today"]}""")), MemRoutes(route), null)).run("Write in Notes that the weather is nice today")
         }
         return main.requests.first().flatMap { it.parts }.filterIsInstance<Part.Text>().map { it.text }.single { "following a way that worked before" in it || "earlier way of doing this" in it }
     }
@@ -44,13 +44,13 @@ class ReplayNoticeSurfaceTest {
         val items = mutableListOf<Pair<String, String>>()
         items += "completed" to notice(Notes.screen())
         items += "diverged, not executed" to notice(Notes.screen().apply {
-            pages["home"] = listOf(ui("@e4", "text", "请先登录", listOf(0, 0, 999, 60), clickable = false))
+            pages["home"] = listOf(ui("@e4", "text", "Please log in first", listOf(0, 0, 999, 60), clickable = false))
         })
         items += "diverged, executed without effect" to notice(Notes.screen().apply { links.clear() })
         items += "diverged with error code" to notice(FailingTap(Notes.screen()))
-        val send = Notes.steps.take(1) + RouteStep("phone_tap", "{}", Selector("button", "提交订单", "n:id/send", listOf(0, 900, 300, 999), 0, true), Notes.homeA, Notes.editorA)
+        val send = Notes.steps.take(1) + RouteStep("phone_tap", "{}", Selector("button", "Place order", "n:id/send", listOf(0, 900, 300, 999), 0, true), Notes.homeA, Notes.editorA)
         items += "stopped for confirmation" to notice(Notes.screen().apply {
-            pages["home"] = Notes.home + ui("@e5", "button", "提交订单", listOf(0, 900, 300, 999), rid = "n:id/send")
+            pages["home"] = Notes.home + ui("@e5", "button", "Place order", listOf(0, 900, 300, 999), rid = "n:id/send")
         }, Notes.route(send))
         PromptSurface.check("feedback-replay", PromptSurface.entries(items))
     }

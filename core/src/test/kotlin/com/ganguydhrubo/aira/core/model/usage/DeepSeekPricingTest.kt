@@ -19,7 +19,7 @@ class DeepSeekPricingTest {
     @Test fun calculatesCachePricesAndOnlyShowsARangeInPossiblePeakWindows() {
         val usage = Usage(1_000_000, 1_000_000, 500_000)
         val cost = DeepSeekRunCost()
-        // 北京时间周一 09:00、12:00 和周日 09:00，只有第一笔在可能的高峰窗口内。
+        // Beijing time Monday 09:00, 12:00 and Sunday 09:00: only the first entry falls in a possible peak window.
         cost.add("deepseek-flash", Instant.parse("2026-11-02T01:00:00Z"), usage, 1)
         cost.add("deepseek-flash", Instant.parse("2026-11-02T04:00:00Z"), usage, 1)
         cost.add("deepseek-v4-flash", Instant.parse("2026-11-01T01:00:00Z"), usage, 1)
@@ -41,8 +41,8 @@ class DeepSeekPricingTest {
 
     @Test fun failsClosedOnChangedTableOrTariffPolicyAndRejectsRelays() {
         assertNull(DeepSeekPriceTable.parse(markdown.replace("14:00", "15:00")))
-        assertNull(DeepSeekPriceTable.parse(markdown.replace("0.20元", "USD 0.20")))
-        assertNull(DeepSeekPriceTable.parse(markdown.lineSequence().filterNot { "空闲时段 | 3元" in it }.joinToString("\n")))
+        assertNull(DeepSeekPriceTable.parse(markdown.replace("0.20\u5143", "USD 0.20")))
+        assertNull(DeepSeekPriceTable.parse(markdown.lineSequence().filterNot { "\u7A7A\u95F2\u65F6\u6BB5 | 3\u5143" in it }.joinToString("\n")))
         assertTrue(DeepSeekPriceTable.isOfficialEndpoint("https://api.deepseek.com/v1/"))
         assertFalse(DeepSeekPriceTable.isOfficialEndpoint("https://api.deepseek.com.example.test/v1"))
         assertFalse(DeepSeekPriceTable.isOfficialEndpoint("https://api.deepseek.com/v1?proxy=1"))
@@ -84,7 +84,7 @@ class DeepSeekPricingTest {
         val decoded = RunEvent.decode(RunEvent.encode(event)) as RunEvent.ModelCalls
         assertEquals(cost, decoded.deepSeekCost)
         val metrics = checkNotNull(RunMetrics.of(listOf(
-            RunEvent.TaskStarted(0, "查天气", "deepseek-flash"),
+            RunEvent.TaskStarted(0, "check weather", "deepseek-flash"),
             RunEvent.ModelReply(5, 1, "", null, null, 10, 5, 0, 4),
             decoded,
         )))
@@ -95,17 +95,17 @@ class DeepSeekPricingTest {
     }
 
     private val time = Instant.parse("2026-11-01T01:00:00Z")
-    private val markdown = """
-        | 模型 | 模型 | 模型 | deepseek-flash(1) | deepseek-v4-pro |
-        | --- | --- | --- | --- | --- |
-        | 价格(2) | 百万tokens输入 / （缓存命中） | 空闲时段 | 0.20元 | 0.80元 |
-        | 价格(2) | 百万tokens输入 / （缓存命中） | 高峰时段 | 0.40元 | 1.60元 |
-        | 价格(2) | 百万tokens输入 / （缓存未命中） | 空闲时段 | 1.80元 | 3元 |
-        | 价格(2) | 百万tokens输入 / （缓存未命中） | 高峰时段 | 3.60元 | 6元 |
-        | 价格(2) | 百万tokens输出 | 空闲时段 | 3元 | 8元 |
-        | 价格(2) | 百万tokens输出 | 高峰时段 | 6元 | 16元 |
-
-        (1) 旧名 `deepseek-v4-flash` 按 Flash 价格计费。
-        (2) 北京时间周一至周五（不含中国法定节假日）9:00 - 12:00、14:00 - 18:00 为高峰时段。
-    """.trimIndent()
+    private val markdown = listOf(
+        "| \u6A21\u578B | \u6A21\u578B | \u6A21\u578B | deepseek-flash(1) | deepseek-v4-pro |",
+        "| --- | --- | --- | --- | --- |",
+        "| \u4EF7\u683C(2) | \u767E\u4E07tokens\u8F93\u5165 / \uFF08\u7F13\u5B58\u547D\u4E2D\uFF09 | \u7A7A\u95F2\u65F6\u6BB5 | 0.20\u5143 | 0.80\u5143 |",
+        "| \u4EF7\u683C(2) | \u767E\u4E07tokens\u8F93\u5165 / \uFF08\u7F13\u5B58\u547D\u4E2D\uFF09 | \u9AD8\u5CF0\u65F6\u6BB5 | 0.40\u5143 | 1.60\u5143 |",
+        "| \u4EF7\u683C(2) | \u767E\u4E07tokens\u8F93\u5165 / \uFF08\u7F13\u5B58\u672A\u547D\u4E2D\uFF09 | \u7A7A\u95F2\u65F6\u6BB5 | 1.80\u5143 | 3\u5143 |",
+        "| \u4EF7\u683C(2) | \u767E\u4E07tokens\u8F93\u5165 / \uFF08\u7F13\u5B58\u672A\u547D\u4E2D\uFF09 | \u9AD8\u5CF0\u65F6\u6BB5 | 3.60\u5143 | 6\u5143 |",
+        "| \u4EF7\u683C(2) | \u767E\u4E07tokens\u8F93\u51FA | \u7A7A\u95F2\u65F6\u6BB5 | 3\u5143 | 8\u5143 |",
+        "| \u4EF7\u683C(2) | \u767E\u4E07tokens\u8F93\u51FA | \u9AD8\u5CF0\u65F6\u6BB5 | 6\u5143 | 16\u5143 |",
+        "",
+        "(1) \u65E7\u540D `deepseek-v4-flash` \u6309 Flash \u4EF7\u683C\u8BA1\u8D39\u3002",
+        "(2) \u5317\u4EAC\u65F6\u95F4\u5468\u4E00\u81F3\u5468\u4E94\uFF08\u4E0D\u542B\u4E2D\u56FD\u6CD5\u5B9A\u8282\u5047\u65E5\uFF099:00 - 12:00\u300114:00 - 18:00 \u4E3A\u9AD8\u5CF0\u65F6\u6BB5\u3002",
+    ).joinToString("\n")
 }

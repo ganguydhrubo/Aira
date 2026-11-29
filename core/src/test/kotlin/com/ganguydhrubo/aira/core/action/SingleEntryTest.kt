@@ -5,15 +5,15 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 执行入口的边界:[com.ganguydhrubo.aira.core.tool.ActionPass] 的构造函数是 internal,App 模块造不出来;
- * core 里由这里守着只有 core.action 造它、只有 core.action 调不可逆判定与同意核对。
- * 包依赖只能单向:core.action 和 core.guard 不依赖调度它们的 core.agent。
+ * Boundary of the execution entry: the constructor of [com.ganguydhrubo.aira.core.tool.ActionPass] is internal, so the App module cannot build one;
+ * within core this guards that only core.action builds it and only core.action calls the irreversibility judgement and the consent check.
+ * Package dependencies go one way only: core.action and core.guard do not depend on core.agent, which schedules them.
  */
 class SingleEntryTest {
     private val action = File("src/main/kotlin/com/ganguydhrubo/aira/core/action").canonicalPath + File.separator
     private val roots = listOf(File("src/main/kotlin"), File("../app/src/main/java"))
 
-    /** 源码里的代码行(整行注释不算;行内的字符串、网址照常算)。 */
+    /** Lines of code in the source (whole-line comments do not count; strings and URLs inside a line count as usual). */
     private fun codeLines(): List<Triple<File, Int, String>> = roots.filter { it.isDirectory }.flatMap { root ->
         root.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->
@@ -30,20 +30,20 @@ class SingleEntryTest {
         .map { (f, n, line) -> "${f.path}:$n: ${line.trim()}" }
 
     @Test fun sourcesAreFound() {
-        assertTrue("找不到源码目录(工作目录应为 core/)", roots.first().isDirectory)
+        assertTrue("source directory not found (the working directory should be core/)", roots.first().isDirectory)
         assertTrue(codeLines().any { (f, _, line) -> !outsideAction(f) && "ActionPass()" in line })
     }
 
     @Test fun onlyTheExecutorHoldsThePass() {
         val bad = offenders(Regex("""\bActionPass\s*\(""")).filterNot { "class ActionPass" in it }
-        assertTrue("这些地方自己造执行凭证,绕过了执行入口:\n" + bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("these places build an execution pass themselves, bypassing the execution entry:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
     @Test fun onlyTheExecutorDecides() {
         val bad = offenders(Regex(
             """IrreversibleDetector\s*\.\s*(needsCheck|classify|hasLabelAt|unresolved)\b|\.\s*permits\s*\(|\.\s*noteWrite\s*\(|\bIrreversibleDetector\s*[,)]"""
         ))
-        assertTrue("这些地方绕过执行入口直接判定:\n" + bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("these places judge directly, bypassing the execution entry:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 
     @Test fun actionAndGuardDoNotDependOnTheLoop() {
@@ -52,6 +52,6 @@ class SingleEntryTest {
                 f.readLines().filter { it.startsWith("import com.ganguydhrubo.aira.core.agent.") }.map { "${f.path}: $it" }
             }.toList()
         }
-        assertTrue("执行入口和守卫反过来依赖了主循环:\n" + bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("the execution entry and the guards depend on the main loop in reverse:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 }

@@ -54,9 +54,9 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
     internal fun spec(model: ResolvedVoiceModel): SpeechEngineSpec = environment.registry.stt(model).spec(model)
 
     /**
-     * 开一次识别。[backups] 是这一次的备援链(运行时由调用方传 [backupsFor],试听/测试不传,只试选中的那个)。
-     * 链头是整段上传识别、且有备援或借用的对话账号有多把密钥时,松手后的这段录音按链和密钥池依次转写
-     * ([transcribeChain]);其余照旧交给协议自己的会话。
+     * Opens one recognition. [backups] is this time's fallback chain (at run time the caller passes [backupsFor]; preview / tests do not pass it and only the chosen one is tried).
+     * When the chain head is whole-recording upload recognition and has a fallback, or the borrowed chat account has several keys, the recording after release is transcribed in turn by the chain and key pool
+     * ([transcribeChain]); otherwise it is left to the protocol's own session as before.
      */
     fun start(
         context: Context,
@@ -71,11 +71,11 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
             (backups.isNotEmpty() || environment.accountResolver.pooled(model))
         if (!chained) return adapter.start(context, model, spokenLanguage(model, language), hooks)
         adapter.spec(model)
-        // 链头是本机语音包时,按下就开始加载模型(备援链不经它自己的 start)
+        // When the chain head is a local voice pack, model loading starts at press (the fallback chain does not go through its own start)
         adapter.prewarm(model)
         val candidates = listOf(ref) + backups.filter { it != ref }.take(VoiceFallbacks.MAX)
         val transcribe = transcribeChain(context, candidates, language, first = model)
-        // 链上有本机语音包时不设总上限:它按录音长短自己限时,慢机器上可能超过 30 秒;云端的每个仍各自限时
+        // When there is a local voice pack on the chain no overall cap is set: it limits time itself by recording length, and on a slow machine it may exceed 30 seconds; each cloud one still has its own limit
         val timeoutMs = if (candidates.any { isOnDevice(it) }) Long.MAX_VALUE
         else ProviderSpeech.TRANSCRIBE_TIMEOUT_MS * candidates.size
         return categorizedSession {
@@ -84,10 +84,10 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
     }
 
     /**
-     * 同一段录音按 [candidates] 依次转写:每个模型走自己账号的密钥池([VoiceAccountResolver.withPooledKey]),
-     * 失败了由 [VoiceFailover] 决定换不换下一个。每个模型最多等 [ProviderSpeech.TRANSCRIBE_TIMEOUT_MS],
-     * 超时当这个模型连不上,换下一个。本机语音包不套这个上限:它自己按录音长短限时,超时记成本机失败,
-     * 不是网络错误。只收整段上传识别的模型,别的跳过。
+     * The same recording is transcribed in turn by [candidates]: each model goes through its own account's key pool ([VoiceAccountResolver.withPooledKey]),
+     * and on failure [VoiceFailover] decides whether to switch to the next. Each model waits at most [ProviderSpeech.TRANSCRIBE_TIMEOUT_MS],
+     * and on timeout this model counts as unreachable and the next is tried. A local voice pack is not under this limit: it limits time itself by recording length, and a timeout is recorded as a local failure,
+     * not a network error. Only models that do whole-recording upload recognition are accepted, and others are skipped.
      */
     internal fun transcribeChain(
         context: Context,
@@ -113,7 +113,7 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
                     transcribe(wav)
                 } else {
                     withTimeoutOrNull(attemptTimeoutMs) { transcribe(wav) }
-                        // 和网络超时同一种错误:界面照「连不上」处理,换不换下一个也按网络错误判断
+                        // The same kind of error as a network timeout: the UI handles it as "cannot connect", and whether to switch to the next is also judged as a network error
                         ?: throw ModelError.Network(SocketTimeoutException("transcription timed out"))
                 }
             }
@@ -124,21 +124,21 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
         environment.catalog.state.value.models.firstOrNull { it.serviceId == ref.serviceId && it.id == ref.modelId }
             ?.stt?.protocol == SttProtocol.OnDevice
 
-    /** 这次识别交给服务的语言。 */
+    /** The language handed to the service for this recognition. */
     private fun spokenLanguage(model: ResolvedVoiceModel, language: String?): String? {
         val binding = model.model.stt ?: throw VoiceModelError.Unsupported(VoiceCapability.STT)
         return when (binding.protocol) {
-            // 语言是这个服务自己的设置(接入时在表单里选),不跟界面语言走;空 = 自动,往下传空串就是不指定
+            // The language is this service's own setting (chosen in the form at onboarding) and does not follow the UI language; empty = automatic, and passing an empty string down means no language is specified
             in SERVICE_LANGUAGE_PROTOCOLS -> binding.language
-            // 还没有选语言的地方:设过的(旧设置迁移来的)用设的,没设的跟调用方给的语言
+            // Where no language has been chosen yet: one that was set (migrated from old settings) uses what was set, and one not set follows the language the caller gives
             in EXPLICIT_ASR_LANGUAGE_PROTOCOLS -> binding.language.ifBlank { null } ?: language
             else -> language
         }
     }
 
     /**
-     * [ref] 的备援链:它是语音输入选中的那个模型时是 [VoiceSelections.sttFallbacks],否则(比如 AI 电话自己选的听写模型)没有。
-     * 链头不是整段上传识别的,也没有。
+     * The fallback chain of [ref]: when it is the model chosen for voice input it is [VoiceSelections.sttFallbacks], otherwise (for example a dictation model chosen by the AI call itself) there is none.
+     * When the chain head is not whole-recording upload recognition there is none either.
      */
     fun backupsFor(ref: VoiceModelRef): List<VoiceModelRef> {
         val snapshot = environment.catalog.state.value

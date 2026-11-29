@@ -16,12 +16,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 真机测试:后台进程在主屏上打开一个对话框样式的页面(登录验证、账号确认一类要用户在主屏点确认的弹窗)。
- * 这种弹窗要留在主屏给用户;Aira 的屏不该被它盖住,也不该把它挪到后台屏上。
+ * On-device test: a background process opens a dialog-style page on the main screen (a popup such as login verification or account confirmation that needs the user to tap confirm on the main screen).
+ * Such a popup must stay on the main screen for the user; Aira's display must not be covered by it, and it must not be moved to the background display either.
  */
 @RunWith(AndroidJUnit4::class)
 class DialogSpillDeviceTest {
-    // 和任务里一样,屏的尺寸、密度同主屏:挪过来的页面不必因尺寸变了重建
+    // As in a task, the display size and density are the same as the main screen: the moved page need not rebuild because the size changed
     private val agent = run {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val m = android.util.DisplayMetrics().also {
@@ -37,13 +37,13 @@ class DialogSpillDeviceTest {
 
     @After
     fun tearDown() {
-        // 失败时弹窗可能还留在主屏:关掉它
+        // On failure the popup may still be on the main screen: close it
         val main = shell.topTaskId(Display.DEFAULT_DISPLAY)
         if (main >= 0 && shell.packageOfTask(main) == DeviceSupport.TEST_PACKAGE) DeviceSupport.sh("input keyevent 4")
         agent.release()
     }
 
-    /** 主屏上各窗口的类型、包和范围:对话框样式的窗口明显比整屏小。 */
+    /** The type, package and extent of each window on the main screen: a dialog-style window is clearly smaller than the whole screen. */
     private fun dumpMainWindows(label: String) {
         val service = DeviceSupport.service()
         for (w in service.windowsOn(Display.DEFAULT_DISPLAY)) {
@@ -55,7 +55,7 @@ class DialogSpillDeviceTest {
 
     @Test
     fun dialogOnTheMainScreenIsLeftForTheUser() = runBlocking<Unit> {
-        // 先单独看一眼这种对话框在主屏上的窗口(不经过 Aira 的动作)
+        // First take a look, on its own, at the windows of this kind of dialog on the main screen (not through Aira's actions)
         DeviceSupport.sh("am start -n ${DeviceSupport.TEST_PACKAGE}/${DialogSpillTestActivity::class.java.name}")
         DeviceSupport.pollUntil(5_000) {
             shell.topActivity(Display.DEFAULT_DISPLAY)?.takeIf { it.contains("DialogSpillTestActivity") }
@@ -81,7 +81,7 @@ class DialogSpillDeviceTest {
         val r = screen.tapRef(button.ref, s.snapshotId)
         println("tap result: $r")
 
-        // 从助手的记录里认这次冒到主屏上的弹窗任务(挪走后任务号不变)
+        // Recognise the popup task that popped up on the main screen this time from the helper's record (the task id does not change after being moved away)
         val b = shell.mainArrivals(since)
         val packages = b?.getStringArray(MainScreenWatch.KEY_PACKAGE)
         val tasks = b?.getIntArray(MainScreenWatch.KEY_TASK)
@@ -89,7 +89,7 @@ class DialogSpillDeviceTest {
         assertNotNull("no arrival on the main screen was reported for the popup", dialogTask)
         dumpMainWindows("after action")
 
-        // 让 Aira 有机会处理这次冒到主屏上的任务(动作里没赶上的,读屏时会补)
+        // Give Aira a chance to handle the task that popped up on the main screen (one it missed during the action is made up at screen read)
         delay(1_500)
         val now = screen.snapshot()
         delay(500)
@@ -100,9 +100,9 @@ class DialogSpillDeviceTest {
             "after: opened=$opened main top=${shell.topTaskId(Display.DEFAULT_DISPLAY)} " +
                 "dialogTask=$dialogTask stillOnMain=$stillThere vd top=${shell.topTaskId(vd)} (before $vdBefore, main before $mainBefore)",
         )
-        // 弹窗还在主屏,用户能接着点确认
+        // The popup is still on the main screen, and the user can go on to tap confirm
         assertTrue("the dialog was moved off the user's screen", stillThere)
-        // Aira 的屏还是原来那一页
+        // Aira's display is still on the same page as before
         assertEquals("Aira's screen changed", vdBefore, shell.topTaskId(vd))
         assertNotNull("the popup was not reported to the model", opened)
         assertEquals(DeviceSupport.TEST_PACKAGE, opened!!.packageName)

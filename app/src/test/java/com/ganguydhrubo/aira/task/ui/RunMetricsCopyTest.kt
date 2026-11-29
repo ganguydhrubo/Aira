@@ -1,14 +1,14 @@
 package com.ganguydhrubo.aira.task.ui
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.run.record.RunMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RunMetricsCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @Test fun durations() {
         assertEquals("0 s", RunMetricsCopy.duration(0))

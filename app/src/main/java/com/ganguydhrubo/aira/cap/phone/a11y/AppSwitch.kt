@@ -1,16 +1,16 @@
 package com.ganguydhrubo.aira.cap.phone.a11y
 
-/** 前台换成了别的包,算不算「被切走」。 */
+/** Whether the foreground becoming another package counts as "switched away". */
 internal object AppSwitch {
-    /** [byTarget]:新前台在目标 App 自己的任务里,是它打开的(如分享到另一个 App),措辞上不当成打断。 */
+    /** [byTarget]: the new foreground is in the target app's own task and was opened by it (such as sharing to another app), so the wording does not treat it as an interruption. */
     data class Switch(val packageName: String, val byTarget: Boolean)
 
     /**
-     * 不算被切走:系统的选择器、文件/照片选择器、权限框([partOfTask]),以及目标 App 在自己的任务里
-     * 打开的系统设置页面([settingsPage],如由系统设置提供的城市选择页)。目标任务里的其他 App
-     * (包括预装的浏览器、应用商店)仍报,但标 byTarget。
-     * [sameTask] 只在包名不同、又不是选择器时才查。
-     * 包名相同时只看 [otherCopy]:同一个 App 装了两份(分身、工作资料),最上面换成了不是目标的那一份,也算被切走。
+     * Not counted as switched away: the system chooser, file/photo pickers, permission dialogs ([partOfTask]), and system settings pages that the target app opens in its own task
+     * ([settingsPage], such as a city-picker page provided by system settings). Other apps in the target task
+     * (including the preinstalled browser and app store) are still reported, but marked byTarget.
+     * [sameTask] is checked only when the package names differ and it is not a chooser.
+     * When the package names are the same only [otherCopy] is looked at: the same app installed twice (clone, work profile), and the top becoming the copy that is not the target, also counts as switched away.
      */
     fun switchedTo(
         target: String?,

@@ -121,10 +121,8 @@
     <string name="speech_bailian_workspace_invalid">A workspace ID can only contain letters, digits and hyphens.</string>
     <string name="speech_asr_language">Recognition language</string>
     <string name="speech_asr_language_auto">Auto</string>
-    <string name="speech_asr_language_zh">Chinese</string>
     <string name="speech_asr_language_en">English</string>
     <string name="speech_asr_language_ja">Japanese</string>
-    <string name="speech_asr_language_yue">Cantonese</string>
     <string name="speech_asr_language_ko">Korean</string>
     <string name="terminal_title">Terminal</string>
     <string name="terminal_open">Terminal</string>

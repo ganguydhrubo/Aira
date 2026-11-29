@@ -8,21 +8,21 @@ import org.junit.Test
 class PluginManifestTest {
     private fun json(
         schema: String = "1",
-        id: String = "\"com.example.feishu\"",
-        name: String = "\"飞书通知\"",
+        id: String = "\"com.example.lark\"",
+        name: String = "\"Lark notice\"",
         version: String = "\"1.0.0\"",
         extra: String = "",
     ) = """
         {"schema":$schema,"id":$id,"name":$name,"version":$version,
-         "kind":"capability","skills":[{"name":"feishu","path":"skills/feishu","display":"飞书"}]$extra}
+         "kind":"capability","skills":[{"name":"lark","path":"skills/lark","display":"Lark"}]$extra}
     """.trimIndent()
 
     private fun problems(text: String, app: String = "0.1.33") = PluginManifest.parse(text).validate(app)
 
     @Test fun validManifestPasses() {
         val m = PluginManifest.parse(json())
-        assertEquals("com.example.feishu", m.id)
-        assertEquals(listOf("feishu"), m.skills.map { it.name })
+        assertEquals("com.example.lark", m.id)
+        assertEquals(listOf("lark"), m.skills.map { it.name })
         assertTrue(m.validate("0.1.33").isEmpty())
     }
 
@@ -40,7 +40,7 @@ class PluginManifestTest {
     }
 
     @Test fun invalidIdRejected() {
-        for (id in listOf("\"Feishu\"", "\"com/example\"", "\"../evil\"", "\"com..example\"")) {
+        for (id in listOf("\"Lark\"", "\"com/example\"", "\"../evil\"", "\"com..example\"")) {
             assertTrue(id, PluginManifest.ERR_ID in problems(json(id = id)))
         }
     }
@@ -142,21 +142,21 @@ class PluginManifestTest {
 
     @Test fun skillPathMustStayInsideSkills() {
         val bad = """
-            {"schema":1,"id":"com.example.feishu","name":"x","version":"1.0.0",
-             "skills":[{"name":"feishu","path":"../feishu"}]}
+            {"schema":1,"id":"com.example.lark","name":"x","version":"1.0.0",
+             "skills":[{"name":"lark","path":"../lark"}]}
         """.trimIndent()
         assertTrue(PluginManifest.ERR_SKILL_PATH in problems(bad))
         val mismatch = """
-            {"schema":1,"id":"com.example.feishu","name":"x","version":"1.0.0",
-             "skills":[{"name":"feishu","path":"skills/other"}]}
+            {"schema":1,"id":"com.example.lark","name":"x","version":"1.0.0",
+             "skills":[{"name":"lark","path":"skills/other"}]}
         """.trimIndent()
         assertTrue(PluginManifest.ERR_SKILL_PATH in problems(mismatch))
     }
 
     @Test fun duplicateSkillNamesRejected() {
         val dup = """
-            {"schema":1,"id":"com.example.feishu","name":"x","version":"1.0.0",
-             "skills":[{"name":"feishu","path":"skills/feishu"},{"name":"feishu","path":"skills/feishu"}]}
+            {"schema":1,"id":"com.example.lark","name":"x","version":"1.0.0",
+             "skills":[{"name":"lark","path":"skills/lark"},{"name":"lark","path":"skills/lark"}]}
         """.trimIndent()
         assertTrue(PluginManifest.ERR_SKILL in problems(dup))
     }

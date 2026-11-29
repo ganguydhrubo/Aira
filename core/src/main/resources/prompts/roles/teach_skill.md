@@ -25,7 +25,7 @@ Requirements:
   - Opening the browser, tapping the address bar, typing, tapping search → write "Open <link>" or "Search on <site>"; the actual link or search words come with the request and were not saved in the demonstration.
   - Tapping the input box, typing, submitting → join into one step, "Enter <content> and submit".
 - Keep what really decides the result: entries, the exact buttons, options, how to judge, when to stop. Do not write waiting on the same screen, repeated scrolling or pointless going back.
-- What you are given is the folded route; the text after "已按 Aira 的直达能力省掉" (left out because Aira can go there directly) lists manual actions from the demonstration that were left out. Use it only to understand; do not write them back into the skill.
+- What you are given is the folded route; the text after "Left out because Aira can go there directly" lists manual actions from the demonstration that were left out. Use it only to understand; do not write them back into the skill.
 - Mark the source of each fact: observed, explained by you, or guessed. Anything not in the summary can only be written as a guess, and keep such guesses few.
 - Do not write that an entry not reached this time does not exist.
 - Do not write passwords, verification codes or card numbers, and do not claim that Aira has already tried it successfully.

@@ -56,17 +56,17 @@ import com.ganguydhrubo.aira.ui.theme.AiraShapes
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 
 /**
- * 底部输入框:平时是一行提示(浮层不抢键盘),点了打开成能打字的框并弹出输入法;回车或右边的按钮发出。
- * 有 [stop] 时右边一直有黑色的停止键(同对话页输入栏),写了字再多一个发送。
+ * The bottom input box: normally one line of hint (the overlay does not grab the keyboard); tapping opens it into a box you can type in and brings up the keyboard; Enter or the button on the right sends.
+ * With [stop] there is always a black stop key on the right (same as the chat page input bar), and once text is written there is a send button as well.
  */
 @Composable
 internal fun InputRow(field: CardInput, ui: CardInputUi, actions: CardActions, stop: (() -> Unit)? = null) {
     ui.screen?.let { ScreenChip(it, actions::dropScreen) }
-    // 选了「排队」时输入框的灰字换成「下一件事」,别还写着补充当前任务
+    // When "Queue" is chosen, the gray text in the input box changes to "Next task", so it does not still say to add to the current task
     val shown = if (field.kind == CardInputKind.Steer && ui.followUpMode == FollowUpMode.Queue)
         field.copy(hint = tr(R.string.chat_placeholder_queue)) else field
     Column(Modifier.padding(top = 10.dp).fillMaxWidth()) {
-        // 只有「补充/改要求」才需要选交给当前任务还是排下一件;回答、接着说、开始新任务不显示
+        // Only "add to / change the request" needs the choice between handing it to the current task or queuing the next; answering, continuing and starting a new task do not show it
         if (field.kind == CardInputKind.Steer) CapsuleFollowUpMode(ui.followUpMode, actions::setFollowUpMode)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CameraKey(actions::captureScreen)
@@ -75,7 +75,7 @@ internal fun InputRow(field: CardInput, ui: CardInputUi, actions: CardActions, s
     }
 }
 
-/** 输入框左边的截屏按钮:圆钮里一块屏。 */
+/** The screenshot button on the left of the input box: a screen inside a round button. */
 @Composable
 private fun CameraKey(onClick: () -> Unit) {
     val c = AiraTheme.colors
@@ -89,7 +89,7 @@ private fun CameraKey(onClick: () -> Unit) {
     }
 }
 
-/** 输入框上面那一条:缩略图、「你此刻的屏幕」、App · 时刻,右边 × 不要它;不让截图的页面写「没截到」。 */
+/** The strip above the input box: thumbnail, "Your screen right now", App · time, with an x on the right to drop it; a page that does not allow screenshots says "No screenshot". */
 @Composable
 private fun ScreenChip(p: PendingScreen, onRemove: () -> Unit) {
     val c = AiraTheme.colors
@@ -116,7 +116,7 @@ private fun ScreenChip(p: PendingScreen, onRemove: () -> Unit) {
     }
 }
 
-/** 发送键:有东西可发时是蓝底,否则灰的点不了。 */
+/** The send key: blue background when there is something to send, otherwise gray and not tappable. */
 @Composable
 private fun SendKey(enabled: Boolean, onSend: () -> Unit, start: Dp = 0.dp) {
     val c = AiraTheme.colors
@@ -151,7 +151,7 @@ private fun InputField(field: CardInput, ui: CardInputUi, actions: CardActions, 
                 Text(ui.draft.ifEmpty { field.hint }, style = Body, color = if (ui.draft.isEmpty()) c.ink3 else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             stop?.let { StopKey(it) }
-            // 挂着一屏时不用打开输入框也能直接发
+            // With a screen attached it can be sent directly without opening the input box
             if (ui.screen != null) SendKey(true, actions::send, start = if (stop != null) 4.dp else 0.dp)
         }
         return
@@ -160,7 +160,7 @@ private fun InputField(field: CardInput, ui: CardInputUi, actions: CardActions, 
         focus.requestFocus()
         keyboard?.show()
     }
-    // 和对话页一样:打开时、外面的字一变(说完接上来),光标放到末尾,接着打都在后面
+    // Same as the chat page: on opening, and whenever the outside text changes (spoken text joined on), the cursor goes to the end, so continued typing goes after it
     var fieldValue by remember { mutableStateOf(TextFieldValue(ui.draft, TextRange(ui.draft.length))) }
     val shownValue = if (fieldValue.text == ui.draft) fieldValue else TextFieldValue(ui.draft, TextRange(ui.draft.length))
     Row(
@@ -183,7 +183,7 @@ private fun InputField(field: CardInput, ui: CardInputUi, actions: CardActions, 
     }
 }
 
-/** 胶囊卡片里的紧凑二选一:引导当前任务 / 排队下一件。 */
+/** A compact two-way choice in the capsule card: guide the current task / queue the next one. */
 @Composable
 private fun CapsuleFollowUpMode(mode: FollowUpMode, onMode: (FollowUpMode) -> Unit) {
     val c = AiraTheme.colors
@@ -208,7 +208,7 @@ private fun CapsuleModePill(value: FollowUpMode, selected: FollowUpMode, onMode:
     }
 }
 
-/** 胶囊卡片底部的一行「排队中 N 件」;点它到对话页管理。 */
+/** A row at the bottom of the capsule card, "Queued N", tap it to manage on the chat page. */
 @Composable
 internal fun QueuedLine(count: Int, onClick: (() -> Unit)?) {
     if (count <= 0) return
@@ -228,7 +228,7 @@ internal fun QueuedLine(count: Int, onClick: (() -> Unit)?) {
     }
 }
 
-/** 输入框右边的停止键:黑底圆钮里一个方块,同对话页输入栏。 */
+/** The stop key on the right of the input box: a square in a black round button, same as the chat page input bar. */
 @Composable
 internal fun StopKey(onStop: () -> Unit) {
     val c = AiraTheme.colors

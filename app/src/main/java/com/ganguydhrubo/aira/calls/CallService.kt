@@ -39,8 +39,8 @@ internal class CallNotifications(private val context: Context) {
     }.getOrDefault(false)
 
     /**
-     * 电话里请示主人用的频道:对方在电话那头等,要弹出来(高重要性)。
-     * 用户关了这个频道或整个通知时返回 false,调用方改成只写进会话,并在会话里提醒去打开。
+     * The channel used to ask the owner during a call: the other party is waiting on the line, so it must pop up (high importance).
+     * Returns false when the user turned this channel or all notifications off, and the caller changes to writing only into the conversation and reminds there to turn it on.
      */
     fun ownerAskReady(): Boolean = runCatching {
         val notificationManager = manager ?: return false

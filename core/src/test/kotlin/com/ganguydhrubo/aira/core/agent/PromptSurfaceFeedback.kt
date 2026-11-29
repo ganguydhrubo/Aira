@@ -29,13 +29,13 @@ import com.ganguydhrubo.aira.core.tool.Verb
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
 /**
- * 工具与主循环给模型的反馈文字(提示、错误说明、提醒):按典型情形逐条触发,原样写进金样。
- * 情形按行为描述,不依赖这些字放在哪个文件里。
+ * The feedback text given to the model by tools and the main loop (hints, error explanations, reminders): triggered one by one in typical situations and written into the golden as it is.
+ * Situations are described by behaviour and do not depend on which file the text lives in.
  */
 internal object PromptSurfaceFeedback {
     private fun call(name: String, args: String = "{}") = Part.ToolCall("c1", name, args)
 
-    /** 各错误码经一次失败的点击转成的说明(端口报什么码,模型就看到对应的说明)。 */
+    /** The explanation each error code turns into through one failed tap (whatever code the port reports, the model sees the matching explanation). */
     private val FAILURE_CODES = listOf(
         "app_in_use_by_user", "app_in_use_by_other_task", "app_not_found", "no_focus", "not_editable", "no_app_open", "no_history",
         "tab_crashed", "obscured", "offscreen", "key_not_allowed", "no_tab_open", "handed_over", "site_mode_unavailable",
@@ -73,7 +73,7 @@ internal object PromptSurfaceFeedback {
             val s = FakeScreen().apply { result = ActionResult.Failed(code) }
             add("tap failed $code", toolDispatcher(s), "phone_tap", """{"x":1,"y":1}""")
         }
-        add("tap failed with port hint", toolDispatcher(FakeScreen().apply { result = ActionResult.Failed("obscured", "盖住它的是登录弹窗") }), "phone_tap", """{"x":1,"y":1}""")
+        add("tap failed with port hint", toolDispatcher(FakeScreen().apply { result = ActionResult.Failed("obscured", "A login dialog is covering it") }), "phone_tap", """{"x":1,"y":1}""")
         add("tap unchanged", toolDispatcher(FakeScreen().apply { result = ActionResult.Ok(changed = false) }), "phone_tap", """{"x":1,"y":1}""")
         add("back unchanged", toolDispatcher(FakeScreen().apply { result = ActionResult.Ok(changed = false) }), "phone_back")
         add("scroll unchanged", toolDispatcher(FakeScreen().apply { result = ActionResult.Ok(changed = false, appSwitched = "com.y") }), "phone_scroll", """{"direction":"down"}""")
@@ -127,15 +127,15 @@ internal object PromptSurfaceFeedback {
             override fun load(): List<MemoryItem> = emptyList()
             override fun save(items: List<MemoryItem>) {}
         }, clock = { 1L }, ids = { "m" })
-        val withMem = toolDispatcher(FakeScreen(), memory = mem, utterances = UserUtterances().apply { add("帮我看看订单") })
-        add("memory quote not from user", withMem, "memory_save", """{"kind":"fact","content":"x","quote":"别的话"}""")
-        val withSkills = toolDispatcher(FakeScreen(), skills = com.ganguydhrubo.aira.core.learn.knowledge.GuideCatalog.loadBundled(), utterances = UserUtterances().apply { add("帮我建一个技能") },
+        val withMem = toolDispatcher(FakeScreen(), memory = mem, utterances = UserUtterances().apply { add("Check my orders") })
+        add("memory quote not from user", withMem, "memory_save", """{"kind":"fact","content":"x","quote":"some other words"}""")
+        val withSkills = toolDispatcher(FakeScreen(), skills = com.ganguydhrubo.aira.core.learn.knowledge.GuideCatalog.loadBundled(), utterances = UserUtterances().apply { add("Create a skill for me") },
             personalSkills = com.ganguydhrubo.aira.core.learn.skills.InMemoryPersonalSkills())
         add("skill save missing section", withSkills, "skill_save",
-            """{"markdown":"---\nname: order-coffee\ndisplay: 点咖啡\ndescription: 点咖啡时用\n---\n## Entry\n打开 App","quote":"帮我建一个技能"}""")
+            """{"markdown":"---\nname: order-coffee\ndisplay: Order coffee\ndescription: Use when ordering coffee\n---\n## Entry\nOpen the App","quote":"Create a skill for me"}""")
 
         val withHistory = toolDispatcher(FakeScreen(), runSpec = com.ganguydhrubo.aira.core.run.RunSpec(com.ganguydhrubo.aira.core.run.RunId("t"), "t", "thread",
-            priorTurns = listOf(Turn("之前", "好", "succeeded", runId = "r1"))), runRecords = object : com.ganguydhrubo.aira.core.run.record.RunRecords {
+            priorTurns = listOf(Turn("Earlier", "OK", "succeeded", runId = "r1"))), runRecords = object : com.ganguydhrubo.aira.core.run.record.RunRecords {
                 override suspend fun summary(runId: String): com.ganguydhrubo.aira.core.run.record.RunSummary? = null
                 override suspend fun events(runId: String) = emptyList<com.ganguydhrubo.aira.core.run.record.RunEvent>()
             })
@@ -150,8 +150,8 @@ internal object PromptSurfaceFeedback {
     }
 
     /**
-     * 主循环的提醒、说明、来源标签:经主循环和它的策略里用它们的那些名字取(私有的按名字反射调),
-     * 证明每处用的是对的那条、填法对。带参数的照典型参数调。
+     * The reminders, notes and source labels of the main loop: fetched through the names that the main loop and its policies use them by (private ones are called by reflection on the name),
+     * proving that each place uses the right one and fills it in correctly. Ones with parameters are called with typical parameters.
      */
     fun loop(): String {
         fun fileCall(cls: String, name: String, vararg args: Any): String {
@@ -160,16 +160,16 @@ internal object PromptSurfaceFeedback {
         }
         val empty = TurnPolicy.afterEmpty(already = false, truncated = false)!!
         val truncated = TurnPolicy.afterEmpty(already = false, truncated = true)!!
-        val unconfirmed = TurnPolicy.unconfirmed(listOf("¥89", "「已发送」"))
-        val language = TurnPolicy.language(ReplyLanguage.Mismatch(ReplyLanguage.CHINESE, ReplyLanguage.Family("Latin script")))
+        val unconfirmed = TurnPolicy.unconfirmed(listOf("¥89", "\"Sent\""))
+        val language = TurnPolicy.language(ReplyLanguage.Mismatch(ReplyLanguage.HAN_SCRIPT, ReplyLanguage.Family("Latin script")))
         val leaked = TurnPolicy.leakedToolCall("ask_user")
         val progress = TurnPolicy.beforeStep(TurnSnapshot(11, 20))!!
         val final = TurnPolicy.finalTurn()
         val completed = TurnPolicy.closeout(Closeout.Completed)
-        val noNewData = TurnPolicy.closeout(Closeout.NoNewData, RunProgress.Task("已收集", 12, null, "2026-10-31"))
+        val noNewData = TurnPolicy.closeout(Closeout.NoNewData, RunProgress.Task("Collected", 12, null, "2026-10-31"))
         val stuck = GuardVerdict("no_progress", Severity.Warn, JsonObject(emptyMap()))
         val giveUp = StuckAdvice.next(StuckState(warnings = 1), StuckInput(listOf(stuck), null, null)).second!!
-        val typedAgain = StuckAdvice.next(StuckState(typed = mapOf("null\u0000外卖" to 2)), StuckInput(listOf(stuck), "外卖", null)).second!!
+        val typedAgain = StuckAdvice.next(StuckState(typed = mapOf("null\u0000food" to 2)), StuckInput(listOf(stuck), "food", null)).second!!
         val items = listOf(
             "empty_reply" to empty.text,
             "truncated_reply" to truncated.text,
@@ -211,7 +211,7 @@ internal object PromptSurfaceFeedback {
         return PromptSurface.entries(items + loopResults())
     }
 
-    /** 主循环自己写的工具结果:一次给了多个调用、申报的 App 不是眼前的、没有确认关卡时申报。 */
+    /** Tool results the main loop writes itself: several calls given at once, a declared App that is not the one in front, and a declaration when there is no confirmation gate. */
     private fun loopResults(): List<Pair<String, String>> = runBlocking {
         fun reply(vararg calls: Part.ToolCall) = ModelReply(calls.toList(), StopReason.ToolUse, null)
         val done = com.ganguydhrubo.aira.core.testing.answerReply("ok")

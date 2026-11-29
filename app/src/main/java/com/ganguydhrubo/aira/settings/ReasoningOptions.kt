@@ -4,31 +4,31 @@ import com.ganguydhrubo.aira.core.proactive.ProactiveCall
 import com.ganguydhrubo.aira.core.model.ListedModel
 
 /**
- * 思考档位。服务商列表写明档位的模型,四种协议(Chat Completions、Messages、generateContent、Responses)都照它给
- * (Anthropic 列表逐项写明每个模型支持的档位和思考方式,见 ModelCatalog;OpenAI 兼容协议另补官方文档写明的 `none`,见 [withDocumentedOff]);
- * 没写明时:Responses 一族给通用手动档位,OpenAI 兼容协议先按预设里官方文档写明的档位给(见 [ProviderPreset.reasoningLevels]),
- * 对不上预设的第三方网关也给通用手动档位——两者都带提示,实际支持情况以服务端为准、默认不发字段;其余协议不猜:
- * 各模型认的档位和写法不一样,猜错了每次请求都被拒。
+ * Reasoning levels. For models whose levels the provider list states, all four protocols (Chat Completions, Messages, generateContent, Responses) follow it
+ * (the Anthropic list states each model's supported levels and reasoning modes item by item, see ModelCatalog; for OpenAI-compatible protocols the `none` stated in the official docs is added, see [withDocumentedOff]);
+ * when not stated: the Responses family gets generic manual levels, and OpenAI-compatible protocols first get the levels stated in the preset's official docs (see [ProviderPreset.reasoningLevels]),
+ * and third-party gateways that match no preset also get generic manual levels - both carry a note that actual support depends on the server and by default no field is sent; other protocols are not guessed:
+ * each model recognises different levels and spellings, and a wrong guess gets every request rejected.
  */
 data class ReasoningOptions(val levels: List<String>, val fromProvider: Boolean) {
     companion object {
-        // 列表没说明档位时供手动选择,不声称每个模型都支持;界面会说明,默认始终不指定。
+        // When the list does not state levels, offered for manual choice without claiming every model supports them; the UI explains, and by default none is ever specified.
         private val manualLevels = listOf("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
         fun of(config: ProviderConfig, listed: ListedModel?): ReasoningOptions? {
             listed?.reasoningEfforts?.let { declared ->
-                // 套餐接口的模型目录曾把服务端不接受的 ultra 列为可选。目录也是外部输入:
-                // 这一条接入只展示请求层真正认识的档位,不能让坏元数据把每次调用都变成 HTTP 400。
+                // The plan API's model catalogue once listed as selectable an ultra that the server does not accept. The catalogue is external input too:
+                // this integration shows only the levels the request layer really knows, so bad metadata cannot turn every call into an HTTP 400.
                 val levels = if (config.kind == ProviderConfig.Kind.ChatGpt) declared.filter(manualLevels::contains) else declared
                 return ReasoningOptions(withDocumentedOff(config, listed, levels), fromProvider = true)
             }
-            // 仍返回空选项,使已保存的旧档位能在界面恢复默认。
+            // Still returns empty options, so an old saved level can go back to default in the UI.
             if (listed?.reasoning == false) return ReasoningOptions(emptyList(), fromProvider = true)
             return when (ProviderStore.adapterFor(config, listed?.endpoint).first) {
                 ProviderConfig.Kind.OpenAiResponses, ProviderConfig.Kind.ChatGpt, ProviderConfig.Kind.Xai ->
                     ReasoningOptions(manualLevels, fromProvider = false)
-                // 预设里这家官方文档写明了几档就给几档;对不上预设的 OpenAI 兼容地址(第三方网关)
-                // 也照给通用档位并标「来源不是服务商」,让入口能渲染、由用户显式承担风险;默认仍是「默认」不发字段。
+                // As many levels as the preset's official docs state for this provider; for OpenAI-compatible addresses that match no preset (third-party gateways)
+                // the generic levels are given too and marked "source is not the provider", so the entry can render and the user explicitly takes the risk; the default is still "Default" with no field sent.
                 ProviderConfig.Kind.OpenAiCompat ->
                     ProviderPresets.forBaseUrl(config.baseUrl)?.reasoningLevels
                         ?.takeIf { it.isNotEmpty() }?.let { ReasoningOptions(it, fromProvider = false) }
@@ -38,12 +38,12 @@ data class ReasoningOptions(val levels: List<String>, val fromProvider: Boolean)
         }
 
         /**
-         * 列表写的是开着思考时可选的强度(DeepSeek 的 `effort.supported_levels` 是 low / high / max),
-         * 官方文档另写了 `none` 关掉思考时补在最前面,免得列表一读到就关不掉思考。只补预设里写明的 `none`,不补别的档位。
+         * The list states the strengths selectable when reasoning is on (DeepSeek's `effort.supported_levels` is low / high / max),
+         * and the official docs also state `none` to turn reasoning off, which is added at the front, so that reading the list does not leave reasoning impossible to turn off. Only the `none` stated in the preset is added, no other levels.
          */
         private fun withDocumentedOff(config: ProviderConfig, listed: ListedModel, levels: List<String>): List<String> {
             if (levels.isEmpty() || OFF in levels) return levels
-            // 按这个模型实际走的接口算:列表给它写了别的协议时不补
+            // Computed by the API this model actually uses: not added when the list states another protocol for it
             if (ProviderStore.adapterFor(config, listed.endpoint).first != ProviderConfig.Kind.OpenAiCompat) return levels
             val documented = ProviderPresets.forBaseUrl(config.baseUrl)?.reasoningLevels.orEmpty()
             return if (OFF in documented) listOf(OFF) + levels else levels
@@ -54,27 +54,27 @@ data class ReasoningOptions(val levels: List<String>, val fromProvider: Boolean)
 }
 
 /**
- * 主动能力(后台的便宜调用)建模型时的回复上限和思考档位。
+ * Reply limit and reasoning level when building a model for proactive features (cheap background calls).
  *
- * 档位:只在服务商列表写明了这个模型的档位([ReasoningOptions.fromProvider])时,取其中最低的一档(按 [RANK] 排,
- * 列表本身可能没排序;不认识的档位不取);列表没写明的(手动档位、预设档位)不猜,照用这个用途选的档位。
- * 回复上限只有 Messages 和 generateContent 两种协议会带上(见 ProviderStore.buildModel),而且只给回复短的那两种请求
- * (判定、归纳话题,见 [ProactiveCall.long]):思考 token 也算在上限里,能确定不思考时(档位是 none,或 Messages 协议没选档位、
- * 本来就不开思考)给 [CAP],否则给宽一些的 [CAP_THINKING],免得思考把上限吃光、回复是空的。
- * 分段、当日、周、月归纳不另设上限(null,和普通任务一样用适配器的默认):一份有十几句、每句上百字,几百 token 放不下,
- * 被截断的回复读不出来,那一份就一直做不成。
+ * Level: only when the provider list states this model's levels ([ReasoningOptions.fromProvider]), take the lowest of them (ordered by [RANK],
+ * since the list itself may be unsorted; unrecognised levels are not taken); where the list does not state them (manual levels, preset levels) no guess is made and the level chosen for this role is used as is.
+ * The reply limit is given only by the Messages and generateContent protocols (see ProviderStore.buildModel), and only for the two kinds of request with short replies
+ * (judging, summarising topics, see [ProactiveCall.long]): reasoning tokens count within the limit, so when it can be determined that there is no reasoning (the level is none, or the Messages protocol has no level chosen,
+ * and reasoning is off anyway) [CAP] is given, otherwise the wider [CAP_THINKING], so reasoning does not use up the limit and leave an empty reply.
+ * Segment, daily, weekly and monthly summaries get no separate limit (null, as in ordinary tasks the adapter default is used): one has a dozen or so sentences of a hundred or more characters each, which several hundred tokens cannot hold,
+ * and a truncated reply cannot be read, so that one could never be completed.
  */
 internal object ProactiveModelSetup {
-    /** 判定一批最多 8 条、每条一句理由;归纳话题最多十几个短标记。按理由都写满算(一个字一个半 token)也放得下。 */
+    /** Judging a batch has at most 8 items, each with one sentence of reasoning; summarising topics gives at most a dozen or so short tags. Even counting all reasons as full (one and a half tokens per character) it still fits. */
     const val CAP = 2_400
     const val CAP_THINKING = 4_096
     private val RANK = listOf("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
-    /** 服务商写明的档位里最低的一档;没写明、或一档都不认识时为 null。 */
+    /** The lowest level among those the provider states; null if none is stated, or none is recognised. */
     fun lowestDeclared(options: ReasoningOptions?): String? =
         options?.takeIf { it.fromProvider }?.levels?.filter { it in RANK }?.minByOrNull(RANK::indexOf)
 
-    /** 实际用的档位和回复上限(null 是不另设)。[adapter] 是实际走的协议,[roleEffort] 是这个用途选的档位,[call] 是哪一种请求。 */
+    /** The level and reply limit actually used (null means no separate limit). [adapter] is the protocol actually used, [roleEffort] is the level chosen for this role, and [call] is which kind of request. */
     fun of(adapter: ProviderConfig.Kind, options: ReasoningOptions?, roleEffort: String?, call: ProactiveCall): Pair<String?, Int?> {
         val effort = lowestDeclared(options) ?: roleEffort
         val noThinking = effort == "none" || (adapter == ProviderConfig.Kind.Anthropic && effort == null)

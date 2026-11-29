@@ -8,7 +8,7 @@ import com.ganguydhrubo.aira.core.frontdesk.DeskTaskPhase
 import com.ganguydhrubo.aira.core.frontdesk.DeskTaskView
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 
-/** 一个阶段的画法:小胶囊里的字、字色、胶囊底色,列表和小标签里的圆点颜色。 */
+/** How a phase is drawn: the text in the small capsule, its text color, the capsule background, and the dot color in lists and small labels. */
 internal data class DeskPhaseStyle(val label: String, val fg: Color, val bg: Color, val dot: Color)
 
 @Composable
@@ -27,6 +27,6 @@ internal fun deskPhaseStyle(view: DeskTaskView): DeskPhaseStyle {
     }
 }
 
-/** 还算「在办」的阶段:在做、排队、要你处理。 */
+/** Phases that still count as "in progress": working, queued, waiting for you. */
 internal val DeskTaskView.inProgress: Boolean
     get() = state == DeskTaskPhase.Running || state == DeskTaskPhase.Queued || state == DeskTaskPhase.NeedsYou

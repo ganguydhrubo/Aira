@@ -5,8 +5,8 @@ import com.ganguydhrubo.aira.core.agent.TaskState
 import com.ganguydhrubo.aira.settings.Provider
 
 /**
- * 任务因模型失败,而主模型在它那家还没测试通过时([untested],见 [com.ganguydhrubo.aira.settings.ProviderStore.untestedMainProvider]):
- * 在原因后面另起一行,指向那家的「重新测试」([hint] 拿服务商名字给出这一句)。别的结局原样返回。
+ * The task failed because of the model, and the main model has not passed its test at that provider yet ([untested], see [com.ganguydhrubo.aira.settings.ProviderStore.untestedMainProvider]):
+ * start a new line after the reason pointing to that provider's "Test again" ([hint] gives this sentence using the provider's name). Other outcomes are returned as they are.
  */
 internal object RetestHint {
     fun apply(end: TaskState, untested: Provider?, hint: (String) -> String): TaskState =

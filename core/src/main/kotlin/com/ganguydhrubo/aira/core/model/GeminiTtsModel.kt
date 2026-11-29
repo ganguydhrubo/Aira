@@ -16,8 +16,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * Gemini TTS：generateContent + `responseModalities: ["AUDIO"]` + speechConfig 里的预置音色。
- * 常见返回是 `audio/L16` 原始 PCM，这里按 mime 里的采样率包成 WAV；别的音频格式按文件头认。
+ * Gemini TTS: generateContent + `responseModalities: ["AUDIO"]` + a preset voice in speechConfig.
+ * The common return is `audio/L16` raw PCM, which is wrapped into WAV here using the sample rate in the mime; other audio formats are recognised by the file header.
  */
 class GeminiTtsModel(
     baseUrl: String = "https://generativelanguage.googleapis.com",

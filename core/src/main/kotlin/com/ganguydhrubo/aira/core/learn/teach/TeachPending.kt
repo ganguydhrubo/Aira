@@ -3,8 +3,8 @@ package com.ganguydhrubo.aira.core.learn.teach
 import com.ganguydhrubo.aira.core.learn.skills.PersonalSkill
 
 /**
- * 整理完成、草稿已存,但会话还没来得及写盘时进程被杀:
- * 恢复时按 `learned_from` 找回同一份轨迹的待确认草稿,不重复生成。
+ * The process was killed after organising finished and the draft was saved, but before the session was written to disk:
+ * on recovery the draft awaiting confirmation for the same trace is found again by `learned_from`, and not generated again.
  */
 object TeachPending {
     fun find(drafts: Map<String, PersonalSkill>, traceId: String): Pair<String, PersonalSkill>? {

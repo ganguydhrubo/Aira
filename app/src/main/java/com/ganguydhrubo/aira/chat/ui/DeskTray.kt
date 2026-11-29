@@ -63,7 +63,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraType
 
 private val TrayShape = RoundedCornerShape(16.dp)
 
-/** 在办的几件按先后排:要你处理的在最前,再是在做的(最近动过的在前),排队的最后。 */
+/** Tasks in progress are ordered: those that need you come first, then ones being worked on (most recently active first), and queued ones last. */
 internal fun trayOrder(tasks: List<DeskTaskView>): List<DeskTaskView> =
     tasks.filter { it.inProgress }.sortedWith(
         compareBy<DeskTaskView> {
@@ -76,10 +76,10 @@ internal fun trayOrder(tasks: List<DeskTaskView>): List<DeskTaskView> =
     )
 
 /**
- * 输入栏上方的一条玻璃进度条:前台派出去的事有在做、排队或要你处理时才出现。
- * 收起时一行:状态点(在做时蓝圈外扩、要你处理时橙点呼吸)、最前那件的名字、此刻这一步、用时、还有几件、箭头。
- * 展开是每件一段:名字和阶段、交给后台的原话、一条竖线的步骤(做完的灰点、此刻的蓝点、在等你的橙点,各带用时),
- * 最下面「停止」和「查看详细过程」。
+ * A glass progress bar above the input bar: appears only when tasks sent out by the foreground are running, queued or need you.
+ * Collapsed it is one line: a status dot (a blue ring expanding while working, an orange breathing dot when you are needed), the name of the first task, the current step, elapsed time, how many more, and an arrow.
+ * Expanded it has one section per task: name and stage, the original words handed to the background, and a vertical line of steps (a gray dot for finished, a blue dot for the current one, an orange dot for one waiting on you, each with elapsed time),
+ * with "Stop" and "View details" at the bottom.
  */
 @Composable
 internal fun DeskTray(
@@ -146,12 +146,12 @@ internal fun DeskTray(
 
 private val TrayText = AiraType.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp)
 
-/** 此刻这一步:任务报的这一句,没有就是记下的最后一步,再没有就是阶段名。 */
+/** The current step: the sentence the task reported; if none, the last recorded step; if none, the stage name. */
 @Composable
 private fun currentStep(view: DeskTaskView): String =
     view.line ?: view.steps.lastOrNull()?.text ?: deskPhaseStyle(view).label
 
-/** 展开后的一件。 */
+/** One task when expanded. */
 @Composable
 private fun TrayTask(view: DeskTaskView, onStop: () -> Unit, onDetail: () -> Unit) {
     val c = AiraTheme.colors
@@ -200,7 +200,7 @@ private fun TrayTask(view: DeskTaskView, onStop: () -> Unit, onDetail: () -> Uni
 
 private enum class StepKind { Done, Current, Waiting }
 
-/** 竖线上的一步:左边圆点(下面一截竖线连到下一步),中间这一步的话,右边从开始到这一步的用时。 */
+/** One step on the vertical line: a dot on the left (a segment of line below it joins the next step), the words of this step in the middle, and the time from the start to this step on the right. */
 @Composable
 private fun StepRow(step: DeskStep, startedAt: Long?, kind: StepKind, last: Boolean) {
     val c = AiraTheme.colors
@@ -227,7 +227,7 @@ private fun StepRow(step: DeskStep, startedAt: Long?, kind: StepKind, last: Bool
     }
 }
 
-/** 进度条最前面的状态点:在做时蓝点外一圈往外扩散,要你处理时橙点带一圈呼吸,排队时灰点;关了动画时静止。 */
+/** The status dot at the front of the progress bar: a blue dot with a ring spreading outward while working, an orange dot with a breathing ring when you are needed, a gray dot when queued; still when animations are off. */
 @Composable
 private fun StatusDot(phase: DeskTaskPhase, reduceMotion: Boolean) {
     val c = AiraTheme.colors

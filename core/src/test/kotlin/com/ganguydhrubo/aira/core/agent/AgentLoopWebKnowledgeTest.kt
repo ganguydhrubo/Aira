@@ -28,8 +28,8 @@ class AgentLoopWebKnowledgeTest {
     private fun List<Message>.userTexts() = filter { it.role == Role.User }.map { it.plainText() }
     private fun List<Message>.refs() = contextBodies(ContextKind.AppKnowledge, ContextKind.SiteKnowledge)
 
-    private val shop = entry("shop", "好店", domains = listOf("shop.example.com"))
-    private val news = entry("news", "新闻", domains = listOf("news.example.org"))
+    private val shop = entry("shop", "Good Shop", domains = listOf("shop.example.com"))
+    private val news = entry("news", "News", domains = listOf("news.example.org"))
 
     private suspend fun run(task: String, store: KnowledgeStore, vararg script: ModelReply, web: FakeWebPort? = FakeWebPort(),
                             facts: (suspend () -> ChannelFacts)? = null): FakeModel {
@@ -39,52 +39,52 @@ class AgentLoopWebKnowledgeTest {
     }
 
     @Test fun domainKnowledgeInjectedOnFirstVisit() = runTest {
-        val m = run("看看", KnowledgeStore(listOf(shop)), go("https://shop.example.com/a"), observe, finish)
+        val m = run("Take a look", KnowledgeStore(listOf(shop)), go("https://shop.example.com/a"), observe, finish)
         assertTrue(m.requests[0].refs().isEmpty())
-        // 打开网页的结果就带站点,紧接着注入;之后 observe 同一站点不再重复
+        // The result of opening a web page already carries the site, injected right away; after that observing the same site does not repeat it
         assertEquals(1, m.requests[1].refs().size)
         assertEquals(1, m.requests[2].refs().size)
-        assertTrue(m.requests[2].refs()[0].contains("正文shop"))
+        assertTrue(m.requests[2].refs()[0].contains("body shop"))
     }
 
     @Test fun injectedFromNavigateAndReadPageResults() = runTest {
-        // 打开网页的结果里就有站点:不用等 observe
-        val nav = run("看看", KnowledgeStore(listOf(shop)), go("https://shop.example.com/a"), finish)
+        // The result of opening a web page already has the site: no need to wait for observe
+        val nav = run("Take a look", KnowledgeStore(listOf(shop)), go("https://shop.example.com/a"), finish)
         assertEquals(1, nav.requests[1].refs().size)
-        // 读页的结果带 url:切了标签之后读页也能认出新站点
+        // The result of reading a page carries the url: after switching tabs, reading a page can also recognise the new site
         val web = FakeWebPort().apply { page = page.copy(url = "https://news.example.org/today") }
-        val read = run("看看", KnowledgeStore(listOf(shop, news)), go("https://shop.example.com/a"), reply(call("web_read_page")), finish, web = web)
-        assertTrue(read.requests[2].refs().any { "正文news" in it })
+        val read = run("Take a look", KnowledgeStore(listOf(shop, news)), go("https://shop.example.com/a"), reply(call("web_read_page")), finish, web = web)
+        assertTrue(read.requests[2].refs().any { "body news" in it })
     }
 
     @Test fun sameSiteNotInjectedTwice() = runTest {
         val web = FakeWebPort()
-        val m = run("看看", KnowledgeStore(listOf(shop)), go("https://shop.example.com/a"), observe,
+        val m = run("Take a look", KnowledgeStore(listOf(shop)), go("https://shop.example.com/a"), observe,
             go("https://m.shop.example.com/b"), observe, finish, web = web)
         assertEquals(1, m.requests.last().refs().size)
     }
 
     @Test fun sharesQuotaWithPackages() = runTest {
-        // 任务文字命中两份(手机),网页上再来两个站点:每任务至多 3 份
-        val a = entry("a", "甲App", packages = listOf("com.a")); val b = entry("b", "乙App", packages = listOf("com.b"))
-        val m = run("用甲App和乙App", KnowledgeStore(listOf(a, b, shop, news)),
+        // The task text hits two (phone), and two more sites come on the web: at most 3 per task
+        val a = entry("a", "A App", packages = listOf("com.a")); val b = entry("b", "B App", packages = listOf("com.b"))
+        val m = run("Use A App and B App", KnowledgeStore(listOf(a, b, shop, news)),
             go("https://shop.example.com/"), observe, go("https://news.example.org/"), observe, finish)
         val refs = m.requests.last().refs()
         assertEquals(3, refs.size)
-        assertFalse(refs.any { "正文news" in it })
+        assertFalse(refs.any { "body news" in it })
     }
 
     @Test fun channelLineBeforeTask() = runTest {
-        val xhs = entry("xhs", "小红书", listOf("com.xingin.xhs"), listOf("xiaohongshu.com"))
-        val m = run("搜小红书上的露营攻略", KnowledgeStore(listOf(xhs)), finish,
+        val xhs = entry("xhs", "Lens", listOf("com.example.lens"), listOf("lens.example.com"))
+        val m = run("Find camping guides on Lens", KnowledgeStore(listOf(xhs)), finish,
             facts = { ChannelFacts(setOf("com.xingin.xhs"), emptySet(), true) })
         val texts = m.requests[0].userTexts()
         val line = texts.single { it.startsWith("Available channels: ") }
-        assertEquals("Available channels: 小红书 — app: installed (com.xingin.xhs); web: xiaohongshu.com", line)
-        // 渠道行在第一次调用模型时就在,且排在参考资料前面
+        assertEquals("Available channels: Lens — app: installed (com.example.lens); web: lens.example.com", line)
+        // The channels line is there when the model is first called, and comes before the reference material
         val kinds = m.requests[0].map { ContextBuilder.kindOf(it) }
         assertTrue(kinds.indexOf(ContextKind.Channel) in 0 until kinds.indexOf(ContextKind.AppKnowledge))
-        val none = run("搜小红书上的露营攻略", KnowledgeStore(listOf(xhs)), finish)
+        val none = run("Find camping guides on Lens", KnowledgeStore(listOf(xhs)), finish)
         assertTrue(none.requests[0].userTexts().none { it.startsWith("Available channels: ") })
     }
 
@@ -92,11 +92,11 @@ class AgentLoopWebKnowledgeTest {
         val groups = { offered: Set<String> -> com.ganguydhrubo.aira.core.capability.PromptEnv(offered, false).gate(SystemPrompt.read("groups")) }
         val phone = SystemPrompt.read("phone").lines().filterNot { "<!-- needs: phone_open_link -->" in it || "<!-- needs: phone_find_visually -->" in it || "<!-- needs: phone_sms_login -->" in it }.joinToString("\n")
         val web = SystemPrompt.read("web").lines().filterNot { "<!-- needs: share_file -->" in it || "<!-- needs: web_run_site_command -->" in it }.joinToString("\n")
-        // 两组都收着:只有入口一段和选渠道一段
+        // Both groups are collapsed: only the entry section and the channel-choosing section
         val collapsed = run("t", KnowledgeStore(emptyList()), finish)
         val entries = groups(setOf("phone_launch_app", "phone_set_alarm", "web_read_page", "web_navigate"))
         assertEquals("BASE\n\n$entries\n\n" + SystemPrompt.read("channels"), collapsed.system)
-        // 打开网页、再打开 App:两组都展开,段落按固定的先后
+        // Opening a web page and then an App: both groups expand, and the sections go in a fixed order
         val withWeb = run("t", KnowledgeStore(emptyList()), go("https://shop.example.com/a"), reply(call("phone_launch_app", """{"package":"com.x"}""")), finish)
         assertEquals("BASE\n\n$entries\n\n" + SystemPrompt.read("channels") + "\n\n" + SystemPrompt.read("handover") + "\n\n" + phone + "\n\n" + web, withWeb.system)
         val phoneOnly = run("t", KnowledgeStore(emptyList()), reply(call("phone_launch_app", """{"package":"com.x"}""")), finish, web = null)

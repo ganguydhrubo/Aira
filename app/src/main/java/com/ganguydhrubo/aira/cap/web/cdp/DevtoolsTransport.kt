@@ -14,8 +14,8 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * 到本进程 WebView 调试套接字的两种连法。端点就是抽象套接字名。
- * 读写的时限由协议层管(到点关流,阻塞的读写随之返回),这里不设套接字超时。
+ * Two ways to connect to this process's WebView debugging socket. The endpoint is just an abstract socket name.
+ * The time limit of reads and writes is managed by the protocol layer (at the limit the stream is closed and blocked reads and writes return with it), and no socket timeout is set here.
  */
 internal class DirectTransport : CdpTransport {
     override fun open(endpoint: String): CdpStream {
@@ -38,7 +38,7 @@ internal class DirectTransport : CdpTransport {
     }
 }
 
-/** 经别人(内置助手,shell 身份)代连:[relay] 连好后把套接字交回来;代连的那一方不在时它抛 IOException。 */
+/** Connect through someone else (the built-in helper, shell identity): after [relay] connects it hands the socket back; when the relaying side is not there it throws IOException. */
 internal class RelayTransport(
     private val relay: (String) -> ParcelFileDescriptor?,
 ) : CdpTransport {
@@ -54,7 +54,7 @@ internal class RelayTransport(
     }
 }
 
-/** 交回来的套接字 fd。关闭时先 shutdown,让阻塞在读上的线程返回。 */
+/** The socket fd handed back. On close it first does shutdown, so a thread blocked on a read returns. */
 private class FdStream(private val pfd: ParcelFileDescriptor) : CdpStream {
     override val input: InputStream = FileInputStream(pfd.fileDescriptor)
     override val output: OutputStream = FileOutputStream(pfd.fileDescriptor)

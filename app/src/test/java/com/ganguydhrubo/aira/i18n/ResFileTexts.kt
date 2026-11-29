@@ -8,8 +8,8 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * JVM 单测里的界面文字:直接读 `src/main/res/<folder>/` 下的资源文件,按安卓的规则去掉转义,
- * 免得为了取文字起一个安卓环境。[folder] 是 `values`(英文,默认)或其他语言的 `values-xx`。
+ * UI text in JVM unit tests: reads directly the resource files under `src/main/res/<folder>/`, removes escapes by Android's rules,
+ * so an Android environment need not be started just to fetch text. [folder] is `values` (English, the default) or `values-xx` of another language.
  */
 class ResFileTexts(folder: String, private val locale: Locale) : UiTexts {
     val strings: Map<String, String>
@@ -49,20 +49,17 @@ class ResFileTexts(folder: String, private val locale: Locale) : UiTexts {
     override fun plural(id: Int, count: Int, args: Array<out Any?>): String {
         val name = pluralNames[id] ?: error("no R.plurals with id $id")
         val forms = plurals[name] ?: error("no plurals $name")
-        // 英文:1 用 one;中文只有 other
+        // English: 1 uses one; Japanese and the like have only other
         val raw = (if (count == 1) forms["one"] else null) ?: forms.getValue("other")
         return String.format(locale, raw, *(if (args.isEmpty()) arrayOf(count) else args))
     }
 
-    /** 不翻译的字(translatable="false")只在默认文件里。 */
+    /** Text that is not translated (translatable="false") is only in the default file. */
     private val fallback: ResFileTexts? = if (folder == "values") null else english
 
     companion object {
         val english: ResFileTexts by lazy { ResFileTexts("values", Locale.ENGLISH) }
 
-        /** The Chinese UI languages were removed; the old Chinese rule now reads the English default texts. */
-        val chinese: ResFileTexts get() = english
-        val traditional: ResFileTexts get() = english
 
         fun resFiles(folder: String): List<File> =
             (File("src/main/res/$folder").listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") } ?: emptyArray())
@@ -72,7 +69,7 @@ class ResFileTexts(folder: String, private val locale: Locale) : UiTexts {
         private val stringNames by lazy { names(R.string::class.java) }
         private val pluralNames by lazy { names(R.plurals::class.java) }
 
-        /** 安卓资源文字的转义:引号里原样保留空白,引号外连续空白并成一个;反斜杠转义。 */
+        /** Escaping of Android resource text: inside quotes whitespace is kept as is, outside quotes consecutive whitespace is merged into one; a backslash escapes. */
         fun unescape(raw: String): String {
             val out = StringBuilder()
             var quoted = false
@@ -112,12 +109,12 @@ class ResFileTexts(folder: String, private val locale: Locale) : UiTexts {
     }
 }
 
-/** Kept under its old name: fixes the UI texts to the default English texts. */
-class ChineseTexts : ExternalResource() {
+/** Fixes the UI texts to the default English texts. */
+class PlainTexts : ExternalResource() {
     private var previous: UiTexts? = null
     override fun before() {
         previous = UiText.source
-        UiText.source = ResFileTexts.chinese
+        UiText.source = ResFileTexts.english
     }
 
     override fun after() {
@@ -125,7 +122,7 @@ class ChineseTexts : ExternalResource() {
     }
 }
 
-/** 测试里把界面文字换成英文。 */
+/** In tests, switch the UI text to English. */
 class EnglishTexts : ExternalResource() {
     private var previous: UiTexts? = null
     override fun before() {

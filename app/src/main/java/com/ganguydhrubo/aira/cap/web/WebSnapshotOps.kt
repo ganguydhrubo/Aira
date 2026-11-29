@@ -31,20 +31,20 @@ import com.ganguydhrubo.aira.cap.web.WebScreen.Companion.UNZOOM_STEPS
 import com.ganguydhrubo.aira.cap.web.WebScreen.Companion.UNZOOM_SETTLE_MS
 import com.ganguydhrubo.aira.cap.web.WebScreen.Companion.PINCH_PROBE
 
-// 网页屏:读页快照、对话框快照、元素定位与视口缩放
+// Web screen: page-read snapshot, dialog snapshot, element location and viewport scaling
 internal fun WebScreen.ready(): Ready {
     val tab = currentTab() ?: return Ready.Fail(ActionResult.Failed(if (crashedTab() != null) TAB_CRASHED else NO_TAB))
     if (tab.crashed) return Ready.Fail(ActionResult.Failed(TAB_CRASHED))
-    // 用户正在接管界面里操作这个页面:Agent 不能同时动它
+    // The user is operating this page in the handover UI: the agent cannot move it at the same time
     if (pool?.isLocked(tab.id) == true) return Ready.Fail(ActionResult.Failed(HANDED_OVER))
-    // 页面弹框挂着时页面停着,点、打字都落不到页面上:先回话
+    // While a page dialog is up the page is stalled and taps and typing cannot land on the page: answer first
     if (tab.dialogs.current != null) return Ready.Fail(ActionResult.Failed(DIALOG_OPEN))
     return Ready.Tab(tab)
 }
 
-/** [fuse] 为真且标签有 DevTools 会话时做元素融合;核实、障碍判定用的读屏不做,保持快。 */
+/** Does element fusion when [fuse] is true and the tab has a DevTools session; screen reads used for verification and barrier judgement do not, to stay fast. */
 internal suspend fun WebScreen.read(tab: WebTab, key: String?, id: String, fuse: Boolean = false): Snap {
-    // 弹框挂着时页面脚本停着,读页面只会等到超时:只报弹框
+    // While a dialog is up the page script is stalled and reading the page would only wait until timeout: only report the dialog
     tab.dialogs.current?.let { d -> return dialogSnap(tab, id, d) }
     val s = script(tab)
     val urlBefore = url(tab)
@@ -67,7 +67,7 @@ internal suspend fun WebScreen.read(tab: WebTab, key: String?, id: String, fuse:
     return Snap(id, tab, key, snapshot, locators(snapshot.elements), scale, mut)
 }
 
-/** 元素融合;DevTools 超时、出错时为 null(记下原因),读屏照用页面脚本的结果。 */
+/** Element fusion; null when DevTools times out or errors (the reason is recorded), and the screen read uses the page script's result as usual. */
 internal suspend fun WebScreen.fused(tab: WebTab, s: PageScript, session: CdpSession, key: String?, id: String, snapshot: ScreenSnapshot, scale: Double, mut: Long): Snap? {
     val outcome = try {
         ElementProbe(session).enrich(snapshot, s.refNodesExpression(key), scale)
@@ -82,7 +82,7 @@ internal suspend fun WebScreen.fused(tab: WebTab, s: PageScript, session: CdpSes
     }
     Log.d(TAG, "element fusion $id: ${outcome.stats}")
     val r = outcome.result
-    // 补信息期间页面又动了:如实标上
+    // The page moved again while the information was being added: mark it honestly
     val moved = s.mutationCount() != mut
     val out = snapshot.copy(
         elements = r.elements,
@@ -105,7 +105,7 @@ internal fun WebScreen.emptySnapshot(tab: WebTab?) = ScreenSnapshot(
     width = host.width, height = host.height, hasWindow = false,
 )
 
-// 上下文是遍历顺序里前面最近一个有名字的元素,防止别处的同名元素顶上来被误认
+// The context is the nearest earlier named element in traversal order, to keep a same-named element elsewhere from taking its place and being mistaken for it
 internal fun WebScreen.locators(elements: List<UiElement>): List<ElementLocator> {
     var last: String? = null
     return elements.map { e ->
@@ -115,12 +115,12 @@ internal fun WebScreen.locators(elements: List<UiElement>): List<ElementLocator>
     }
 }
 
-/** 当前标签是借来的(在用户的界面里,不在网页显示上)。 */
+/** The current tab is a borrowed one (in the user's UI, not on the web display). */
 internal fun WebScreen.borrowed(tab: WebTab): Boolean = pool?.isExternal(tab.id) == true
 
 /**
- * 借来的标签此刻的样子:把视图本身画进一张图(和视图像素一一对应,点按坐标照用),不含盖在它上面的界面(对话面板)。
- * 视图还没排版时为 null。
+ * What a borrowed tab looks like now: draws the view itself into an image (one-to-one with view pixels, so tap coordinates are used as they are), without the UI covering it (the conversation panel).
+ * Null when the view has not been laid out yet.
  */
 internal suspend fun WebScreen.viewFrame(tab: WebTab): android.graphics.Bitmap? = withContext(Dispatchers.Main) {
     val v = tab.view
@@ -131,8 +131,8 @@ internal suspend fun WebScreen.viewFrame(tab: WebTab): android.graphics.Bitmap? 
 }
 
 /**
- * 用户在借来的标签上双指放大过:缩回整页再读屏。页面脚本按排版视口报坐标,放大后看得见的只是其中一块,
- * 不缩回编号的坐标就对不上屏幕。没放大时什么也不做;缩不回(页面禁止缩放等)就照样读。
+ * The user zoomed in with two fingers on a borrowed tab: shrink back to the whole page before reading the screen. The page script reports coordinates by the layout viewport, and after zooming in only one part is visible,
+ * so without shrinking back the index coordinates would not match the screen. When not zoomed in nothing is done; if it cannot shrink back (the page forbids zooming and so on) it reads as usual.
  */
 internal suspend fun WebScreen.unzoom(tab: WebTab) {
     if (!pinched(tab)) return
@@ -143,7 +143,7 @@ internal suspend fun WebScreen.unzoom(tab: WebTab) {
     }
 }
 
-// 看得见的那块(视觉视口)比排版视口窄,或挪开了:用户放大过
+// The visible part (visual viewport) is narrower than the layout viewport, or has shifted: the user zoomed in
 internal suspend fun WebScreen.pinched(tab: WebTab): Boolean {
     val raw = kotlinx.coroutines.withTimeoutOrNull(UNZOOM_SETTLE_MS * 4) {
         kotlinx.coroutines.suspendCancellableCoroutine<String?> { c ->

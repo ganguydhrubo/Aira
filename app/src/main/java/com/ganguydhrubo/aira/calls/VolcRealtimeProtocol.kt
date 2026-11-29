@@ -19,17 +19,17 @@ data class VolcRealtimeConfig(
     val model: String = MODEL,
     /** Tools are enabled only for an owned carrier call, never a briefing or connection test. */
     val enablePhoneDtmf: Boolean = false,
-    /** 应用内语音通话:模型当前台,带前台的用户工具(派单、补充、回答、取消),[systemPrompt] 只放开场时的任务板。 */
+    /** In-app voice call: the model acts as the front desk, with the user's front-desk tools (dispatch, add, answer, cancel), and [systemPrompt] holds only the task board at the opening. */
     val agentTools: Boolean = false,
     val protocol: CallVoiceProtocol = CallVoiceProtocol.VOLC_DUPLEX,
-    /** [agentTools] 时前台说明用的人格(称呼和人格层),和聊天里的前台同一套。 */
+    /** The persona used by the front-desk instructions when [agentTools] is on (name and persona layer), the same set as the front desk in chat. */
     val deskPersona: DeskPersona = DeskPersona(),
 ) {
     init {
         require(systemPrompt.length <= MAX_PROMPT_CHARS) { "Realtime system prompt is too long" }
         require(speaker.isNotBlank() && speaker.length <= 128) { "Invalid realtime speaker" }
         require(model.isNotBlank() && model.length <= 128 && model.all { it.code in 33..126 }) { "Invalid realtime model" }
-        // 能加 system 文字项的那套实时协议不注册前台工具:直接报错,免得每句请求都被悄悄丢掉
+        // A real-time protocol that can add a system text item registers no front-desk tools: it fails outright, so that every request is not quietly dropped
         require(!(agentTools && protocol == CallVoiceProtocol.OPENAI_REALTIME)) {
             "agentTools requires the VOLC_DUPLEX realtime protocol"
         }
@@ -82,7 +82,7 @@ internal object VolcRealtimeProtocol {
     fun create(eventId: String, config: VolcRealtimeConfig): String = message("session.create", eventId) {
         putJsonObject("session") {
             put("model", config.model)
-            // 前台说明在前,开场时的任务板(若有)接在后面。
+            // The front-desk instructions come first, and the opening task board (if any) is attached after.
             val instructions = if (config.agentTools) {
                 listOf(DeskPrompt.user(spoken = true, persona = config.deskPersona), config.systemPrompt).filter { it.isNotBlank() }.joinToString("\n\n")
             } else {
@@ -124,7 +124,7 @@ internal object VolcRealtimeProtocol {
     fun phoneTools() = JsonArray(listOf(buildJsonObject {
         put("type", "function")
         put("name", DTMF_FUNCTION)
-        put("description", "在电话语音菜单明确要求按键时，发送真正的电话DTMF按键；说出数字不能代替按键。仅按本次任务和听到的菜单选择，不猜测密码或验证码。等待工具结果，失败时不得声称按键成功。")
+        put("description", "When a phone voice menu explicitly asks for a key press, send real phone DTMF keys; speaking digits cannot replace key presses. Choose only according to this task and the menu you heard, and do not guess passwords or verification codes. Wait for the tool result, and never claim the key press succeeded if it failed.")
         putJsonObject("parameters") {
             put("type", "object")
             putJsonObject("properties") {
@@ -133,7 +133,7 @@ internal object VolcRealtimeProtocol {
                     put("pattern", "^[0-9*#]{1,32}$")
                     put("minLength", 1)
                     put("maxLength", MAX_DTMF_DIGITS)
-                    put("description", "按顺序发送的电话按键，只能含0-9、*、#，最多32个。")
+                    put("description", "The phone keys to send in order, containing only 0-9, * and #, at most 32.")
                 }
             }
             put("required", JsonArray(listOf(JsonPrimitive("digits"))))
@@ -141,7 +141,7 @@ internal object VolcRealtimeProtocol {
         }
     }))
 
-    /** 运营商电话里的整套工具:拨号键 + 电话前台(只有请示主人)。 */
+    /** The whole set of tools in a carrier phone call: dial keys + call front desk (only asking the owner). */
     fun phoneCallTools() = JsonArray(phoneTools() + DeskTools.specs(DeskToolSet.Phone))
 
     fun toolResults(eventId: String, results: List<Pair<String, JsonObject>>): String =
@@ -164,13 +164,13 @@ internal object VolcRealtimeProtocol {
             digits.all { it in '0'..'9' || it == '*' || it == '#' }
     }
 
-    /** 前台的用户工具名;应用内语音通话只认这几个(加上按键)。 */
+    /** The user's front-desk tool names; the in-app voice call recognises only these (plus key presses). */
     val deskToolNames: Set<String> = DeskTools.specs(DeskToolSet.User).map { it.string("name")!! }.toSet()
 
-    /** 电话前台的工具名(只有请示主人);运营商电话里只认这个(加上按键)。 */
+    /** The call front desk's tool name (only asking the owner); a carrier phone call recognises only this (plus key presses). */
     val phoneDeskToolNames: Set<String> = DeskTools.specs(DeskToolSet.Phone).map { it.string("name")!! }.toSet()
 
-    /** 前台工具的参数:只能有说明里列出的字段,值都是字符串,必填的都在且不为空。字数上限在执行时管(原话不截,其余截断)。 */
+    /** The parameters of a front-desk tool: only the fields listed in the description are allowed, all values are strings, and required ones are present and non-empty. The character limit is handled at execution (the original words are not cut, the rest are truncated). */
     fun validDeskArguments(name: String, arguments: JsonObject): Boolean {
         val parameters = (DeskTools.specs(DeskToolSet.User) + DeskTools.specs(DeskToolSet.Phone)).firstOrNull { it.string("name") == name }
             ?.get("parameters") as? JsonObject ?: return false

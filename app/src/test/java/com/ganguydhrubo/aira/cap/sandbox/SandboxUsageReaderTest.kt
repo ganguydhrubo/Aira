@@ -12,14 +12,14 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 
-/** 已用空间:大小不跟进链接;清理按句柄删、不跟进链接;有任务在跑的对话不清。 */
+/** Used space: size does not follow links; cleanup deletes by handle without following links; a conversation with a running task is not cleared. */
 class SandboxUsageReaderTest {
     private val tmp: File = Files.createTempDirectory("usage").toFile()
     private val dirs = SandboxDirs(File(tmp, "files/sandbox"), File(tmp, "cache"), File(tmp, "lib"), JVM_GATE, SandboxTree())
     private val active = mutableListOf<String>()
-    private val reader = SandboxUsageReader(dirs, { listOf(ConversationSummary("a", "查快递", 0), ConversationSummary("b", "整理表格", 0)) }, { active })
+    private val reader = SandboxUsageReader(dirs, { listOf(ConversationSummary("a", "Track parcel", 0), ConversationSummary("b", "Tidy spreadsheet", 0)) }, { active })
 
-    /** 工作区外面一个大文件,工作区里有指向它(和它所在目录)的链接。 */
+    /** A big file outside the workspace, with links in the workspace pointing to it (and to the directory it is in). */
     private val outside = File(tmp, "outside").apply { mkdirs() }
     private val big = File(outside, "big.bin").apply { writeBytes(ByteArray(50_000)) }
 
@@ -39,9 +39,9 @@ class SandboxUsageReaderTest {
         active += "a"
         val u = reader.read()
         assertEquals(listOf(1_000L, 300L, 10L), u.workspaces.map { it.bytes })
-        assertEquals(listOf("整理表格", "查快递", null), u.workspaces.map { it.title })
+        assertEquals(listOf("Tidy spreadsheet", "Track parcel", null), u.workspaces.map { it.title })
         assertEquals(listOf(false, true, false), u.workspaces.map { it.busy })
-        assertNull("对话删掉了的认不出来", u.workspaces.last().conversationId)
+        assertNull("A deleted conversation cannot be recognised", u.workspaces.last().conversationId)
         assertEquals(70L, u.runtime)
         assertEquals(70L + 1_310L, u.total)
     }
@@ -50,7 +50,7 @@ class SandboxUsageReaderTest {
         val b = workspace("b", 1_000)
         assertTrue(reader.clear(b.name))
         assertFalse(b.exists())
-        assertTrue("链接指向的文件还在", big.isFile)
+        assertTrue("The file the link points to is still there", big.isFile)
         assertEquals(50_000L, big.length())
     }
 
@@ -60,14 +60,14 @@ class SandboxUsageReaderTest {
         active += "a"
         assertFalse(reader.clear(a.name))
         assertTrue(File(a, "inbox/a.txt").isFile)
-        assertEquals("留下了一个在跑的", 1, reader.clearAll())
+        assertEquals("One running one was left", 1, reader.clearAll())
         assertTrue(a.exists())
         assertFalse(b.exists())
         assertTrue(big.isFile)
     }
 
     @Test fun projectWorkspacesShowProjectNameAndBusyAcrossMemberChats() = runBlocking {
-        val proj = Project(id = "proj-1", name = "科研项目")
+        val proj = Project(id = "proj-1", name = "Research project")
         val projDir = dirs.workspace(WorkspaceKey.Project(proj.id)).apply {
             mkdirs()
             File(this, "data.bin").writeBytes(ByteArray(400))
@@ -81,9 +81,9 @@ class SandboxUsageReaderTest {
             dirs,
             conversations = {
                 listOf(
-                    ConversationSummary("c1", "检索", 0, projectId = proj.id),
-                    ConversationSummary("c2", "总结", 0, projectId = proj.id),
-                    ConversationSummary("solo", "独立对话", 0),
+                    ConversationSummary("c1", "Search", 0, projectId = proj.id),
+                    ConversationSummary("c2", "Summary", 0, projectId = proj.id),
+                    ConversationSummary("solo", "Standalone chat", 0),
                 )
             },
             active = { activeMembers },
@@ -91,7 +91,7 @@ class SandboxUsageReaderTest {
         )
 
         val u = readerWithProjects.read()
-        assertEquals(listOf("科研项目", "独立对话"), u.workspaces.map { it.title })
+        assertEquals(listOf("Research project", "Standalone chat"), u.workspaces.map { it.title })
         assertEquals(listOf(proj.id, null), u.workspaces.map { it.projectId })
         assertEquals(listOf(null, "solo"), u.workspaces.map { it.conversationId })
         assertEquals(listOf(true, false), u.workspaces.map { it.busy })

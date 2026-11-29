@@ -11,8 +11,8 @@ import com.ganguydhrubo.aira.voice.model.ThinkModel
 import com.ganguydhrubo.aira.voice.model.VoiceModelEnvironment
 
 /**
- * 前台(聊天和通话)用的思考模型:按「通话方式」里选的轻/主模型取;选了轻模型但没配时退回主模型。
- * 两个都没配返回 null,入口据此引导用户先去设置,不静默失败。
+ * The thinking model used by the front desk (chat and calls): taken as the light/main model chosen in "call mode"; if the light model is chosen but not configured it falls back to the main model.
+ * If neither is configured it returns null, and the entry point guides the user to settings first, not failing silently.
  */
 fun deskModel(
     context: Context,

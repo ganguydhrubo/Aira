@@ -6,8 +6,8 @@ import android.os.ParcelFileDescriptor
 import androidx.core.content.FileProvider
 
 /**
- * 走网络代理时由 Aira 自己下的安装包,交给系统安装器用的 content:// 地址(系统下载服务下的那份由它自己给地址)。
- * 只覆盖更新包目录(见 res/xml/update_files.xml),只读,不对外导出,安装时临时授权。
+ * The content:// address, used by the system installer, for packages Aira downloaded itself when going through a network proxy (the copy downloaded by the system download service gets its address from that service).
+ * Covers only the update package directory (see res/xml/update_files.xml), read-only, not exported, with temporary permission granted at install time.
  */
 class UpdateFilesProvider : FileProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {

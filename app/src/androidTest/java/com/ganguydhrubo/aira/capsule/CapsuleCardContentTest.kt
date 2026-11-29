@@ -48,7 +48,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CapsuleCardContentTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -80,7 +80,7 @@ class CapsuleCardContentTest {
     }
 
     private fun run(key: String, state: TaskState, kind: CapsuleKind, line: String = "", startedAt: Long? = null, ahead: Int = 0) =
-        CardRun(CapsuleRun(key, "c-$key", state, goal = "买两支牙膏"), kind, line, startedAt, ahead)
+        CardRun(CapsuleRun(key, "c-$key", state, goal = "Buy two tubes of toothpaste"), kind, line, startedAt, ahead)
 
     private fun detail(r: CardRun) = CardView.Detail(r, CapsuleCards.content(r))
 
@@ -94,19 +94,19 @@ class CapsuleCardContentTest {
         }
     }
 
-    /** 假的屏幕存储:s1 是设置页的一屏,s2 是不让截图的页面。 */
+    /** Fake screen store: s1 is one screen of the Settings page, s2 is a page that does not allow screenshots. */
     private val at = java.time.LocalDateTime.of(2026, 10, 28, 19, 42).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val shots = com.ganguydhrubo.aira.chat.ui.ScreenShots { _, id ->
         when (id) {
-            "s1" -> com.ganguydhrubo.aira.chat.ui.ShownScreen(com.ganguydhrubo.aira.core.screen.user.UserScreen("s1", at, "com.android.settings", "设置"),
+            "s1" -> com.ganguydhrubo.aira.chat.ui.ShownScreen(com.ganguydhrubo.aira.core.screen.user.UserScreen("s1", at, "com.android.settings", "Settings"),
                 Bitmap.createBitmap(90, 200, Bitmap.Config.ARGB_8888).asImageBitmap())
-            "s2" -> com.ganguydhrubo.aira.chat.ui.ShownScreen(com.ganguydhrubo.aira.core.screen.user.UserScreen("s2", at, "com.example.bank", "银行", blocked = true), null)
+            "s2" -> com.ganguydhrubo.aira.chat.ui.ShownScreen(com.ganguydhrubo.aira.core.screen.user.UserScreen("s2", at, "com.example.bank", "Bank", blocked = true), null)
             else -> null
         }
     }
 
     private fun idleThread(vararg userTexts: String) = CapsuleThreads.build(
-        userTexts.mapIndexed { i, t -> PastTurn(com.ganguydhrubo.aira.core.agent.Turn(t, "收到", "succeeded", runId = "r$i")) },
+        userTexts.mapIndexed { i, t -> PastTurn(com.ganguydhrubo.aira.core.agent.Turn(t, "Got it", "succeeded", runId = "r$i")) },
         CapsuleThreads.PAGE, emptyList(),
     )
 
@@ -184,16 +184,16 @@ class CapsuleCardContentTest {
     }
 
     @Test fun threadShowsScreenMessageWithTagAndWords() {
-        show(CardView.Chat("c1", title = "t"), thread = idleThread("[[screen:s1]]", "[[screen:s1]]\n第三条有没有坑?", "[[screen:s2]]"))
-        val tag = "你此刻的屏幕 · 设置 · 19:42"
-        // 卡片停在最新的那几句:第二屏(带附言)和不让截图的那屏在眼前,第一屏在上面、还没排出来
+        show(CardView.Chat("c1", title = "t"), thread = idleThread("[[screen:s1]]", "[[screen:s1]]\nIs the third item a trap?", "[[screen:s2]]"))
+        val tag = "Your screen right now · Settings · 19:42"
+        // The card rests on the latest messages: the second screen (with a note) and the blocked screen are in view, the first screen is above and not laid out yet
         compose.waitUntil(5_000) { compose.onAllNodesWithText(tag, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
         compose.onAllNodesWithTag("screen-thumb", useUnmergedTree = true).assertCountEquals(1)
-        compose.onNodeWithText("第三条有没有坑?", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Is the third item a trap?", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText(com.ganguydhrubo.aira.chat.ui.ScreenCopy.BLOCKED, useUnmergedTree = true).assertIsDisplayed()
-        // 带屏幕的那句不把编号那一行当成字显示
+        // The message that carries a screen does not show the id line as text
         compose.onAllNodesWithText("[[screen:", substring = true, useUnmergedTree = true).assertCountEquals(0)
-        // 往上翻到第一句:只发了屏幕,没有附言气泡
+        // Scroll up to the first message: only a screen was sent, there is no note bubble
         compose.onNodeWithTag("capsule-thread").performScrollToIndex(0)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText(tag, useUnmergedTree = true)[0].assertIsDisplayed()
@@ -206,25 +206,25 @@ class CapsuleCardContentTest {
         compose.runOnIdle { assertEquals(listOf("capture"), calls) }
         val camera = compose.onNodeWithTag("capsule-camera").fetchSemanticsNode().boundsInRoot
         val field = compose.onNodeWithTag("capsule-input").fetchSemanticsNode().boundsInRoot
-        assertTrue("截屏按钮在输入框左边", camera.right <= field.left)
+        assertTrue("The screenshot button is left of the input box", camera.right <= field.left)
     }
 
     @Test fun attachmentChipShowsScreenAndCanBeSentOrRemoved() {
-        val screen = com.ganguydhrubo.aira.core.screen.user.UserScreen("", at, "com.android.settings", "设置")
+        val screen = com.ganguydhrubo.aira.core.screen.user.UserScreen("", at, "com.android.settings", "Settings")
         val pending = PendingScreen(com.ganguydhrubo.aira.core.screen.user.CapturedScreen(byteArrayOf(1), screen),
             Bitmap.createBitmap(90, 200, Bitmap.Config.ARGB_8888).asImageBitmap())
         show(CardView.Chat("c1", title = "t"), thread = idleThread(), input = CardInputUi(screen = pending))
         compose.onNodeWithTag("capsule-attachment").assertIsDisplayed()
         compose.onNodeWithText(com.ganguydhrubo.aira.chat.ui.ScreenCopy.TAG, useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("设置 · 19:42", useUnmergedTree = true).assertIsDisplayed()
-        // 只挂着截图、没写字也能直接发
+        compose.onNodeWithText("Settings · 19:42", useUnmergedTree = true).assertIsDisplayed()
+        // A screenshot alone, with no text, can be sent directly
         compose.onNodeWithTag("capsule-send").performClick()
         compose.onNodeWithTag("capsule-attachment-remove").performClick()
         compose.runOnIdle { assertEquals(listOf("send", "drop"), calls) }
     }
 
     @Test fun blockedChipSaysNotCaptured() {
-        val screen = com.ganguydhrubo.aira.core.screen.user.UserScreen("", at, "com.example.bank", "银行", blocked = true)
+        val screen = com.ganguydhrubo.aira.core.screen.user.UserScreen("", at, "com.example.bank", "Bank", blocked = true)
         show(CardView.Chat("c1", title = "t"), thread = idleThread(),
             input = CardInputUi(screen = PendingScreen(com.ganguydhrubo.aira.core.screen.user.CapturedScreen(null, screen), null)))
         compose.onNodeWithText(com.ganguydhrubo.aira.chat.ui.ScreenCopy.BLOCKED, useUnmergedTree = true).assertIsDisplayed()
@@ -232,18 +232,18 @@ class CapsuleCardContentTest {
 
     private fun chat(r: CardRun) = CardView.Chat(r.run.conversationId, r, CapsuleCards.content(r))
 
-    /** [n] 轮问答,每轮的回答 [lines] 行。 */
+    /** [n] question-and-answer turns, each answer [lines] lines long. */
     private fun history(n: Int, lines: Int = 1) = CapsuleThreads.build(
-        (1..n).map { i -> PastTurn(com.ganguydhrubo.aira.core.agent.Turn("问题 $i", (1..lines).joinToString("\n") { "回答 $i 第 $it 行" }, "succeeded", runId = "r$i")) },
+        (1..n).map { i -> PastTurn(com.ganguydhrubo.aira.core.agent.Turn("Question  $i", (1..lines).joinToString("\n") { "Answer $i line $it" }, "succeeded", runId = "r$i")) },
         CapsuleThreads.PAGE, emptyList(),
     )
 
     @Test fun runningShowsStepsElapsedStopAndLink() {
-        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "在搜牙膏", startedAt = 0L)))
-        compose.onNodeWithText("买两支牙膏").assertIsDisplayed()
-        compose.onNodeWithText("在干活 · 0:23").assertIsDisplayed()
-        compose.onNodeWithText("在搜牙膏").assertIsDisplayed()
-        // 停止在输入框右边(黑色停止键),不再单独一个文字按钮
+        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "Searching for toothpaste", startedAt = 0L)))
+        compose.onNodeWithText("Buy two tubes of toothpaste").assertIsDisplayed()
+        compose.onNodeWithText("Working · 0:23").assertIsDisplayed()
+        compose.onNodeWithText("Searching for toothpaste").assertIsDisplayed()
+        // Stop sits at the right of the input box (a black stop button), no longer a separate text button
         compose.onAllNodesWithText(CardCopy.STOP).assertCountEquals(0)
         compose.onNodeWithContentDescription(CardCopy.STOP).performClick()
         compose.onNodeWithText(CardCopy.SEE_PROCESS).performClick()
@@ -253,42 +253,42 @@ class CapsuleCardContentTest {
 
     @Test fun previewShowsAndZooms() {
         val frame = Bitmap.createBitmap(36, 80, Bitmap.Config.ARGB_8888)
-        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "在搜")), preview = frame)
+        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "Searching")), preview = frame)
         compose.onNodeWithContentDescription(CardCopy.SCREEN).performClick()
         assertEquals(listOf("zoom true"), calls)
     }
 
     @Test fun zoomedClosesOnTap() {
         val frame = Bitmap.createBitmap(36, 80, Bitmap.Config.ARGB_8888)
-        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "在搜")), preview = frame, zoomed = true)
+        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "Searching")), preview = frame, zoomed = true)
         compose.onNodeWithTag("capsule-zoom").performClick()
         assertEquals(listOf("zoom false"), calls)
     }
 
     @Test fun noPreviewWithoutFrames() {
-        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "在搜")))
+        show(detail(run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "Searching")))
         compose.onAllNodesWithTag("capsule-screen").assertCountEquals(0)
     }
 
     @Test fun takeoverHasTakeOverAndStop() {
-        show(detail(run("a", TaskState.WaitingTakeover("payment", "请输入支付密码"), CapsuleKind.NeedTakeover, "需要你：付款")))
-        compose.onNodeWithText("请输入支付密码").assertIsDisplayed()
+        show(detail(run("a", TaskState.WaitingTakeover("payment", "Enter the payment password"), CapsuleKind.NeedTakeover, "Needs you: payment")))
+        compose.onNodeWithText("Enter the payment password").assertIsDisplayed()
         compose.onNodeWithText(CardCopy.TAKE_OVER).performClick()
         compose.onNodeWithText(CardCopy.STOP).performClick()
         assertEquals(listOf("takeOver a", "stop a"), calls)
     }
 
     @Test fun queuedTakeoverCannotTakeOverYet() {
-        show(detail(run("a", TaskState.WaitingTakeover("login", "请登录"), CapsuleKind.NeedTakeover, "需要你：登录", ahead = 1)))
+        show(detail(run("a", TaskState.WaitingTakeover("login", "Please sign in"), CapsuleKind.NeedTakeover, "Needs you: sign in", ahead = 1)))
         compose.onNodeWithText(CapsuleCards.QUEUED_AHEAD).assertIsDisplayed()
         compose.onAllNodesWithTag("capsule-card").assertCountEquals(1)
         compose.onNodeWithText(CardCopy.TAKE_OVER).assertDoesNotExist()
     }
 
-    // 只有花钱的操作要同意:卡片上只有「只同意这一次」和「不同意」
+    // Only actions that spend money need approval: the card has just "Approve just this once" and "Decline"
     @Test fun confirmOffersOnceOrDecline() {
         val r = run("a", TaskState.Idle, CapsuleKind.NeedConfirm)
-        show(CardView.Detail(r, CardContent.Confirm("要你同意:下单", "金额:¥19.9", 9)))
+        show(CardView.Detail(r, CardContent.Confirm("Needs your OK: place order", "Amount: USD 19.9", 9)))
         compose.onNodeWithText(ConfirmationCopy.NOTE).assertIsDisplayed()
         compose.onNodeWithText(CardCopy.APPROVE_ONCE_ONLY).performClick()
         compose.onNodeWithText(CardCopy.DECLINE).performClick()
@@ -296,13 +296,13 @@ class CapsuleCardContentTest {
     }
 
     @Test fun questionOptionsAnswer() {
-        show(detail(run("a", TaskState.WaitingInput("要哪个？", listOf("大的", "小的")), CapsuleKind.NeedAnswer)))
-        compose.onNodeWithText("小的").performClick()
-        assertEquals(listOf("answer a 小的"), calls)
+        show(detail(run("a", TaskState.WaitingInput("Which one?", listOf("Big one", "Small one")), CapsuleKind.NeedAnswer)))
+        compose.onNodeWithText("Small one").performClick()
+        assertEquals(listOf("answer a Small one"), calls)
     }
 
     @Test fun questionInputOpensOnTap() {
-        show(detail(run("a", TaskState.WaitingInput("几点出发？"), CapsuleKind.NeedAnswer)))
+        show(detail(run("a", TaskState.WaitingInput("What time do you leave?"), CapsuleKind.NeedAnswer)))
         compose.onNodeWithTag("capsule-input").performClick()
         assertEquals(listOf("openInput"), calls)
     }
@@ -312,66 +312,66 @@ class CapsuleCardContentTest {
         val typing = object : CardActions by actions {
             override fun draft(text: String) { ui = ui.copy(draft = text) }
         }
-        val card = detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "在搜"))
+        val card = detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "Searching"))
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) { CapsuleCard(card, null, false, typing, { null }, input = ui) }
         }
-        compose.onNodeWithTag("capsule-field").performTextInput("换成薄荷味")
+        compose.onNodeWithTag("capsule-field").performTextInput("Switch to mint flavour")
         compose.onNodeWithContentDescription(CardCopy.SEND).performClick()
-        assertEquals("换成薄荷味", ui.draft)
+        assertEquals("Switch to mint flavour", ui.draft)
         assertEquals(listOf("send"), calls)
     }
 
     @Test fun keptDraftShowsClosedAndTypingContinuesAtTheEnd() {
-        var ui by mutableStateOf(CardInputUi(draft = "帮我把这段"))
+        var ui by mutableStateOf(CardInputUi(draft = "Please take this"))
         val typing = object : CardActions by actions {
             override fun draft(text: String) { ui = ui.copy(draft = text) }
         }
-        val card = detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "在搜"))
+        val card = detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "Searching"))
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) { CapsuleCard(card, null, false, typing, { null }, input = ui) }
         }
-        compose.onNodeWithText("帮我把这段").assertIsDisplayed()
+        compose.onNodeWithText("Please take this").assertIsDisplayed()
         ui = ui.copy(open = true)
-        compose.onNodeWithTag("capsule-field").performTextInput("话")
-        compose.runOnIdle { assertEquals("帮我把这段话", ui.draft) }
-        // 说的话从外面接上来之后,接着打的也在最后
-        ui = ui.withSpoken("发给小王")
-        compose.onNodeWithTag("capsule-field").performTextInput("吧")
-        compose.runOnIdle { assertEquals("帮我把这段话发给小王吧", ui.draft) }
+        compose.onNodeWithTag("capsule-field").performTextInput(" text")
+        compose.runOnIdle { assertEquals("Please take this text", ui.draft) }
+        // After spoken text is attached from outside, further typing also goes at the end
+        ui = ui.withSpoken("and send it to Sam")
+        compose.onNodeWithTag("capsule-field").performTextInput(" please")
+        compose.runOnIdle { assertEquals("Please take this text and send it to Sam please", ui.draft) }
     }
 
     @Test fun noInputWhileTakeoverOrConfirm() {
-        show(detail(run("a", TaskState.WaitingTakeover("login", "请登录"), CapsuleKind.NeedTakeover, "需要你：登录")))
+        show(detail(run("a", TaskState.WaitingTakeover("login", "Please sign in"), CapsuleKind.NeedTakeover, "Needs you: sign in")))
         compose.onAllNodesWithTag("capsule-input").assertCountEquals(0)
     }
 
     @Test fun idleTeachStaysFoldedAboveTheInput() {
-        show(CardView.Chat("c1", title = "买牙膏"), thread = history(1))
-        compose.onNodeWithText("教 Aira").assertDoesNotExist()
+        show(CardView.Chat("c1", title = "Buy toothpaste"), thread = history(1))
+        compose.onNodeWithText("Teach Aira").assertDoesNotExist()
         val shelf = compose.onNodeWithTag("capsule-teach-shelf").assertIsDisplayed().fetchSemanticsNode()
         val input = compose.onNodeWithTag("capsule-input").fetchSemanticsNode()
-        assertTrue("箭头在输入栏上方", shelf.boundsInRoot.bottom <= input.boundsInRoot.top)
+        assertTrue("The arrow is above the input bar", shelf.boundsInRoot.bottom <= input.boundsInRoot.top)
         with(compose.density) {
-            assertTrue("收起时只留一条箭头", shelf.boundsInRoot.height <= 32.dp.toPx())
+            assertTrue("When folded only a thin arrow strip remains", shelf.boundsInRoot.height <= 32.dp.toPx())
         }
-        assertEquals("展开教 Aira", shelf.config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription])
+        assertEquals("Show Teach Aira", shelf.config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription])
         compose.onNodeWithTag("capsule-teach-shelf").performClick()
-        compose.onNodeWithText("教 Aira").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Teach Aira").assertIsDisplayed().performClick()
         assertEquals(listOf("teach"), calls)
         val opened = compose.onNodeWithTag("capsule-teach-shelf").fetchSemanticsNode()
         val inputAfter = compose.onNodeWithTag("capsule-input").fetchSemanticsNode()
-        assertEquals("收起教 Aira", opened.config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription])
-        assertTrue("展开后箭头仍在输入栏上方", opened.boundsInRoot.bottom <= inputAfter.boundsInRoot.top)
+        assertEquals("Hide Teach Aira", opened.config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription])
+        assertTrue("After expanding the arrow is still above the input bar", opened.boundsInRoot.bottom <= inputAfter.boundsInRoot.top)
         compose.onNodeWithTag("capsule-teach-shelf").performClick()
-        compose.onNodeWithText("教 Aira").assertDoesNotExist()
+        compose.onNodeWithText("Teach Aira").assertDoesNotExist()
     }
 
     @Test fun idleShelfOffersVoiceChat() {
-        show(CardView.Chat("c1", title = "买牙膏"), thread = history(1))
-        compose.onNodeWithText("语音聊天").assertDoesNotExist()
+        show(CardView.Chat("c1", title = "Buy toothpaste"), thread = history(1))
+        compose.onNodeWithText("Voice chat").assertDoesNotExist()
         compose.onNodeWithTag("capsule-teach-shelf").performClick()
-        compose.onNodeWithText("语音聊天").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Voice chat").assertIsDisplayed().performClick()
         assertEquals(listOf("voiceChat"), calls)
     }
 
@@ -379,35 +379,35 @@ class CapsuleCardContentTest {
         val r = run("a", TaskState.Running(1, "n"), CapsuleKind.Running)
         show(chat(r), thread = CapsuleThreads.build(emptyList(), CapsuleThreads.PAGE, listOf(r)))
         compose.onAllNodesWithTag("capsule-teach-shelf").assertCountEquals(0)
-        compose.onNodeWithText("教 Aira").assertDoesNotExist()
+        compose.onNodeWithText("Teach Aira").assertDoesNotExist()
     }
 
     @Test fun idleCardContinuesOrStartsFresh() {
-        show(CardView.Chat("c1", title = "买牙膏"), thread = history(1))
-        compose.onNodeWithText("接着「买牙膏」聊").assertIsDisplayed()
-        compose.onNodeWithText("回答 1 第 1 行").assertIsDisplayed()
+        show(CardView.Chat("c1", title = "Buy toothpaste"), thread = history(1))
+        compose.onNodeWithText("Continue “Buy toothpaste”").assertIsDisplayed()
+        compose.onNodeWithText("Answer 1 line 1").assertIsDisplayed()
         compose.onNodeWithText(CapsuleCards.HINT_START).assertIsDisplayed()
         compose.onNodeWithText(CardCopy.NEW_CHAT).performClick()
         assertEquals(listOf("fresh true"), calls)
     }
 
     @Test fun heldResumesOnlyWhenResumable() {
-        show(detail(run("a", TaskState.Held(com.ganguydhrubo.aira.core.agent.GateReason("x", "等你打开定位", resumable = true)), CapsuleKind.Held)))
-        compose.onNodeWithText("等你打开定位").assertIsDisplayed()
+        show(detail(run("a", TaskState.Held(com.ganguydhrubo.aira.core.agent.GateReason("x", "Waiting for you to turn on location", resumable = true)), CapsuleKind.Held)))
+        compose.onNodeWithText("Waiting for you to turn on location").assertIsDisplayed()
         compose.onNodeWithText(CardCopy.RESUME).performClick()
         assertEquals(listOf("resume a"), calls)
     }
 
     @Test fun finishedRunIsAChatCardWithItsConversation() {
-        val r = run("a", TaskState.Succeeded("牙膏下单了"), CapsuleKind.Done)
-        val past = listOf(PastTurn(com.ganguydhrubo.aira.core.agent.Turn("早", "早上好", "succeeded", runId = "r0")))
-        val thread = CapsuleThreads.build(past, CapsuleThreads.PAGE, listOf(r)) { listOf("购物") }
+        val r = run("a", TaskState.Succeeded("Toothpaste ordered"), CapsuleKind.Done)
+        val past = listOf(PastTurn(com.ganguydhrubo.aira.core.agent.Turn("Hi", "Hello there", "succeeded", runId = "r0")))
+        val thread = CapsuleThreads.build(past, CapsuleThreads.PAGE, listOf(r)) { listOf("Shopping") }
         show(chat(r), thread = thread)
-        // 之前的来回、操作过 App 的那一行和回答全文都在;没有步骤和小画面
-        // 对话的标题就是第一句「早」,下面的气泡也是「早」:两处都在
-        compose.onAllNodesWithText("早").assertCountEquals(2)
-        compose.onNodeWithText("✓ 购物 · 办好了").assertIsDisplayed()
-        compose.onNodeWithText("牙膏下单了").assertIsDisplayed()
+        // The earlier exchange, the line for the App that was operated and the full answer are all there; no steps and no small screen
+        // The conversation title is the first message "Hi" and the bubble below is also "Hi": both are present
+        compose.onAllNodesWithText("Hi").assertCountEquals(2)
+        compose.onNodeWithText("✓ Shopping · Done").assertIsDisplayed()
+        compose.onNodeWithText("Toothpaste ordered").assertIsDisplayed()
         compose.onAllNodesWithTag("capsule-screen").assertCountEquals(0)
         compose.onNodeWithText(CapsuleCards.HINT_CONTINUE).assertIsDisplayed()
         compose.onNodeWithText(CardCopy.BACK_TO_AIRA).performClick()
@@ -423,51 +423,51 @@ class CapsuleCardContentTest {
     }
 
     @Test fun chatQuestionKeepsItsOptionsPinned() {
-        val r = run("a", TaskState.WaitingInput("要哪个？", listOf("大的", "小的")), CapsuleKind.NeedAnswer)
+        val r = run("a", TaskState.WaitingInput("Which one?", listOf("Big one", "Small one")), CapsuleKind.NeedAnswer)
         show(chat(r), thread = CapsuleThreads.build(emptyList(), CapsuleThreads.PAGE, listOf(r)))
-        compose.onNodeWithText("要哪个？").assertIsDisplayed()
-        compose.onNodeWithText("小的").performClick()
-        assertEquals(listOf("answer a 小的"), calls)
+        compose.onNodeWithText("Which one?").assertIsDisplayed()
+        compose.onNodeWithText("Small one").performClick()
+        assertEquals(listOf("answer a Small one"), calls)
     }
 
     @Test fun chatOpensAtTheLatestQuestionAndScrollsUpForEarlier() {
-        show(CardView.Chat("c1", title = "问题 1"), thread = history(25, lines = 3))
-        // 打开时从最新一问读起
-        compose.onNodeWithText("问题 25").assertIsDisplayed()
-        compose.onNodeWithText("问题 20").assertIsNotDisplayed()
+        show(CardView.Chat("c1", title = "Question  1"), thread = history(25, lines = 3))
+        // On opening, reading starts from the latest question
+        compose.onNodeWithText("Question  25").assertIsDisplayed()
+        compose.onNodeWithText("Question  20").assertIsNotDisplayed()
         repeat(30) { compose.onNodeWithTag("capsule-thread").performTouchInput { swipeDown() } }
-        compose.onNodeWithText("问题 16").assertIsDisplayed()
-        // 滚到顶:往前多加载
+        compose.onNodeWithText("Question  16").assertIsDisplayed()
+        // Scrolled to the top: load more earlier turns
         compose.runOnIdle { assertTrue("earlier" in calls) }
     }
 
     @Test fun longTakeoverScrollsWhileButtonsStay() {
-        val body = (1..60).joinToString("\n") { "第 $it 行" }
-        show(detail(run("a", TaskState.WaitingTakeover("login", body), CapsuleKind.NeedTakeover, "需要你：登录")))
-        // 整段说明是一个文字节点:按高度和位置判断——滚动区比全文矮,往上滑文字跟着往上走,按钮不动
+        val body = (1..60).joinToString("\n") { "Line $it" }
+        show(detail(run("a", TaskState.WaitingTakeover("login", body), CapsuleKind.NeedTakeover, "Needs you: sign in")))
+        // The whole explanation is one text node: judge by height and position. The scroll area is shorter than the full text, swiping up moves the text up, the buttons stay
         val area = compose.onNodeWithTag("capsule-scroll").fetchSemanticsNode()
-        val text = compose.onNodeWithText("第 1 行", substring = true).fetchSemanticsNode()
+        val text = compose.onNodeWithText("Line 1", substring = true).fetchSemanticsNode()
         org.junit.Assert.assertTrue("capped: ${area.size.height} < ${text.size.height}", area.size.height < text.size.height)
         val before = text.positionInRoot.y
         repeat(3) { compose.onNodeWithTag("capsule-scroll").performTouchInput { swipeUp() } }
-        val after = compose.onNodeWithText("第 1 行", substring = true).fetchSemanticsNode().positionInRoot.y
+        val after = compose.onNodeWithText("Line 1", substring = true).fetchSemanticsNode().positionInRoot.y
         org.junit.Assert.assertTrue("scrolled: $after < $before", after < before)
         compose.onNodeWithText(CardCopy.TAKE_OVER).assertIsDisplayed()
         compose.onNodeWithText(CardCopy.SEE_PROCESS).assertIsDisplayed()
     }
 
     @Test fun chatCardIsFixedWhateverTheContent() {
-        var card by mutableStateOf<CardView>(chat(run("b", TaskState.Succeeded("好了"), CapsuleKind.Done)))
+        var card by mutableStateOf<CardView>(chat(run("b", TaskState.Succeeded("All set"), CapsuleKind.Done)))
         var thread by mutableStateOf(history(1))
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) { CapsuleCard(card, null, false, actions, { null }, thread = thread, height = 420.dp) }
         }
         compose.onNodeWithTag("capsule-card").assertHeightIsEqualTo(420.dp)
-        // 来回再长也是这么高,在里面滚
+        // However long the exchange, the height is the same and it scrolls inside
         thread = history(10, lines = 8)
         compose.waitForIdle()
         compose.onNodeWithTag("capsule-card").assertHeightIsEqualTo(420.dp)
-        // 空闲卡片也一样
+        // The idle card is the same
         card = CardView.Chat(null)
         thread = ChatThread(emptyList())
         compose.waitForIdle()
@@ -477,47 +477,47 @@ class CapsuleCardContentTest {
     @Test fun taskCardWrapsItsContentAndTheChatCardDoesNot() {
         val height = 520.dp
         val frame = Bitmap.createBitmap(36, 80, Bitmap.Config.ARGB_8888)
-        val r = run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "在搜")
-        var card by mutableStateOf<CardView>(CardView.Detail(r, CardContent.Working(listOf("打开购物", "搜索牙膏", "选第一个"))))
+        val r = run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "Searching")
+        var card by mutableStateOf<CardView>(CardView.Detail(r, CardContent.Working(listOf("Open Shopping", "Search for toothpaste", "Pick the first one"))))
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) { CapsuleCard(card, frame, false, actions, { null }, thread = history(1), height = height) }
         }
         val task = compose.onNodeWithTag("capsule-card").fetchSemanticsNode().size.height
         val screen = compose.onNodeWithTag("capsule-screen").fetchSemanticsNode().size.height
         val full = with(compose.density) { height.roundToPx() }
-        // 留出引导/排队控件的高度,让本例低于上限:验证任务卡片按内容收拢,对话卡片仍固定高
+        // Leave room for the guidance and queue controls so this case stays below the cap: the task card wraps its content, the chat card stays fixed
         assertTrue("wraps: $task < $full", task < full)
         assertTrue("fits the preview: $task > $screen", task > screen)
         compose.onNodeWithTag("capsule-screen").assertIsDisplayed()
-        compose.onNodeWithText("选第一个").assertIsDisplayed()
-        // 换成对话卡片:固定高
-        card = chat(run("a", TaskState.Succeeded("好了"), CapsuleKind.Done))
+        compose.onNodeWithText("Pick the first one").assertIsDisplayed()
+        // Switch to a chat card: fixed height
+        card = chat(run("a", TaskState.Succeeded("All set"), CapsuleKind.Done))
         compose.waitForIdle()
         compose.onNodeWithTag("capsule-card").assertHeightIsEqualTo(height)
     }
 
     @Test fun longTaskCardIsCappedAndScrollsWhileButtonsStay() {
         val frame = Bitmap.createBitmap(36, 80, Bitmap.Config.ARGB_8888)
-        val body = (1..60).joinToString("\n") { "第 $it 行" }
-        show(detail(run("a", TaskState.WaitingTakeover("login", body), CapsuleKind.NeedTakeover, "需要你：登录")), preview = frame)
-        // 说明再长,任务卡片最多和对话卡片一样高,文字在里面滚,按钮和链接还看得见
+        val body = (1..60).joinToString("\n") { "Line $it" }
+        show(detail(run("a", TaskState.WaitingTakeover("login", body), CapsuleKind.NeedTakeover, "Needs you: sign in")), preview = frame)
+        // However long the explanation, the task card is at most as tall as the chat card, the text scrolls inside, and the buttons and link stay visible
         compose.onNodeWithTag("capsule-card").assertHeightIsEqualTo(420.dp)
         val area = compose.onNodeWithTag("capsule-scroll").fetchSemanticsNode()
-        val text = compose.onNodeWithText("第 1 行", substring = true).fetchSemanticsNode()
+        val text = compose.onNodeWithText("Line 1", substring = true).fetchSemanticsNode()
         assertTrue("capped: ${area.size.height} < ${text.size.height}", area.size.height < text.size.height)
         compose.onNodeWithTag("capsule-screen").assertIsDisplayed()
         compose.onNodeWithText(CardCopy.TAKE_OVER).assertIsDisplayed()
         compose.onNodeWithText(CardCopy.SEE_PROCESS).assertIsDisplayed()
     }
 
-    /** 不在列表里画出来(已经滚出去、没排进来)也算看不见。 */
+    /** Not drawn in the list (scrolled out or never laid out) also counts as not visible. */
     private fun offScreen(text: String) {
         val nodes = compose.onAllNodesWithText(text)
         if (nodes.fetchSemanticsNodes().isNotEmpty()) nodes[0].assertIsNotDisplayed()
     }
 
     private fun working(n: Int) = CardView.Detail(
-        run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "在搜"), CardContent.Working((1..n).map { "第 $it 步" }),
+        run("a", TaskState.Running(3, "n", "tap"), CapsuleKind.Running, "Searching"), CardContent.Working((1..n).map { "Step $it" }),
     )
 
     @Test fun manyStepsFitThePreviewHeightNewestAtTheBottom() {
@@ -530,24 +530,24 @@ class CapsuleCardContentTest {
         val steps = compose.onNodeWithTag("capsule-steps").fetchSemanticsNode().size.height
         val screen = compose.onNodeWithTag("capsule-screen").fetchSemanticsNode().size.height
         val cardHeight = compose.onNodeWithTag("capsule-card").fetchSemanticsNode().size.height
-        // 步骤再多也和小画面一样高;高度上限给固定控件留足空间,卡片不被步骤撑到上限
+        // However many steps, the height equals the small screen; the cap leaves room for the fixed controls, so the card is not stretched to the cap by steps
         assertTrue("steps fit the preview: $steps <= $screen", steps <= screen + 1)
         assertTrue("card not stretched: $cardHeight < ${with(compose.density) { height.roundToPx() }}", cardHeight < with(compose.density) { height.roundToPx() })
-        compose.onNodeWithText("第 30 步").assertIsDisplayed()
-        offScreen("第 1 步")
-        // 在底部时来了新的一步:跟到它
+        compose.onNodeWithText("Step 30").assertIsDisplayed()
+        offScreen("Step 1")
+        // A new step arrives while at the bottom: follow it
         card = working(31)
         compose.waitForIdle()
-        compose.onNodeWithText("第 31 步").assertIsDisplayed()
+        compose.onNodeWithText("Step 31").assertIsDisplayed()
         compose.onNodeWithTag("capsule-card").assertHeightIsEqualTo(with(compose.density) { cardHeight.toDp() })
-        // 往上翻到最早的一步
+        // Scroll up to the earliest step
         repeat(10) { compose.onNodeWithTag("capsule-steps").performTouchInput { swipeDown() } }
-        compose.onNodeWithText("第 1 步").assertIsDisplayed()
-        // 翻着看时来了新的一步:不拽回底部
+        compose.onNodeWithText("Step 1").assertIsDisplayed()
+        // A new step arrives while browsing: do not pull back to the bottom
         card = working(32)
         compose.waitForIdle()
-        compose.onNodeWithText("第 1 步").assertIsDisplayed()
-        offScreen("第 32 步")
+        compose.onNodeWithText("Step 1").assertIsDisplayed()
+        offScreen("Step 32")
     }
 
     @Test fun stepsWithoutPreviewAreCappedAndFewStaysCompact() {
@@ -556,30 +556,30 @@ class CapsuleCardContentTest {
             AiraTheme(dark = false, reduceMotion = true) { CapsuleCard(card, null, false, actions, { null }, height = 420.dp) }
         }
         val few = compose.onNodeWithTag("capsule-card").fetchSemanticsNode().size.height
-        compose.onNodeWithText("第 1 步").assertIsDisplayed()
+        compose.onNodeWithText("Step 1").assertIsDisplayed()
         card = working(40)
         compose.waitForIdle()
         val many = compose.onNodeWithTag("capsule-card").fetchSemanticsNode().size.height
         val full = with(compose.density) { 420.dp.roundToPx() }
-        // 步骤少时按内容高;多了也只到按主屏宽高比算的小画面高,不撑到最高
+        // With few steps the height follows the content; with many it only reaches the small-screen height from the main screen aspect ratio, not the maximum
         assertTrue("few is compact: $few < $many", few < many)
         assertTrue("many is capped: $many < $full", many < full)
-        compose.onNodeWithText("第 40 步").assertIsDisplayed()
-        offScreen("第 1 步")
+        compose.onNodeWithText("Step 40").assertIsDisplayed()
+        offScreen("Step 1")
     }
 
     @Test fun chatAnswerRendersMarkdownInsideTheCard() {
-        val answer = "## 结果\n\n**牙膏**已下单\n\n| 商品 | 数量 | 单价 | 小计 | 备注 |\n|---|---|---|---|---|\n| 薄荷味牙膏特大号家庭装 | 2 | ¥9.95 | ¥19.9 | 明天送到家门口 |\n\n[订单详情](https://example.com/order)"
-        val past = listOf(PastTurn(com.ganguydhrubo.aira.core.agent.Turn("买牙膏", answer, "succeeded", runId = "r1")))
-        show(CardView.Chat("c1", title = "买牙膏"), thread = CapsuleThreads.build(past, CapsuleThreads.PAGE, emptyList()))
-        // 标记不再原样露出来
-        compose.onNodeWithText("结果").assertExists()
-        compose.onNodeWithText("牙膏已下单").assertExists()
-        compose.onNodeWithText("薄荷味牙膏特大号家庭装").assertExists()
+        val answer = "## Result\n\n**Toothpaste** ordered\n\n| Item | Qty | Unit price | Subtotal | Note |\n|---|---|---|---|---|\n| Mint toothpaste extra-large family pack | 2 | $9.95 | $19.9 | Delivered to your door tomorrow |\n\n[Order details](https://example.com/order)"
+        val past = listOf(PastTurn(com.ganguydhrubo.aira.core.agent.Turn("Buy toothpaste", answer, "succeeded", runId = "r1")))
+        show(CardView.Chat("c1", title = "Buy toothpaste"), thread = CapsuleThreads.build(past, CapsuleThreads.PAGE, emptyList()))
+        // The markup is no longer shown as-is
+        compose.onNodeWithText("Result").assertExists()
+        compose.onNodeWithText("Toothpaste ordered").assertExists()
+        compose.onNodeWithText("Mint toothpaste extra-large family pack").assertExists()
         compose.onAllNodesWithText("|", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("**", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("订单详情", substring = true).assertCountEquals(1)
-        // 宽表格在自己那块里左右滑,卡片不变宽
+        compose.onAllNodesWithText("Order details", substring = true).assertCountEquals(1)
+        // A wide table slides sideways inside its own block, the card does not get wider
         val card = compose.onNodeWithTag("capsule-card").fetchSemanticsNode().boundsInRoot
         val thread = compose.onNodeWithTag("capsule-thread").fetchSemanticsNode().boundsInRoot
         assertTrue("thread inside card: $thread in $card", thread.right <= card.right && thread.left >= card.left)
@@ -587,21 +587,21 @@ class CapsuleCardContentTest {
 
     @Test fun headerReportsItsHandleAndDraggingItTapsNothing() {
         var handle: android.graphics.Rect? = null
-        val card = detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "在搜"))
+        val card = detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "Searching"))
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) {
                 CapsuleCard(card, null, false, actions, { null }, height = 420.dp, onHandle = { handle = it })
             }
         }
         compose.runOnIdle { assertTrue("header bounds reported", handle?.isEmpty == false) }
-        // 在标题栏上拖(包括从收起按钮上开始拖):不收起、不点到任何按钮
+        // Drag on the header (including starting on the collapse button): nothing collapses and no button is tapped
         compose.onNodeWithTag("capsule-header").performTouchInput { swipeDown() }
         compose.onNodeWithContentDescription(CardCopy.COLLAPSE).performTouchInput { swipe(center, center + Offset(0f, 300f)) }
         compose.runOnIdle { assertEquals(emptyList<String>(), calls) }
     }
 
     @Test fun steerInputOffersGuidingOrQueueing() {
-        show(detail(run("a", TaskState.Running(1, "在搜"), CapsuleKind.Running, "在搜")))
+        show(detail(run("a", TaskState.Running(1, "Searching"), CapsuleKind.Running, "Searching")))
         compose.onNodeWithTag("capsule-follow-up-mode").assertIsDisplayed()
         compose.onNodeWithTag("capsule-follow-up-queue").performClick()
         compose.runOnIdle { assertEquals(listOf("mode:Queue"), calls) }
@@ -611,20 +611,20 @@ class CapsuleCardContentTest {
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) {
                 CapsuleCard(
-                    detail(run("a", TaskState.Running(1, "在搜"), CapsuleKind.Running, "在搜")), null, false, actions, { null },
+                    detail(run("a", TaskState.Running(1, "Searching"), CapsuleKind.Running, "Searching")), null, false, actions, { null },
                     height = 420.dp, queuedCount = 2, onQueued = { calls += "openQueued" },
                 )
             }
         }
         compose.onNodeWithTag("capsule-queued").assertIsDisplayed().performClick()
-        compose.onNodeWithText("排队中 · 2 件", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Queued · 2", substring = true).assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("openQueued"), calls) }
     }
 
-    /** 标题栏的电源按钮只问一句,不直接退;确认卡片里「退出」「取消」各走各的。 */
+    /** The power button in the header only asks once and does not quit directly; in the confirm card "Quit" and "Cancel" each do their own thing. */
     @Test fun quitIsConfirmedInsideTheCard() {
-        show(detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "在搜")))
-        compose.onNodeWithContentDescription("完全退出 Aira").performClick()
+        show(detail(run("a", TaskState.Running(1, "n"), CapsuleKind.Running, "Searching")))
+        compose.onNodeWithContentDescription("Quit Aira completely").performClick()
         compose.runOnIdle { assertEquals(listOf("askQuit"), calls) }
     }
 
@@ -632,22 +632,22 @@ class CapsuleCardContentTest {
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) { QuitCard(actions, 420.dp) }
         }
-        compose.onNodeWithText("完全退出 Aira").assertIsDisplayed()
-        compose.onNodeWithText("下次打开 Aira 就回来。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Quit Aira completely").assertIsDisplayed()
+        compose.onNodeWithText("Open Aira again and everything comes back.", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("capsule-quit").performClick()
         compose.onNodeWithTag("capsule-quit-cancel").performClick()
         compose.runOnIdle { assertEquals(listOf("quit", "cancelQuit"), calls) }
     }
 
     @Test fun chatThreadShowsScrollToBottomWhenAwayFromTailAndReturnsOnClick() {
-        val longAnswer = (1..30).joinToString("\n\n") { "胶囊第 $it 段回答内容" } + "\n\n胶囊结尾标记-CAPSULE_END"
+        val longAnswer = (1..30).joinToString("\n\n") { "Capsule answer paragraph $it" } + "\n\nCapsule end marker-CAPSULE_END"
         val past = listOf(
-            PastTurn(com.ganguydhrubo.aira.core.agent.Turn("第一句", "第一条回复", "succeeded", runId = "r1")),
-            PastTurn(com.ganguydhrubo.aira.core.agent.Turn("第二句", longAnswer, "succeeded", runId = "r2")),
+            PastTurn(com.ganguydhrubo.aira.core.agent.Turn("First message", "First reply", "succeeded", runId = "r1")),
+            PastTurn(com.ganguydhrubo.aira.core.agent.Turn("Second message", longAnswer, "succeeded", runId = "r2")),
         )
-        show(CardView.Chat("c1", title = "第二句"), thread = CapsuleThreads.build(past, CapsuleThreads.PAGE, emptyList()))
+        show(CardView.Chat("c1", title = "Second message"), thread = CapsuleThreads.build(past, CapsuleThreads.PAGE, emptyList()))
 
-        // 打开时锚点停在最后一问开头,回答超过卡片高度,直接显示回到底部按钮
+        // On opening the anchor rests at the start of the last question; the answer is taller than the card, so the scroll-to-bottom button shows right away
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("capsule-scroll-to-bottom").fetchSemanticsNodes().isNotEmpty()
         }
@@ -657,7 +657,7 @@ class CapsuleCardContentTest {
         }
         compose.onNodeWithText("CAPSULE_END", substring = true).assertIsDisplayed()
 
-        // 往上翻看历史后再次出现
+        // Scroll up to see history, then it shows again
         repeat(3) { compose.onNodeWithTag("capsule-thread").performTouchInput { swipeDown() } }
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("capsule-scroll-to-bottom").fetchSemanticsNodes().isNotEmpty()

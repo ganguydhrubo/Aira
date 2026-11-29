@@ -1,14 +1,14 @@
 package com.ganguydhrubo.aira.core.proactive
 
 /**
- * 用户点开提醒时,Aira 写进对话的那条消息:把判为值得提醒的几条通知列出来。纯函数,不调模型;固定的几句话([Copy])由 App 按界面语言给。
+ * The message Aira writes into the conversation when the user opens a reminder: lists the notifications judged worth a reminder. A pure function, does not call the model; the few fixed sentences ([Copy]) are given by the app in the interface language.
  *
- * 这条消息会按 Markdown 显示(对话页和悬浮窗都是)。通知里的字是别人写的:一律先清洗、截短([NoticeFilter.clean]),
- * 再把 Markdown 里有意义的符号转义掉([plain]),并且放在引号里、不在行首:通知里写的链接、图片、标题、列表都只是字,
- * 点不了、也排不了版。它交给模型时怎么对待不在这里管(见 [com.ganguydhrubo.aira.core.agent.NoticeTurn])。
+ * This message is shown as Markdown (both the chat page and the floating window). The text in notifications is written by other people: it is always cleaned and shortened first ([NoticeFilter.clean]),
+ * then the symbols that mean something in Markdown are escaped ([plain]), and it is put inside quotes, not at the start of a line: links, images, headings and lists written in a notification are only text,
+ * cannot be clicked and cannot be laid out. How the model treats it when it is handed over is not handled here (see [com.ganguydhrubo.aira.core.agent.NoticeTurn]).
  */
 object NoticeTalk {
-    /** 一条消息里最多列几条(新的在前);多出来的只说还有几条。 */
+    /** At most how many are listed in one message (newest first); for the extra ones it only says how many more there are. */
     const val ITEMS_MAX = 6
     const val APP_MAX = 40
     const val TITLE_MAX = 60
@@ -16,21 +16,21 @@ object NoticeTalk {
     const val REASON_MAX = 80
 
     /**
-     * [app] 是按包名从系统读的 App 名,[time] 是 App 排好的时间;[title](会话的名字)、[text](那句话,群里的带着谁说的)
-     * 来自通知,[reason] 是模型写的理由。
+     * [app] is the app name read from the system by package name, [time] is the time formatted by the app; [title] (the conversation name) and [text] (that line, in a group with who said it)
+     * come from the notification, [reason] is the reason written by the model.
      */
     data class Item(val app: String, val time: String, val title: String, val text: String, val reason: String)
 
-    /** 固定的几句话:开头([intro],参数是列出的条数)、理由那一行([reason],参数是理由)、没列出的([more],参数是条数)、结尾。 */
+    /** The fixed sentences: the opening ([intro], the parameter is the number listed), the reason line ([reason], the parameter is the reason), the ones not listed ([more], the parameter is the count), and the ending. */
     class Copy(val intro: (Int) -> String, val reason: (String) -> String, val more: (Int) -> String, val outro: String)
 
     /**
-     * 写好的那条消息,和里面真列出来的条数([shown]:交进来的那些里的前几条)。只有列出来的才能记为看过:
-     * 没列出来的要留着,下次点开接着列。条数由写消息的这里给,不让用的人另算一遍。
+     * The finished message, and how many it really lists ([shown]: the first few of those handed in). Only those listed can be marked as seen:
+     * those not listed must be kept, to be listed next time the user opens it. The count is given here by the writer of the message, so the user of it does not work it out again.
      */
     class Composed(val text: String, val shown: Int)
 
-    /** [items] 新的在前,列出前 [ITEMS_MAX] 条;空的时候返回 null(没有可说的)。 */
+    /** [items] newest first, lists the first [ITEMS_MAX]; returns null when empty (nothing to say). */
     fun compose(items: List<Item>, copy: Copy): Composed? {
         if (items.isEmpty()) return null
         val shown = items.take(ITEMS_MAX)
@@ -38,13 +38,13 @@ object NoticeTalk {
             append(copy.intro(shown.size))
             shown.forEachIndexed { i, it ->
                 append("\n\n")
-                // 第一行:哪个 App、哪个会话(通知的标题:人、群,或「到账通知」这类)、几点
+                // first line: which app, which conversation (the notification title: a person, a group, or something like "payment notice"), what time
                 val title = field(it.title, TITLE_MAX)
                 append("**").append(i + 1).append(". ").append(field(it.app, APP_MAX))
                 if (title.isNotEmpty()) append(" · ").append(title)
                 if (it.time.isNotBlank()) append(" · ").append(field(it.time, APP_MAX))
                 append("**")
-                // 第二行:那句话(群里的带着是谁说的)
+                // second line: that line (in a group with who said it)
                 val text = field(it.text, TEXT_MAX)
                 if (text.isNotEmpty()) append('\n').append('“').append(text).append('”')
                 val reason = field(it.reason, REASON_MAX)
@@ -58,10 +58,10 @@ object NoticeTalk {
 
     private fun field(s: String, max: Int): String = plain(NoticeFilter.clean(s, max))
 
-    // Markdown 里会起作用的符号(CommonMark 加上表格、删除线):前面加反斜杠就只是字
+    // symbols that take effect in Markdown (CommonMark plus tables and strikethrough): with a backslash in front they are just text
     private const val SPECIAL = "\\`*_[]<>&~#|"
 
-    /** 把 [s] 里 Markdown 有意义的符号转义掉;[s] 应当已经是一行(清洗过)。 */
+    /** Escapes the symbols in [s] that mean something in Markdown; [s] should already be a single line (cleaned). */
     fun plain(s: String): String = buildString(s.length + 8) {
         for (ch in s) {
             if (ch in SPECIAL) append('\\')

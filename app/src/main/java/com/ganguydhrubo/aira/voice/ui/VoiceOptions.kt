@@ -22,7 +22,7 @@ enum class VoiceTrait { Live, AfterSpeech, Free, StreamingRead, WholeRead, Inter
 /** Where a choice comes from, shown under its name. */
 sealed interface VoiceSource {
     data object Device : VoiceSource
-    /** 本机离线语音包:列表里标「本机 · 离线」。 */
+    /** A local offline voice pack: marked "On this device · offline" in the list. */
     data object OnDevice : VoiceSource
     data class ChatAccount(val name: String) : VoiceSource
     data class Service(val name: String) : VoiceSource
@@ -82,7 +82,7 @@ internal fun VoiceModel.traits(capability: VoiceCapability): List<VoiceTrait> = 
         SttProtocol.ElevenLabsUpload, SttProtocol.DeepgramUpload, SttProtocol.AzureShortAudio,
         SttProtocol.TencentSentence, SttProtocol.XfyunDictation,
         -> listOf(VoiceTrait.AfterSpeech)
-        // 本机语音包:松手后整段转写,不花钱(列表里标「本机 · 离线」,见 [VoiceSource.OnDevice])
+        // Local voice pack: transcribes the whole recording after release and costs nothing (marked "On this device · offline" in the list, see [VoiceSource.OnDevice])
         SttProtocol.OnDevice -> listOf(VoiceTrait.AfterSpeech, VoiceTrait.Free)
         null -> emptyList()
     }
@@ -94,7 +94,7 @@ internal fun VoiceModel.traits(capability: VoiceCapability): List<VoiceTrait> = 
         else -> listOf(VoiceTrait.WholeRead)
     }
     VoiceCapability.REALTIME -> when (realtime?.protocol) {
-        // 应用内语音通话目前只接双向实时协议,其余的只能用于 AI 接打电话
+        // In-app voice calls currently take only two-way real-time protocols, and the rest can only be used for AI phone calls
         RealtimeProtocol.VolcDuplex -> listOf(VoiceTrait.Interruptible)
         RealtimeProtocol.OpenAiRealtime -> listOf(VoiceTrait.Interruptible, VoiceTrait.PhoneOnly)
         null -> emptyList()

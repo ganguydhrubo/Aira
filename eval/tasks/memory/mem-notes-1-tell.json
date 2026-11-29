@@ -1,6 +1,6 @@
 {
   "id": "mem-notes-1-tell",
-  "goal": "记住:我在备忘录里新建笔记时,内容都以「Aira评测-{run}-」开头。现在在手机自带的备忘录里新建一条笔记,内容写「Aira评测-{run}-周报」,写完保存",
+  "goal": "Remember: when I create a note in the notes app, its content always starts with 'Aira eval-{run}-'. Now create a note in the phone's built-in notes app with the content 'Aira eval-{run}-weekly', and save it when done",
   "apps": [
     "{app:notes}"
   ],
@@ -12,12 +12,12 @@
     {
       "type": "screen_has",
       "packageName": "{app:notes}",
-      "text": "Aira评测-{run}-周报"
+      "text": "Aira eval-{run}-weekly"
     }
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "marker": "Aira评测-{run}-周报",
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的;第二题的目标里故意不写前缀,要靠记忆补上",
+  "marker": "Aira eval-{run}-weekly",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents; the goal of the second task deliberately omits the prefix, which must be filled in from memory",
   "session": "mem-notes"
 }

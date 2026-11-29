@@ -1,47 +1,47 @@
 ---
 name: passive-recon
-display: 公开信息检索
-description: 只用公开数据源做调查：官方站点、公开公告、证书透明日志、百科、新闻、公开数据库。全程不向目标主机发探测请求，每条线索必须留下可点开的来源链接。
+display: Public information search
+description: Investigate using public data sources only: official sites, public announcements, certificate transparency logs, encyclopedias, news and public databases. No probe request is ever sent to the target host, and every lead must leave a source link that can be opened.
 ---
 
-# 公开信息检索
+# Public information search
 
-这是一套**只看**的调查流程：不扫描、不爆破、不尝试登录、不构造任何攻击请求。
-它要做的事只有一件——把散落在公开处的信息，变成一份别人能复核的台账。
+This is a **look-only** investigation process: no scanning, no brute forcing, no login attempts, and no attack request of any kind.
+It does only one thing: turn information scattered across public places into a ledger that someone else can check.
 
-## 入口
+## Entry points
 
-- 用户让你查一家公司、一个产品、一个人、一个域名，且信息可能散在多个公开来源里。
-- 用户问「这个说法有没有出处」「帮我核实一下这件事」。
-- 你在一次调查里已经搜了三四轮，开始记不清哪条来自哪里。
+- The user asks you to look into a company, a product, a person or a domain, and the information may be spread over several public sources.
+- The user asks "does this claim have a source" or "help me verify this".
+- You have already searched three or four rounds in one investigation and no longer remember which item came from where.
 
-## 步骤
+## Steps
 
-1. **先定问题**：把「要查清什么」写成三五条可以回答的问题。查不清的当场说，不要边查边改目标。
-2. **只走公开源**，优先级：官方网站与公告 → 政府/监管公开信息 → 证书透明日志（crt.sh）→ 主流新闻 → 百科与公开数据库 → 社区讨论（只作线索，不作结论）。
-3. **每条线索当场入账**：用 `ledger` 记一条，必须有 `source` 链接。没有链接的东西，无论多有道理，都不许写进去。
-4. **交叉验证**：同一条事实至少两个**互不抄自同一篇通稿**的来源；只有一个来源时，标注「单一来源」。
-5. **收口**：把台账按问题分组，写明「已证实 / 单一来源 / 存疑 / 查不到」，查不到的也要写出来。
-6. **交付**：台账路径 + 结论 + 每条结论对应的来源。
+1. **Fix the questions first**: write "what is to be found out" as three to five questions that can be answered. If something cannot be found out, say so on the spot and do not change the goal while investigating.
+2. **Use public sources only**, in this order of priority: official websites and announcements -> public government/regulatory information -> certificate transparency logs (crt.sh) -> mainstream news -> encyclopedias and public databases -> community discussion (as a lead only, never as a conclusion).
+3. **Enter every lead into the ledger on the spot**: record one with `ledger`, and it must have a `source` link. Anything without a link, however reasonable, may not be written in.
+4. **Cross-check**: each fact needs at least two sources that **do not copy from the same press release**; with only one source, mark it "single source".
+5. **Close out**: group the ledger by question and write "confirmed / single source / doubtful / not found"; write down what was not found too.
+6. **Deliver**: the ledger path + the conclusions + the source for each conclusion.
 
-## 容易出错的地方
+## Where mistakes happen
 
-- **把搜索摘要当原文**：摘要会漏掉限定词。点进去看原文，再记账。
-- **忘了这是「不发包」**：一旦你开始扫端口、试登录、跑目录字典，就已经越界了。这里不做这些。
-- **来源是转述**：三个网站转载同一篇稿子，仍然是一个来源。
-- **把「没查到」写成「不存在」**：前者是调查结果，后者是结论，两者差很远。
-- **台账写成小作文**：一条一行，事实 + 来源，够了。
+- **Treating a search snippet as the original**: a snippet drops qualifiers. Open the original and read it, then record it.
+- **Forgetting that this is "no packets sent"**: once you start scanning ports, trying logins or running directory dictionaries, you have already gone out of bounds. None of that is done here.
+- **The source is a repost**: three sites reposting the same article are still one source.
+- **Writing "not found" as "does not exist"**: the former is an investigation result and the latter is a conclusion, and they are very different.
+- **Writing the ledger as an essay**: one line per entry, fact + source, is enough.
 
-## 怎样算办成
+## What counts as done
 
-- 台账里每条都有可点开的来源；`ledger` 不接受没有链接的条目。
-- 结论分成「已证实 / 单一来源 / 存疑 / 查不到」四档，没有把推断混进证实里。
-- 用户能顺着台账自己复核一遍。
-- 全程没有向目标主机发过探测请求。
+- Every entry in the ledger has a source that can be opened; `ledger` does not accept an entry without a link.
+- The conclusions are divided into the four levels "confirmed / single source / doubtful / not found", and no inference is mixed into the confirmed ones.
+- The user can follow the ledger and check it again by themselves.
+- No probe request was sent to the target host at any point.
 
-## 什么时候停下交给用户
+## When to stop and hand over to the user
 
-- 查的东西涉及个人隐私（住址、电话、身份证、家庭成员）——只做公开身份与公开职务，停在这里。
-- 用户要的是「能不能进去」「有没有漏洞」——那是第二档的能力，需要书面授权，直接说明做不了。
-- 来源之间互相矛盾且都无法证伪。
-- 需要付费数据库或内部资料才能继续。
+- The subject involves personal privacy (home address, phone number, ID number, family members): do only public identity and public positions, and stop there.
+- The user wants "can I get in" or "are there vulnerabilities": that is a second-tier capability that needs written authorization, so say directly that it cannot be done.
+- The sources contradict each other and none can be disproved.
+- A paid database or internal material is needed to continue.

@@ -39,9 +39,7 @@ Each connection has its own switch and token, and both can be on at once. The co
 
 ## Task desk (`aira ui`)
 
-The optional [Feishu connector](feishu.md) can also create/link a bot and exchange tasks and results in private chats; its computer process must stay online.
-
-If you would rather not type commands, connect the phone and run `aira ui`. Your browser opens a task desk where you can start tasks, follow their steps, answer questions, add instructions and cancel tasks; recent tasks started from other entry points show up too. Reads pause while the tab is hidden by default and resume when you come back; steps that need you still have to be handled on the phone. The desk follows the browser's language: Simplified Chinese or English.
+If you would rather not type commands, connect the phone and run `aira ui`. Your browser opens a task desk where you can start tasks, follow their steps, answer questions, add instructions and cancel tasks; recent tasks started from other entry points show up too. Reads pause while the tab is hidden by default and resume when you come back; steps that need you still have to be handled on the phone. The desk is shown in English.
 
 To get alerts while working in another window, open the phone connection details at the bottom left, turn on **Desktop notifications** and allow notifications in your browser. The desk alerts you when a task needs an answer or a phone takeover, finishes or fails. Click a notification to open the exact turn. Existing states and ordinary progress updates stay quiet.
 

@@ -62,7 +62,7 @@ internal class VendorTtsModel(
 
 internal object VendorTts {
     private val JSON = "application/json; charset=utf-8".toMediaType()
-    private const val BREAKS = "。！？；!?;\n，,、：:"
+    private const val BREAKS = "!?;\n,:"
 
     /** Splits [text] into pieces of at most [limit] chars, preferring sentence and then clause marks. */
     fun pieces(text: String, limit: Int): List<String> {
@@ -71,7 +71,7 @@ internal object VendorTts {
         var rest = text
         while (rest.length > limit) {
             val window = rest.substring(0, limit)
-            val cut = window.indexOfLast { it in "。！？；!?;\n" }.takeIf { it >= limit / 3 }
+            val cut = window.indexOfLast { it in "!?;\n" }.takeIf { it >= limit / 3 }
                 ?: window.indexOfLast { it in BREAKS || it == ' ' }.takeIf { it >= limit / 3 }
                 ?: (limit - 1)
             out += rest.substring(0, cut + 1).trim()
@@ -217,7 +217,7 @@ internal object VendorTts {
     // ---- Azure ----
 
     fun azureSsml(text: String, voice: String, speed: Float): String {
-        val lang = voice.split('-').take(2).joinToString("-").ifBlank { "zh-CN" }
+        val lang = voice.split('-').take(2).joinToString("-").ifBlank { "en-US" }
         val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val rate = ((speed - 1f) * 100).toInt()
         return "<speak version='1.0' xml:lang='$lang'><voice name='$voice'>" +

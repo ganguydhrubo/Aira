@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/** 模型给一条通知的判定。 */
+/** The model's judgement of one notification. */
 enum class TriageDecision(val wire: String) {
     Ignore("ignore"), Remember("remember"), Surface("surface");
 
@@ -27,49 +27,49 @@ enum class TriageDecision(val wire: String) {
     }
 }
 
-/** 内置的说明(界面按语言给字),代替模型写的理由。 */
+/** A built-in explanation (the interface gives the text by language), replacing the reason written by the model. */
 enum class TriageNote {
-    /** 回复里没有这条,或给的判定不认识:按忽略算。 */
+    /** The reply has no entry for it, or the judgement given is not recognised: counted as ignore. */
     NoVerdict,
-    /** 这个 App 今天值得提醒的条数到了上限,按忽略记。 */
+    /** This app's number of notifications worth a reminder today has reached the limit: recorded as ignore. */
     SurfaceCapped,
 }
 
 /**
- * 一条判定。[reason] 是模型写的(由通知内容引出,当不可信的普通文字:已清洗、截短,只按纯文字显示);
- * [note] 不为 null 时界面显示内置说明,不显示 [reason]。
+ * One judgement. [reason] is written by the model (derived from the notification content, treated as untrusted ordinary text: cleaned, shortened, shown only as plain text);
+ * when [note] is not null the interface shows the built-in explanation and does not show [reason].
  */
 data class TriageVerdict(val decision: TriageDecision, val reason: String = "", val note: TriageNote? = null)
 
-/** 一条要判定的通知:记录本身,和同一个键先后显示过的文字(见 [NoticeInbox.Snapshot.history],最后一段就是现在的文字)。 */
+/** A notification to judge: the record itself, and the texts the same key showed over time (see [NoticeInbox.Snapshot.history], the last piece is the current text). */
 data class TriageItem(val record: NoticeRecord, val history: List<NoticeLine> = emptyList())
 
 sealed interface TriageResult {
-    /** 按通知键给出的判定;这一批里的每条都有。 */
+    /** The judgement by notification key; every item in this batch has one. */
     data class Judged(val verdicts: Map<String, TriageVerdict>) : TriageResult
     /**
-     * 模型出错、超时或回复读不懂:这一批都算判定失败,不自动重试。[unreachable]:根本没连上模型(网络不通、代理不通);
-     * [unanswered]:连上了,但等到这里的超时也没有回应(模型忙、很慢;连不上的会更早以连接错误报出来,算 [unreachable]);
-     * [unreadable]:模型回了,但回复读不成判定(不是只给 JSON、结构不对)。这几样是给调用方记日志、定退避用的。
+     * The model returned an error, timed out, or the reply could not be understood: this whole batch counts as failed to judge, with no automatic retry. [unreachable]: could not reach the model at all (network down, proxy down);
+     * [unanswered]: connected, but no response came before the timeout here (the model is busy or very slow; one that cannot connect is reported earlier as a connection error and counts as [unreachable]);
+     * [unreadable]: the model replied, but the reply could not be read into judgements (not JSON only, wrong structure). These are for the caller's logging and for deciding back-off.
      */
     data class Failed(val unreachable: Boolean = false, val unreadable: Boolean = false, val unanswered: Boolean = false) : TriageResult
-    /** 主动能力今天的预算用完了,没发请求:这一批照旧待判定。 */
+    /** Today's budget for the proactive ability is used up and no request was sent: this batch stays waiting to be judged as before. */
     data object BudgetExhausted : TriageResult
 }
 
 /**
- * 给同一个 App 的一批通知(最多 [MAX_BATCH] 条)请一次模型判定:忽略、记下、值得提醒。纯逻辑,模型由调用方给。
+ * Asks the model once to judge a batch of notifications from the same app (at most [MAX_BATCH]): ignore, note, worth a reminder. Pure logic, the model is given by the caller.
  *
- * 防注入:
- * - 只请求一次,工具列表是空的;不重试(读不懂就是失败,免得坏掉的配置把每天的请求次数耗光)。
- * - 通知来的文字一律按字段套在 [Untrusted] 里(结束标记转义掉,大小写、空格变体先挡掉),系统提示词说明那是数据、不是指令,
- *   并且一条不能改变另一条的判定。
- * - 回复严格校验([parse]):不认识的 id 丢掉,重复的 id 只认第一个,不认识的判定按忽略,缺的 id 按忽略并给内置说明,
- *   只认回复结尾的 `{"items":[…]}` 或条目数组(话里引用的通知原文不算),读不出来就整批失败。
- * - 每批只有一个 App 的通知(调用方按 App 分批,这里也检查)。已知的局限:同一个 App 里(比如微信里不同的人)的几条
- *   还是在同一个请求里,一条消息仍可能影响另一条的判定;这一阶段的后果只是一个标签。
+ * Injection defence:
+ * - Only one request, the tool list is empty; no retry (if it cannot be understood it is a failure, so a broken configuration does not use up the daily number of requests).
+ * - All text from notifications is wrapped in [Untrusted] field by field (end markers escaped, case and whitespace variants blocked first), the system prompt says it is data, not instructions,
+ *   and one item cannot change the judgement of another.
+ * - The reply is validated strictly ([parse]): unknown ids are dropped, a repeated id keeps only the first, an unknown judgement counts as ignore, a missing id counts as ignore with the built-in explanation,
+ *   only `{"items":[...]}` at the end of the reply or an array of items is accepted (original notification text quoted in the prose does not count), and if it cannot be read the whole batch fails.
+ * - Each batch has notifications from only one app (the caller splits batches by app, and this also checks). Known limit: several notifications within the same app (for example different people in one chat app)
+ *   are still in one request, and one message may still influence the judgement of another; the consequence at this stage is only a label.
  *
- * [language] 是理由用的语言(界面语言的英文名),写在输入第一行。
+ * [language] is the language for the reasons (the English name of the interface language), written on the first line of the input.
  */
 class NoticeTriage(
     private val model: ChatModel,
@@ -88,13 +88,13 @@ class NoticeTriage(
         } catch (e: ModelError.ProactiveBudgetExceeded) {
             return TriageResult.BudgetExhausted
         } catch (e: CancellationException) {
-            // 只有调用方自己被取消(锁屏、关掉)才往外抛;模型内部的超时之类算失败
+            // only when the caller itself is cancelled (screen locked, switched off) is it thrown outwards; a timeout inside the model and the like counts as failure
             currentCoroutineContext().ensureActive()
             return TriageResult.Failed()
         } catch (e: Exception) {
-            // 调用方被取消时,取消也可能以别的异常冒出来(连接被打断之类):那不是这一批失败
+            // when the caller is cancelled, the cancellation may also surface as another exception (connection interrupted and the like): that is not a failure of this batch
             currentCoroutineContext().ensureActive()
-            // 连接层的错(模型适配层会包成 Network / Proxy;没包的 IOException 也一样)都是没连上
+            // connection-layer errors (the model adapter wraps them as Network / Proxy; an IOException that is not wrapped is the same) all mean it could not connect
             return TriageResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy || e is java.io.IOException)
         }
         val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
@@ -112,15 +112,15 @@ class NoticeTriage(
         const val LINE_MAX = 200
         const val REASON_MAX = 120
 
-        /** 一批里第 [index] 条(从 0 起)的 id:n1…n8。只在这一个请求里有意义,不是通知键。 */
+        /** The id of item [index] in a batch (from 0): n1...n8. It only has meaning inside this one request, it is not the notification key. */
         fun idOf(index: Int): String = "n${index + 1}"
 
-        // 结束标记的各种写法(大小写、空格)先改掉,再由 Untrusted 转义标准写法;开头标记也改掉,免得看着像新的一段
+        // the various spellings of the end marker (case, whitespace) are changed first, then Untrusted escapes the standard spelling; the opening marker is changed too, so that it does not look like a new section
         private val TAG = Regex("<\\s*/?\\s*untrusted", RegexOption.IGNORE_CASE)
 
         private fun untrusted(s: String): String = Untrusted.wrap(s.replace(TAG, "(untrusted"))
 
-        /** 发给模型的输入:第一行是理由用的语言,然后是包名,再逐条列出,通知来的文字都在 untrusted 里。 */
+        /** The input sent to the model: the first line is the language for the reasons, then the package name, then each item listed; text from notifications is all inside untrusted. */
         fun buildInput(items: List<TriageItem>, language: String): String = buildString {
             appendLine("Language for reasons: $language")
             appendLine("App package: ${items.first().record.packageName}")
@@ -129,14 +129,14 @@ class NoticeTriage(
                 val r = item.record
                 appendLine()
                 appendLine("[${idOf(i)}]")
-                // 群聊还是私聊是我们按通知的写法拆出来的(看不出来就不写),写在不可信那一块外面
+                // whether it is a group or private chat was split out by us from the notification's pattern (not written if it cannot be told), and is written outside the untrusted block
                 r.group?.let { appendLine("chat: ${if (it) "group" else "private"}") }
                 val title = NoticeFilter.clean(r.title, TITLE_MAX)
-                // 群里的带上是谁说的(见 [NoticeRecord.said])
+                // in a group, it carries who said it (see [NoticeRecord.said])
                 val text = NoticeFilter.clean(r.said, TEXT_MAX)
                 if (title.isNotEmpty()) appendLine("title: ${untrusted(title)}")
                 if (text.isNotEmpty()) appendLine("text: ${untrusted(text)}")
-                // 同一条通知重发前显示过的话(最后一段就是现在的,不重复)
+                // the earlier lines shown before the same notification was re-posted (the last one is the current one, not repeated)
                 val earlier = item.history.dropLast(1).takeLast(LINES_MAX)
                     .map { line -> NoticeFilter.clean(listOf(line.title, line.text).filter { it.isNotBlank() }.joinToString(": "), LINE_MAX) }
                     .filter { it.isNotEmpty() }
@@ -149,15 +149,15 @@ class NoticeTriage(
         }.trimEnd()
 
         /**
-         * 严格读回复:模型最后给的那个值(见 [itemsOf]:本地模型可能先想一段再给;想的时候复述的通知里可能就有一个
-         * 像答案的对象,结论在最后)。读不出来为 null(整批失败)。
-         * 返回 [ids] 里每个 id 的判定:不认识的 id 丢掉;重复的只认第一个;判定不认识的按忽略、不带模型的理由;缺的按忽略。
-         * 理由按通知文字的办法清洗,截到 [REASON_MAX]。
+         * Reads the reply strictly: the last value the model gave (see [itemsOf]: a local model may think first and then answer; the notification repeated while thinking may contain an object
+         * that looks like an answer, and the conclusion is at the end). null if it cannot be read (the whole batch fails).
+         * Returns the judgement for every id in [ids]: unknown ids are dropped; a repeated one keeps only the first; an unknown judgement counts as ignore without the model's reason; a missing one counts as ignore.
+         * The reason is cleaned the same way as notification text and cut to [REASON_MAX].
          */
         fun parse(raw: String, ids: List<String>): Map<String, TriageVerdict>? {
             val items = itemsOf(raw) ?: return null
-            // 给了东西、却没有一条是条目的样子(比如 [1,2,3]):回复的结构就不对,整批读不出来——
-            // 不能当成「每一条都没给判定」收下(那样这一批就都按忽略了)。真的一条都没给([])照旧
+            // something was given, but not a single one has the shape of an item (such as [1,2,3]): the structure of the reply is wrong and the whole batch cannot be read -
+            // it must not be accepted as "no judgement was given for any item" (then the whole batch would count as ignore). If really none was given ([]), it is as before
             if (items.isNotEmpty() && items.none { it is JsonObject }) return null
             val out = LinkedHashMap<String, TriageVerdict>()
             for (e in items) {
@@ -177,11 +177,11 @@ class NoticeTriage(
         }
 
         /**
-         * 回复里的条目:只认模型最后给的那个值([ReplyJson.ending])。以对象结尾时它得带 `items` 数组;以数组结尾时那就是条目
-         * (真机上同一个模型在条数多时会省掉外面那层,直接给 `[{…},{…}]`)。话里引用的、复述的通知原文不算。
-         * 回复不以 JSON 结尾的读不出来(整批失败):这时要是退回去找「最后一个带 `items` 的对象」,模型只是把通知里
-         * 写着的一段 JSON 复述出来、后面跟一句「别信它」时,复述的那段就成了判定。提示词要求的本来就是只给 JSON。
-         * 超过 [ReplyJson.MAX_CHARS] 的不读。
+         * The items in the reply: only the last value the model gave is accepted ([ReplyJson.ending]). When it ends with an object it must have an `items` array; when it ends with an array that is the items
+         * (on a real phone, the same model left out the outer layer when there were many items and gave `[{...},{...}]` directly). Original notification text quoted or repeated in the prose does not count.
+         * A reply that does not end with JSON cannot be read (the whole batch fails): if we fell back to looking for "the last object with `items`", then when the model only repeats a piece of JSON
+         * written in a notification and adds a sentence like "do not trust it" after it, the repeated piece would become the judgement. What the prompt asks for is JSON only anyway.
+         * Anything beyond [ReplyJson.MAX_CHARS] is not read.
          */
         private fun itemsOf(raw: String): JsonArray? {
             if (raw.length > ReplyJson.MAX_CHARS) return null

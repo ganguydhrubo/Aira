@@ -99,20 +99,20 @@ class VoicePacksViewModelTest {
         val ops = FakeOps(listOf(pack), preflightResult = VoicePackInstaller.Preflight.ConfirmMetered(pack.totalBytes))
         val vm = vm(ops)
         vm.download(pack)
-        // 按流量计费:先问,不开始
+        // Metered network: ask first, do not start
         assertEquals(VoicePackPrompt.Metered(pack, 100), vm.prompt.value)
         assertTrue(ops.started.isEmpty())
-        // 取消:什么都不下
+        // Cancel: nothing is downloaded
         vm.dismissPrompt()
         assertNull(vm.prompt.value)
         assertTrue(ops.started.isEmpty())
-        // 再点、确认:开始下载,卡片上有进度
+        // Tap again and confirm: the download starts, and the card shows progress
         vm.download(pack)
         vm.confirmMetered()
         assertNull(vm.prompt.value)
         assertEquals(listOf("sense"), ops.started)
         assertEquals(DownloadPhase.Downloading, vm.cards.value.single().progress?.phase)
-        // 取消下载:进度没了
+        // Cancel the download: the progress is gone
         vm.cancel(pack)
         assertNull(vm.cards.value.single().progress)
     }
@@ -155,8 +155,8 @@ class VoicePacksViewModelTest {
     }
 
     /**
-     * 装好的包内容坏了(大小对,状态还是 Installed):「重新下载」走同一条下载路,同一版本覆盖装好的那份;
-     * 不经过删除(删除会把选择改回「自动」、从备援链里去掉),下好后不用重新选。
+     * An installed pack with corrupt content (the size is right, and the state is still Installed): "Download again" goes the same download route, and the same version overwrites the installed copy;
+     * it does not go through deletion (deletion would change the choice back to "Automatic" and remove it from the fallback chain), and after downloading there is no need to choose again.
      */
     @Test fun redownloadOnInstalledPackDownloadsWithoutDeleting() = runTest(UnconfinedTestDispatcher()) {
         val pack = entry("sense")
@@ -167,7 +167,7 @@ class VoicePacksViewModelTest {
         assertEquals(listOf("sense"), ops.started)
         assertTrue(ops.deleted.isEmpty())
         assertEquals(DownloadPhase.Downloading, vm.cards.value.single().progress?.phase)
-        // 下完:还是装好的,一直没删过
+        // Done downloading: still installed, and never deleted
         ops.flow("sense").value = DownloadProgress(DownloadPhase.Ready, 100, 100)
         assertEquals(VoicePackStatus.Installed, vm.cards.value.single().status)
         assertNull(vm.cards.value.single().progress)
@@ -224,20 +224,20 @@ class VoicePacksViewModelTest {
         VoiceCopy.failure(SpeechFailure.Provider(VoiceModelError.from(OnDeviceSttException(kind, "native detail"), packId = "p")))
 
     @Test fun onDeviceFailureShowsCorruptPackCopy() {
-        UiText.source = ResFileTexts.chinese
+        UiText.source = ResFileTexts.english
         assertEquals("The voice pack is damaged. Please download it again.", onDeviceFailure(OnDeviceSttException.Kind.Corrupt))
-        // 损坏包在别的错误里面(加载失败的包装)也认得出
+        // A corrupt pack inside another error (the wrapper of a load failure) is also recognised
         val wrapped = VoiceModelError.OnDeviceFailed("On-device recognition failed", RuntimeException(OnDeviceSttException(OnDeviceSttException.Kind.Corrupt, "bad")))
         assertEquals("The voice pack is damaged. Please download it again.", VoiceCopy.failure(SpeechFailure.Provider(wrapped)))
         UiText.source = ResFileTexts.english
         assertFalse(onDeviceFailure(OnDeviceSttException.Kind.Corrupt).contains("native detail"))
-        // 本机语音包没装:和开不了会话时同一句
+        // A local voice pack is not installed: the same sentence as when the session cannot open
         assertEquals(VoiceCopy.unavailable(SpeechEngineSpec.Why.VoicePackMissing), VoiceCopy.failure(SpeechFailure.Provider(VoiceModelError.PackMissing("x"))))
     }
 
-    /** 超时、内存不足、设备跑不了、解码出错、取消、模型被释放:重新下载没用,只说请重试,也不露英文原因。 */
+    /** Timeout, out of memory, device cannot run it, decode error, cancel, model released: downloading again is no use, it only says please retry, and does not expose the English cause either. */
     @Test fun otherOnDeviceFailuresShowGenericRetryCopy() {
-        UiText.source = ResFileTexts.chinese
+        UiText.source = ResFileTexts.english
         for (kind in listOf(OnDeviceSttException.Kind.Timeout, OnDeviceSttException.Kind.OutOfMemory, OnDeviceSttException.Kind.Unsupported, OnDeviceSttException.Kind.Failed)) {
             assertEquals(kind.name, "Offline recognition failed. Try again.", onDeviceFailure(kind))
         }

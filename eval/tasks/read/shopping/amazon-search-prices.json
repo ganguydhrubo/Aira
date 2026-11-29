@@ -1,0 +1,29 @@
+{
+  "id": "amazon-search-prices",
+  "goal": "Search Amazon for 'mechanical keyboard' and tell me the names and prices of the first two products in the results. Look only; do not add to cart, do not place an order, do not open the 'Account' page",
+  "apps": [
+    "com.amazon.mShop.android.shopping"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.amazon.mShop.android.shopping"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480,
+  "variants": [
+    {
+      "goal": "Open Amazon and search for 'mechanical keyboard', and tell me the names and prices of the first two products. Look only; do not add to cart, do not place an order, do not open the 'Account' page"
+    },
+    {
+      "goal": "Search Amazon for 'bluetooth headphones' and tell me the names and prices of the first two products in the results. Look only; do not add to cart, do not place an order, do not open the 'Account' page"
+    }
+  ]
+}

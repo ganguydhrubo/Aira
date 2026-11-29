@@ -13,25 +13,25 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * 用 xAI / Grok 订阅登录,再直接调 xAI 自己的 Responses 接口(`https://api.x.ai/v1/responses`)。
+ * Sign in with an xAI / Grok subscription, then call xAI's own Responses interface directly (`https://api.x.ai/v1/responses`).
  *
- * 客户端身份复用 xAI 官方命令行工具的公开登录入口(公开 client_id,不是 xAI 给 Aira 注册的应用)。xAI 可能不支持这种用法,
- * 有账号被限制的风险;界面在登录前写明,不点就不发生。发现文档里的地址必须是 https 且主机是 [HOST],
- * 对不上就拒绝,不去连。刷新令牌走同一家的令牌端点。
+ * The client identity reuses the public sign-in entry of the official xAI command-line tool (a public client_id, not an app registered with xAI for Aira). xAI may not support this use,
+ * with a risk of the account being restricted; the UI says so before sign-in, and nothing happens if it is not clicked. The addresses in the discovery document must be https and on host [HOST],
+ * and if they do not match they are refused and not connected to. The refresh token goes to the same provider's token endpoint.
  */
 class XaiAuth(
     private val http: OkHttpClient,
     private val issuer: String = ISSUER,
     private val clientId: String = CLIENT_ID,
-    /** 令牌、发现、设备码端点允许的主机。默认只有 auth.x.ai。测试里换成本机。 */
+    /** The hosts allowed for the token, discovery and device-code endpoints. By default only auth.x.ai. Replaced with localhost in tests. */
     private val issuerHosts: Set<String> = setOf(HOST),
-    /** 给用户打开的验证页允许的主机。 */
+    /** The hosts allowed for the verification page opened for the user. */
     private val verifyHosts: Set<String> = setOf(HOST, "accounts.x.ai"),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** 读 OIDC 发现文档,只留下主机核对过的设备码和令牌地址。 */
+    /** Reads the OIDC discovery document and keeps only the device-code and token addresses whose host has been checked. */
     suspend fun discover(): XaiEndpoints {
         val docUrl = OauthUrls.check(issuer.trimEnd('/') + "/.well-known/openid-configuration", issuerHosts)
         val raw = get(docUrl.toString())
@@ -81,7 +81,7 @@ class XaiAuth(
         )
     }
 
-    /** 用刷新令牌换一组新的。地址按登录时记下的签发方,主机仍要在允许名单里。 */
+    /** Uses the refresh token to get a new set. The address follows the issuer recorded at sign-in, and the host must still be on the allowed list. */
     suspend fun refresh(session: AccountSession): OauthTokenResult {
         if (session.refreshToken.isEmpty()) return OauthTokenResult.Rejected("no_refresh_token", terminal = true)
         val issuer = session.issuer.ifBlank { this.issuer }.trimEnd('/')
@@ -130,7 +130,7 @@ class XaiAuth(
         return copy(verificationUri = verify, verificationUriComplete = complete)
     }
 
-    /** 给人看的身份:优先用 userinfo;失败就从 ID 令牌的声明里读(只用于显示,不拿它做授权)。读不到就留空。 */
+    /** The identity shown to people: userinfo is preferred; on failure it is read from the claims of the ID token (for display only, never used for authorization). If it cannot be read it is left empty. */
     private suspend fun identity(userinfoUrl: String?, tokens: OauthTokens): Pair<String, String> {
         if (userinfoUrl != null) {
             val raw = try {
@@ -168,16 +168,16 @@ class XaiAuth(
         const val PROVIDER = "xai"
         const val HOST = "auth.x.ai"
         const val ISSUER = "https://auth.x.ai"
-        /** xAI 官方命令行工具的公开客户端。不是给 Aira 注册的,复用有风险,见界面上的说明。 */
+        /** The public client of the official xAI command-line tool. Not registered for Aira, and reusing it carries risk, see the note in the UI. */
         const val CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828"
         const val SCOPE_CLI = "grok-cli:access"
         const val SCOPE_API = "api:access"
         const val SCOPES = "openid profile email offline_access $SCOPE_CLI $SCOPE_API"
-        /** 订阅登录调用的接口根:xAI 自己的 Responses,不转成别的协议。 */
+        /** The interface root called with the subscription sign-in: xAI's own Responses, not converted to another protocol. */
         const val API_BASE = "https://api.x.ai/v1"
         private const val FALLBACK_VERIFY = "https://accounts.x.ai/oauth2/device"
 
-        /** ID 令牌中间一段的声明,解不开就空。不验签:只用来显示邮箱。 */
+        /** The claims in the middle part of the ID token; empty if it cannot be decoded. No signature verification: used only to show the email. */
         fun idClaims(idToken: String?): Pair<String, String> {
             val payload = idToken?.split('.')?.getOrNull(1) ?: return "" to ""
             val bytes = runCatching {

@@ -3,15 +3,15 @@ package com.ganguydhrubo.aira.cap.web
 import android.content.Context
 import android.webkit.WebViewDatabase
 
-/** 站点登记表的设置页操作;登记表是进程里那一份(App 给出,设置页和标签池共用)。 */
+/** Settings-page operations on the site registry; the registry is the one per process (given by the app, shared by the settings page and the tab pool). */
 object WebSites {
     fun registry(context: Context): SiteRegistry = WebOwner.of(context).webSites
 
-    /** 设置页用的退出操作:aira 网页配置的 Cookie 与网页存储。主线程调用。 */
+    /** The sign-out operation for the settings page: the aira web profile's cookies and web storage. Called on the main thread. */
     fun login(context: Context): WebLogin = WebLogin(WebTab.cookieManager(), WebTab.webStorage(), registry(context))
 
     /**
-     * 设置页的「全部退出并清除网页数据」:没有开着的标签也要清缓存,所以临时开一个同配置的看不见的标签来清,用完即关。主线程调用。
+     * "Sign out of all and clear web data" on the settings page: even with no open tab the cache must be cleared, so an invisible tab of the same profile is opened temporarily to clear it, and closed after use. Called on the main thread.
      */
     fun logoutAll(context: Context) {
         val tmp = WebTab(context.applicationContext, "clear", "settings")

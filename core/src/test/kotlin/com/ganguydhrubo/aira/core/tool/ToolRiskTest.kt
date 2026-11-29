@@ -32,11 +32,11 @@ import com.ganguydhrubo.aira.core.model.TtsResponse
 import com.ganguydhrubo.aira.core.testing.SANDBOX_TOOLS
 import com.ganguydhrubo.aira.core.testing.WEB_TOOLS
 
-/** 由工具声明的风险推出的分类,和改成声明之前按名字列的表一样;手机、网页两套屏幕工具各有一份同样的动词。 */
+/** The classification derived from the risk the tool declares, the same as the table listed by name before it became a declaration; the phone and web screen tools each have one with the same verbs. */
 class ToolRiskTest {
     private fun both(vararg verbs: String) = verbs.flatMap { listOf("phone_$it", "web_$it") }.toSet()
 
-    /** 原来要过锁屏/暂停关卡的工具表。 */
+    /** The table of tools that used to pass the lock-screen / pause gate. */
     private val oldWriting = both("tap", "scroll", "swipe", "type_text", "clear_text", "back", "press_key", "diagnose") + setOf(
         "phone_launch_app", "phone_share_text", "phone_share_audio", "phone_share_image", "phone_share_video", "phone_gesture", "phone_sms_login", "hand_to_user",
         "phone_set_alarm", "phone_set_timer", "phone_show_alarms", "phone_add_calendar_event", "phone_set_wheel",
@@ -109,7 +109,7 @@ class ToolRiskTest {
                 "image_generate", "image_edit", "image_save",
                 "video_frames", "video_info", "video_save", "video_generate")
         assertEquals(refused, allTools().filter { !it.readOnly }.map { it.name }.toSet())
-        // root 命令、通话工具都只在给了端口时登记:各给一个,所有工具都在
+        // The root command and call tools are registered only when a port is given: give one of each, and all tools are there
         val d = toolDispatcher(FakeScreen(), audio = NoAudioPort, audioSaveEnabled = true, audioSpeakTool = true, transcribe = NoTranscribePort,
             image = NoImagePort, imageSaveEnabled = true, video = NoVideoPort, videoGeneration = NoVideoGeneration, root = object : com.ganguydhrubo.aira.core.cap.root.RootPort {
             override suspend fun run(command: String, timeoutMs: Long) = com.ganguydhrubo.aira.core.cap.root.RootRun.Unavailable
@@ -138,8 +138,8 @@ class ToolRiskTest {
     }
 
     /**
-     * 原来 needsCheck / classify 按名字分的几支,现在按声明的目标分;每支的判法没动,
-     * 名字到目标的对应和原来一样,判定结果就一样(具体情形由 IrreversibleDetectorTest 覆盖)。
+     * The several branches that needlessly needCheck / classify used to split by name are now split by declared target; the judgement of each branch did not change,
+     * the name-to-target mapping is the same as before, so the judgement results are the same (specific cases are covered by IrreversibleDetectorTest).
      */
     @Test fun gateTargetsMatchOldNameBranches() {
         val perVerb = mapOf("tap" to GateTarget.Tap, "type_text" to GateTarget.Enter, "press_key" to GateTarget.Key, "swipe" to GateTarget.Swipe, "scroll" to GateTarget.Swipe)

@@ -41,8 +41,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ganguydhrubo.aira.settings.ui.models.ModelSetupViewModel.ProbeOutcome
 
-// 模型设置:选用途、备用、模型组、语音模型与各模型设置
-/** 把这家默认的那个模型(见 [ModelOptions.defaultMain])设为主模型:和 [pick] 一样先试调用,进度在 [ModelSetupUi.manualPick]。 */
+// Model settings: pick role, backup, model group, voice model and per-model settings
+/** Set this provider's default model (see [ModelOptions.defaultMain]) as the main model: like [pick] it does a trial call first, progress is in [ModelSetupUi.manualPick]. */
 fun ModelSetupViewModel.useAsMain(providerId: String) {
     val p = store.provider(providerId) ?: return
     val options = ModelOptions.ofProvider(p, store.list())
@@ -79,14 +79,14 @@ fun ModelSetupViewModel.setModelServiceTier(providerId: String, model: String, t
 }
 
 /**
- * 服务商详情「用作」里明确改选用途。
- * 主模型和 [pick] 一样先试调用;看图、轻量是手填的(列表里没有)时也先试调用(见 [verifyTyped])。没通过不改;
- * 进度和原因在 [ModelSetupUi.manualPick]。保存成功后调 [onDone]。
+ * Explicitly change the role in the provider details "Use as".
+ * The main model does a trial call first like [pick]; vision and light also do a trial call first when typed in (not in the list) (see [verifyTyped]). Nothing changes if it fails;
+ * progress and reason are in [ModelSetupUi.manualPick]. Calls [onDone] after a successful save.
  */
 fun ModelSetupViewModel.useFromProvider(role: ModelRole, providerId: String, model: String, onDone: () -> Unit = {}) {
     saveModelSelection(
         providerId, model, clearNote = role == ModelRole.Main,
-        // 主模型照样先试调用;看图、轻量只有手填的(列表里没有)才试,列表里的不试
+        // The main model still does a trial call first; vision and light are only tried when typed in (not in the list), ones in the list are not tried
         verify = when {
             role == ModelRole.Main -> { p, name -> verifyMain(p, name) }
             else -> { p, name -> if (listed(p, name)) null else verifyTyped(p, name, role) }
@@ -100,15 +100,15 @@ fun ModelSetupViewModel.useFromProvider(role: ModelRole, providerId: String, mod
 }
 
 /**
- * 保存从列表里选的对话模型。主模型先试调用这一个模型(见 [verifyMain]),通过才换,
- * 没通过原来的主模型不动;看图、轻量不试调用。手填的走 [pickManual]。
+ * Save a chat model picked from the list. The main model first does a trial call with this model (see [verifyMain]) and only switches if it passes,
+ * if it fails the old main model stays; vision and light do no trial call. Typed ones go through [pickManual].
  */
 fun ModelSetupViewModel.pick(role: ModelRole, providerId: String, model: String, onPicked: () -> Unit = {}) =
     pickRole(role, providerId, model, onPicked, if (role == ModelRole.Main) { p, name -> verifyMain(p, name) } else null)
 
 /**
- * 选择页里手填的模型名:不论哪个用途都先试调用一次(见 [verifyTyped];主模型见 [verifyMain]),通了才用,
- * 列表里没有的记为手填;没通过说原因,原来的选择不动。
+ * A model name typed on the picker page: whichever role, it does a trial call first (see [verifyTyped]; for the main model see [verifyMain]) and is only used if it works,
+ * ones not in the list are recorded as typed; if it fails the reason is explained and the old choice stays.
  */
 fun ModelSetupViewModel.pickManual(role: ModelRole, providerId: String, model: String, onPicked: () -> Unit = {}) =
     pickRole(role, providerId, model, onPicked) { p, name ->
@@ -125,24 +125,24 @@ internal fun ModelSetupViewModel.pickRole(
     }
 }
 
-/** 保存从列表里选的备援模型,一般不试调用;主模型的备援例外见下。手填的走 [pickFallbackManual]。 */
+/** Save a fallback model picked from the list, normally without a trial call; the main model's fallback is an exception, see below. Typed ones go through [pickFallbackManual]. */
 fun ModelSetupViewModel.pickFallback(role: ModelRole, slot: Int, providerId: String, model: String, onPicked: () -> Unit = {}) =
     saveFallback(role, slot, providerId, model, onPicked, verify = if (role != ModelRole.Main) null else { p, name ->
-        // 主模型的备援:跳过测试存下的那家、或列表里没有的(手填的),先试调用一次
+        // Fallback of the main model: for a provider saved by skipping the test, or a model not in the list (typed in), do a trial call first
         if (!p.savedUntested && listed(p, name)) null else verifyTyped(p, name, ModelRole.Main)
     })
 
 /**
- * [model] 在这家列出的模型目录里,且 Aira 用得上([ListedModel.usable]:目录写明只有别的接口的不算)。
- * 用不上的按手填处理,先试调用——目录里有、Aira 不会说的模型不能被静默设成看图/轻量/备援。
+ * [model] is in the model catalog this provider listed, and Aira can use it ([ListedModel.usable]: ones the catalog says only work on another endpoint do not count).
+ * Ones that cannot be used are handled like typed ones, with a trial call first: a model in the catalog that Aira does not speak must not be silently set as vision/light/fallback.
  */
 internal fun ModelSetupViewModel.listed(p: Provider, model: String): Boolean = p.models.orEmpty().any { it.id == model && it.usable }
 
-/** 备援里手填的模型名:先试调用一次(见 [verifyTyped]),通了才设上;没通过这一位不动。 */
+/** A typed model name in a fallback: do a trial call first (see [verifyTyped]) and only set it if it works; if it fails this slot stays unchanged. */
 fun ModelSetupViewModel.pickFallbackManual(role: ModelRole, slot: Int, providerId: String, model: String, onPicked: () -> Unit = {}) =
     saveFallback(role, slot, providerId, model, onPicked) { p, name -> verifyTyped(p, name, role) }
 
-/** 备援链里挪一位(上移/下移),见 [com.ganguydhrubo.aira.settings.moveFallback]。 */
+/** Move one place in the fallback chain (up/down), see [com.ganguydhrubo.aira.settings.moveFallback]. */
 fun ModelSetupViewModel.moveFallback(role: ModelRole, from: Int, to: Int) {
     if (store.moveFallback(role, from, to)) sync()
 }
@@ -165,8 +165,8 @@ internal fun ModelSetupViewModel.saveFallback(
 }
 
 /**
- * 选择页、「用作」面板保存一个模型:有 [verify] 的先过它(设主模型的试调用),
- * 再 [save]。进度和原因记在 [ModelSetupUi.manualPick]。
+ * The picker page and the "Use as" sheet save a model: if there is a [verify], it goes through it first (the trial call for setting the main model),
+ * then [save]. Progress and reason are recorded in [ModelSetupUi.manualPick].
  */
 internal fun ModelSetupViewModel.saveModelSelection(
     providerId: String, model: String, clearNote: Boolean, onPicked: () -> Unit,
@@ -207,7 +207,7 @@ internal fun ModelSetupViewModel.saveModelSelection(
     }
 }
 
-/** 撤掉指定角色的第 [slot] 位备援。 */
+/** Remove the fallback in slot [slot] of the given role. */
 fun ModelSetupViewModel.clearFallback(role: ModelRole, slot: Int) {
     scope.launch {
         withContext(io) { store.setFallback(role, slot, null) }
@@ -215,10 +215,10 @@ fun ModelSetupViewModel.clearFallback(role: ModelRole, slot: Int) {
     }
 }
 
-/** 撤掉第 [slot] 位主模型备援(项目 3)。 */
+/** Remove the main model's fallback in slot [slot] (item 3). */
 fun ModelSetupViewModel.clearFallback(slot: Int) = clearFallback(ModelRole.Main, slot)
 
-/** 看图、轻量的固定选项:「用主模型」或(只有看图)「不用」。 */
+/** Fixed options for vision and light: "Use main model" or (vision only) "Don't use". */
 fun ModelSetupViewModel.choose(role: ModelRole, choice: RoleChoice) {
     scope.launch {
         withContext(io) { store.choose(role, choice) }
@@ -226,7 +226,7 @@ fun ModelSetupViewModel.choose(role: ModelRole, choice: RoleChoice) {
     }
 }
 
-/** 把某个用途切到一个模型组;组不可用时不做。 */
+/** Switch a role to a model group; does nothing if the group is not usable. */
 fun ModelSetupViewModel.chooseGroup(role: ModelRole, groupId: String) {
     scope.launch {
         withContext(io) { store.choose(role, RoleChoice.Group(groupId)) }
@@ -234,12 +234,12 @@ fun ModelSetupViewModel.chooseGroup(role: ModelRole, groupId: String) {
     }
 }
 
-/** 保存组(新建或替换同 id);成员配置不存在、或主模型组不满足全员支持工具时返回 false。 */
+/** Save a group (new or replacing the same id); returns false if a member config does not exist, or a main-model group does not have tool support for all members. */
 suspend fun ModelSetupViewModel.saveGroup(group: ModelGroup): Boolean = withContext(io) { store.saveGroup(group) }
 
 suspend fun ModelSetupViewModel.deleteGroup(groupId: String) = withContext(io) { store.deleteGroup(groupId) }
 
-/** 组编辑时把一个「服务商 + 模型」加成成员:复用已有配置,没有就按当前能力建一条。 */
+/** When editing a group, add a "provider + model" as a member: reuse the existing config, if none build one from the current capabilities. */
 suspend fun ModelSetupViewModel.ensureConfig(providerId: String, model: String): String? = withContext(io) {
     val p = store.provider(providerId) ?: return@withContext null
     val caps = ModelOptions.ofProvider(p, store.list()).firstOrNull { it.id == model }?.capabilities
@@ -247,7 +247,7 @@ suspend fun ModelSetupViewModel.ensureConfig(providerId: String, model: String):
     store.ensureConfig(providerId, model, caps)
 }
 
-/** 选「手机自带」或「不用」,当场生效。 */
+/** Choose "Phone built-in" or "Don't use", takes effect at once. */
 fun ModelSetupViewModel.pickSpeech(choice: SpeechChoice) {
     if (choice is SpeechChoice.Provider) return
     if (stt?.migrated == true) {
@@ -265,7 +265,7 @@ fun ModelSetupViewModel.pickSpeech(choice: SpeechChoice) {
     sync()
 }
 
-/** 迁移后的目录选择只写模型引用,不试转、不探测协议。 */
+/** A catalog selection after migration only writes the model reference, no trial transcription, no protocol probing. */
 fun ModelSetupViewModel.pickSttModel(ref: VoiceModelRef, onPicked: () -> Unit = {}) {
     val controller = stt?.takeIf { it.migrated } ?: return
     controller.select(ref)
@@ -275,8 +275,8 @@ fun ModelSetupViewModel.pickSttModel(ref: VoiceModelRef, onPicked: () -> Unit = 
 }
 
 /**
- * 迁移后按目录引用直接选择;迁移前不再拿静音试转探测接口,直接按服务商类型落成显式选择(默认接口),
- * 然后调 [onPicked]。旧选择经迁移后仍带着显式 [TranscribeMethod],运行时不重新探测。
+ * After migration select directly by catalog reference; before migration, no longer probe the endpoint with a silent trial transcription, instead turn it into an explicit choice by provider type (default endpoint),
+ * then call [onPicked]. An old choice still carries an explicit [TranscribeMethod] after migration, so it is not probed again at runtime.
  */
 fun ModelSetupViewModel.pickSpeechModel(providerId: String, model: String, onPicked: () -> Unit = {}) {
     val m = model.trim()
@@ -297,7 +297,7 @@ fun ModelSetupViewModel.pickSpeechModel(providerId: String, model: String, onPic
     }
     val settings = speech ?: return
     val p = store.provider(providerId) ?: return
-    // 迁移前没有目录可依,按服务商类型落成显式选择;默认接口,不再试转探测
+    // Before migration there is no catalog to rely on, so turn it into an explicit choice by provider type; default endpoint, no more trial transcription probing
     val method = if (p.kind == ProviderConfig.Kind.Gemini) TranscribeMethod.GeminiInline else TranscribeMethod.AudioTranscriptions
     settings.set(SpeechChoice.Provider(p.id, m, method))
     sync()
@@ -308,13 +308,13 @@ internal fun ModelSetupViewModel.proxyReason(e: ModelError.Proxy): String = tr(
     if (e.failure == ProxyFailure.AuthFailed) R.string.net_proxy_auth_failed else R.string.net_proxy_unreachable,
 )
 
-/** 选择页打开时,上次试转的结果作废。 */
+/** When the picker page opens, the last trial transcription result is voided. */
 fun ModelSetupViewModel.clearSpeechProbe() { _speechProbe.value = emptyMap() }
 
-/** 选择页、「用作」面板打开时清掉上次保存的结果;还在试调用的留着(结束时自己更新)。 */
+/** When the picker page or the "Use as" sheet opens, clear the last saved result; ones still doing a trial call are kept (they update themselves when done). */
 fun ModelSetupViewModel.clearManualPick() = _state.update { it.copy(manualPick = it.manualPick.filterValues { v -> v == ListState.Running }) }
 
-/** 只测试用户在服务商页确认的这一个模型。 */
+/** Only test the one model the user confirmed on the provider page. */
 fun ModelSetupViewModel.retestModel(providerId: String, model: String) {
     val provider = store.provider(providerId) ?: return
     val key = providerId to model

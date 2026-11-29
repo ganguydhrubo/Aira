@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">API Secret</string>
     <string name="voice_field_region">Регион</string>
-    <string name="voice_region_cn">Материковый Китай</string>
+    <string name="voice_region_cn">Материковая точка доступа</string>
     <string name="voice_region_intl">Международный</string>
     <string name="calls_voice_phone_lead">Распознавание, синтез и режим для телефонных звонков.</string>
     <string name="calls_voice_follow_settings">Как в настройках голоса</string>

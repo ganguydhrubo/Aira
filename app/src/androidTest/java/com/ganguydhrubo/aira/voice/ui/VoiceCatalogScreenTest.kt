@@ -22,10 +22,10 @@ import org.junit.runner.RunWith
 import java.util.UUID
 import com.ganguydhrubo.aira.settings.ui.models.edit
 
-/** 语音模型目录页:系统模型和能力徽章可见,添加/编辑/删除自己的模型可用。 */
+/** The voice model catalog page: system models and capability badges are visible, and adding / editing / deleting one's own models works. */
 @RunWith(AndroidJUnit4::class)
 class VoiceCatalogScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -62,9 +62,9 @@ class VoiceCatalogScreenTest {
 
         // Add
         compose.onNodeWithTag("voice-catalog-add").performClick()
-        compose.onNodeWithTag("voice-catalog-service-name").performTextInput("本地服务")
+        compose.onNodeWithTag("voice-catalog-service-name").performTextInput("Local service")
         compose.onNodeWithTag("voice-catalog-model-id").performTextInput(modelId)
-        compose.onNodeWithTag("voice-catalog-display-name").performTextInput("测试模型")
+        compose.onNodeWithTag("voice-catalog-display-name").performTextInput("Test model")
         compose.onNodeWithTag("voice-catalog-cap-stt").performClick()
         compose.onNodeWithTag("voice-catalog-save-unverified").performClick()
         compose.onNodeWithTag("voice-model-$modelId").assertExists()
@@ -73,9 +73,9 @@ class VoiceCatalogScreenTest {
         // Edit
         compose.onNodeWithTag("voice-model-edit-$modelId").performClick()
         compose.onNodeWithTag("voice-catalog-display-name").performTextClearance()
-        compose.onNodeWithTag("voice-catalog-display-name").performTextInput("测试模型X")
+        compose.onNodeWithTag("voice-catalog-display-name").performTextInput("Test model X")
         compose.onNodeWithTag("voice-catalog-save-unverified").performClick()
-        compose.onNodeWithText("测试模型X").assertExists()
+        compose.onNodeWithText("Test model X").assertExists()
 
         // Delete
         compose.onNodeWithTag("voice-model-delete-$modelId").performClick()

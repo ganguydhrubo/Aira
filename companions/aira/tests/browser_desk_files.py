@@ -20,7 +20,7 @@ class DeskFilesTest(unittest.TestCase):
             expect(page.locator("#attach-file")).to_be_visible()
             page.locator("#file-picker").set_input_files({"name": "sample.csv", "mimeType": "text/csv", "buffer": b"1"})
             page.locator("#submit-goal").click()
-            expect(page.locator("#notice")).to_contain_text("sample.csv 未传完")
+            expect(page.locator("#notice")).to_contain_text("sample.csv did not finish uploading")
             expect(page.locator("#attachments")).to_contain_text("sample.csv")
             expect(page.locator("#submit-goal")).to_be_enabled()
             self.assertFalse(any(method == "POST" and path == "/api/v1/tasks" for method, path, _ in phone.calls))
@@ -52,7 +52,7 @@ class DeskFilesTest(unittest.TestCase):
             expect(page.locator("#pending-run")).to_be_visible()
             page.reload()
             page.locator("#lookup-run").click()
-            expect(page.locator("#notice")).to_contain_text("暂未查到")
+            expect(page.locator("#notice")).to_contain_text("does not have this ID yet")
             page.locator("#retry-run").click()
             expect(page.locator(".answer")).to_have_text("Recovered file")
             self.assertEqual(["staged-csv"], requests[0]["attachments"])
@@ -80,7 +80,7 @@ class DeskFilesTest(unittest.TestCase):
             if path == "/api/v1/tasks" and method == "POST":
                 submissions.append(body)
                 task = snapshot("new", "mcp-next", "Files", answer="Exported",
-                                files=[{"id": "out", "name": "核对结果.csv", "size": len(data)}])
+                                files=[{"id": "out", "name": "results.csv", "size": len(data)}])
                 tasks.insert(0, task)
                 return 201, task, {}
             if path == "/api/v1/tasks/new":
@@ -92,12 +92,12 @@ class DeskFilesTest(unittest.TestCase):
         with browser_desk(respond) as (page, _):
             page.locator("#new-chat").click()
             with page.expect_file_chooser() as chooser:
-                page.get_by_role("button", name="附加文件").click()
-            chooser.value.set_files({"name": "输入.csv", "mimeType": "application/octet-stream", "buffer": data})
+                page.get_by_role("button", name="Attach files").click()
+            chooser.value.set_files({"name": "input.csv", "mimeType": "application/octet-stream", "buffer": data})
             page.locator("#goal").evaluate("""(field, encoded) => {
                 const b = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
                 const clip = new DataTransfer();
-                clip.items.add(new File([b], "截图.png", {type:"image/png"}));
+                clip.items.add(new File([b], "screenshot.png", {type:"image/png"}));
                 field.dispatchEvent(new ClipboardEvent("paste", {clipboardData: clip, bubbles:true, cancelable:true}));
             }""", base64.b64encode(image).decode())
             expect(page.locator(".file-chip")).to_have_count(2)
@@ -106,15 +106,15 @@ class DeskFilesTest(unittest.TestCase):
             page.locator("#new-chat").click()
             expect(page.locator(".file-chip")).to_have_count(2)
             page.locator("#submit-goal").click()
-            button = page.get_by_role("button", name="下载 核对结果.csv")
+            button = page.get_by_role("button", name="Download results.csv")
             expect(button).to_be_enabled()
             self.assertEqual(1, len(submissions))
             self.assertEqual("", submissions[0]["goal"])
-            self.assertEqual([("输入.csv", data), ("截图.png", image)],
+            self.assertEqual([("input.csv", data), ("screenshot.png", image)],
                              [(uploads[k][0]["name"], bytes(uploads[k][1])) for k in submissions[0]["attachments"]])
             with page.expect_download() as saved:
                 button.click()
-            self.assertEqual("核对结果.csv", saved.value.suggested_filename)
+            self.assertEqual("results.csv", saved.value.suggested_filename)
             self.assertEqual(data, Path(saved.value.path()).read_bytes())
             expect(page.locator("#attachments")).to_be_empty()
 

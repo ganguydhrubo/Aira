@@ -1,6 +1,6 @@
 {
   "id": "web-python-release-table",
-  "goal": "打开 Python 官网下载页(https://www.python.org/downloads/),把「Active Python Releases」表格里至少三个版本的维护状态和停止支持日期列出来",
+  "goal": "Open the Python website download page (https://www.python.org/downloads/) and list the maintenance status and end-of-support date of at least three versions in the 'Active Python Releases' table",
   "apps": [],
   "category": "read",
   "partition": "holdout",
@@ -19,5 +19,5 @@
   ],
   "maxSteps": 20,
   "timeoutSec": 360,
-  "note": "桌面版页面上的表格读数;版本号、日期都要在读屏里"
+  "note": "Reading a table on the desktop page; the version numbers and dates must appear in the screen reading"
 }

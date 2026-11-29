@@ -28,8 +28,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
 /**
- * 这个对话的通话记录,新的在上:接通时刻,下面一行时长(还在通的是「通话中」,没说话的注明)。
- * 点一条到聊天里那一通开头,不另开回放页。
+ * This conversation's call records, newest on top: the connect time, and below it one line of duration ("In a call" for one still going, with ones where nothing was said noted).
+ * Tapping an entry goes to the beginning of that call in the chat, and no separate replay page is opened.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

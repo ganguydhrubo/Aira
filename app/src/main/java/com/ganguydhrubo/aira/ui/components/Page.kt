@@ -30,10 +30,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 子页面的骨架:页面底 + 带返回的顶栏 + 一列可滚动的内容(左右留 [AiraSpace.Page],避开导航栏)。
- * 内容里直接放 [GroupLabel] / [GroupCard] / [FooterNote]。
- * [scrollState] 不给时用本页自己组合里记的,本页一离开组合就丢;在一处切页显示、翻回来要停在原位的页面,
- * 由切页的一方经 [PageScrolls] 给进来。
+ * Skeleton of a sub-page: page background + top bar with back + a column of scrollable content (with [AiraSpace.Page] on the left and right, avoiding the navigation bar).
+ * Put [GroupLabel] / [GroupCard] / [FooterNote] directly in the content.
+ * When [scrollState] is not given, the one remembered in this page own composition is used, and it is lost as soon as the page leaves composition; for pages that are switched in one place and must return to their original position when flipped back,
+ * the side that switches pages hands it in through [PageScrolls].
  */
 @Composable
 fun PageScaffold(
@@ -45,9 +45,9 @@ fun PageScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = scrollState ?: rememberScrollState()
-    // 带着位置重新进入组合(切页回来)时,首帧布局里晚一帧才出来的内容(简约列表的卡片脚注,见 rememberCardNote)还没占位,
-    // 可滚动上限偏小,带着的位置会被截短:等上限长回来、这期间没人动过,再放回原来的位置。
-    // 带进来的位置要在组合里读:LaunchedEffect 的协程是派发后才跑的,那时首帧布局可能已经把它截短了
+    // When re-entering composition with a carried position (coming back after a page switch), content that appears one frame late in the first-frame layout (the card footnotes of the simple list, see rememberCardNote) does not occupy space yet,
+    // so the scrollable maximum is too small and the carried position would be cut short: wait until the maximum grows back and nobody has moved in the meantime, then put the original position back.
+    // The carried position must be read in composition: the coroutine of a LaunchedEffect runs only after dispatch, by which time the first-frame layout may already have cut it short
     val wanted = remember(scroll) { scroll.value }
     val placed = remember(scroll) { CompletableDeferred<Unit>() }
     if (scrollState != null) LaunchedEffect(scroll) {
@@ -76,21 +76,21 @@ fun PageScaffold(
     }
 }
 
-/** 带着的位置被首帧截短后,最多等这么久让晚一帧的内容出来;再久就当内容确实变短了。 */
+/** After a carried position is cut short by the first frame, wait at most this long for the late content to appear; longer than that and the content is considered really shorter. */
 private const val CLIPPED_RESTORE_MS = 500L
 
 /**
- * 按页记着的滚动位置,给在一处切页显示的 [PageScaffold] 页面用:切到别的页时当前页离开组合,
- * 它自己 [rememberScrollState] 记的位置随之丢掉,切回来就回到顶部。位置放在切页的那一位
- * (翻页期间一直在组合里),各页用 [of] 取自己的交给 [PageScaffold] 的 `scrollState`;
- * 页面重建(换界面语言、进程被回收后恢复)时经 [Saver] 带回来。存下来的位置按枚举名记,一处翻页的页面要在同一个枚举里。
+ * Scroll positions remembered per page, for pages of a [PageScaffold] that are switched in one place: when switching to another page the current page leaves composition,
+ * the position remembered by its own [rememberScrollState] is lost with it, and switching back returns to the top. The positions are kept at the level that switches pages
+ * (always in composition while pages are flipped), and each page takes its own through [of] and hands it to the `scrollState` of [PageScaffold];
+ * when the page is rebuilt (UI language changed, restored after the process was reclaimed) they are brought back through the [Saver]. Saved positions are recorded by enum name, so pages flipped in one place must be in the same enum.
  */
 class PageScrolls(saved: Map<String, Any?> = emptyMap()) {
-    /** 重建前各页存下来的位置,那一页第一次被取到时顶上。 */
+    /** The positions saved for each page before the rebuild; applied at the top the first time that page is fetched. */
     private val pending = saved.mapValues { (_, position) -> (position as? Number)?.toInt() ?: 0 }.toMutableMap()
     private val states = HashMap<Enum<*>, ScrollState>()
 
-    /** [page] 这一页的滚动状态,第一次取时新建。 */
+    /** The scroll state of [page], created the first time it is fetched. */
     fun of(page: Enum<*>): ScrollState = states.getOrPut(page) {
         ScrollState(0).also { it.dispatchRawDelta((pending.remove(page.name) ?: 0).toFloat()) }
     }

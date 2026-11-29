@@ -60,9 +60,9 @@ internal object VendorStt {
     fun parseDeepgram(root: JsonObject): String =
         root.path("results", "channels", 0, "alternatives", 0, "transcript").string().orEmpty().trim()
 
-    /** Azure needs a full locale; a bare or missing tag falls back to Chinese (the default UI audience). */
+    /** Azure needs a full locale; a bare or missing tag falls back to English. */
     fun azureLocale(language: String?): String = when {
-        language == null -> "zh-CN"
+        language == null -> "en-US"
         language.contains('-') -> language
         language == "en" -> "en-US"
         language == "zh" -> "zh-CN"

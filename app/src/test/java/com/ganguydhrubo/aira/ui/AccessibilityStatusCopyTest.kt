@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.ui
 
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.settings.AccessibilityState
 import com.ganguydhrubo.aira.settings.Problem
 import org.junit.Assert.assertEquals
@@ -13,7 +13,7 @@ import com.ganguydhrubo.aira.settings.ui.Fix
 import com.ganguydhrubo.aira.settings.ui.StatusCopy
 
 class AccessibilityStatusCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @Test fun restrictedDisabledAccessibilityExplainsTheAppInfoRoute() {
         val problem = Problem.Accessibility(AccessibilityState.Off, restrictedSettings = true)

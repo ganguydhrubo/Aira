@@ -10,14 +10,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
-/** 同一句原话在这么久内再派一次,当成重复,回第一次的任务。 */
+/** If the same original words are dispatched again within this time, it counts as a duplicate and returns the first task. */
 const val DISPATCH_DEDUPE_MS = 30_000L
 
 /**
- * 执行前台的工具调用。四个工具都带用户原话(words),先过 [words](代码核对这段确实是用户说过的),对不上就拒绝;
- * 交给后台、记进账本的是这段所在的整句,不是前台摘的片段。取消只认用户这一轮的原话。
- * 任务编号只认 [ledger] 里这次对话派过的。派出的任务挂在 [conversationId] 下,开始或排上队后交给 [onDispatched]。[DeskTools.ASK_OWNER] 由电话适配层自己处理,这里不接;
- * 其他不认识的工具名(包括已去掉的查询类工具)一律回 unsupported。
+ * Executes the front desk's tool calls. All four tools carry the user's original words (words), which first go through [words] (the code checks that this stretch was really said by the user), and are refused if they do not match;
+ * what is handed to the background and recorded in the ledger is the whole sentence the stretch sits in, not the fragment the front desk picked out. Cancel recognises only the user's words from this turn.
+ * Task ids are recognised only if they are in the [ledger] for tasks dispatched in this conversation. A dispatched task is attached under [conversationId] and handed to [onDispatched] once started or queued. [DeskTools.ASK_OWNER] is handled by the phone adapter itself and is not connected here;
+ * any other unknown tool name (including removed lookup tools) always returns unsupported.
  */
 class DeskToolExecutor(
     private val tasks: DeskTaskPort,
@@ -27,7 +27,7 @@ class DeskToolExecutor(
     private val conversationId: String,
     private val onDispatched: (DeskTaskEntry) -> Unit = {},
 ) {
-    /** 查重和登记要连着做,否则同一句话并发派两次会都派出去。 */
+    /** Dedup and registration must be done together, otherwise the same sentence dispatched twice concurrently would be dispatched both times. */
     private val dispatching = Mutex()
 
     suspend fun execute(name: String, args: JsonObject): JsonObject = when (name) {
@@ -43,11 +43,11 @@ class DeskToolExecutor(
         val words = verifiedWords(args) ?: return wordsRejected()
         val note = args.string("note").orEmpty()
         val title = args.string("title")?.ifBlank { null } ?: fragment.take(DESK_LINE_MAX_CHARS)
-        // 查重看前台要的是哪件(摘的那段、备注、标题):一句话可以派几件,各件带的整句相同
+        // Dedup looks at which task the front desk means (the fragment picked, the note, the title): one sentence can dispatch several tasks, each carrying the same whole sentence
         val asked = listOf(fragment.trim(), note.trim(), title.trim()).joinToString("\n")
         return dispatching.withLock {
             val now = clock()
-            // 上一件同样的任务已经结束(或端口已不认识它)时不算重复,当新任务派。
+            // When the previous identical task has already ended (or the port no longer recognises it) it does not count as a duplicate, and is dispatched as a new task
             ledger.find(asked, since = now - DISPATCH_DEDUPE_MS)?.takeIf { isUnfinished(it.taskId) }?.let {
                 return@withLock buildJsonObject { put("status", "already_dispatched"); put("task_id", it.taskId) }
             }
@@ -73,9 +73,9 @@ class DeskToolExecutor(
     }
 
     /**
-     * 用户在输入框带着文件发来的一句:不经前台模型,直接派成一件新任务(前台的工具不收文件)。[typed] 是用户打的整句,
-     * 不空时照样要过核对(只有文件、没写话时交给后台的只有代码写的文件行);[prepare] 见 [DeskTaskPort.dispatchWithFiles]。
-     * 结果和 dispatch_task 同形。不查重:每次带的文件不同。放文件期间不占派单的锁,前台照样能派别的。
+     * A message the user sent from the input box with files: it does not go through the front desk model and is dispatched directly as a new task (front desk tools do not take files). [typed] is the whole sentence the user typed,
+     * and when not empty it still has to pass the check (with only files and no words, what is handed to the background is only the file lines the code wrote); for [prepare] see [DeskTaskPort.dispatchWithFiles].
+     * The result has the same shape as dispatch_task. No dedup: the files differ each time. The dispatch lock is not held while the files are placed, so the front desk can still dispatch other tasks.
      */
     suspend fun dispatchWithFiles(typed: String, title: String, prepare: suspend (child: String) -> String?): JsonObject {
         val words = if (typed.isBlank()) typed else this.words.said(typed) ?: return wordsRejected()
@@ -113,7 +113,7 @@ class DeskToolExecutor(
         return action(id, words)
     }
 
-    /** 停一件任务:编号得是派过的,原话得是用户这一轮说的(汇报、任务板上的话都不能让它停)。 */
+    /** Stop one task: the id must have been dispatched, and the words must be from the user's current turn (words in a report or on the task board cannot make it stop). */
     private fun cancel(args: JsonObject): JsonObject {
         val id = knownTask(args) ?: return status("unknown_task")
         args.string("words")?.takeIf { it.isNotBlank() }?.let(words::saidNow) ?: return wordsRejected()
@@ -122,7 +122,7 @@ class DeskToolExecutor(
 
     private fun knownTask(args: JsonObject): String? = args.string("task_id")?.takeIf { ledger.get(it) != null }
 
-    /** 核对过的整句:前台给的那段落在用户说过的哪一句里,就交那一句。 */
+    /** The checked whole sentence: whichever sentence the user said that the front desk's fragment falls in, that sentence is handed over. */
     private fun verifiedWords(args: JsonObject): String? = args.string("words")?.takeIf { it.isNotBlank() }?.let(words::said)
 
     private fun accepted(ok: Boolean) = status(if (ok) "ok" else "not_accepted")

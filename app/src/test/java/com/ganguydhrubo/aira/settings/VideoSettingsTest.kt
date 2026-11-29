@@ -14,7 +14,7 @@ class VideoSettingsTest {
         assertFalse(state.enabled)
         assertNull(state.choice)
         assertEquals(1, state.maxPerTask)
-        // 没选服务商:核对结果是 None,TaskRun 不建生成端口
+        // No provider chosen: the check result is None, and TaskRun does not build a generation port
         assertEquals(VideoSelection.None, VideoProviders.resolve(state.choice, emptyList()))
     }
 

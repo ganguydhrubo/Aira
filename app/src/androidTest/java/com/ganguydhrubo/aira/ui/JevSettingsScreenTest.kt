@@ -24,7 +24,7 @@ import com.ganguydhrubo.aira.settings.ui.JevSettingsScreen
 
 @RunWith(AndroidJUnit4::class)
 class JevSettingsScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
     @get:Rule val tmp = TemporaryFolder()
     private val aes = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()

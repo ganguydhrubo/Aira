@@ -26,7 +26,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class FileViewerScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -54,10 +54,10 @@ class FileViewerScreenTest {
     }
 
     @Test fun markdownFileIsRendered() {
-        show(file("notes.md", "# 周报\n\n本周完成了 **三件事**。\n\n- 第一项\n- 第二项\n"), "notes.md")
+        show(file("notes.md", "# Weekly report\n\nFinished **three things** this week.\n\n- First item\n- Second item\n"), "notes.md")
         compose.onNodeWithTag("viewer.markdown").assertIsDisplayed()
-        compose.onNodeWithText("周报").assertIsDisplayed()
-        compose.onNodeWithText("第一项").assertIsDisplayed()
+        compose.onNodeWithText("Weekly report").assertIsDisplayed()
+        compose.onNodeWithText("First item").assertIsDisplayed()
         compose.onNodeWithText("notes.md").assertIsDisplayed()
     }
 
@@ -72,7 +72,7 @@ class FileViewerScreenTest {
         assertNull(FileViewer.kindOf(context, uri, "archive.zip"))
         show(uri, "archive.zip")
         compose.onNodeWithTag("viewer.unsupported").assertIsDisplayed()
-        compose.onNodeWithText("用其他应用打开").assertIsDisplayed()
+        compose.onNodeWithText("Open with another app").assertIsDisplayed()
     }
 
     @Test fun textCanBeSearched() {
@@ -86,14 +86,14 @@ class FileViewerScreenTest {
     }
 
     @Test fun markdownCanBeSearched() {
-        show(file("readme.md", "# 说明\n\n正文里的关键词\n\n- 关键词二\n"), "readme.md")
-        openFind("关键词")
+        show(file("readme.md", "# Notes\n\nKeyword in the body\n\n- Keyword two\n"), "readme.md")
+        openFind("Keyword")
         waitForCount("1/2")
     }
 
     @Test fun searchSaysWhenNothingMatches() {
         show(file("run.log", "line one\n"), "run.log")
-        openFind("找不到的词")
+        openFind("word that is not found")
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText(context.getString(R.string.viewer_find_no_matches)).fetchSemanticsNodes().isNotEmpty()
         }
@@ -103,7 +103,7 @@ class FileViewerScreenTest {
         val text = "line one\nline two\n"
         show(file("notes.txt", text), "notes.txt")
         compose.onNodeWithContentDescription(context.getString(R.string.viewer_copy)).performClick()
-        // 测试窗口拿到焦点前,系统不让读剪贴板
+        // The system does not let the clipboard be read until the test window has focus
         compose.waitUntil(5_000) { compose.activity.hasWindowFocus() }
         compose.runOnIdle {
             val clipboard = context.getSystemService(ClipboardManager::class.java)

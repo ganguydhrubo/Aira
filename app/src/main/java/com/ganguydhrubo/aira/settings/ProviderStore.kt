@@ -37,52 +37,52 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 
 /**
- * 服务商、模型配置的存取与用途选择。配置存成 JSON 文件,API Key 经 [KeyCipher] 加密后另存一个文件,每个服务商一份。
+ * Storage and access of providers and model configurations, and role selection. Configurations are stored as a JSON file, API keys are encrypted with [KeyCipher] and stored in another file, one per provider.
  *
- * 用户管三层:连了哪些服务商、每个用途([RoleChoices])用哪个模型或模型组、模型组里有哪些模型。
- * 模型配置([ProviderConfig])是内部的一层:选模型或用进组时当场建,没有用途、也没有组再用它就删掉
- * (见 [prune];Key 按服务商存,删配置不动 Key)。选具体模型时把对应的能力标记记为 true(见 [choose])。
+ * The user manages three layers: which providers are connected, which model or model group each role ([RoleChoices]) uses, and which models are in a model group.
+ * The model configuration ([ProviderConfig]) is an internal layer: it is built on the spot when a model is chosen or put into a group, and deleted when no role and no group uses it any more
+ * (see [prune]; keys are stored per provider, and deleting a configuration does not touch the key). When a specific model is chosen, the matching capability flag is recorded as true (see [choose]).
  *
- * 旧版本的文件:只有模型配置、Key 按配置 id 存的,读入时按 [ProviderConnection.keyOf] 归成服务商,
- * Key 取那组里任一条的,原来按配置 id 存的 Key 清掉(见 [migrate]);用途只记了显式指定的,
- * 读入时把那时实际生效的分配一次写明(见 [migrateRoles])。已迁移好的不再动,重复执行没有副作用。
+ * Files of old versions: only model configurations, with keys stored per configuration id; on reading they are grouped into providers by [ProviderConnection.keyOf],
+ * the key is taken from any one in the group, and the keys originally stored per configuration id are cleared (see [migrate]); roles recorded only the explicitly specified ones,
+ * and on reading, the assignment actually in effect then is written out once (see [migrateRoles]). What has already been migrated is not touched again, and repeating it has no side effects.
  *
- * 拿来调用的模型只从 [modelFor] 出去,出去前一律套上计量(见 [metered]),每次调用都记到 [usage]:
- * 谁调用、调用几次都不用各自记账。
+ * A model used for calls leaves only through [modelFor], and before leaving it always has metering applied (see [metered]), and every call is recorded in [usage]:
+ * whoever calls, and however many times, nobody needs to keep their own accounts.
  */
 class ProviderStore(
     dir: File,
     internal val cipher: KeyCipher,
     internal val usage: UsageSink = UsageSink { _, _ -> },
-    /** 每次请求前实时查询这家当前本地日的已报告 Token；默认不启用每日限制。 */
+    /** Before each request, looks up in real time this provider's reported tokens for the current local day; the daily limit is not enabled by default. */
     internal val dailyUsage: (String) -> Long = { 0L },
     internal val newId: () -> String = { UUID.randomUUID().toString() },
-    /** 发给模型服务的 User-Agent;App 给 `Aira/<版本>`。 */
+    /** The User-Agent sent to model services; the app gives `Aira/<version>`. */
     internal val userAgent: String = "Aira",
-    /** 列模型:接口类型、地址、Key、每个请求都带的头。 */
+    /** Listing models: API type, address, key, and the headers carried by every request. */
     internal val modelLister: suspend (ProviderConfig.Kind, String, String?, Map<String, String>) -> ModelListResult = ::listAvailable,
-    /** 「用 ChatGPT 登录」的授权服务(换令牌、刷新、注销)。 */
+    /** The authorisation service for "Sign in with ChatGPT" (token exchange, refresh, revocation). */
     val chatGptAuth: ChatGptAuth = defaultChatGptAuth,
-    /** xAI 订阅登录(设备码、刷新)。 */
+    /** xAI subscription sign-in (device code, refresh). */
     val xaiAuth: XaiAuth = defaultXaiAuth,
-    /** OpenRouter 账号授权(换 Key)。 */
+    /** OpenRouter account authorisation (exchanging for a key). */
     val openRouterAuth: OpenRouterAuth = defaultOpenRouterAuth,
-    /** 主动能力今天已报告的 Token(各服务商合计)、它的每日预算、今天已发出的请求数;每次请求前实时读。 */
+    /** Tokens reported today for proactive features (all providers combined), its daily budget, and the number of requests sent today; read in real time before each request. */
     internal val proactiveUsage: () -> Long = { 0L },
     internal val proactiveLimit: () -> Long = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
     internal val proactiveCalls: () -> Long = { 0L },
-    /** 角色和组以外仍拥有配置的外部引用；组合根只提供 id 集，不让设置层依赖聊天或界面。 */
+    /** External references that still own configurations outside roles and groups; the composition root only provides the id set, so the settings layer does not depend on chat or the UI. */
     internal val externalConfigReferences: () -> Set<String> = { emptySet() },
     /**
-     * 建可调用的模型:配置、Key、服务商列表里给这个模型单独指定的接口(没有为 null,按配置的接口类型和地址)、请求头等。
-     * 为 null 时用内置的适配器(测试里换成假的)。
+     * Builds a callable model: configuration, key, the separately specified API for this model in the provider's list (null if none, then by the configured API type and address), request headers, etc.
+     * When null the built-in adapter is used (replaced with a fake in tests).
      */
     modelFactory: ((ProviderConfig, String?, ModelEndpoint?, ClientSetup) -> ChatModel)? = null,
 ) {
     internal val modelFactory: (ProviderConfig, String?, ModelEndpoint?, ClientSetup) -> ChatModel = modelFactory ?: ::buildModel
-    /** 每个 ChatGPT 服务商一份:同一时刻只有一个在换令牌。 */
+    /** One per ChatGPT provider: only one at a time exchanges tokens. */
     internal val chatGptTokens = mutableMapOf<String, ChatGptTokens>()
-    /** 每个订阅账号一份,和 ChatGPT 一样同一时刻只有一个在换令牌。 */
+    /** One per subscription account; like ChatGPT, only one at a time exchanges tokens. */
     internal val accountTokens = mutableMapOf<String, AccountTokens>()
     internal val configFile = File(dir, CONFIG_FILE)
     internal val keyFile = File(dir, KEY_FILE)
@@ -90,10 +90,10 @@ class ProviderStore(
     internal val json = Json { ignoreUnknownKeys = true }
 
     internal val _providers = MutableStateFlow<List<Provider>>(emptyList())
-    /** 已连接的服务商,按连接的先后。 */
+    /** Connected providers, in the order they were connected. */
     val providers: StateFlow<List<Provider>> = _providers.asStateFlow()
 
-    // 换 Key 时服务商列表可能没变，额度页用版本号作废旧结果。
+    // When the key changes the provider list may not change; the quota page uses a version number to invalidate old results.
     internal val _providerKeyRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
     internal val providerKeyRevisions = _providerKeyRevisions.asStateFlow()
 
@@ -101,21 +101,21 @@ class ProviderStore(
     val configs: StateFlow<List<ProviderConfig>> = _configs.asStateFlow()
 
     internal val _roles = MutableStateFlow(RoleChoices())
-    /** 三个用途各选了什么;指向的配置都在 [configs] 里。 */
+    /** What each of the three roles chose; the configurations pointed to are all in [configs]. */
     val roles: StateFlow<RoleChoices> = _roles.asStateFlow()
 
     internal val _groups = MutableStateFlow<List<ModelGroup>>(emptyList())
-    /** 模型组,按创建/保存的先后。 */
+    /** Model groups, in the order created / saved. */
     val groups: StateFlow<List<ModelGroup>> = _groups.asStateFlow()
 
-    /** 组成员健康状态,进程内共享:同一服务商的同一模型冷却一次就够。 */
+    /** Group member health state, shared within the process: for the same model of the same provider, one cooldown is enough. */
     internal val health = ModelHealthRegistry()
-    /** 同一对话固定成员,进程内;重启清空。 */
+    /** Members pinned within the same conversation, in the process; cleared on restart. */
     internal val sticky = StickyTable()
-    /** 加权轮询的累计值,按组共享;每个任务新建池时沿用。 */
+    /** Cumulative weighted round-robin values, shared per group; reused when each task builds a new pool. */
     internal val weights = GroupWeights()
 
-    /** 服务商 id → 加密后的 Key。 */
+    /** Provider id -> encrypted key. */
     internal var keys: Map<String, String> = emptyMap()
 
     init {
@@ -147,13 +147,13 @@ class ProviderStore(
     internal fun JsonObject.positiveInt(k: String) = (this[k] as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 }
     internal fun JsonObject.positiveLong(k: String) = (this[k] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 }
 
-    /** 给出进程里那一份的 Application。 */
+    /** Gives the Application of the one in the process. */
     interface Owner {
         val providers: ProviderStore
     }
 
     /**
-     * 保存用户选定的模型用途。
+     * Saves the model roles the user chose.
      */
     @Synchronized
     fun use(role: ModelRole, providerId: String, model: String, caps: Capabilities): Boolean {
@@ -168,7 +168,7 @@ class ProviderStore(
         val configs = if (existing == null) _configs.value + selected else _configs.value.map {
             if (it.id == existing.id) selected else it
         }
-        // 没有用途、组或对话引用的配置删掉(和 [prune] 一样)
+        // Delete configurations that no role, group or conversation refers to (same as [prune])
         val used = roles.referenced + _groups.value.flatMap { g -> g.members.map { it.configId } } + externalConfigReferences()
         return saveRoleSelection(_providers.value, configs.filter { it.id in used }, roles)
     }
@@ -178,22 +178,22 @@ class ProviderStore(
         internal const val KEY_FILE = "provider-keys.json"
         internal const val CHATGPT_HOST_FILE = "chatgpt-host.json"
 
-        /** 各家预设沿用的旧上下文默认值;预设改了默认后,存着这个值的配置由 [repairStaleContextDefaults] 跟上去。 */
+        /** The old context default that presets used; after a preset changes its default, configurations still holding this value are brought along by [repairStaleContextDefaults]. */
         internal const val LEGACY_DEFAULT_CONTEXT_TOKENS = 64_000
 
-        /** `uses` 里每个用途的 `use`:具体模型(另记 `config`)、模型组(另记 `group`)、用主模型、不用。旧版本的文件里只有 `roles`。 */
+        /** The `use` of each role in `uses`: specific model (with `config` recorded), model group (with `group` recorded), use main model, not used. Files of old versions have only `roles`. */
         internal const val USE_MODEL = "model"
         internal const val USE_GROUP = "group"
         internal const val USE_MAIN = "main"
         internal const val USE_NONE = "none"
 
-        // 连服务商的客户端都经 NetProxy 建:走设置 › 网络代理,本机、局域网地址(本地模型)直连
+        // Even the client for connecting to providers is built through NetProxy: it follows Settings > Network proxy, and local and LAN addresses (local models) connect directly
         internal val http by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS)) }
 
-        /** 和对话模型共用的连接池;同一服务商的其他请求(如语音转写)也用它。 */
+        /** The connection pool shared with the conversation model; other requests to the same provider (such as voice transcription) use it too. */
         val modelHttp: OkHttpClient get() = http
 
-        /** 列模型、账号登录换令牌用的:读超时短一些,同样走网络代理。 */
+        /** For listing models and account sign-in token exchange: shorter read timeout, likewise through the network proxy. */
         internal val shortHttp by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)) }
 
         internal val catalog by lazy { ModelCatalog(shortHttp) }
@@ -202,19 +202,19 @@ class ProviderStore(
         internal val defaultOpenRouterAuth by lazy { OpenRouterAuth(shortHttp) }
         internal val defaultXaiAuth by lazy { XaiAuth(shortHttp) }
 
-        /** ChatGPT 服务商的名字(品牌名,不随界面语言变)。 */
+        /** The name of the ChatGPT provider (a brand name, does not change with the UI language). */
         const val CHATGPT_NAME = "ChatGPT"
-        /** 用 xAI 账号登录的服务商的名字(品牌名,不随界面语言变)。和填 Key 的「xAI」预设不是同一家。 */
+        /** The name of the provider signed in with an xAI account (a brand name, does not change with the UI language). It is not the same as the "xAI" preset where a key is entered. */
         const val XAI_NAME = "xAI / Grok"
-        /** 用 OpenRouter 账号授权的服务商:名字和预设一样,[Provider.signIn] 标成这个。 */
+        /** The provider authorised with an OpenRouter account: the name is the same as the preset, and [Provider.signIn] is marked as this. */
         const val OPENROUTER_NAME = "OpenRouter"
         const val OPENROUTER_SIGN_IN = "openrouter"
-        /** 出错说明里怎么称呼这家的登录。 */
+        /** How to refer to this provider's sign-in in error messages. */
         internal const val XAI_ACCOUNT = "xAI"
 
         /**
-         * 试调用:临时配置的 id、系统提示、那句话、试用的工具、回复上限。
-         * 上限留得够一次工具调用,连同必须先想一想的模型的思考(Messages、generateContent 把思考也算在上限里)。
+         * Trial call: the id of the temporary configuration, the system prompt, the sentence, the tool to try, and the reply limit.
+         * The limit is left big enough for one tool call, plus the reasoning of models that must think first (Messages and generateContent count reasoning in the limit too).
          */
         internal const val PROBE_ID = "probe"
         internal const val PROBE_SYSTEM = "This is a connection test. Call the get_time tool now. Do not answer with text."
@@ -223,8 +223,8 @@ class ProviderStore(
         internal const val PROBE_MAX_TOKENS = 1024
 
         /**
-         * 列模型的接口:OpenAI 兼容、Responses、ChatGPT 和 xAI 都是 `GET {base}/models`(Bearer;订阅登录的 [apiKey] 是访问令牌)。
-         * [headers] 每个请求都带(见 [ClientHeaders])。
+         * The API for listing models: OpenAI-compatible, Responses, ChatGPT and xAI are all `GET {base}/models` (Bearer; for subscription sign-in the [apiKey] is the access token).
+         * [headers] are carried by every request (see [ClientHeaders]).
          */
         suspend fun listAvailable(kind: ProviderConfig.Kind, baseUrl: String, apiKey: String?, headers: Map<String, String>): ModelListResult =
             when (kind) {
@@ -235,14 +235,14 @@ class ProviderStore(
             }
 
         /**
-         * 调用这个模型用哪种适配器、交给它什么 Base URL。建模型([buildModel])和给思考档位([ReasoningOptions])都按它。
-         * 订阅登录(xAI)固定走这一家的接口,不跟模型列表里写的别的协议走,免得把订阅转去另一个接口。
+         * Which adapter to use for calling this model, and what Base URL to give it. Building a model ([buildModel]) and offering reasoning levels ([ReasoningOptions]) both follow it.
+         * Subscription sign-in (xAI) always uses this provider's own API and does not follow other protocols written in the model list, so the subscription is not diverted to another API.
          */
         internal fun adapterFor(cfg: ProviderConfig, endpoint: ModelEndpoint?): Pair<ProviderConfig.Kind, String> =
             if (endpoint == null || cfg.kind == ProviderConfig.Kind.Xai) cfg.kind to cfg.baseUrl
             else ProviderConfig.Kind.of(endpoint.protocol) to endpoint.adapterBaseUrl
 
-        /** 产品里的那份(App 建):配置在 files/settings 下,Key 用 Android 密钥库加密,用量记到 [usage]。 */
+        /** The one in the product (built by the app): configuration is under files/settings, keys are encrypted with the Android keystore, and usage is recorded in [usage]. */
         fun create(
             context: Context, usage: UsageSink, userAgent: String, dailyUsage: (String) -> Long = { 0L },
             proactiveUsage: () -> Long = { 0L }, proactiveLimit: () -> Long = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
@@ -252,7 +252,7 @@ class ProviderStore(
                 dailyUsage = dailyUsage, userAgent = userAgent, proactiveUsage = proactiveUsage, proactiveLimit = proactiveLimit,
                 proactiveCalls = proactiveCalls, externalConfigReferences = externalConfigReferences)
 
-        /** App 内共用的那份(经 [Owner] 给出)。 */
+        /** The one shared within the app (given through [Owner]). */
         fun get(context: Context): ProviderStore = (context.applicationContext as? Owner)?.providers
             ?: error("the Application (${context.applicationContext.javaClass.name}) must implement ProviderStore.Owner to give the model settings")
     }

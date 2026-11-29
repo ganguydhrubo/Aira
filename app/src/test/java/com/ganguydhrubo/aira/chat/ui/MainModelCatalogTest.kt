@@ -50,11 +50,11 @@ class MainModelCatalogTest {
         val p = s.connectOne("P", "m1", "m2")
         val a = s.ensureConfig(p.id, "m1", cap())!!
         val b = s.ensureConfig(p.id, "m2", cap())!!
-        s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a), GroupMember(b))))
+        s.saveGroup(ModelGroup("g", "Primary fallback", members = listOf(GroupMember(a), GroupMember(b))))
 
         val options = ProviderMainModelCatalog(s).options()
         assertEquals(listOf(ModelChoice.Group("g"), ModelChoice.Model(a), ModelChoice.Model(b)), options.map { it.choice })
-        assertEquals("主力兜底", options[0].title)
+        assertEquals("Primary fallback", options[0].title)
         assertEquals(2, options[0].memberCount)
         assertTrue(options[0].group)
         assertEquals("P", options[1].subtitle)
@@ -82,12 +82,12 @@ class MainModelCatalogTest {
         val p = s.connectOne("P", "m1", "m2")
         val a = s.ensureConfig(p.id, "m1", cap())!!
         val b = s.ensureConfig(p.id, "m2", cap())!!
-        s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a), GroupMember(b))))
+        s.saveGroup(ModelGroup("g", "Primary fallback", members = listOf(GroupMember(a), GroupMember(b))))
         s.choose(ModelRole.Main, RoleChoice.Group("g"))
         val catalog = ProviderMainModelCatalog(s)
 
-        assertEquals("主力兜底", catalog.globalLabel())
-        assertEquals("主力兜底", catalog.label(ModelChoice.Group("g")))
+        assertEquals("Primary fallback", catalog.globalLabel())
+        assertEquals("Primary fallback", catalog.label(ModelChoice.Group("g")))
         assertEquals("m2", catalog.label(ModelChoice.Model(b)))
         assertTrue(catalog.isGroup(ModelChoice.Group("g")))
         assertFalse(catalog.isGroup(ModelChoice.Model(b)))
@@ -108,12 +108,12 @@ class MainModelCatalogTest {
         val p = s.connectOne("P", "m1", "m2")
         val a = s.ensureConfig(p.id, "m1", cap())!!
         val b = s.ensureConfig(p.id, "m2", cap())!!
-        s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a), GroupMember(b))))
+        s.saveGroup(ModelGroup("g", "Primary fallback", members = listOf(GroupMember(a), GroupMember(b))))
         val catalog = ProviderMainModelCatalog(s)
         assertEquals(3, catalog.options().size)
         s.deleteGroup("g")
         assertTrue(catalog.options().none { it.group })
-        // 删组会 prune 不再被引用的成员配置；重新加回后同一目录实例也要立刻看到。
+        // Deleting a group prunes member configurations that are no longer referenced; after adding them back, the same catalog instance must see them immediately.
         s.ensureConfig(p.id, "m1", cap())
         s.ensureConfig(p.id, "m2", cap())
         assertEquals(listOf("m1", "m2"), catalog.options().map { it.title })

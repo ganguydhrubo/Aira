@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ ebe4848fbb14 -->
+<!-- translated-from: README.md @ 6a642aadca1f -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Aira" width="88" />
@@ -20,7 +20,7 @@ Trabaja en una pantalla en segundo plano que no ves, así que puedes seguir usan
 
 [English](../../README.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · Español · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md)
 
-<sub>Esta versión en español es una traducción del original en chino simplificado. Si ves algo que suena raro o que no coincide con el original, te agradecemos que lo corrijas con un PR.</sub>
+<sub>Esta versión en español es una traducción del original en inglés. Si ves algo que suena raro o que no coincide con el original, te agradecemos que lo corrijas con un PR.</sub>
 
 <br/>
 
@@ -108,7 +108,7 @@ También puedes prescindir de la clave e iniciar sesión con una cuenta de ChatG
 
 **¿Puedo usar un modelo que se ejecuta en mi propio ordenador?** Sí: elige «Custom» como proveedor e introduce su dirección en tu red local.
 
-**¿La app está en español?** Sí. La interfaz está en español, inglés, árabe, persa, chino simplificado, chino tradicional, japonés, coreano, portugués, ruso, indonesio y vietnamita, sigue el idioma del sistema y se puede cambiar en Ajustes › Idioma. Puedes hablarle a Aira en español sin problema. El conocimiento integrado sobre apps y sitios web está escrito en chino, y el modelo lo entiende sin dificultad.
+**¿La app está en español?** Sí. La interfaz está en español, inglés, árabe, persa, japonés, coreano, portugués, ruso, indonesio y vietnamita, sigue el idioma del sistema y se puede cambiar en Ajustes › Idioma. Puedes hablarle a Aira en español sin problema.
 
 **¿De dónde vienen las actualizaciones?** Solo de los [Releases](https://github.com/ganguydhrubo/Aira/releases) de este repositorio; también puedes actualizar desde la app en Acerca de Aira › Buscar actualizaciones.
 

@@ -14,7 +14,7 @@ class TaskRecoveryTest {
         override fun setMode(packageName: String, mode: String): Boolean { modes[packageName] = mode; return true }
     }
 
-    // Review Focus 5:两个任务各自静音了自己的 App,进程被杀;下次启动两份记录都要恢复
+    // Review Focus 5: two tasks each muted their own app and the process was killed; on the next start both records must be restored
     @Test fun restoresAllMutedPackagesOfAllRuns() {
         val audio = FakeAudio(mutableMapOf("settings.app" to "allow", "clock.app" to "default"))
         val a = MemoryMarker()
@@ -29,7 +29,7 @@ class TaskRecoveryTest {
         assertNull(b.saved)
     }
 
-    // 第二个任务开工时的恢复不能动还在跑的第一个任务的静音
+    // Recovery when the second task starts must not touch the first task's mute, which is still running
     @Test fun leavesLiveRunsAlone() {
         val audio = FakeAudio(mutableMapOf("settings.app" to "allow"))
         val a = MemoryMarker()
@@ -78,28 +78,28 @@ class TaskRecoveryTest {
         override fun decrypt(data: ByteArray) = encrypt(data)
     }
 
-    // Focus 5 的剪贴板一半:Aira 借着剪贴板粘贴时被杀,下次启动把用户原来的文字还回去;留底是加密的,用完即删
+    // The clipboard half of Focus 5: Aira was killed while pasting through the clipboard; on the next start the user's original text is put back; the backup is encrypted and deleted after use
     @Test fun restoresClipboardFromEncryptedBackupAfterKill() {
         var stored: String? = null
         val backup = ClipBackup({ stored }, { stored = it }, XorCipher())
-        backup.save("用户原来的文字", "Aira 要粘贴的")
-        assertFalse(stored!!.contains("用户原来的文字"))
+        backup.save("the user's original text", "what Aira wants to paste")
+        assertFalse(stored!!.contains("the user's original text"))
 
         val restored = mutableListOf<Pair<String, String>>()
         assertTrue(TaskRecovery.restoreClip(ClipBackup({ stored }, { stored = it }, XorCipher())) { o, u ->
             restored += o to u
             true
         })
-        assertEquals(listOf("用户原来的文字" to "Aira 要粘贴的"), restored)
+        assertEquals(listOf("the user's original text" to "what Aira wants to paste"), restored)
         assertNull(stored)
-        // 没有留底就什么也不做
+        // With no backup, nothing is done
         assertTrue(TaskRecovery.restoreClip(backup) { _, _ -> error("nothing to restore") })
     }
 
     @Test fun unreadableClipboardKeepsTheEncryptedBackupForAnotherAttempt() {
         var stored: String? = null
         val backup = ClipBackup({ stored }, { stored = it }, XorCipher())
-        backup.save("用户原来的文字", "Aira 要粘贴的")
+        backup.save("the user's original text", "what Aira wants to paste")
         assertFalse(TaskRecovery.restoreClip(backup) { _, _ -> false })
         assertTrue(stored != null)
         assertTrue(TaskRecovery.restoreClip(backup) { _, _ -> true })

@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.chat.ui
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.chat.BranchOrigin
 import com.ganguydhrubo.aira.chat.ConversationSummary
 import com.ganguydhrubo.aira.core.model.usage.DeepSeekCost
@@ -16,15 +16,15 @@ import com.ganguydhrubo.aira.settings.ui.SandboxCopy
 import com.ganguydhrubo.aira.settings.ui.models.Page
 
 class ChatCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
-    /** 推荐任务只用闹钟、日程初始化;推广那几条写死在顶部卡片里,不进推荐任务。 */
+    /** Recommended tasks are initialised only with alarms and schedule; the promo ones are hard-coded in the top cards, not in the recommended tasks. */
     @Test fun recommendationSeedsAreAlarmsAndSchedule() {
         assertEquals(listOf(ChatCopy.ExampleKind.Alarm, ChatCopy.ExampleKind.Schedule), ChatCopy.examples.map { it.kind })
         assertEquals(ChatCopy.examples.map { it.title to it.prompt }, ChatCopy.recommendationSeeds())
     }
 
-    /** 顶部推广卡:三张,第一张是 GitHub star,每张都有标题、说明和提示词。 */
+    /** Top promo cards: three, the first is GitHub star, each has a title, a description and a prompt. */
     @Test fun promosStartWithGithubStar() {
         val promos = ChatCopy.promos
         assertEquals(3, promos.size)
@@ -39,30 +39,30 @@ class ChatCopyTest {
         assertEquals("Est. CN¥0.01–CN¥0.02", ChatTokensCopy.cost(DeepSeekCost("0.005", "0.015")))
     }
 
-    /** 分支标题:源标题后面加后缀,总长不超过 24 字;截的是源标题,后缀留着,emoji 不截半个。 */
+    /** Branch title: the suffix is added after the source title, total length at most 24; the source title is truncated, the suffix stays, an emoji is not cut in half. */
     @Test fun branchTitleKeepsTheSuffixWhenTruncating() {
-        val suffix = " · 分支"
-        val long = "一二三四五六七八九十一二三四五六七八九十一二三四五"
+        val suffix = " · Branch"
+        val long = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         val title = ChatCopy.branchTitle(long, suffix)
         assertTrue(title.endsWith(suffix))
         assertEquals(24, title.length)
-        assertEquals("短标题$suffix", ChatCopy.branchTitle("短标题", suffix))
+        assertEquals("Short title$suffix", ChatCopy.branchTitle("Short title", suffix))
         val emoji = ChatCopy.branchTitle("😀".repeat(21), suffix)
         assertTrue(emoji.endsWith(suffix))
         assertFalse(emoji.dropLast(suffix.length).lastOrNull()?.isHighSurrogate() ?: false)
     }
 
     @Test fun titleIsTheFirstLineOfTheFirstMessage() {
-        val first = Exchange("查车次\n附件:/workspace/inbox/a.pdf(1 KB)", emptyList(), ExchangeStatus.Working, live = true)
-        assertEquals("查车次", ChatCopy.title(listOf(first, first.copy(goal = "再查"))))
+        val first = Exchange("Check trains\n" + com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/a.pdf", "1 KB"), emptyList(), ExchangeStatus.Working, live = true)
+        assertEquals("Check trains", ChatCopy.title(listOf(first, first.copy(goal = "Check again"))))
         assertEquals("", ChatCopy.title(emptyList()))
-        // 只发了附件:不拿路径当标题
-        assertEquals("Photo", ChatCopy.title(listOf(first.copy(goal = "附件:/workspace/inbox/a.jpg(1 KB)"))))
-        assertEquals("a.pdf", ChatCopy.plainTitle("附件:/workspace/inbox/a.pdf(1 KB)"))
+        // Only an attachment was sent: the path is not used as the title
+        assertEquals("Photo", ChatCopy.title(listOf(first.copy(goal = com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/a.jpg", "1 KB")))))
+        assertEquals("a.pdf", ChatCopy.plainTitle(com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/a.pdf", "1 KB")))
         assertEquals(ScreenCopy.TAG, ChatCopy.plainTitle("[[screen:s1]]"))
-        // 在浏览器页上对着一页问的:页面说明不当标题
-        val paged = com.ganguydhrubo.aira.core.agent.AttachedPage.compose(com.ganguydhrubo.aira.core.agent.AttachedPage.Page("https://a.example/", "页"), "挑一个\n第二行")
-        assertEquals("挑一个", ChatCopy.plainTitle(paged))
+        // Asked about a page in the browser: the page description is not used as the title
+        val paged = com.ganguydhrubo.aira.core.agent.AttachedPage.compose(com.ganguydhrubo.aira.core.agent.AttachedPage.Page("https://a.example/", "Page"), "Pick one\nSecond line")
+        assertEquals("Pick one", ChatCopy.plainTitle(paged))
     }
 
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -72,132 +72,132 @@ class ChatCopyTest {
     @Test fun drawerListsRunningThenRecent() {
         val now = at(2026, 10, 27, 15)
         val all = listOf(
-            ConversationSummary("a", "附近的川菜", at(2026, 10, 27, 14)),
-            ConversationSummary("b", "明天的高铁票", at(2026, 10, 26)),
-            ConversationSummary("c", "PDF 要点整理", at(2026, 10, 26)),
+            ConversationSummary("a", "Sichuan food nearby", at(2026, 10, 27, 14)),
+            ConversationSummary("b", "Tomorrow high-speed train ticket", at(2026, 10, 26)),
+            ConversationSummary("c", "PDF key points", at(2026, 10, 26)),
         )
-        val current = CurrentConversation("a", running = true, title = "附近的川菜", subtitle = "正在操作外卖")
+        val current = CurrentConversation("a", running = true, title = "Sichuan food nearby", subtitle = "Working in food delivery")
         val s = drawerSections(
-            all, current, others = listOf("c", "d"), otherTitle = { if (it == "d") "第二个任务" else null },
+            all, current, others = listOf("c", "d"), otherTitle = { if (it == "d") "Second task" else null },
             canSwitch = true, now = now, zone = zone,
         )
         assertEquals(listOf("a", "c", "d"), s.running.map { it.id })
-        assertEquals(listOf("附近的川菜", "PDF 要点整理", "第二个任务"), s.running.map { it.title })
-        assertEquals("正在操作外卖", s.running.first().subtitle)
+        assertEquals(listOf("Sichuan food nearby", "PDF key points", "Second task"), s.running.map { it.title })
+        assertEquals("Working in food delivery", s.running.first().subtitle)
         assertTrue(s.running.first().current)
         assertEquals(listOf("b"), s.recent.map { it.id })
         assertEquals("", s.recent.single().subtitle)
     }
 
-    /** 置顶的对话在「置顶」一段,最近置顶的在前,不在「最近」里重复;有任务在跑的只列在进行中(带图钉)。 */
+    /** A pinned conversation is in the "Pinned" section, most recently pinned first, not repeated in "Recent"; one with a task running is listed only in progress (with a pin). */
     @Test fun drawerListsPinnedAboveRecent() {
         val all = listOf(
-            ConversationSummary("a", "一", 40L),
-            ConversationSummary("b", "二", 30L, pinnedAt = 100L),
-            ConversationSummary("c", "三", 20L),
-            ConversationSummary("d", "四", 10L, pinnedAt = 200L),
-            ConversationSummary("e", "五", 5L, pinnedAt = 300L),
+            ConversationSummary("a", "One", 40L),
+            ConversationSummary("b", "Two", 30L, pinnedAt = 100L),
+            ConversationSummary("c", "Three", 20L),
+            ConversationSummary("d", "Four", 10L, pinnedAt = 200L),
+            ConversationSummary("e", "Five", 5L, pinnedAt = 300L),
         )
-        val s = drawerSections(all, CurrentConversation("a", false, "一", ""), others = listOf("e"), { null }, canSwitch = true, now = 0L, zone = zone)
+        val s = drawerSections(all, CurrentConversation("a", false, "One", ""), others = listOf("e"), { null }, canSwitch = true, now = 0L, zone = zone)
         assertEquals(listOf("e"), s.running.map { it.id })
         assertTrue(s.running.single().pinned)
         assertEquals(listOf("d", "b"), s.pinned.map { it.id })
         assertTrue(s.pinned.all { it.pinned })
         assertEquals(listOf("a", "c"), s.recent.map { it.id })
         assertTrue(s.recent.none { it.pinned })
-        // 取消置顶:回到「最近」里按改动时间排的位置
-        val unpinned = drawerSections(all.map { if (it.id == "b") it.copy(pinnedAt = null) else it }, CurrentConversation("a", false, "一", ""), emptyList(), { null }, true, 0L, zone)
+        // Unpin: back to its place in "Recent" ordered by modification time
+        val unpinned = drawerSections(all.map { if (it.id == "b") it.copy(pinnedAt = null) else it }, CurrentConversation("a", false, "One", ""), emptyList(), { null }, true, 0L, zone)
         assertEquals(listOf("e", "d"), unpinned.pinned.map { it.id })
         assertEquals(listOf("a", "b", "c"), unpinned.recent.map { it.id })
     }
 
-    /** 在浏览器页上对着一页开始的对话:侧栏那一条带着网站(画成「网页」小标签和网站名),进行中、最近两段都是。 */
+    /** A conversation started on a page in the browser: its sidebar row carries the site (drawn as a "Web" tag and the site name), both in the in-progress and recent sections. */
     @Test fun drawerMarksConversationsStartedFromAPage() {
-        val page = com.ganguydhrubo.aira.chat.PageOrigin("https://shop.example.com/s?k=1", "shop.example.com", "搜索")
-        val all = listOf(ConversationSummary("a", "一", 0L, page = page), ConversationSummary("b", "二", 0L), ConversationSummary("c", "三", 0L, page = page))
+        val page = com.ganguydhrubo.aira.chat.PageOrigin("https://shop.example.com/s?k=1", "shop.example.com", "Search")
+        val all = listOf(ConversationSummary("a", "One", 0L, page = page), ConversationSummary("b", "Two", 0L), ConversationSummary("c", "Three", 0L, page = page))
         val s = drawerSections(all, CurrentConversation("x", false, "", ""), others = listOf("c"), { null }, canSwitch = true, now = 0L, zone = zone)
         assertEquals(listOf("shop.example.com", null), s.recent.map { it.site })
         assertEquals("shop.example.com", s.running.single().site)
     }
 
-    /** 分支出来的对话在侧栏带分支标记;普通对话不带。 */
+    /** A branched conversation carries a branch mark in the sidebar; an ordinary one does not. */
     @Test fun drawerMarksBranchedConversations() {
         val origin = BranchOrigin("parent", 1, afterTurn = true, at = 5L)
-        val all = listOf(ConversationSummary("a", "一", 0L, branchOf = origin), ConversationSummary("b", "二", 0L))
+        val all = listOf(ConversationSummary("a", "One", 0L, branchOf = origin), ConversationSummary("b", "Two", 0L))
         val s = drawerSections(all, CurrentConversation("x", false, "", ""), emptyList(), { null }, canSwitch = true, now = 0L, zone = zone)
         assertEquals(listOf(true, false), s.recent.map { it.branch })
     }
 
-    /** 任务进行中、没开并行:只有当前对话能点。 */
+    /** Task in progress, parallel off: only the current conversation can be tapped. */
     @Test fun drawerLocksOtherConversationsWhileBusy() {
-        val all = listOf(ConversationSummary("a", "一", 0L), ConversationSummary("b", "二", 0L))
-        val s = drawerSections(all, CurrentConversation("a", false, "一", ""), emptyList(), { null }, canSwitch = false, now = 0L, zone = zone)
+        val all = listOf(ConversationSummary("a", "One", 0L), ConversationSummary("b", "Two", 0L))
+        val s = drawerSections(all, CurrentConversation("a", false, "One", ""), emptyList(), { null }, canSwitch = false, now = 0L, zone = zone)
         assertEquals(listOf(true, false), s.recent.map { it.enabled })
         assertEquals(listOf(true, false), s.recent.map { it.current })
-        // 当前对话还没存进列表时(刚发出第一句)也列在进行中
-        val fresh = drawerSections(emptyList(), CurrentConversation(null, true, "", "正在处理"), emptyList(), { null }, false, 0L, zone)
+        // When the current conversation is not yet saved in the list (the first message was just sent) it is also listed in progress
+        val fresh = drawerSections(emptyList(), CurrentConversation(null, true, "", "Processing"), emptyList(), { null }, false, 0L, zone)
         assertEquals("New chat", fresh.running.single().title)
         assertTrue(fresh.running.single().enabled)
     }
 
-    /** 归档的对话不进置顶和最近;当前正在看的那个留着(带归档标记),还在跑任务的仍列在进行中。 */
+    /** Archived conversations do not go into pinned and recent; the one currently being viewed stays (with an archive mark), and ones still running a task are still listed in progress. */
     @Test fun drawerHidesArchivedExceptCurrentAndRunning() {
         val all = listOf(
-            ConversationSummary("a", "一", 30L),
-            ConversationSummary("b", "二", 20L, archivedAt = 5L),
-            ConversationSummary("c", "三", 10L, archivedAt = 6L),
-            ConversationSummary("d", "四", 5L, archivedAt = 7L),
+            ConversationSummary("a", "One", 30L),
+            ConversationSummary("b", "Two", 20L, archivedAt = 5L),
+            ConversationSummary("c", "Three", 10L, archivedAt = 6L),
+            ConversationSummary("d", "Four", 5L, archivedAt = 7L),
         )
-        val s = drawerSections(all, CurrentConversation("a", false, "一", ""), others = listOf("d"), { null }, canSwitch = true, now = 0L, zone = zone)
+        val s = drawerSections(all, CurrentConversation("a", false, "One", ""), others = listOf("d"), { null }, canSwitch = true, now = 0L, zone = zone)
         assertEquals(listOf("d"), s.running.map { it.id })
         assertTrue(s.running.single().archived)
         assertEquals(listOf("a"), s.recent.map { it.id })
         assertTrue(s.recent.none { it.archived })
-        // 当前看的就是归档的那个:留着,不然不知道自己在哪
-        val cur = drawerSections(all, CurrentConversation("b", false, "二", ""), emptyList(), { null }, canSwitch = true, now = 0L, zone = zone)
+        // The one being viewed is the archived one: it stays, otherwise there is no telling where you are
+        val cur = drawerSections(all, CurrentConversation("b", false, "Two", ""), emptyList(), { null }, canSwitch = true, now = 0L, zone = zone)
         assertEquals(listOf("a", "b"), cur.recent.map { it.id })
         assertTrue(cur.recent.last().archived)
         assertTrue(cur.recent.last().current)
-        // 没归档时一条不少
-        val plain = drawerSections(all.map { it.copy(archivedAt = null) }, CurrentConversation("a", false, "一", ""), emptyList(), { null }, true, 0L, zone)
+        // When nothing is archived, none is missing
+        val plain = drawerSections(all.map { it.copy(archivedAt = null) }, CurrentConversation("a", false, "One", ""), emptyList(), { null }, true, 0L, zone)
         assertEquals(listOf("a", "b", "c", "d"), plain.recent.map { it.id })
     }
 
-    /** 多选的勾选范围跟着视图走:普通侧栏是列出来的对话,归档视图里是归档的那些;草稿没有编号,勾不了。 */
+    /** The multi-select tick range follows the view: in the normal sidebar the listed conversations, in the archive view the archived ones; a draft has no id and cannot be ticked. */
     @Test fun drawerSelectableIdsFollowTheView() {
         val sections = DrawerSections(
-            running = listOf(DrawerConversation("a", "一", "", running = true, current = true, enabled = true)),
+            running = listOf(DrawerConversation("a", "One", "", running = true, current = true, enabled = true)),
             recent = listOf(
-                DrawerConversation("b", "二", "", running = false, current = false, enabled = true),
-                DrawerConversation(null, "新对话", "", running = false, current = false, enabled = true),
+                DrawerConversation("b", "Two", "", running = false, current = false, enabled = true),
+                DrawerConversation(null, "New conversation", "", running = false, current = false, enabled = true),
             ),
         )
-        val archived = listOf(DrawerConversation("c", "三", "", running = false, current = false, enabled = true, archived = true))
+        val archived = listOf(DrawerConversation("c", "Three", "", running = false, current = false, enabled = true, archived = true))
         assertEquals(setOf("a", "b"), drawerSelectableIds(sections, archived, archivedView = false))
         assertEquals(setOf("c"), drawerSelectableIds(sections, archived, archivedView = true))
     }
 
-    /** 搜索筛选:全部含归档,未归档/已归档各取一边;删掉的不搜。 */
+    /** Search filter: all includes archived, unarchived / archived each take one side; deleted ones are not searched. */
     @Test fun drawerSearchCandidatesFilterByArchiveState() {
         val all = listOf(
-            ConversationSummary("a", "附件:/workspace/inbox/a.pdf(1 KB)", 3L),
-            ConversationSummary("b", "二", 2L, archivedAt = 1L),
-            ConversationSummary("c", "三", 1L),
+            ConversationSummary("a", com.ganguydhrubo.aira.core.agent.AttachmentLines.line("/workspace/inbox/a.pdf", "1 KB"), 3L),
+            ConversationSummary("b", "Two", 2L, archivedAt = 1L),
+            ConversationSummary("c", "Three", 1L),
         )
         val deleted = setOf("c")
         assertEquals(listOf("a", "b"), drawerSearchCandidates(all, deleted, SearchArchiveFilter.All).map { it.id })
         assertEquals(listOf("a"), drawerSearchCandidates(all, deleted, SearchArchiveFilter.Active).map { it.id })
         assertEquals(listOf("b"), drawerSearchCandidates(all, deleted, SearchArchiveFilter.Archived).map { it.id })
-        // 标题还是侧栏里显示的样子(去掉附件行)
+        // The title is still what the sidebar shows (attachment line removed)
         assertEquals("a.pdf", drawerSearchCandidates(all, deleted, SearchArchiveFilter.All).first().title)
     }
 
     private fun archivedRow(id: String, archivedAt: Long) =
         DrawerConversation(id, id, "", running = false, current = false, enabled = true, archived = true, archivedAt = archivedAt)
 
-    /** 归档视图按归档时间分段:本周(周一起算)、本月、更早;没记归档时间的归到更早,不会漏。 */
+    /** The archive view groups by archive time: this week (counted from Monday), this month, earlier; those with no archive time go to earlier, none is lost. */
     @Test fun archiveViewGroupsByWeekMonthAndOlder() {
-        val now = at(2026, 11, 12, 15) // 周四
+        val now = at(2026, 11, 12, 15) // Thursday
         val rows = listOf(
             archivedRow("a", at(2026, 11, 12, 9)),
             archivedRow("b", at(2026, 11, 9, 20)),
@@ -210,13 +210,13 @@ class ChatCopyTest {
         assertEquals(listOf("c"), groups[1].rows.map { it.id })
         assertEquals(listOf("d"), groups[2].rows.map { it.id })
         val unknown = archiveGroups(
-            listOf(DrawerConversation("e", "五", "", running = false, current = false, enabled = true, archived = true)),
+            listOf(DrawerConversation("e", "Five", "", running = false, current = false, enabled = true, archived = true)),
             now, zone,
         )
         assertEquals(listOf(ArchivePeriod.Earlier), unknown.map { it.period })
     }
 
-    /** 一行写清归档了多久:当天是「今天归档」,其余是「归档于 N 天前」。 */
+    /** One line says how long ago it was archived: archived today is "Archived today", the rest "Archived N days ago". */
     @Test fun archivedAgoSaysTodayOrDays() {
         val now = at(2026, 11, 12, 15)
         assertEquals("Archived today", archivedAgo(at(2026, 11, 12, 9), now, zone))
@@ -247,18 +247,18 @@ class ChatCopyTest {
     @Test fun subtitleSaysWhatIsGoingOn() {
         val working = Exchange("x", emptyList(), ExchangeStatus.Working, live = true)
         assertEquals("Working" to ChatCopy.Tone.Accent, ChatCopy.subtitle(working, null))
-        assertEquals("Working in 设置" to ChatCopy.Tone.Accent, ChatCopy.subtitle(working, "设置"))
+        assertEquals("Working in Settings" to ChatCopy.Tone.Accent, ChatCopy.subtitle(working, "Settings"))
         assertEquals("Waiting for you" to ChatCopy.Tone.Warn, ChatCopy.subtitle(working.copy(status = ExchangeStatus.NeedsInput("?", null)), null))
         assertEquals("Waiting for you" to ChatCopy.Tone.Warn, ChatCopy.subtitle(working.copy(status = ExchangeStatus.Paused("why")), null))
         assertEquals("Waiting for you to unlock" to ChatCopy.Tone.Warn, ChatCopy.subtitle(working.copy(status = ExchangeStatus.WaitingUnlock), null))
-        assertNull(ChatCopy.subtitle(working.copy(status = ExchangeStatus.Done("好", null)), "设置"))
+        assertNull(ChatCopy.subtitle(working.copy(status = ExchangeStatus.Done("OK", null)), "Settings"))
         assertNull(ChatCopy.subtitle(null, null))
     }
 
     @Test fun progressLineSaysPausedWhileWaitingForYou() {
-        val ex = Exchange("x", emptyList(), ExchangeStatus.Working, live = true, line = "按评分排序")
-        assertEquals("按评分排序", ChatCopy.progressLine(ex))
-        assertEquals("Paused", ChatCopy.progressLine(ex.copy(status = ExchangeStatus.NeedsTakeover("login", "登录"))))
+        val ex = Exchange("x", emptyList(), ExchangeStatus.Working, live = true, line = "Sort by rating")
+        assertEquals("Sort by rating", ChatCopy.progressLine(ex))
+        assertEquals("Paused", ChatCopy.progressLine(ex.copy(status = ExchangeStatus.NeedsTakeover("login", "Log in"))))
         assertEquals("Paused", ChatCopy.progressLine(ex.copy(status = ExchangeStatus.NeedsConfirmation("t", "b", 1))))
         assertEquals("Paused", ChatCopy.progressLine(ex.copy(status = ExchangeStatus.WaitingUnlock)))
         assertEquals("Working", ChatCopy.progressLine(ex.copy(line = "", waitingForModel = true)))
@@ -272,13 +272,13 @@ class ChatCopyTest {
     }
 
     @Test fun drawerSectionsGroupsProjectChatsAndIncludesThemInSelectableIds() {
-        val p1 = com.ganguydhrubo.aira.chat.Project(id = "p1", name = "科研")
-        val p2 = com.ganguydhrubo.aira.chat.Project(id = "p2", name = "空项目")
+        val p1 = com.ganguydhrubo.aira.chat.Project(id = "p1", name = "Research")
+        val p2 = com.ganguydhrubo.aira.chat.Project(id = "p2", name = "Empty project")
         val all = listOf(
-            ConversationSummary("c-p1-recent", "普通成员", 10L, projectId = p1.id),
-            ConversationSummary("c-p1-pinned", "置顶成员", 5L, pinnedAt = 99L, projectId = p1.id),
-            ConversationSummary("c-solo", "独立对话", 20L),
-            ConversationSummary("c-orphan", "已删项目的对话", 15L, projectId = "missing"),
+            ConversationSummary("c-p1-recent", "Regular member", 10L, projectId = p1.id),
+            ConversationSummary("c-p1-pinned", "Pinned member", 5L, pinnedAt = 99L, projectId = p1.id),
+            ConversationSummary("c-solo", "Standalone chat", 20L),
+            ConversationSummary("c-orphan", "Chat of a deleted project", 15L, projectId = "missing"),
         )
         val s = drawerSections(
             all,
@@ -292,7 +292,7 @@ class ChatCopyTest {
         )
         assertEquals(2, s.projects.size)
         assertEquals(listOf("c-p1-pinned", "c-p1-recent"), s.projects[0].rows.map { it.id })
-        assertEquals(listOf("科研", "科研"), s.projects[0].rows.map { it.projectName })
+        assertEquals(listOf("Research", "Research"), s.projects[0].rows.map { it.projectName })
         assertEquals(emptyList<String>(), s.projects[1].rows.map { it.id })
         assertEquals(listOf("c-solo", "c-orphan"), s.recent.map { it.id })
         assertEquals(setOf("c-p1-pinned", "c-p1-recent", "c-solo", "c-orphan"), drawerSelectableIds(s, emptyList(), archivedView = false))
@@ -300,12 +300,12 @@ class ChatCopyTest {
 
     @Test fun sandboxCopyMarksProjectWorkspacesDistinctly() {
         val projectWs = com.ganguydhrubo.aira.cap.sandbox.WorkspaceUsage(
-            dirName = "p-proj1", conversationId = null, title = "Aira 开发", bytes = 1024L, busy = false, projectId = "proj1",
+            dirName = "p-proj1", conversationId = null, title = "Aira development", bytes = 1024L, busy = false, projectId = "proj1",
         )
         val chatWs = com.ganguydhrubo.aira.cap.sandbox.WorkspaceUsage(
-            dirName = "c-chat1", conversationId = "chat1", title = "闲聊", bytes = 512L, busy = false, projectId = null,
+            dirName = "c-chat1", conversationId = "chat1", title = "Small talk", bytes = 512L, busy = false, projectId = null,
         )
-        assertEquals("Project · Aira 开发", SandboxCopy.workspaceTitle(projectWs))
-        assertEquals("闲聊", SandboxCopy.workspaceTitle(chatWs))
+        assertEquals("Project · Aira development", SandboxCopy.workspaceTitle(projectWs))
+        assertEquals("Small talk", SandboxCopy.workspaceTitle(chatWs))
     }
 }

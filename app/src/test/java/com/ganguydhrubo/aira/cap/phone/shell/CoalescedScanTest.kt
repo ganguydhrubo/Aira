@@ -50,7 +50,7 @@ class CoalescedScanTest {
         val pending = scheduler.jobs.single().second
         scan.close()
         scan.request()
-        pending.run() // 即使已出队的回调晚到了,也不能继续扫描。
+        pending.run() // Even if a callback that was already dequeued arrives late, scanning must not continue.
         scheduler.advance(500)
         assertEquals(0, calls)
         assertTrue(scheduler.jobs.isEmpty())

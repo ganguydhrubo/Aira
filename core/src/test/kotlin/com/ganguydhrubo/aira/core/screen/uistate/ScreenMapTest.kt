@@ -27,7 +27,7 @@ class ScreenMapTest {
         val source = screen(tree)
         val port = object : ScreenPort by FakeScreen() {
             override suspend fun snapshot() = source
-            override suspend fun readVisibleText() = listOf(VisibleTextLine("搜索", listOf(150, 130, 250, 165)))
+            override suspend fun readVisibleText() = listOf(VisibleTextLine("Search", listOf(150, 130, 250, 165)))
         }
         val result = toolDispatcher(port).executeRead(Part.ToolCall("o", "phone_observe", "{}"))
         val content = result.content
@@ -35,7 +35,7 @@ class ScreenMapTest {
         assertEquals("w7/0", link["treePath"]!!.jsonPrimitive.content)
         assertEquals("@e1", link["ref"]!!.jsonPrimitive.content)
         assertEquals("0", link["ocrIndexes"]!!.jsonArray.single().jsonPrimitive.content)
-        assertEquals("搜索", content["visibleText"]!!.jsonArray.single().jsonObject["text"]!!.jsonPrimitive.content)
+        assertEquals("Search", content["visibleText"]!!.jsonArray.single().jsonObject["text"]!!.jsonPrimitive.content)
         assertTrue(content["tree"]!!.jsonArray.single().jsonObject["nodes"]!!.jsonArray.single().jsonObject.containsKey("children"))
     }
 
@@ -44,12 +44,12 @@ class ScreenMapTest {
             UiTreeNode("Button", listOf(100, 100, 300, 200), ref = "@e1", clickable = true),
             UiTreeNode("Button", listOf(100, 100, 300, 200), ref = "@e2", clickable = true),
         )
-        assertNull(ScreenMap.json(screen(nodes), listOf(VisibleTextLine("搜索", listOf(150, 130, 250, 165)))))
+        assertNull(ScreenMap.json(screen(nodes), listOf(VisibleTextLine("Search", listOf(150, 130, 250, 165)))))
     }
 
     @Test fun distantTextIsNotAssignedToAControl() {
         val nodes = listOf(UiTreeNode("Button", listOf(100, 100, 300, 200), ref = "@e1", clickable = true))
-        assertNull(ScreenMap.json(screen(nodes), listOf(VisibleTextLine("别的区域", listOf(700, 700, 900, 750)))))
+        assertNull(ScreenMap.json(screen(nodes), listOf(VisibleTextLine("Other area", listOf(700, 700, 900, 750)))))
     }
 
     @Test fun upperWindowPreventsLinkToCoveredAppControl() {
@@ -57,6 +57,6 @@ class ScreenMapTest {
         val overlay = UiWindowTree(8, "system", 2, null, "android", true, true,
             listOf(UiTreeNode("TextView", listOf(100, 100, 300, 200))))
         assertNull(ScreenMap.json(base.copy(windows = base.windows + overlay),
-            listOf(VisibleTextLine("弹窗文字", listOf(150, 130, 250, 165)))))
+            listOf(VisibleTextLine("Dialog text", listOf(150, 130, 250, 165)))))
     }
 }

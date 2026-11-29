@@ -108,9 +108,9 @@ class AppAccessScreenPortTest {
         denied("app_blocked") { screen.awaitAppFree("bank", null, 1_000) }
     }
 
-    // ---------- 每个端口成员都过这道边界 ----------
+    // ---------- Every port member goes through this boundary ----------
 
-    /** 端口的每个成员都在边界里显式转交给里面的端口:漏写的会落到接口的默认实现上,到不了里面。 */
+    /** Every member of the port is explicitly forwarded to the inner port in the boundary: one left out would fall onto the interface's default implementation and never reach the inside. */
     @Test fun everyPortMemberIsForwardedExplicitly() {
         val reached = mutableSetOf<String>()
         val screen = AppAccessScreenPort(recordingPort(reached), AppAccessPolicy.ALLOW, packages = { listOf("bank") })
@@ -121,7 +121,7 @@ class AppAccessScreenPortTest {
         }
     }
 
-    /** 禁用的 App 在前台时,除了明说不碰 App 界面的那几个,端口的每个成员都被拒绝;新加的成员默认算在要检查的里面。 */
+    /** When a disabled app is in the foreground, every member of the port is refused except the few that explicitly say they do not touch app UI; a newly added member counts as one to check by default. */
     @Test fun everyPortMemberExceptPassThroughIsChecked() {
         val screen = AppAccessScreenPort(recordingPort(mutableSetOf()), blocked(), packages = { listOf("bank") })
         for (m in portMembers()) {
@@ -133,7 +133,7 @@ class AppAccessScreenPortTest {
 
     private fun portMembers(): List<Method> = ScreenPort::class.java.methods.filter { it.name !in OWN }
 
-    /** 什么都只记下名字的端口;读屏给一屏前台是 bank 的。 */
+    /** A port that only records names; screen reading gives a screen whose foreground is bank. */
     private fun recordingPort(reached: MutableSet<String>): ScreenPort =
         Proxy.newProxyInstance(ScreenPort::class.java.classLoader, arrayOf(ScreenPort::class.java)) { _, m, _ ->
             reached += m.name
@@ -144,7 +144,7 @@ class AppAccessScreenPortTest {
             }
         } as ScreenPort
 
-    /** 按参数类型给样例值调一次(挂起函数最后一个参数是续体,这里的调用都不会真挂起);抛出的异常原样抛出。 */
+    /** Call once with sample values by parameter type (the last parameter of a suspend function is the continuation, and none of the calls here really suspends); exceptions thrown are rethrown as is. */
     private fun invoke(screen: ScreenPort, m: Method) {
         val args = m.parameterTypes.map { t ->
             when (t) {
@@ -167,7 +167,7 @@ class AppAccessScreenPortTest {
         }
     }
 
-    // ---------- 少问窗口 ----------
+    // ---------- Fewer window queries ----------
 
     @Test fun snapshotIsCheckedAgainstItsOwnWindowsWithoutProbing() = runTest {
         val inner = object : ScreenPort by FakeScreen() {
@@ -205,12 +205,12 @@ class AppAccessScreenPortTest {
         screen.frameGrid()
         repeat(10) { screen.checkAppAccess() }
         assertEquals(0, probes)
-        // 窗口变了:再问一次,之后又沿用
+        // The windows changed: ask again, and after that reuse again
         token++
         screen.screenshotPng()
         screen.screenshotPng()
         assertEquals(1, probes)
-        // 过了沿用的时限:再问
+        // Past the reuse time limit: ask again
         now += AppAccessScreenPort.CHECK_TTL_MS + 1
         screen.checkAppAccess()
         assertEquals(2, probes)
@@ -250,10 +250,10 @@ class AppAccessScreenPortTest {
     }
 
     private companion object {
-        /** 边界自己的成员。 */
+        /** The boundary's own members. */
         val OWN = setOf("getAppAccess", "checkAppAccess")
 
-        /** 不碰任何 App 界面、原样转交的成员;按目标挑 App 的系统动作由端口自己看名单。加进来要说得出为什么。 */
+        /** Members that touch no app UI and are forwarded as is; system actions that pick the app by target are looked at by the port itself against the list. */
         val PASS_THROUGH = setOf("systemAction", "systemCommand", "bulkCalendarInsert", "listApps", "otherProfiles", "appCopies", "getAfterTask", "getCanShareAudio", "getCanShareImage", "getCanShareVideo")
     }
 }

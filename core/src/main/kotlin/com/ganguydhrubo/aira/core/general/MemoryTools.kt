@@ -36,12 +36,12 @@ import kotlinx.serialization.json.put
 private const val MEMORY_SEARCH_LIMIT = 8
 
 /**
- * 按规矩不收(不是用户说的、敏感、没明确要改删):这是对这一条的答复,不是操作出了故障。不计入连续失败——
- * 用户让一次记好几条时,其中几条不收很正常,为此把整个任务按「操作连续失败」停掉的话,已经存上的那几条也跟着算成了失败。
- * 仍然标成不可恢复:同一条别再试。存储满了、读不出来这类真的故障不走这里。
+ * Refused by the rules (not said by the user, sensitive, no explicit edit / delete request): this is an answer to this one item, not a fault in the operation. Not counted as a consecutive failure --
+ * when the user asks to save several items at once, it is normal for some to be refused; stopping the whole task for "consecutive operation failures" would also count the items already saved as failures.
+ * Still marked unrecoverable: do not retry the same item. Real faults such as full storage or unreadable storage do not go through here.
  *
- * 有上限:同一条(同样的参数、同样的原因)被原样再提,或者一个任务里不收的超过 [com.ganguydhrubo.aira.core.tool.MAX_QUIET_MEMORY_REFUSALS] 条,
- * 就不再标「不计入失败」,连续三条就由守卫停下(见 [ToolContext.noteMemoryRefusal])。
+ * There is a limit: when the same item (same arguments, same reason) is submitted again unchanged, or one task has more refusals than [com.ganguydhrubo.aira.core.tool.MAX_QUIET_MEMORY_REFUSALS],
+ * it is no longer marked "not counted as a failure", and three in a row make the guard stop the task (see [ToolContext.noteMemoryRefusal]).
  */
 private fun refused(ctx: ToolContext, a: Args, error: String, message: String): ToolExecution {
     val result = fail(error, message, recoverable = false)
@@ -49,12 +49,12 @@ private fun refused(ctx: ToolContext, a: Args, error: String, message: String): 
     else result
 }
 
-/** 记忆和用户本次说过的话都给了才提供。 */
+/** Offered only when both the memory and what the user said this turn are provided. */
 private fun memoryOn(ctx: ToolContext) = ctx.config.memory != null && ctx.config.utterances != null
 
 internal object MemorySearch : AgentTool {
     override val verb = Verb.MemorySearch
-    override val label = "查找记忆"
+    override val label = "Search memory"
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
     override val def = ToolDef("memory_search",
@@ -71,39 +71,39 @@ internal object MemorySearch : AgentTool {
             put("memories", JsonArray(found.map { (m, _) ->
                 buildJsonObject {
                     put("id", m.id); put("kind", m.kind.name); put("content", m.content)
-                    // Aira 自己归纳出来的:不是用户说的,标出来
+                    // Summarised by Aira itself: not said by the user, so mark it
                     if (m.source.type == MemoryContext.INFERRED) put("inferred", true)
                 }
             }))
         }
     }
 
-    /** 记忆里的是用户以前说的:作为用户给的事实交给核查。Aira 自己归纳出来的那几条不是用户说的,另作一条工具查到的事实。 */
+    /** What is in memory was said by the user earlier: hand it to verification as a fact given by the user. The items Aira summarised itself were not said by the user and go in as a separate fact found by a tool. */
     override fun observations(o: JsonObject, r: ToolExecution, log: EvidenceLog): List<Observation> {
         if (r.content["ok"] != JsonPrimitive(true)) return emptyList()
         val (own, said) = (r.content["memories"] as? JsonArray).orEmpty().partition { (it as? JsonObject)?.get("inferred") == JsonPrimitive(true) }
         fun lines(list: List<JsonElement>, head: String) =
             list.joinToString("\n", head) { m -> ((m as? JsonObject)?.get("content") as? JsonPrimitive)?.contentOrNull.orEmpty() }
         return listOfNotNull(
-            said.takeIf { it.isNotEmpty() }?.let { Observation(ObsKind.UserSaid, lines(it, "记忆检索「${o.argStr("query")}」:\n"), source = "memory") },
-            // 归纳的那几条是工具查到的东西,不是用户给的事实:进账本,写明出处
+            said.takeIf { it.isNotEmpty() }?.let { Observation(ObsKind.UserSaid, lines(it, "Memory search for '${o.argStr("query")}':\n"), source = "memory") },
+            // The summarised items are something a tool found, not a fact given by the user: they go into the ledger with the source stated
             own.takeIf { it.isNotEmpty() }?.let {
-                Observation(ObsKind.Fact, lines(it, "记忆检索「${o.argStr("query")}」查到的、Aira 以前自己归纳的(不是用户说的):\n"), source = "memory")
+                Observation(ObsKind.Fact, lines(it, "Memory search for '${o.argStr("query")}' found these, summarised earlier by Aira itself (not said by the user):\n"), source = "memory")
             },
         )
     }
 }
 
-/** 只改 Aira 自己的记忆,不动屏幕和外部世界。 */
+/** Only changes Aira's own memory; does not touch the screen or the outside world. */
 internal object MemorySave : AgentTool {
     override val verb = Verb.MemorySave
-    override val label = "写入记忆"
+    override val label = "Write to memory"
     override val risk = Risk.Read
     override val def = ToolDef("memory_save",
         Prompts.tool("memory_save"),
         mapOf(
             "kind" to str("fact = about the user, preference = what the user likes, procedure = how the user wants a kind of task done.", listOf("fact", "preference", "procedure")),
-            "content" to str("One sentence in the third person, at most 200 characters, e.g. 用户点外卖不要香菜."),
+            "content" to str("One sentence in the third person, at most 200 characters, e.g. the user orders food delivery without coriander."),
             "quote" to str("The user's exact words this is based on."),
             "keywords" to buildJsonObject {
                 put("type", "array"); put("description", "Optional, up to 8 search words incl. synonyms.")
@@ -119,17 +119,17 @@ internal object MemorySave : AgentTool {
         val quote = a.str("quote", max = 1000)!!
         val keywords = a.strList("keywords", 0, MemoryStore.MAX_KEYWORDS, itemMax = 30) ?: emptyList()
         val utterances = ctx.config.utterances!!
-        // 引文出自本轮用户原话,或严格登记的上一轮明确确认;屏幕、网页和助手建议本身都不算
+        // The quote comes from the user's own words this turn, or from an explicit confirmation of the previous turn that was strictly recorded; the screen, web pages and the assistant's own suggestions never count
         if (!utterances.containsMemoryQuote(quote)) return refused(ctx, a, "quote_not_from_user", Feedback["memory.quote_not_from_user"])
         val store = ctx.config.memory!!
-        // 引文对上了,内容里的具体值(地址、号码、名字)也得是用户说过的,不能从屏幕上补。
-        // 用户打开了「让 Aira 自己归纳着记」、这一轮又亲口让它记的时候不拒:照存,但来源记成 Aira 归纳的,不冒充用户说的
+        // When the quote matches, the specific values in the content (address, number, name) must also have been said by the user; they cannot be filled in from the screen.
+        // When the user has turned on "let Aira summarise and remember on its own" and has also asked it to remember this turn, do not refuse: save it, but record the source as Aira's summary, not as something the user said
         val inferred = (listOf(content) + keywords).any { utterances.unsupportedMemorySpecifics(it, quote).isNotEmpty() }
         if (inferred) {
             if (!store.inferenceAllowed()) return refused(ctx, a, "content_not_from_user", Feedback["memory.content_not_from_user"])
-            // 开着也不是见什么收什么:引文得落在用户这一轮自己说的、让它记的那半句上。
-            // 不然随便一句「帮我看看这个网页」都能被拿来当引文,把屏幕、网页上的字存进来;
-            // 「别记我的地址,记住我喜欢喝茶」里引前半句也不行——让记的是后半句
+            // Even when it is on, not everything is accepted: the quote must fall in the half-sentence where the user asked to remember this turn.
+            // Otherwise any sentence such as "look at this web page for me" could be used as a quote to store text from the screen or a web page;
+            // in "don't remember my address, remember I like tea", quoting the first half does not work either, because the request to remember is in the second half
             if (utterances.quotedClauses(quote).none { clauses -> clauses.any(MemoryRequests::asksToRemember) }) {
                 return refused(ctx, a, "inference_not_requested", Feedback["memory.inference_not_requested"])
             }
@@ -157,10 +157,10 @@ internal object MemorySave : AgentTool {
     }
 }
 
-/** 用户本轮明确要求时,按 memory_search 返回的稳定编号改或删一条;变更交给现有结果提示与撤销机制。 */
+/** When the user explicitly asks this turn, edit or delete one item by the stable number returned by memory_search; the change goes through the existing result notice and undo mechanism. */
 internal object MemoryEdit : AgentTool {
     override val verb = Verb.MemoryEdit
-    override val label = "修改记忆"
+    override val label = "Edit memory"
     override val risk = Risk.Read
     override val def = ToolDef("memory_edit",
         Prompts.tool("memory_edit"),
@@ -185,11 +185,11 @@ internal object MemoryEdit : AgentTool {
         val keywords = a.strList("keywords", 0, MemoryStore.MAX_KEYWORDS, itemMax = 30)
         if (op == "update" && content == null) throw ArgError("content", "required for update")
         val utterances = ctx.config.utterances!!
-        // 用含引文的完整原话判断否定，避免模型只摘出「不要删除」里的「删除」。
+        // Judge negation on the full original sentence that contains the quote, so that the model cannot pick out just "delete" from "do not delete".
         val messages = utterances.matchingCurrentMessages(quote)
         if (messages.isEmpty()) return refused(ctx, a, "quote_not_from_user", Feedback["memory.edit_quote_not_from_user"])
         if (op != "update" && op != "delete") throw ArgError("op", "must be update or delete")
-        // 话里明说了要改(删),没说不要,也不是「如果我说……你会怎么做」这种只是问问的;各语言的说法在 MemoryRequests
+        // The words say explicitly to edit (delete), do not say not to, and it is not just a question such as "if I say ..., what would you do"; the wordings of each language are in MemoryRequests
         if (!MemoryRequests.requested(op, quote, messages)) return refused(ctx, a, "edit_not_requested", Feedback["memory.edit_not_requested"])
         val candidates = ctx.memorySearchCandidates()
         if (candidates == null || id !in candidates) {
@@ -199,7 +199,7 @@ internal object MemoryEdit : AgentTool {
             return fail("ambiguous_target", Feedback["memory.ambiguous_target"], recoverable = false)
         }
         val store = ctx.config.memory!!
-        // 这一条原来的样子:里面本来就有的具体值(地址、数字、名字)照样带着不算新补的
+        // This item as it was: specific values already in it (address, number, name) still count as carried over, not newly added
         val before = store.items.value.firstOrNull { it.id == id }
         var carried = false
         if (op == "update") {
@@ -208,10 +208,10 @@ internal object MemoryEdit : AgentTool {
             if (texts.any { utterances.unsupportedEditSpecifics(it, quote, known).isNotEmpty() }) {
                 return refused(ctx, a, "content_not_from_user", Feedback["memory.edit_content_not_from_user"])
             }
-            // 新内容里有靠原来那条才站得住的具体值(用户这一轮没说)
+            // The new content has a specific value that only stands on the old item (the user did not say it this turn)
             carried = texts.any { utterances.unsupportedSpecifics(it, quote).isNotEmpty() }
         }
-        // Aira 自己归纳的那条改写之后还是它归纳的:里面的具体值仍然不是用户说的。用户这一轮把内容都亲口说了的,才改记成用户说的
+        // An item Aira summarised stays Aira's summary after rewriting: its specific values are still not something the user said. Only when the user said all of the content this turn is it re-recorded as said by the user
         val type = if (carried && before?.source?.type == MemoryContext.INFERRED) MemoryContext.INFERRED else "user_said"
         val changed: Result<Change> = when (op) {
             "update" -> store.update(id, content!!, keywords,

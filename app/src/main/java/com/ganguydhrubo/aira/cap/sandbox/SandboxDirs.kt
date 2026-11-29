@@ -11,14 +11,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 沙箱在宿主上的目录:`files/sandbox/` 下的根文件系统、工作区、技能、/proc 替身;PRoot 的临时目录在缓存里;
- * 可执行文件只在 [nativeDir](安卓 10 起数据目录里的文件不能 execve)。
+ * The sandbox's directories on the host: the root filesystem, workspaces, skills and /proc stand-ins under `files/sandbox/`; PRoot's temporary directory is in the cache;
+ * executables are only in [nativeDir] (from Android 10 files in the data directory cannot be execve'd).
  */
 class SandboxDirs internal constructor(
     val root: File, val tmp: File, val nativeDir: File,
-    /** 宿主侧读写这些目录(沙箱碰得到)都过它;手机上是 [AndroidFdSys.gate],JVM 测试传按路径的那份。 */
+    /** Reads and writes of these directories on the host side (which the sandbox can touch) all go through it; on the phone it is [AndroidFdSys.gate], and JVM tests pass the path-based one. */
     val gate: WorkspaceFileGate,
-    /** 往这棵树里写都先拿它的许可;手机上是进程里那一份([SandboxOwner]),测试自己给一份。不设默认:私有的一份锁不住别人。 */
+    /** Writing into this tree first takes its permit; on the phone it is the one per process ([SandboxOwner]), and tests supply their own. No default: a private one cannot lock out others. */
     val tree: SandboxTree,
 ) {
     constructor(context: Context) : this(
@@ -30,30 +30,30 @@ class SandboxDirs internal constructor(
     val work: File get() = File(root, "work")
     val skills: File get() = File(root, "skills")
     val procStandIns: File get() = File(root, "proc")
-    /** 各工作区共享、沙箱可写的 MCP 包缓存(装好的 npm/pypi 包,非用户数据)。 */
+    /** The MCP package cache shared by all workspaces and writable by the sandbox (installed npm/pypi packages, not user data). */
     val mcpCache: File get() = File(root, "mcp-cache")
 
-    /** 一个工作区对应一个目录:项目为 `p-<ID>`,对话为 `c-<ID>` 或 `h-<哈希>`(与 `p-` 永不撞名)。 */
+    /** One directory per workspace: `p-<ID>` for a project, `c-<ID>` or `h-<hash>` for a conversation (never clashing with `p-`). */
     fun workspace(key: WorkspaceKey): File = File(work, dirName(key))
 
     fun lib(name: String): File = File(nativeDir, name)
 
     /**
-     * 删、换沙箱里的命令写得到的整棵目录(工作区、运行环境)都经这里:拿着 [tree] 的独占许可在 IO 线程里做,
-     * 等在跑的命令和别的写入都结束才开始,做完之前新的命令、导入也等着,免得一边删一边有人往里写。
-     * 代价:删一个大目录要多久,所有对话的沙箱命令就要等多久。等许可时情况可能变了(比如对话又有了任务),
-     * 要看的条件在 [block] 里拿到许可后再查。
+     * Deleting or replacing the whole directories that commands in the sandbox can write (workspaces, runtime) all goes through here: done on an IO thread holding the exclusive permit of [tree],
+     * starts only after running commands and other writes have all ended, and until it is done new commands and imports also wait, so nobody writes in while it is deleting.
+     * The cost: however long deleting a big directory takes, the sandbox commands of all conversations wait that long. The situation may change while waiting for the permit (for example the conversation gets a task again),
+     * so the conditions to check are looked at in [block] after the permit is taken.
      */
     suspend fun <T> exclusiveWrite(block: suspend () -> T): T = tree.exclusive { withContext(Dispatchers.IO) { block() } }
 
-    /** 删掉 [key] 对应的整个工作区(按句柄删、不跟进链接,见 [exclusiveWrite])。 */
+    /** Deletes the whole workspace for [key] (deleted by handle, links not followed, see [exclusiveWrite]). */
     suspend fun deleteWorkspace(key: WorkspaceKey) = deleteWorkDir(workspace(key).name)
 
     /**
-     * 删掉 `work/` 下名为 [dirName] 的工作区。本来就没有(没往里写过东西)时直接返回,不拿独占许可:
-     * 拿独占许可要收回所有租约([SandboxTree.lease]),别的对话开着的终端、在跑的 stdio MCP server 都会被停掉,而这里什么也不用删。
-     * 这一查在许可之外:已经拿到共享许可、还没建出目录的写入(命令、导入附件、存屏幕)不再等它做完,
-     * 它建出的工作区会留下来,在设置的「已用空间」里列成「已删除的对话」,可以清掉。
+     * Deletes the workspace named [dirName] under `work/`. When there is none to begin with (nothing was ever written into it) it returns at once without taking the exclusive permit:
+     * taking the exclusive permit means taking back all leases ([SandboxTree.lease]), and terminals open in other conversations and running stdio MCP servers would all be stopped, while here there is nothing to delete.
+     * This check is outside the permit: writes that already hold a shared permit but have not yet created the directory (commands, imported attachments, saving the screen) no longer wait for it to finish,
+     * and the workspace it creates stays, listed under "Used space" in settings as "deleted conversations", where it can be cleared.
      */
     suspend fun deleteWorkDir(dirName: String) {
         if (withContext(Dispatchers.IO) { !Files.exists(File(work, dirName).toPath(), LinkOption.NOFOLLOW_LINKS) }) return
@@ -61,8 +61,8 @@ class SandboxDirs internal constructor(
     }
 
     /**
-     * 绑定前把要绑的目录都建好:源目录不存在时 PRoot 会往标准错误写一句警告,
-     * 而标准错误并进了命令输出,模型会看到。技能目录还没同步时就是空目录。
+     * Creates all the directories to be bound before binding: when a source directory does not exist PRoot writes a warning to standard error,
+     * and standard error is merged into the command output, so the model would see it. The skill directory is just an empty directory when it has not been synced yet.
      */
     fun ensureBindSources(workspace: File) {
         for (d in listOf(workspace, skills, tmp, mcpCache)) d.mkdirs()

@@ -80,7 +80,7 @@ class PlanEditorTimeTest {
         assertEquals(newTime.toEpochMilli(), edited.nextAtMs)
     }
 
-    /** 日期/时间选择器读编辑框:当地格式和 ISO 都要认,填错的返回空让用户继续改。 */
+    /** Date/time picker reads the edit box: both local format and ISO are accepted, a wrong entry returns null so the user can keep editing. */
     @Test fun pickersReadLocalAndIsoEditorTimes() {
         assertEquals(
             LocalDateTime.of(2026, 11, 13, 9, 30),
@@ -95,11 +95,11 @@ class PlanEditorTimeTest {
         assertNull(parsePlanEditorTime("2026-11-13 09:30", "not/a zone"))
     }
 
-    /** 时刻芯片的解析和写回与保存规则一致:排序、去重、补零;有坏条目就不出芯片。 */
+    /** Parsing and writing back of time chips matches the save rules: sorted, de-duplicated, zero-padded; a bad entry produces no chips. */
     @Test fun clockChipsRoundTripTheSameTextTheEditorSaves() {
         assertEquals(
             listOf(LocalTime.of(8, 0), LocalTime.of(12, 30), LocalTime.of(20, 0)),
-            planClockEntries("12:30，08:00、20:00"),
+            planClockEntries("12:30, 08:00; 20:00"),
         )
         assertEquals("08:00, 09:30", normalizedClockText(listOf(LocalTime.of(9, 30), LocalTime.of(8, 0), LocalTime.of(9, 30))))
         assertEquals("00:05", normalizedClockText(listOf(LocalTime.of(0, 5))))

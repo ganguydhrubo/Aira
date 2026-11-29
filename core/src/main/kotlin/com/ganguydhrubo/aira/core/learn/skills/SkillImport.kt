@@ -3,22 +3,22 @@ package com.ganguydhrubo.aira.core.learn.skills
 import com.ganguydhrubo.aira.core.learn.knowledge.FrontMatter
 
 /**
- * 别人分享来的一份 SKILL.md 变成待收下的草稿(#165)。不经过模型,也不直接进试用:要用户在「待确认」里看过、收下才用。
- * 出处由代码写成导入([PersonalSkill.SOURCE_IMPORTED]),自学用的几行去掉;格式、大小、敏感内容过和自学草稿同一道校验
- * ([SkillDrafter.validate])。内置技能的名字不能用;同名的个人技能已有时成为它的更新草稿,收下前能看到改了哪几行。
+ * A SKILL.md shared by someone else becomes a draft awaiting acceptance (#165). It does not go through a model, nor straight into trial: the user must look at it under "Pending" and accept it before it is used.
+ * The source is written as an import by the code ([PersonalSkill.SOURCE_IMPORTED]), and the lines used by self-learning are removed; the format, size and sensitive-content checks are the same as for self-learned drafts
+ * ([SkillDrafter.validate]). A built-in skill's name cannot be used; when a personal skill with the same name exists it becomes an update draft of it, and which lines changed can be seen before accepting.
  */
 object SkillImport {
     sealed interface Result {
-        /** 放进待收下时用的编号和草稿。 */
+        /** The id and draft used when put in the awaiting-acceptance list. */
         data class Ready(val id: String, val skill: PersonalSkill) : Result
-        /** 不收:[problem] 是 [SkillDrafter.validate] 的码,或 `builtin_name`、`draft_pending`。 */
+        /** Not accepted: [problem] is a [SkillDrafter.validate] code, or `builtin_name`, `draft_pending`. */
         data class Rejected(val problem: String) : Result
     }
 
-    /** 本机才有意义的几行(出处、学自哪次运行、更新指向);分享出去时去掉,导入时由代码重写。 */
+    /** Lines meaningful only on this device (source, which run it was learned from, update target); removed when shared, and rewritten by the code on import. */
     private val LOCAL_FIELDS = listOf("updates", "learned_from", "source")
 
-    /** 分享出去的全文:去掉 [LOCAL_FIELDS],其余原样。 */
+    /** The full text shared out: [LOCAL_FIELDS] removed, the rest as it is. */
     fun shareable(markdown: String): String =
         LOCAL_FIELDS.fold(markdown.replace("\r\n", "\n")) { m, k -> PersonalSkills.withoutField(m, k) }
 

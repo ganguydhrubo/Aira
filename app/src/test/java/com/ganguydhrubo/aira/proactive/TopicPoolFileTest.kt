@@ -22,7 +22,7 @@ class TopicPoolFileTest {
 
     private val data = TopicPoolData(
         topics = listOf(
-            ObservedTopic("k1", TopicKind.Shopping, "跑鞋", 1L, 2L, mapOf("com.shop" to listOf(20_000L, 20_001L)), opened = 3, dismissed = 1),
+            ObservedTopic("k1", TopicKind.Shopping, "running shoes", 1L, 2L, mapOf("com.shop" to listOf(20_000L, 20_001L)), opened = 3, dismissed = 1),
             ObservedTopic("k7", TopicKind.Interest, "Diabetes", 3L, 4L, mapOf("com.health" to listOf(20_002L)), sensitive = true),
         ),
     )
@@ -32,13 +32,13 @@ class TopicPoolFileTest {
         file().save(data)
         assertEquals(data, file().load())
         val bytes = bin.readBytes()
-        for (needle in listOf("跑鞋", "com.shop", "Diabetes").map { it.toByteArray(Charsets.UTF_8) }) {
+        for (needle in listOf("running shoes", "com.shop", "Diabetes").map { it.toByteArray(Charsets.UTF_8) }) {
             assertFalse(bytes.indices.any { i -> i + needle.size <= bytes.size && needle.indices.all { bytes[i + it] == needle[it] } })
         }
     }
 
-    // 有并掉的话题名的文件写成第 2 版:只认第 1 版的代码读它会把这些名字丢掉,所以让它认不得、不去碰;
-    // 没有的时候和第 1 版写出来的一样,还写 1
+    // A file with merged-away topic names is written as version 2: code that knows only version 1 would lose those names, so it must not recognise the file and must not touch it;
+    // when there are none, it is the same as version 1 output and still writes 1
     @Test fun aFileWithMergedNamesIsVersionTwo() {
         fun version() = kotlinx.serialization.json.Json.parseToJsonElement(AesGcmKeyCipher { key }.decrypt(bin.readBytes()).toString(Charsets.UTF_8))
             .let { (it as kotlinx.serialization.json.JsonObject)["version"].toString() }
@@ -47,9 +47,9 @@ class TopicPoolFileTest {
         val merged = data.copy(merged = mapOf("0123456789abcdef" to "k1"))
         file().save(merged)
         assertEquals("2", version())
-        // (最外层的版本号也读进了数据类里那一项;话题池不看它)
+        // (the outermost version number is also read into that field of the data class; the topic pool ignores it)
         assertEquals(merged.copy(version = 2), file().load())
-        // 并进去的话题没了、别名跟着没了之后,又是第 1 版
+        // After the merged topic is gone and its aliases with it, it is version 1 again
         file().save(data)
         assertEquals("1", version())
     }
@@ -61,7 +61,7 @@ class TopicPoolFileTest {
         assertFalse(bin.exists())
         val aside = File(tmp.root, "proactive").listFiles { f -> f.name.startsWith("topics.bin.broken-") }.orEmpty()
         assertEquals(1, aside.size)
-        // 之后照常存取
+        // Save and load work as usual afterwards
         file().save(data)
         assertEquals(data, file().load())
         bin.writeBytes(byteArrayOf(1, 2, 3))
@@ -69,7 +69,7 @@ class TopicPoolFileTest {
         assertTrue(File(tmp.root, "proactive").listFiles { f -> f.name.startsWith("topics.bin.broken-") }!!.size == 2)
     }
 
-    // 早先的文件里还有一个序号(后来 id 改成随机的,不再有):照常读出来,旧的 id 原样留着
+    // Earlier files still have a sequence number (ids later became random and it no longer exists): read as usual, the old id stays as it is
     @Test fun oldFileWithASequenceNumberStillLoads() {
         val old = """{"version":1,"seq":7,"topics":[{"id":"k7","kind":"interest","label":"Hiking","firstSeenMs":3,"lastSeenMs":4}]}"""
         bin.parentFile!!.mkdirs()
@@ -77,7 +77,7 @@ class TopicPoolFileTest {
         assertEquals(TopicPoolData(topics = listOf(ObservedTopic("k7", TopicKind.Interest, "Hiking", 3L, 4L))), file().load())
     }
 
-    // 用户删了东西时:另存的旧文件删掉,现在的那份不动
+    // When the user deletes something: the set-aside old file is deleted, the current one is left alone
     @Test fun dropBrokenRemovesOnlyTheSetAsideCopies() {
         file().save(data)
         bin.writeBytes(byteArrayOf(1, 2, 3))
@@ -88,11 +88,11 @@ class TopicPoolFileTest {
         file().dropBroken()
         assertEquals(listOf("topics.bin"), dir.list()!!.toList())
         assertEquals(data, file().load())
-        // 没有可删的也不出错
+        // Nothing to delete is not an error either
         file().dropBroken()
     }
 
-    // 「清空全部」:文件、临时文件、另存的旧文件都删掉;目录还没有时也不出错
+    // "Clear all": the file, the temp file and the set-aside old file are all deleted; no error when the directory does not exist yet
     @Test fun wipeRemovesEverything() {
         file().wipe()
         file().save(data)

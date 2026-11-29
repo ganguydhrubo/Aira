@@ -7,8 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * 每次调模型前由代码给前台备好的背景:任务板和相关记忆。[lastUserText] 是对话里最后一句用户原话(没有时为空串);
- * 没有可放的内容时为 null。它作为这次请求末尾的一条附注发给模型,不进 system 提示(保住缓存前缀),也不进对话历史。
+ * Background the code prepares for the front desk before each model call: the task board and related memory. [lastUserText] is the last thing the user said in the conversation (an empty string if none);
+ * null when there is nothing to put in. It is sent to the model as a note at the end of this request, not in the system prompt (to keep the cache prefix) and not in the conversation history.
  */
 fun interface DeskBackground {
     suspend fun render(lastUserText: String): String?
@@ -21,9 +21,9 @@ fun interface DeskBackground {
 }
 
 /**
- * 默认组合:[tasks] 给出此刻的任务(通常是 [FrontDesk.active] 的当前值),[memory] 按用户这句话检索相关记忆
- * (没有时为 null)。两段都空时为 null;用户还没说话时不检索记忆;记忆检索出错只少这一段,前台照常说话。
- * 任务板每次重画;记忆每句用户原话只检索一次,同一句话里的工具往返、进展通知都沿用这次的结果。
+ * Default combination: [tasks] gives the current tasks (usually the current value of [FrontDesk.active]), [memory] retrieves related memory for what the user just said
+ * (null if none). null when both parts are empty; memory is not retrieved before the user has spoken; a memory retrieval error only drops that part, and the front desk keeps talking as usual.
+ * The task board is redrawn each time; memory is retrieved once per user utterance, and tool round trips and progress notices within the same utterance reuse that result.
  */
 fun deskBackground(tasks: () -> List<DeskTaskView>, memory: suspend (String) -> String?): DeskBackground {
     val recalled = RecallOncePerText(memory)
@@ -38,13 +38,13 @@ fun deskBackground(tasks: () -> List<DeskTaskView>, memory: suspend (String) -> 
 }
 
 /**
- * 开场时画一次的背景,给没有每轮附注的入口(实时通话):任务板,加按这条会话最近一句用户原话([prior] 里最后一句,
- * 只取他自己说的部分)检索的记忆。会话还没有用户说过的话时不检索记忆。
+ * Background drawn once at the start, for entry points with no per-turn note (live calls): the task board, plus memory retrieved for the last thing the user said in this session (the last one in [prior],
+ * taking only the part he said himself). Memory is not retrieved when the user has not yet said anything in the session.
  */
 suspend fun DeskBackground.opening(prior: List<Turn>): String? =
     render(prior.asReversed().firstNotNullOfOrNull { UserWords.saidToDesk(it.userText).ifBlank { null } }.orEmpty())
 
-/** 记住上一句用户原话检索到的记忆(包括没检索到),同一句再问直接给;并发来问同一句只检索一次。 */
+/** Remembers the memory retrieved for the last user utterance (including when nothing was found); asking about the same one again gives it directly; concurrent asks for the same one retrieve only once. */
 private class RecallOncePerText(private val memory: suspend (String) -> String?) {
     private val lock = Mutex()
     private var text: String? = null

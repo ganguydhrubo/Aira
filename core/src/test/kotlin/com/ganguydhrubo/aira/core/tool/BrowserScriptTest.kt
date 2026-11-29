@@ -29,7 +29,7 @@ import com.ganguydhrubo.aira.core.testing.WEB_SCRIPT_TOOL
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 import com.ganguydhrubo.aira.core.assembly.knownToolNames
 
-/** 假端口:runScript 按 [script] 把调用发给桥,模拟页面里的脚本。 */
+/** A fake port: runScript sends calls to the bridge according to [script], simulating a script in the page. */
 internal class ScriptWebPort(val inner: FakeWebPort = FakeWebPort(), var script: suspend (ScriptBridge) -> ScriptRun = { ScriptRun.Done(null) }) : WebPort by inner {
     var lastCode: String? = null
     var lastTimeout: Long? = null
@@ -46,7 +46,7 @@ class BrowserScriptTest {
         it.execute(Part.ToolCall("n", "web_navigate", """{"url":"https://shop.example.com/"}"""))
     }
 
-    /** 直接交给分发器执行的子步(真实路径由循环接上关卡,见 ScriptStepsTest)。 */
+    /** A sub-step handed straight to the dispatcher to execute (the real path connects the gate through the loop, see ScriptStepsTest). */
     private fun passthrough(d: ToolDispatcher) = SubActions { c -> subCalls += c; d.execute(c) }
 
     private suspend fun ToolDispatcher.script(code: String = "return 1", sub: SubActions? = null, extra: String = "") =
@@ -96,10 +96,10 @@ class BrowserScriptTest {
             val snap = b.call("snapshot", JsonObject(emptyMap()))
             seen = snap
             assertEquals(JsonPrimitive(true), b.call("tap", args("ref" to "@e1"))["ok"])
-            // 写操作之后旧编号作废,要再 snapshot
-            assertEquals("no_snapshot", b.call("type", args("ref" to "@e1", "text" to "咖啡"))["error"]!!.jsonPrimitive.content)
+            // After a write the old ids become void, and a snapshot is needed again
+            assertEquals("no_snapshot", b.call("type", args("ref" to "@e1", "text" to "coffee"))["error"]!!.jsonPrimitive.content)
             b.call("snapshot", JsonObject(emptyMap()))
-            b.call("type", args("ref" to "@e1", "text" to "咖啡", "enter" to true))
+            b.call("type", args("ref" to "@e1", "text" to "coffee", "enter" to true))
             b.log("done 2")
             ScriptRun.Done("""{"n":2}""")
         }
@@ -107,7 +107,7 @@ class BrowserScriptTest {
         assertEquals("true", r.s("ok")); assertEquals(com.ganguydhrubo.aira.core.screen.observation.Untrusted.wrap("""{"n":2}"""), r.s("result")); assertEquals("return", r.s("endedBy"))
         val v = seen!!["value"]!!.jsonObject
         val e1 = v["elements"]!!.jsonArray[0].jsonObject
-        assertEquals("@e1", e1.s("ref")); assertEquals("搜索", e1.s("name")); assertTrue("center" in e1)
+        assertEquals("@e1", e1.s("ref")); assertEquals("Search", e1.s("name")); assertTrue("center" in e1)
         assertEquals(listOf("c1.1", "c1.2", "c1.3", "c1.4"), subCalls.map { it.id })
         assertEquals(listOf("web_list_elements", "web_tap", "web_list_elements", "web_type_text"), subCalls.map { it.name })
         assertTrue("\"pressEnter\":true" in subCalls[3].argsJson)
@@ -116,7 +116,7 @@ class BrowserScriptTest {
         assertEquals("@e1", acts[1].s("ref"))
         assertEquals(listOf("done 2"), r["logs"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertTrue(web.inner.calls.any { it.startsWith("tapRef @e1") })
-        assertTrue(web.inner.calls.any { it.startsWith("type @e1 咖啡") })
+        assertTrue(web.inner.calls.any { it.startsWith("type @e1 coffee") })
     }
 
     @Test fun actionLimitStopsScript() = runTest {
@@ -130,7 +130,7 @@ class BrowserScriptTest {
                     b.call("tap", args("ref" to "@e1"))
                 }
             } catch (e: ScriptAbort) { thrown = e }
-            // 停下之后再调也不做
+            // Calls made after the stop are not done either
             b.call("snapshot", JsonObject(emptyMap()))
             ScriptRun.Done(null)
         }
@@ -155,7 +155,7 @@ class BrowserScriptTest {
         val d = dispatcher(web)
         assertEquals("limit_exceeded", d.script(sub = passthrough(d)).s("error"))
         assertEquals(SCRIPT_MAX_NAVIGATIONS, subCalls.size)
-        // 整页跳走:脚本停在那里,照实说
+        // The whole page jumped away: the script stops there and says so as it is
         web.script = { b -> b.call("navigate", args("url" to "https://shop.example.com/2")); ScriptRun.Navigated }
         val r = d.script(sub = passthrough(d))
         assertEquals("true", r.s("ok")); assertEquals("navigation", r.s("endedBy"))
@@ -165,11 +165,11 @@ class BrowserScriptTest {
     @Test fun fatalSubResultStopsScript() = runTest {
         val web = ScriptWebPort()
         val d = dispatcher(web)
-        // 关卡拦下:子步没执行,脚本停,结果里带拦下的原因
+        // Blocked by the gate: the sub-step was not executed, the script stops, and the result carries the reason it was blocked
         val gated = SubActions { c ->
             subCalls += c
             if (c.name == "web_tap") ToolExecution(buildJsonObject {
-                put("ok", false); put("error", "confirmation_required"); put("executed", false); put("action", "send"); put("matched", "发送")
+                put("ok", false); put("error", "confirmation_required"); put("executed", false); put("action", "send"); put("matched", "Send")
             }) else d.execute(c)
         }
         var after: JsonObject? = null
@@ -181,7 +181,7 @@ class BrowserScriptTest {
         }
         val r = d.script(sub = gated)
         assertNull(after)
-        assertEquals("confirmation_required", r.s("error")); assertEquals("发送", r.s("matched")); assertEquals("false", r.s("counts_as_failure"))
+        assertEquals("confirmation_required", r.s("error")); assertEquals("Send", r.s("matched")); assertEquals("false", r.s("counts_as_failure"))
         val last = r["actions"]!!.jsonArray.last().jsonObject
         assertEquals("false", last.s("executed"))
         assertEquals(2, subCalls.size)
@@ -223,10 +223,10 @@ class BrowserScriptTest {
         assertEquals("[\"text\",\"box\"]", specs[0]["fields"].toString()); assertEquals("5", specs[0].s("limit"))
         assertEquals("[\"text\"]", specs[1]["fields"].toString()); assertEquals("50", specs[1].s("limit"))
         assertEquals("100", specs[3].s("maxChars"))
-        // 按 value 属性选元素(猜隐藏字段)、不认识的字段、超上限都不交给端口
+        // Selecting elements by the value attribute (guessing hidden fields), unknown fields and over-limit ones are not handed to the port
         assertEquals("invalid_selector", got[4].s("error"))
         assertEquals("invalid_arguments", got[5].s("error")); assertEquals("invalid_arguments", got[6].s("error"))
-        // 页面读不经工具,只记进动作列表
+        // Page reads do not go through a tool and are only recorded in the action list
         assertTrue(subCalls.isEmpty())
         assertEquals(listOf("queryAll", "query", "query", "text"), r["actions"]!!.jsonArray.map { it.jsonObject.s("op") })
     }
@@ -240,7 +240,7 @@ class BrowserScriptTest {
         }
         val d = dispatcher(web)
         d.script(sub = passthrough(d))
-        // 转义、命名空间、注释、url( 的写法照样认出来;只是名字里带 value 的属性照常读
+        // Escapes, namespaces, comments and the url( form are still recognised; only attributes that merely have value in their name are read as usual
         assertEquals(listOf("invalid_selector", "invalid_selector", "invalid_selector", "invalid_selector", null), got.map { it["error"]?.jsonPrimitive?.content })
         assertEquals("all", got[4]["read"]!!.jsonObject.s("mode"))
     }
@@ -253,7 +253,7 @@ class BrowserScriptTest {
     @Test fun scrollAndWaitTextGoThroughSubActions() = runTest {
         val web = ScriptWebPort { b ->
             b.call("scroll", buildJsonObject { put("direction", "down"); put("amount", 2) })
-            b.call("waitText", buildJsonObject { put("text", "完成"); put("timeoutMs", 2000) })
+            b.call("waitText", buildJsonObject { put("text", "Done"); put("timeoutMs", 2000) })
             ScriptRun.Done(null)
         }
         val d = dispatcher(web)

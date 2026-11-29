@@ -32,7 +32,7 @@ import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
-/** 电脑连接此刻的样子:关着、在监听哪个端口、或没能开起来(端口被占等)。 */
+/** How the computer connection looks right now: off, which port it is listening on, or failed to open (port taken and so on). */
 sealed interface McpServerState {
     data object Off : McpServerState
     data class Listening(val port: Int) : McpServerState
@@ -40,9 +40,9 @@ sealed interface McpServerState {
 }
 
 /**
- * 电脑连接(MCP)的开关与服务:整个进程一份。局域网([settings])和 USB([usb])的监听范围见 [McpModes],
- * 远程网关([relaySettings])使用独立出站通道。有一种开着就起 [McpService] 前台服务,
- * 由各自开关决定本地监听和出站连接;都关了就停止。三种方式的任务共用 [tasks] 和同一协议入口。
+ * The switches and service of the computer connection (MCP): one per process. For the listening scope of the LAN kind ([settings]) and the USB kind ([usb]) see [McpModes],
+ * and the remote gateway ([relaySettings]) uses an independent outbound channel. When any one is on, the [McpService] foreground service is started,
+ * and each one's own switch decides local listening and the outbound connection; when all are off it stops. Tasks of the three ways share [tasks] and the same protocol entry.
  */
 class McpRuntime(
     private val context: Context, val settings: McpSettings, val usb: McpUsbSettings, private val tasks: RemoteTasks,
@@ -60,7 +60,7 @@ class McpRuntime(
     private val endpoints = RemoteEndpoints(tasks, BuildConfig.VERSION_NAME, device = device.access, history = history, records = records, calls = calls, companion = companion,
         paused = com.ganguydhrubo.aira.settings.AiraPause.get(context))
     private val relayAccess = RemoteAccess(token = { if (relaySettings.config.value.enabled) settings.token() else null })
-    // 经网关来的请求要另开「允许经网关唤醒和解锁」才看得到屏幕能力;手机上的远程亮屏与解锁许可照样要开。
+    // Requests coming through the gateway can see screen capabilities only when "Allow waking and unlocking through the gateway" is turned on separately; the permission for remote screen-on and unlock on the phone must still be on as well.
     private val relay = RelayClient(CoroutineScope(SupervisorJob() + Dispatchers.IO), { req ->
         relayAccess.handle(req) { endpoints.handle(it, deviceAccess = relaySettings.config.value.deviceAccess, historyAccess = false) }
     })
@@ -68,10 +68,10 @@ class McpRuntime(
     val relayState get() = relay.state
     private val active get() = listen() != McpModes.Listen.Off || relaySettings.config.value.enabled
 
-    /** 最近连过的客户端和最后一次请求;没在监听时为空。 */
+    /** The clients that connected recently and the last request; empty when not listening. */
     val activity: RemoteActivity get() = if (active) endpoints.activity.value else RemoteActivity()
 
-    /** 配对只保存凭据,必须用户另行开启远程访问。 */
+    /** Pairing saves only credentials, and the user must separately turn on remote access. */
     suspend fun pairRelay(gateway: String, code: String) {
         check(!relaySettings.config.value.paired) { "Unpair the previous gateway first" }
         val remote = RelayGateway(RelayGateway.parse(gateway), RelayGateway.http())
@@ -99,26 +99,26 @@ class McpRuntime(
 
     fun listen(): McpModes.Listen = McpModes.listen(settings.enabled.value, usb.enabled.value)
 
-    /** 设置页上局域网那种的开关。 */
+    /** The switch of the LAN kind on the settings page. */
     fun setEnabled(on: Boolean) {
         settings.setEnabled(on)
         apply()
     }
 
-    /** 设置页上 USB 那种的开关(电脑经 adb 开关的走 [McpService] 的动作,同一套)。 */
+    /** The switch of the USB kind on the settings page (the computer turning it on/off through adb goes through the action of [McpService], the same set). */
     fun setUsbEnabled(on: Boolean) {
         if (on) usb.enable() else usb.disable()
         apply()
     }
 
-    /** 换监听端口:存下、按新端口重写电脑上跑的脚本;有一种连接开着就重起服务按新端口重绑并重发连接信息。 */
+    /** Change the listening port: save it and rewrite the script run on the computer by the new port; if any connection is on, restart the service to rebind on the new port and resend the connection info. */
     fun setPort(port: Int) {
         settings.setPort(port)
         writeUsbScript()
         apply()
     }
 
-    /** 开关变了:还有一种开着就让服务按新的开关重新监听,都关了就停服务。 */
+    /** A switch changed: if any one is still on, make the service listen again by the new switches; if all are off, stop the service. */
     private fun apply() {
         if (active) ensureRunning() else {
             context.stopService(Intent(context, McpService::class.java))
@@ -127,8 +127,8 @@ class McpRuntime(
     }
 
     /**
-     * 有一种开着就把服务起来(已经在跑就让它按开关重新对一遍)。从后台起前台服务可能被系统拒绝,这时记成没开起来,
-     * 等下次打开 Aira 的界面再起。
+     * If any one is on, bring the service up (if it is already running, have it re-check against the switches). Starting a foreground service from the background may be refused by the system, in which case it is recorded as not opened,
+     * and it is started again the next time Aira's UI is opened.
      */
     fun ensureRunning() {
         if (!active || com.ganguydhrubo.aira.settings.FeatureFlags.get(context).quitRequested()) return
@@ -140,13 +140,13 @@ class McpRuntime(
     }
 
     /**
-     * 由 [McpService] 调:同步本地监听和远程通道。监听范围没变时复用服务,USB 开着时发布连接信息。
-     * 本地监听和远程通道均未启用或未能启动时返回 false。
+     * Called by [McpService]: sync the local listener and the remote channel. When the listening scope has not changed the service is reused, and when USB is on the connection info is published.
+     * Returns false when neither the local listener nor the remote channel is enabled or could be started.
      */
     @Synchronized internal fun sync(): Boolean {
         if (com.ganguydhrubo.aira.settings.FeatureFlags.get(context).quitRequested()) return false
         val want = listen()
-        // 端口改了也要重绑(RemoteHost 绑精确端口,boundPort 就是实际监听的口)
+        // When the port changes it must also be rebound (RemoteHost binds the exact port, and boundPort is the port actually listened on)
         if (host != null && (hostListen != want || host!!.boundPort != settings.port)) stopListener()
         if (want == McpModes.Listen.Off) _state.value = McpServerState.Off
         val ok = want != McpModes.Listen.Off && (host != null || startServer(want))
@@ -192,7 +192,7 @@ class McpRuntime(
         if (_state.value is McpServerState.Listening) _state.value = McpServerState.Off
     }
 
-    /** 给电脑跑的「经 USB 连接」脚本:不带秘密,App 启动时写一次(外部存储不可用就跳过)。 */
+    /** The "connect over USB" script run on the computer: carries no secrets, written once when the App starts (skipped if external storage is unavailable). */
     fun writeUsbScript() {
         val dir = context.getExternalFilesDir(null) ?: return
         val f = File(dir, McpUsb.SCRIPT)
@@ -212,23 +212,23 @@ class McpRuntime(
         }
     }
 
-    /** 电脑上要跑的那条命令(设置页显示的就是它)。 */
+    /** The command to run on the computer (this is what the settings page shows). */
     fun usbCommand(): String {
         val path = context.getExternalFilesDir(null)?.let { File(it, McpUsb.SCRIPT).absolutePath }
             ?: "/storage/emulated/0/Android/data/${context.packageName}/files/${McpUsb.SCRIPT}"
         return "adb shell sh " + shortPath(path)
     }
 
-    /** 换令牌:旧的当场失效。 */
+    /** Replace the token: the old one is invalid on the spot. */
     fun regenerateToken(): String = settings.regenerate()
 
     companion object {
         private const val TAG = "AiraMcp"
 
-        /** 主用户的外部存储在 shell 里也叫 /sdcard;给人看的命令用短写法(和「用电脑启动」的脚本一样)。 */
+        /** The primary user's external storage is also called /sdcard in the shell; the command shown to people uses the short form (the same as the "start from computer" script). */
         private fun shortPath(path: String) = HelperHandoff.usbCommand(path).removePrefix("adb shell sh ")
 
-        /** 电脑能连的地址:开着的网卡上的局域网、私有组网 IPv4 地址。 */
+        /** The address the computer can connect to: the LAN and private-mesh IPv4 addresses of the network interfaces that are up. */
         fun addresses(): List<String> = runCatching {
             NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
                 .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
@@ -241,7 +241,7 @@ class McpRuntime(
 
         fun url(address: String, port: Int) = "http://$address:$port${McpRpc.PATH}"
 
-        /** 给电脑上的 MCP 客户端用的配置片段:地址加 Authorization 头。 */
+        /** A configuration snippet for the MCP client on the computer: the address plus the Authorization header. */
         fun clientConfig(url: String, token: String): String = """
             {
               "mcpServers": {

@@ -6,16 +6,16 @@ import com.ganguydhrubo.aira.settings.movedFallbacks
 import kotlinx.coroutines.CancellationException
 
 /**
- * 语音的备援链([VoiceSelections.sttFallbacks] / [VoiceSelections.ttsFallbacks])怎么改。纯函数,
- * [VoiceCatalogStore] 和界面都按它算;规则和对话模型的备援链([com.ganguydhrubo.aira.settings.setFallback])一样。
+ * How the voice fallback chains ([VoiceSelections.sttFallbacks] / [VoiceSelections.ttsFallbacks]) are changed. Pure functions,
+ * and both [VoiceCatalogStore] and the UI calculate by it; the rules are the same as the chat model's fallback chain ([com.ganguydhrubo.aira.settings.setFallback]).
  */
 object VoiceFallbacks {
-    /** 一条链最多几个备援。语音是边说边等的,链太长最坏要等很久。 */
+    /** The most fallbacks in one chain. Voice is something waited on while speaking, and a chain that is too long may mean a very long wait in the worst case. */
     const val MAX = 3
 
     /**
-     * 只收整段上传识别的模型:松手后把整段录音交出去转写,失败了同一段录音可以交给下一个。
-     * 边说边出字的流式识别(和系统识别)在说话过程中就连着服务,中途换不了,不进链也不当链头。
+     * Only models that do whole-recording upload recognition are accepted: after release the whole recording is handed out for transcription, and if it fails the same recording can be handed to the next one.
+     * Streaming recognition that shows words as you speak (and system recognition) is connected to its service while speaking and cannot be switched midway, so it neither enters the chain nor serves as its head.
      */
     val UTTERANCE_STT_PROTOCOLS: Set<SttProtocol> = setOf(
         SttProtocol.AudioTranscriptions,
@@ -26,11 +26,11 @@ object VoiceFallbacks {
         SttProtocol.AzureShortAudio,
         SttProtocol.TencentSentence,
         SttProtocol.XfyunDictation,
-        // 本机语音包也是松手后整段转写:能当链头,也能当云端模型的备援
+        // A local voice pack also transcribes the whole recording after release: it can be a chain head, and can also be the fallback of a cloud model
         SttProtocol.OnDevice,
     )
 
-    /** [model] 能不能进 [capability] 的备援链(也是这条链能不能挂在它后面)。实时通话没有备援链。 */
+    /** Whether [model] can enter the [capability] fallback chain (also whether this chain can hang after it). A real-time call has no fallback chain. */
     fun eligible(model: VoiceModel, capability: VoiceCapability): Boolean = when (capability) {
         VoiceCapability.STT -> model.stt?.protocol in UTTERANCE_STT_PROTOCOLS
         VoiceCapability.TTS -> model.tts != null
@@ -38,8 +38,8 @@ object VoiceFallbacks {
     }
 
     /**
-     * 改第 [slot] 位:[ref] 为 null 是撤掉这一位(后面的往前补);已在链里的是移到目标位(不重复占位);
-     * 新的在目标位有人时替换、链没满时接在末尾。越界或链满返回 null。
+     * Changes the [slot]th place: a null [ref] withdraws that place (later ones move forward); one already in the chain is moved to the target place (no duplicate place);
+     * a new one replaces whoever is at the target place, or is appended at the end when the chain is not full. Out of range or a full chain returns null.
      */
     fun set(chain: List<VoiceModelRef>, slot: Int, ref: VoiceModelRef?): List<VoiceModelRef>? {
         if (slot < 0 || slot >= MAX) return null
@@ -55,11 +55,11 @@ object VoiceFallbacks {
         }
     }
 
-    /** 第 [from] 位挪到第 [to] 位;和对话备援链同一个算法。越界为 null。 */
+    /** Moves the [from]th place to the [to]th; the same algorithm as the chat fallback chain. Out of range is null. */
     fun moved(chain: List<VoiceModelRef>, from: Int, to: Int): List<VoiceModelRef>? = movedFallbacks(chain, from, to)
 
     /**
-     * 存之前收拾一遍:去重,去掉链头 [primary] 自己、能力不对的、[usable] 说已经不在目录里或不能进链的,截到 [MAX]。
+     * Tidied before saving: de-duplicated, with the chain head [primary] itself, ones of the wrong capability, and ones [usable] says are no longer in the catalog or cannot enter the chain removed, cut to [MAX].
      */
     fun normalized(
         chain: List<VoiceModelRef>,
@@ -75,10 +75,10 @@ object VoiceFallbacks {
 }
 
 /**
- * 语音这一步失败后要不要换链上的下一个:判断只有这一处。服务商返回的错误([ModelError],可能被语音层包了一层)
- * 交给对话模型链同一个判断 [FailoverPolicy.canFailover](限流、5xx、网络、鉴权、额度、模型不在……换;
- * 内容被拒、请求不对、回复解析不了不换)。语音自己的分类里:超时、网络、限流、鉴权、这个模型没配好
- * (缺凭据、缺地址)、设备上的引擎不在,都是这个模型/账号的事,换;取消、回复解析不了不换。
+ * Whether to switch to the next one on the chain after a voice step fails: the judgement is only in this one place. The error returned by a provider ([ModelError], possibly wrapped once by the voice layer)
+ * is given to the same judgement [FailoverPolicy.canFailover] as the chat model chain (rate limit, 5xx, network, authentication, quota, model missing... switch;
+ * content refused, wrong request, reply cannot be parsed: do not switch). Among the voice layer's own classes: timeout, network, rate limit, authentication, this model not configured well
+ * (missing credentials, missing address), the engine on the device missing, are all matters of this model / account, so switch; cancellation and a reply that cannot be parsed do not switch.
  */
 object VoiceFailover {
     fun canTryNext(error: Throwable): Boolean {
@@ -100,9 +100,9 @@ object VoiceFailover {
     }
 
     /**
-     * 按 [candidates] 的顺序试:每个先 [resolve](读账号;没配好的备援直接跳过,链头没配好照常抛),再 [attempt]。
-     * 失败了 [canTryNext] 说换、且 [mayContinue] 还允许(比如流式朗读还没交出声音)才试下一个;
-     * 都不行抛最后一次真正发出去的请求的错误,没发出去过才抛配置错误。
+     * Tries in the order of [candidates]: each first [resolve]s (reads the account; a fallback not configured well is simply skipped, and a chain head not configured well throws as usual), then [attempt]s.
+     * After a failure, the next is tried only if [canTryNext] says to switch and [mayContinue] still allows it (for example streaming read-aloud has not handed out sound yet);
+     * if none works, the error of the last request really sent is thrown, and a configuration error is thrown only when none was ever sent.
      */
     suspend fun <C, M, T> run(
         candidates: List<C>,

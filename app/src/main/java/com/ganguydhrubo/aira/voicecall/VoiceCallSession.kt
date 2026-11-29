@@ -25,26 +25,26 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** 通话状态机:显式枚举,任何时刻必居其一,不用布尔拼接。 */
+/** The call state machine: an explicit enum, one and only one of them at any moment, with no boolean stitching. */
 sealed interface VoiceCallState {
     data object Connecting : VoiceCallState
     data object MicCheck : VoiceCallState
     data class Active(val startedAt: Long) : VoiceCallState
-    /** [idleMinutes] 只对 [EndReason.Idle] 有意义:静了几分钟挂的。 */
+    /** [idleMinutes] is meaningful only for [EndReason.Idle]: hung up after this many minutes of silence. */
     data class Ended(val reason: EndReason, val idleMinutes: Int = 0) : VoiceCallState
     data class Failed(val error: VoiceCallError, val attempt: Int) : VoiceCallState
 }
 
 /**
- * 接通后这一刻轮到谁:听(等你开口/你在说)、想(你说完了,等回答)、说(Aira 的声音正在播)。
- * 只在 [VoiceCallState.Active] 里有意义;通话页据此给出「在听你说 / 在想 / Aira 在说」。
+ * Whose turn it is at this moment after connecting: listening (waiting for you to speak / you are speaking), thinking (you finished, waiting for the answer), speaking (Aira's voice is playing).
+ * Meaningful only inside [VoiceCallState.Active]; the call page uses it to show "Listening to you / Thinking / Aira is speaking".
  */
 enum class VoiceCallTurn { Listening, Thinking, Speaking }
 
-/** [Idle]:通话里好一阵没有新内容(谁都没说话、没打字、任务也没进展),到了设置的时长自动挂断。 */
+/** [Idle]: for quite a while nothing new in the call (nobody spoke or typed, and the task made no progress), and it hangs up automatically at the configured duration. */
 enum class EndReason { Hangup, Notification, IncomingCall, Idle, Background;
 
-    /** 记进通话记录([com.ganguydhrubo.aira.chat.ConversationCall.endReason])的线上值。 */
+    /** The wire value recorded into the call record ([com.ganguydhrubo.aira.chat.ConversationCall.endReason]). */
     val wire: String get() = when (this) {
         Idle -> com.ganguydhrubo.aira.chat.ConversationCall.END_IDLE
         Hangup -> com.ganguydhrubo.aira.chat.ConversationCall.END_HANGUP
@@ -55,16 +55,16 @@ enum class EndReason { Hangup, Notification, IncomingCall, Idle, Background;
 enum class VoiceCallError { Auth, ConnectTimeout, Disconnected, RateLimited, Provider, MicSilent, AudioFocus, Playback, Busy }
 
 /**
- * 应用内实时语音通话编排。一次接通的全链:等前台 RESUMED → 电话忙检测 → 音频焦点 → 连接实时会话 →
- * 开麦校验(VOICE_COMMUNICATION 初始化失败在编排层回退 MIC)→ 起播 → 本地两音提示音 →
- * 云端问候语(每会话只播一次)→ Active。
+ * In-app real-time voice call orchestration. The whole chain of one connection: wait for foreground RESUMED -> phone-busy detection -> audio focus -> connect the real-time session ->
+ * microphone check (when VOICE_COMMUNICATION initialisation fails the orchestration layer falls back to MIC) -> start playback -> local two-tone cue ->
+ * cloud greeting (played once per session) -> Active.
  *
- * Active 后三路并行:事件消费(下行音频进 20 秒上限的 [CallPlaybackQueue];barge-in 代次作废 + 硬件 flush;
- * 前台工具调用凡带用户原话的,先登记当轮转写再过安全闸)、采集上行(20ms 帧绝对 deadline pacing)、静默挂断(没有总时长上限,见 [idleMs])。
- * 用户插话只打断助手正在说的话,不碰后台任务。
- * 收尾幂等:挂断/结束/失败统一走 finally 释放焦点、采集、播放与实时会话;外部取消不算失败。
+ * After Active, three paths run in parallel: event consumption (downlink audio goes into the [CallPlaybackQueue] with a 20-second cap; barge-in generation void + hardware flush;
+ * a front-desk tool call that carries the user's original words first registers this turn's transcript and then passes the safety gate), capture uplink (20 ms frames with absolute-deadline pacing), and silence hang-up (no total duration cap, see [idleMs]).
+ * A user interjection only interrupts what the assistant is saying, and does not touch background tasks.
+ * Wrap-up is idempotent: hang-up / end / failure all go through finally to release focus, capture, playback and the real-time session; an external cancel does not count as failure.
  *
- * 安全闸([requestGate])每会话新建、跨重试不重置:callId 一次性要扛住重连重放。
+ * The safety gate ([requestGate]) is newly built per session and not reset across retries: the one-time callId must survive reconnect replays.
  */
 class VoiceCallSession(
     private val scope: CoroutineScope,
@@ -74,18 +74,18 @@ class VoiceCallSession(
     private val greeting: String,
     private val echoWindow: RingBuffer<String> = RingBuffer(ECHO_WINDOW_CAPACITY_CHARS),
     private val requestGate: VoiceCallRequest = VoiceCallRequest(echoWindow),
-    /** 模型调的前台工具(带原话的已过安全闸,原话换成放行的当轮转写);装配方执行后用同一 callId 回结果。 */
+    /** A front-desk tool the model called (those with original words have passed the safety gate, with the words replaced by the accepted transcript of this turn); the assembler executes it and returns the result with the same callId. */
     private val onDeskCall: (callId: String, name: String, args: JsonObject) -> Unit = { _, _, _ -> },
-    /** 打的字会话接不了(实时会话不收文字)时交给装配方直接派单,结果在本地显示。 */
+    /** When the session cannot take what is typed (a real-time session takes no text), it is handed to the assembler to dispatch directly, and the result is shown locally. */
     private val onTypedText: (text: String) -> Unit = {},
     private val onUserTranscript: (text: String, isFinal: Boolean) -> Unit = { _, _ -> },
     private val onAssistantTranscript: (text: String, isFinal: Boolean) -> Unit = { _, _ -> },
-    /** 助手这一轮到目前为止的文字(逐段累积),供通话页实时显示;落定仍走 [onAssistantTranscript]。 */
+    /** The text of the assistant's turn so far (accumulated piece by piece), for the call page to show live; settling still goes through [onAssistantTranscript]. */
     private val onAssistantDraft: (text: String) -> Unit = {},
     /**
-     * 通话里多久没有新内容就挂断;null 不自动挂。新内容:你开口(说到一半也算)、打字、Aira 说话、任务有进展([onActivity])。
-     * 到点前 [IDLE_WARNING_MS] 先问一句还在不在:能让模型接着回话的会话交 [idleCue] 由它转述,不能的照念 [idleLine];
-     * 这句提醒本身不算新内容。
+     * How long without new content in the call before hanging up; null means no auto hang-up. New content: you start speaking (mid-sentence counts), typing, Aira speaking, task progress ([onActivity]).
+     * [IDLE_WARNING_MS] before the deadline it first asks if you are still there: a session that can carry on replying hands [idleCue] for the model to retell, and one that cannot reads [idleLine] aloud;
+     * this reminder itself does not count as new content.
      */
     private val idleMs: Long? = DEFAULT_IDLE_MS,
     private val idleCue: String = "",
@@ -105,16 +105,16 @@ class VoiceCallSession(
     val turn: StateFlow<VoiceCallTurn> = _turn
     private val _muted = MutableStateFlow(false)
 
-    /** 静音:麦克风照常采集,上行改送静音帧(保持节奏,服务端只当你没说话),电平归零。跨重试保留。 */
+    /** Mute: the microphone is captured as usual and the uplink sends silent frames instead (keeping the rhythm, and the server just takes it that you did not speak), with the level at zero. Kept across retries. */
     val muted: StateFlow<Boolean> = _muted
 
-    /** 最近一次真正写进播放轨的云端音频时刻(clockNanos);播放停下一阵后轮回到听。 */
+    /** The moment cloud audio was last really written to the playback track (clockNanos); after playback stops for a while the turn returns to listening. */
     @Volatile private var lastSpokeNanos = 0L
 
-    /** 最近一次有新内容的时刻(clockNanos);静默计时从这里算。 */
+    /** The moment new content last appeared (clockNanos); the silence timer counts from here. */
     @Volatile private var lastActivityNanos = 0L
 
-    /** 已经问过「还在吗」、还没等到你或任务的新动静:这期间 Aira 自己说的话不重新计时(那就是在念提醒)。 */
+    /** "Are you still there" was asked and no new activity from you or a task has come yet: during this time what Aira says itself does not restart the timer (that is it reading out the reminder). */
     @Volatile private var idleWarned = false
 
     private val lock = Any()
@@ -129,7 +129,7 @@ class VoiceCallSession(
 
     fun hangup() = end(EndReason.Hangup)
 
-    /** 通话外来的新内容(派出去的任务有了进展):静默计时重来。 */
+    /** New content from outside the call (a dispatched task made progress): the silence timer starts over. */
     fun onActivity() = markActivity(fromAira = false)
 
     private fun markActivity(fromAira: Boolean) {
@@ -144,20 +144,20 @@ class VoiceCallSession(
     }
 
     /**
-     * 回复已在本地显示(打字请求的结果只进转写/面板,云端不会播报):不会再有播放把「在想」带回「在听」,
-     * 由装配方显示后告诉会话。正在播报时不动,播完自然回到听。
+     * The reply is already shown locally (the result of a typed request goes only into the transcript / panel, and the cloud will not announce it): no playback will bring "thinking" back to "listening",
+     * so the assembler tells the session after showing it. Not touched while announcing, and when playback finishes it returns to listening naturally.
      */
     fun onLocalReply() {
         _turn.compareAndSet(VoiceCallTurn.Thinking, VoiceCallTurn.Listening)
     }
 
-    /** 此刻接通的会话;没接通时为 null。 */
+    /** The session connected at this moment; null when not connected. */
     @Volatile private var live: CallRealtimeSession? = null
 
     /**
-     * 通话面板的文字输入:打字与说话同路——登记进转写(问),也登记成当轮转写(之后模型据此调工具照样过闸)。
-     * 会话能接文字(标准模式)就当一句话交给它回;接不了(实时模式)就把这段字记成用户亲述的原话,
-     * 交给 [onTypedText] 直接派单。仅 Active 态受理,空白忽略。
+     * The call panel's text input: typing and speaking take the same path - registered into the transcript (the question) and also registered as this turn's transcript (so the model's later tool calls on it still pass the gate).
+     * When the session can take text (standard mode) it is handed to it as a sentence to answer; when it cannot (real-time mode) the text is recorded as the user's first-hand original words
+     * and handed to [onTypedText] to dispatch directly. Accepted only in the Active state, and blank is ignored.
      */
     fun sendUserText(text: String) {
         val clean = text.trim()
@@ -173,8 +173,8 @@ class VoiceCallSession(
     }
 
     /**
-     * 终态转换:已终态时再调是 no-op(收尾幂等)。唯一例外是 Failed → Ended:
-     * 失败后用户不重试、直接离开时通话页负责收场,前台服务据此收工;落了 Ended 后 retry 不再有效。
+     * Final-state transition: calling it again once already in a final state is a no-op (wrap-up is idempotent). The only exception is Failed -> Ended:
+     * when the user does not retry after a failure and just leaves, the call page takes care of the wrap-up, and the foreground service finishes on it; after Ended has landed, retry is no longer valid.
      */
     fun end(reason: EndReason) {
         val job = synchronized(lock) {
@@ -190,15 +190,15 @@ class VoiceCallSession(
     }
 
     /**
-     * 等当前这次尝试的收尾跑完(挂断后仍有一路 finally:关实时会话、停采集与播放)。
-     * 页面销毁时先等它,最后一段转写才不会丢;不能在本会话自己的协程域里调(会自等)。
+     * Waits for the wrap-up of the current attempt to finish (after hang-up there is still one finally path: closing the real-time session, stopping capture and playback).
+     * When the page is destroyed it waits for it first, so the last stretch of transcript is not lost; it must not be called inside this session's own coroutine scope (it would wait for itself).
      */
     suspend fun awaitFinished() {
         val job = synchronized(lock) { runJob }
         job?.join()
     }
 
-    /** 就地重试:仅 Failed 态有效,attempt++ 后重跑整个连接流程;安全闸与回声窗不重置。 */
+    /** In-place retry: valid only in the Failed state; after attempt++ the whole connection flow is run again; the safety gate and the echo window are not reset. */
     fun retry() {
         val oldJob: Job?
         val attempt: Int
@@ -210,7 +210,7 @@ class VoiceCallSession(
             attempt = failed.attempt
         }
         val job = scope.launch {
-            oldJob?.join() // 等上一次尝试的收尾跑完再重新占音频设备
+            oldJob?.join() // Wait for the previous attempt's wrap-up to finish before taking the audio device again
             runAttempt(attempt + 1)
         }
         synchronized(lock) { runJob = job }
@@ -236,7 +236,7 @@ class VoiceCallSession(
         try {
             synchronized(lock) {
                 retryScheduled = false
-                // 启动竞速:上一终态已被 end/hangup 落下时,本次尝试直接放弃
+                // Start race: when the previous final state has already been landed by end/hangup, this attempt is simply abandoned
                 if (terminal && _state.value !is VoiceCallState.Failed) return
                 terminal = false
             }
@@ -261,7 +261,7 @@ class VoiceCallSession(
             live = realtime
             runActive(realtime)
         } catch (cancelled: CancellationException) {
-            throw cancelled // 外部取消不是失败,终态由取消方决定
+            throw cancelled // An external cancel is not a failure, and the final state is decided by the canceller
         } catch (failure: VoiceCallFailure) {
             fail(failure.error, attempt)
         } catch (error: VolcRealtimeException) {
@@ -289,7 +289,7 @@ class VoiceCallSession(
         } ?: false
     }
 
-    /** VOICE_COMMUNICATION 触发平台 AEC/NS;初始化失败的回退链放在编排层,不放采集实现里。 */
+    /** VOICE_COMMUNICATION triggers the platform AEC/NS; the fallback chain for initialisation failure is kept in the orchestration layer, not in the capture implementation. */
     private fun startCaptureWithFallback() {
         if (audio.startCapture(MediaRecorder.AudioSource.VOICE_COMMUNICATION)) return
         if (audio.startCapture(MediaRecorder.AudioSource.MIC)) return
@@ -297,8 +297,8 @@ class VoiceCallSession(
     }
 
     /**
-     * 开麦校验:限时内要收到一块有声音的音频,且未被系统静音。
-     * 刚切进通话模式时不少音频硬件会先给几块全零(预热),所以全零块跳过、只在整个窗口都没声音时才判失败。
+     * Microphone check: within a time limit a block of audio with sound must be received, and the microphone must not be muted by the system.
+     * Right after switching into call mode a lot of audio hardware first gives a few all-zero blocks (warm-up), so all-zero blocks are skipped and failure is declared only when the whole window had no sound.
      */
     private suspend fun checkMic() {
         val heard = withTimeoutOrNull(micCheckTimeoutMs) {
@@ -313,7 +313,7 @@ class VoiceCallSession(
         _micLevel.value = levelOf(heard)
     }
 
-    /** 提示音直接写播放轨,不进播放队列、不计电平。 */
+    /** The cue tone is written directly to the playback track, not into the playback queue, and not counted in the level. */
     private suspend fun playTone() {
         val tone = VoiceCallTone.connectTonePcm()
         try {
@@ -329,7 +329,7 @@ class VoiceCallSession(
     private fun greetOnce(realtime: CallRealtimeSession) {
         if (greeted || greeting.isBlank()) return
         if (!realtime.sendGreeting(greeting)) throw VoiceCallFailure(VoiceCallError.Provider)
-        echoWindow.append(greeting) // 问候语也是助手已说内容,进回声窗
+        echoWindow.append(greeting) // The greeting is also something the assistant has already said, so it goes into the echo window
         greeted = true
     }
 
@@ -341,7 +341,7 @@ class VoiceCallSession(
                 launch { pumpMic(realtime) }
                 launch { watchSpeaking() }
                 idleMs?.let { limit -> launch { watchIdle(realtime, limit) } }
-                // 系统通话(来电/去电)会顶掉我们的通话:通话中轮询音频模式,进来就以「来电」收场
+                // A system call (incoming / outgoing) will push out our call: during the call the audio mode is polled, and once it comes in the call finishes as an "incoming call"
                 launch {
                     while (true) {
                         delay(PHONE_CALL_POLL_MS)
@@ -358,7 +358,7 @@ class VoiceCallSession(
         }
     }
 
-    /** 静默挂断:到 [IDLE_WARNING_MS] 前问一句,一直没动静到点就挂;短于一分钟的提醒时长按一半算。 */
+    /** Silence hang-up: asks once at [IDLE_WARNING_MS] before, and if there is still no activity it hangs up at the deadline; a reminder duration shorter than one minute counts as half. */
     private suspend fun watchIdle(realtime: CallRealtimeSession, limit: Long) {
         val warnAfter = (limit - IDLE_WARNING_MS).coerceAtLeast(limit / 2)
         idleWarned = false
@@ -398,7 +398,7 @@ class VoiceCallSession(
                 }
                 VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
                     if (event == VolcRealtimeEvent.UserSpeaking) markActivity(fromAira = false)
-                    // 用户又开口:上一句话授权的调用到此为止
+                    // The user spoke again: the calls authorised by the previous sentence end here
                     if (event == VolcRealtimeEvent.UserSpeaking) requestGate.onUserTurnStart()
                     queue.invalidate()
                     audio.interruptPlayback()
@@ -410,7 +410,7 @@ class VoiceCallSession(
                     markActivity(fromAira = false)
                     onUserTranscript(event.text, event.isFinal)
                     if (event.isFinal && event.isCurrentTurn) _turn.value = VoiceCallTurn.Thinking
-                    // 先登记当轮 final+complete 转写,之后的 function_call 才有资格过闸
+                    // First register this turn's final+complete transcript, and only then is the following function_call eligible to pass the gate
                     if (event.isFinal && event.isCompleteFinal && event.isCurrentTurn && !event.hasUnresolvedPriorTurn) {
                         requestGate.onUserTranscript(event.text)
                     }
@@ -435,8 +435,8 @@ class VoiceCallSession(
     }
 
     /**
-     * 带原话(words)的前台工具先过安全闸,放行的原话核对过落在当轮转写里,换成整句交出去;
-     * 不带原话的照样交出去,由前台执行器拒掉(四个工具都要原话)。
+     * A front-desk tool that carries original words (words) first passes the safety gate; the accepted words are checked to lie inside this turn's transcript and are handed out replaced by the whole sentence;
+     * one without original words is still handed out and refused by the front-desk executor (all four tools need original words).
      */
     private fun handleFunctionCall(realtime: CallRealtimeSession, event: VolcRealtimeEvent.FunctionCall) {
         if (event.name !in VolcRealtimeProtocol.deskToolNames) return
@@ -483,7 +483,7 @@ class VoiceCallSession(
         }
     }
 
-    /** barge-in 作废代次后,迟到的旧代次块在写入前被 isCurrent 拦下,绝不入耳。 */
+    /** After barge-in voids the generation, a late block of an old generation is stopped by isCurrent before writing, and is never heard. */
     private suspend fun writeLoop(queue: CallPlaybackQueue) {
         val pcm = ByteArray(CallPlaybackQueue.WRITE_BYTES)
         while (true) {
@@ -507,7 +507,7 @@ class VoiceCallSession(
         }
     }
 
-    /** 播放停下 [SPEAKING_IDLE_MS] 还没新音频,就当这轮说完了,轮回到听。 */
+    /** When playback has stopped for [SPEAKING_IDLE_MS] with no new audio, this turn is taken as finished and goes back to listening. */
     private suspend fun watchSpeaking() {
         while (true) {
             delay(TURN_POLL_MS)
@@ -544,16 +544,16 @@ class VoiceCallSession(
     private class VoiceCallFailure(val error: VoiceCallError) : Exception()
 
     companion object {
-        /** 默认静了 5 分钟挂断。 */
+        /** By default it hangs up after 5 minutes of silence. */
         const val DEFAULT_IDLE_MS = 5 * 60_000L
-        /** 挂断前多久先问一句还在不在。 */
+        /** How long before hang-up it first asks whether you are still there. */
         const val IDLE_WARNING_MS = 30_000L
         const val IDLE_POLL_MS = 1_000L
         const val RESUMED_TIMEOUT_MS = 3_000L
         const val MIC_CHECK_TIMEOUT_MS = 3_000L
-        /** 通话中查系统音频模式的间隔:来电/去电抢走通话音频时尽快收场。 */
+        /** The interval for checking the system audio mode during a call: finish as soon as an incoming / outgoing call takes the call audio. */
         const val PHONE_CALL_POLL_MS = 1_000L
-        /** 播放停了多久算这轮说完。 */
+        /** How long after playback stops the turn counts as finished. */
         const val SPEAKING_IDLE_MS = 700L
         const val TURN_POLL_MS = 100L
         private const val MAX_ASSISTANT_TURN_CHARS = 1_024

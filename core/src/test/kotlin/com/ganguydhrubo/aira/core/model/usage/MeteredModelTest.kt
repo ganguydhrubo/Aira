@@ -25,7 +25,7 @@ import org.junit.Test
 
 class MeteredModelTest {
     private val user = listOf(Message(Role.User, listOf(Part.Text("hi")), Author.User))
-    private val source = UsageSource("p1", "服务商甲", "m1", UsagePurpose.of(ModelRole.Light))
+    private val source = UsageSource("p1", "Provider A", "m1", UsagePurpose.of(ModelRole.Light))
     private val recorded = mutableListOf<Pair<UsageSource, Usage?>>()
     private val attempts = mutableListOf<Int>()
     private val sink = object : UsageSink {
@@ -53,7 +53,7 @@ class MeteredModelTest {
             system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
         ): ModelReply {
             calls++
-            onText("一"); onText("一二")
+            onText("a"); onText("ab")
             return reply
         }
     }
@@ -101,8 +101,8 @@ class MeteredModelTest {
         val m = inner.metered(source, sink)
         assertEquals("plain-model", m.name)
         assertEquals(inner.capabilities, m.capabilities)
-        assertFalse("不支持逐段文字的套上后也不支持", m is StreamingChatModel)
-        assertTrue("没调用就不记", recorded.isEmpty())
+        assertFalse("a model without piece-by-piece text still has none once wrapped", m is StreamingChatModel)
+        assertTrue("nothing is recorded without a call", recorded.isEmpty())
     }
 
     @Test fun nonHttpReplyDoesNotInventARequest() = runTest {
@@ -144,29 +144,29 @@ class MeteredModelTest {
         withContext(tally) {
             try {
                 plain.complete("s", user, emptyList())
-                fail("普通调用应在预算检查处停止")
+                fail("a normal call should stop at the budget check")
             } catch (_: ModelError.TaskBudgetExceeded) {}
             try {
                 streaming.completeStreaming("s", user, emptyList()) {}
-                fail("流式调用应在预算检查处停止")
+                fail("a streaming call should stop at the budget check")
             } catch (_: ModelError.TaskBudgetExceeded) {}
         }
         assertEquals(0, plainCalls)
         assertEquals(0, streamingInner.calls)
-        assertTrue("拒绝的调用不写总账", recorded.isEmpty())
-        assertTrue("拒绝的调用不增加实际请求", attempts.isEmpty())
-        assertEquals("拒绝的调用不增加逻辑调用", 1, tally.event(1).calls)
+        assertTrue("a rejected call is not written to the ledger", recorded.isEmpty())
+        assertTrue("a rejected call adds no actual request", attempts.isEmpty())
+        assertEquals("a rejected call adds no logical call", 1, tally.event(1).calls)
         assertEquals(5L, tally.totalTokens())
     }
 
     @Test fun dailyBudgetGuardRunsBeforeTheDelegateAndLedger() = runTest {
         var calls = 0
         val model = Plain { calls++; reply(Usage(1, 1)) }.metered(source, sink) {
-            throw ModelError.DailyBudgetExceeded("服务商甲", 10_000, 10_000)
+            throw ModelError.DailyBudgetExceeded("Provider A", 10_000, 10_000)
         }
         try {
             model.complete("s", user, emptyList())
-            fail("每日预算应在请求前拒绝")
+            fail("the daily budget should reject before the request")
         } catch (_: ModelError.DailyBudgetExceeded) {}
         assertEquals(0, calls)
         assertTrue(recorded.isEmpty())
@@ -179,7 +179,7 @@ class MeteredModelTest {
         assertTrue(m.capabilities.vision)
         val texts = mutableListOf<String>()
         val r = (m as StreamingChatModel).completeStreaming("s", user, emptyList(), texts::add)
-        assertEquals(listOf("一", "一二"), texts)
+        assertEquals(listOf("a", "ab"), texts)
         assertEquals(Usage(5, 6), r.usage)
         assertEquals(listOf(source to Usage(5, 6)), recorded)
     }
@@ -190,7 +190,7 @@ class MeteredModelTest {
         assertSame(r, m.complete("s", user, emptyList()))
     }
 
-    // 非 HTTP 模型仍记逻辑调用和最终用量,但不能凭空增加实际请求;不在运行上下文里的调用不算
+    // A non-HTTP model still records logical calls and final usage, but cannot add actual requests out of thin air; calls not in the run context do not count
     @Test fun callsInsideARunAreTalliedForThatRun() = runTest {
         val tally = RunUsageTally()
         val ok = Plain { reply(Usage(100, 20, 60)) }.metered(source, sink)
@@ -210,7 +210,7 @@ class MeteredModelTest {
         assertEquals(100L, e.inputTokens)
         assertEquals(20L, e.outputTokens)
         assertEquals(60L, e.cachedTokens)
-        // 总账照记每一次
+        // The ledger records every call as before
         assertEquals(4, recorded.size)
     }
 }

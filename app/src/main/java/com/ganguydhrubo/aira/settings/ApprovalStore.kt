@@ -14,8 +14,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * 询问 / 自主(新任务开工时取它),存成一个小 JSON 文件;读不懂按询问。
- * 先写临时文件再改名,写一半断电不会留下坏文件。
+ * Ask / autonomous (taken when a new task starts), stored as a small JSON file; if it cannot be read, ask is used.
+ * Write a temporary file first, then rename, so a power cut mid-write leaves no broken file.
  */
 class ApprovalStore(private val file: File) {
     private val _autonomous: MutableStateFlow<Boolean>
@@ -25,7 +25,7 @@ class ApprovalStore(private val file: File) {
         _autonomous = MutableStateFlow((o?.get("autonomous") as? JsonPrimitive)?.booleanOrNull ?: false)
     }
 
-    /** 自主模式:打开时连付款也不先问你(询问时只有付款先问)。换它请走 [ApprovalControl.setAutonomous],正在跑的任务才会跟着换。 */
+    /** Autonomous mode: when on, even payments are not asked first (in ask mode only payments are asked first). Change it through [ApprovalControl.setAutonomous] so running tasks follow too. */
     val autonomous: StateFlow<Boolean> = _autonomous.asStateFlow()
 
     @Synchronized fun setAutonomous(on: Boolean) {

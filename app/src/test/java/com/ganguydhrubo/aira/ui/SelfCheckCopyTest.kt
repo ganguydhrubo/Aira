@@ -8,18 +8,18 @@ import com.ganguydhrubo.aira.core.selfcheck.DeviceFacts
 import com.ganguydhrubo.aira.core.selfcheck.SelfCheck
 import com.ganguydhrubo.aira.core.selfcheck.SelfCheckReport
 import com.ganguydhrubo.aira.core.selfcheck.SelfCheckState
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 class SelfCheckCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val jargon = listOf("shell", "Binder", "uid", "adb", "SDK", "ABI")
 
-    /** 报告走「复制诊断信息」同一套脱敏:IP、端口、邮箱、像凭据的值都不出现。 */
+    /** The report uses the same redaction as "Copy diagnostics": IPs, ports, emails and credential-like values never appear. */
     @Test
     fun reportIsSanitizedLikeDiagnostics() {
         val facts = DeviceFacts("Acme", "Phone 7", "14", 34, listOf("arm64-v8a"), 8L shl 30, 1080, 2400, true, "0.1.21", "abc1234")

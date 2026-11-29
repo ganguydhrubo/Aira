@@ -3,7 +3,7 @@ package com.ganguydhrubo.aira.core.trigger
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 编辑计划时预览「接下来几次」:恰好落在间隔整倍数上的那次也要算进去。 */
+/** Preview of "the next few runs" when editing a plan: a run that lands exactly on a multiple of the interval must also be counted. */
 class UpcomingIntervalTest {
     private fun plan() = TriggerDefinition("p", "t", "goal", 1_000, intervalMs = 1_000)
 

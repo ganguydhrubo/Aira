@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.w3c.dom.Element
 
-/** 通知监听的清单写法:默认停用(没开功能时系统「通知使用权」里没有 Aira),只滤常驻通知。 */
+/** Manifest declaration of the notification listener: disabled by default (when the feature is off, Aira is not in the system "notification access" list), and it filters only ongoing notifications. */
 class ProactiveManifestTest {
     private val ns = "http://schemas.android.com/apk/res/android"
 

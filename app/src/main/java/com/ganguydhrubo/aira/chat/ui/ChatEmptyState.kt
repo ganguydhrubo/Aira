@@ -68,8 +68,8 @@ import kotlinx.coroutines.withContext
 import java.time.LocalTime
 
 /**
- * 空对话:问候 + 一句价值主张 + 一张可左右滑的推广示例卡,底部贴着输入框两条慢慢反向滚动的示例。
- * 示例带手机上对应 App 的图标;点一条把完整提示词填进输入框,改好了再发。
+ * Empty conversation: greeting + one value-proposition line + a promo example card that can be swiped left and right, and at the bottom, next to the input box, two rows of examples slowly scrolling in opposite directions.
+ * Examples carry the icon of the matching App on the phone; tapping one fills the full prompt into the input box, and you edit it and then send.
  */
 @Composable
 internal fun EmptyState(
@@ -82,14 +82,14 @@ internal fun EmptyState(
     val c = AiraTheme.colors
     val context = LocalContext.current
     val hour = remember(conversation) { LocalTime.now().hour }
-    // 每次打开一个空对话换一种排法;同一次里两遍加载用同一个,顺序不跳
+    // Each time an empty conversation is opened a different arrangement is used; within one opening the two loads use the same one, so the order does not jump
     val random = remember(conversation) { kotlin.random.Random(System.nanoTime()) }
     val seed = remember(conversation) { random.nextLong() }
     val ideas by produceState<EmptyIdeas?>(null, seed) {
         value = withContext(Dispatchers.IO) { loadEmptyIdeas(context, kotlin.random.Random(seed)) }
     }
     Column(modifier.fillMaxSize()) {
-        // 问候放在上方约三分之一处,下面紧跟推广卡;剩下的空间留给底部两条滚动示例
+        // The greeting sits about a third of the way down, with the promo card right below it; the remaining space is left for the two scrolling example rows at the bottom
         Spacer(Modifier.weight(0.55f))
         Column(Modifier.fillMaxWidth().padding(horizontal = ComposerInset)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,7 +111,7 @@ internal fun EmptyState(
     }
 }
 
-/** 推广示例:一次一张,左右滑或每隔几秒自动换下一张,下面几个小圆点。 */
+/** Promo example: one card at a time, swiped left and right or switching to the next every few seconds automatically, with a few small dots below. */
 @Composable
 private fun FeaturedPager(items: List<Idea>, reduceMotion: Boolean, onPick: (RecommendedTask) -> Unit) {
     val c = AiraTheme.colors
@@ -147,7 +147,7 @@ private fun FeaturedPager(items: List<Idea>, reduceMotion: Boolean, onPick: (Rec
 @Composable
 private fun FeaturedCard(idea: Idea, onPick: (RecommendedTask) -> Unit) {
     val c = AiraTheme.colors
-    // 浅灰底、不描边,和底部的示例胶囊同一种材质;副标题是一句说明,点了直接把完整提示词发出去
+    // Light gray background, no outline, the same material as the example capsules at the bottom; the subtitle is a line of explanation, and tapping sends the full prompt directly
     val blurb = idea.blurb ?: idea.task.prompt.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
     Row(
         Modifier.fillMaxWidth().clip(FeaturedShape).background(c.fill)
@@ -163,14 +163,14 @@ private fun FeaturedCard(idea: Idea, onPick: (RecommendedTask) -> Unit) {
                 Text(blurb, Modifier.padding(top = 2.dp), style = AiraType.Caption, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        // 点卡片直接发出去,所以右边是发送的样子(和输入框的发送键同形,小一号),不是「进下一页」的箭头
+        // Tapping the card sends directly, so the right side looks like send (the same shape as the send key of the input box, one size smaller), not a "go to the next page" arrow
         Box(Modifier.padding(start = 8.dp).size(28.dp).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) {
             Icon(AiraIcons.Up, null, Modifier.size(15.dp), tint = c.ink)
         }
     }
 }
 
-/** App 图标;手机上没有对应 App 时是浅灰底上的线性图标。 */
+/** App icon; when the phone has no matching App it is a line icon on a light gray background. */
 @Composable
 private fun AppMark(idea: Idea, size: androidx.compose.ui.unit.Dp, tile: Color = AiraTheme.colors.fill) {
     val c = AiraTheme.colors
@@ -181,7 +181,7 @@ private fun AppMark(idea: Idea, size: androidx.compose.ui.unit.Dp, tile: Color =
     } else {
         val site = idea.site
         Box(Modifier.size(size).clip(shape).background(tile), contentAlignment = Alignment.Center) {
-            // 网站标志是单色的,跟着字色走,深色模式下自然变白
+            // Site logos are single color and follow the text color, so they turn white in dark mode automatically
             if (site != null) Icon(painterResource(site), null, Modifier.size(size * 0.58f), tint = c.ink)
             else Icon(idea.fallback, null, Modifier.size(size * 0.5f), tint = c.ink2)
         }
@@ -190,7 +190,7 @@ private fun AppMark(idea: Idea, size: androidx.compose.ui.unit.Dp, tile: Color =
 
 private val FeaturedShape = RoundedCornerShape(18.dp)
 
-/** 问候上面那行日期:按界面语言的习惯写,如「11月25日 周二」「Tue, Nov 25」。 */
+/** The date line above the greeting: written in the habit of the UI language, such as "Nov 25, Tue" or "Tue, Nov 25". */
 private fun todayLabel(): String {
     val locale = uiLocale()
     val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdEEE")
@@ -200,8 +200,8 @@ private fun todayLabel(): String {
 private const val MARQUEE_DP_PER_SECOND = 22f
 
 /**
- * 一条横着慢慢滚的示例。内容排两遍首尾相接,滚过一遍的宽度就回到开头,看起来没有尽头;
- * 两头淡出。关掉动画时改成可以手动左右滑的一排。
+ * One example that slowly scrolls sideways. The content is laid out twice end to end, and after scrolling one pass the width resets to the start, so it looks endless;
+ * both ends fade out. With animations turned off it becomes a row that can be swiped by hand.
  */
 @Composable
 private fun MarqueeRow(items: List<Idea>, reverse: Boolean, animate: Boolean, onPick: (RecommendedTask) -> Unit, modifier: Modifier = Modifier) {
@@ -236,7 +236,7 @@ private fun MarqueeRow(items: List<Idea>, reverse: Boolean, animate: Boolean, on
     Box(modifier.fillMaxWidth().clipToBounds().then(fade)) {
         Row(
             Modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset {
-                // 往左走:0 → -cycle;往右走:-cycle → 0。从右往左排的语言里方向一起镜像
+                // Going left: 0 to -cycle; going right: -cycle to 0. In languages laid out right to left the direction is mirrored too
                 val x = if (reverse) shift - cycle else -shift
                 IntOffset((if (rtl) -x else x).toInt(), 0)
             },
@@ -251,7 +251,7 @@ private fun MarqueeRow(items: List<Idea>, reverse: Boolean, animate: Boolean, on
     }
 }
 
-/** 滚动条里的一颗:App 图标 + 一句话。 */
+/** One item in the scrolling row: App icon + one sentence. */
 @Composable
 private fun Pill(idea: Idea, onPick: (RecommendedTask) -> Unit) {
     val c = AiraTheme.colors
@@ -267,4 +267,4 @@ private fun Pill(idea: Idea, onPick: (RecommendedTask) -> Unit) {
     }
 }
 
-// ---------- 一问一答 ----------
+// ---------- Question and answer ----------

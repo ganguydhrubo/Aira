@@ -4,8 +4,8 @@ import kotlin.math.ln
 import kotlin.math.max
 
 /**
- * 本机词法切词:汉字取相邻两字(单个汉字成词时保留单字),英文和数字按单词、小写。
- * [withUnigrams] 另外给出每个汉字的单字(查询用,让「辣」这类单字检索词能对上)。
+ * Local lexical tokenising: Han characters are taken as adjacent pairs (a single character is kept when it forms a word by itself), English and digits as lowercase words.
+ * [withUnigrams] additionally yields each Han character on its own (for queries, so single-character search words can still match).
  */
 object Tokenize {
     private val WORD = Regex("[A-Za-z0-9]+")
@@ -41,24 +41,24 @@ object Tokenize {
 }
 
 /**
- * content + keywords 建倒排,BM25 打分(k1=1.2,b=0.75;检索词 tf 计两倍)。
- * 记忆条数少时 IDF 按至少 [MIN_CORPUS] 条平滑,否则一两条记忆时什么都过不了阈值。
- * 只返回「相关」的条目:检索词对上了,或至少两个不同的查询词(两字/单词)命中,
- * 或唯一命中的词只有这一条有、且是它的检索词。
- * 单字只参与打分,不算进这三条判断。
+ * An inverted index is built from content + keywords, scored with BM25 (k1=1.2, b=0.75; a keyword's tf counts double).
+ * With few memories IDF is smoothed as if there were at least [MIN_CORPUS] entries; otherwise with one or two memories nothing would pass the threshold.
+ * Only "relevant" entries are returned: a search keyword matched, or at least two different query terms (pairs/words) hit,
+ * or the only term that hit is present in just this one entry and is one of its search keywords.
+ * Single characters take part in scoring only and do not count for these three judgements.
  */
 class MemoryIndex(private val items: List<MemoryItem>) {
     private val docs: List<Map<String, Int>> = items.map { item ->
         val counts = HashMap<String, Int>()
         Tokenize.terms(item.content).forEach { counts.merge(it, 1, Int::plus) }
-        // 单字检索词(「辣」)本身就切成单字;多字检索词不另拆单字,免得单字噪声盖过两字命中
+        // Single-character keywords are already split into single characters; multi-character keywords are not split further, so single-character noise cannot outweigh pair hits
         item.keywords.flatMap { Tokenize.terms(it) }.forEach { counts.merge(it, KEYWORD_TF, Int::plus) }
         counts
     }
     private val lengths = docs.map { d -> d.values.sum() }
     private val keywordTerms: List<Set<String>> = items.map { it.keywords.flatMap { k -> Tokenize.terms(k.lowercase()) }.toSet() }
 
-    /** 按分数从高到低。 */
+    /** Sorted by score, highest first. */
     fun search(query: String, limit: Int, includePending: Boolean = false): List<Pair<MemoryItem, Double>> {
         val eligible = items.indices.filter { includePending || items[it].status == MemoryStatus.active }
         if (eligible.isEmpty() || limit <= 0) return emptyList()
@@ -81,7 +81,7 @@ class MemoryIndex(private val items: List<MemoryItem>) {
                 val kt = Tokenize.terms(k)
                 q.contains(k) || (kt.isNotEmpty() && kt.all { it in termSet })
             }
-            // 只撞上一个词:这个词要只此一条有,而且是这条的检索词(「以后」这类常用词撞上不算)
+            // Only one term hit: that term must be present in this entry alone and be one of its keywords (a common word hitting does not count)
             val relevant = keywordHit || multi.size >= 2 ||
                 (multi.size == 1 && df.getValue(multi.single()) == 1 && multi.single() in keywordTerms[i])
             if (!relevant) return@mapNotNull null
@@ -99,10 +99,10 @@ class MemoryIndex(private val items: List<MemoryItem>) {
         const val B = 0.75
         const val KEYWORD_TF = 2
         const val MIN_CORPUS = 50
-        // 只作用于查询词:口头的虚词两字组合,几乎每句话都有,不能单凭它们算相关
+        // Applies to query terms only: spoken filler words appear in almost every sentence and cannot make an entry relevant on their own
         val STOP_TERMS = setOf(
-            "帮我", "给我", "一下", "我的", "不要", "这个", "那个", "可以", "一个", "用户",
-            "今天", "这次", "现在", "什么", "怎么", "我们", "一些", "看看",
+            "the", "and", "for", "you", "please", "help", "give", "me", "my", "this", "that", "can", "one", "user",
+            "today", "now", "what", "how", "some", "look", "our", "we",
         )
     }
 }
