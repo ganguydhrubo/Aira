@@ -19,8 +19,8 @@ android {
         applicationId = "com.ganguydhrubo.aira"
         minSdk = 29
         targetSdk = 35
-        versionCode = 54
-        versionName = "0.1.53"
+        versionCode = 55
+        versionName = "0.1.54"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         // Beta marker after the version number on the About page; set to false for a stable release

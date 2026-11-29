@@ -1,3 +1,10 @@
+## What's new in 0.1.54
+
+- **All text is English:** every screen, message, guide and built-in instruction is now in plain English (Japanese stays). Old chats still open.
+- **Phone control pairing:** setup asks for notifications as soon as it opens, so the pairing pop-up shows even when you go straight to Android Settings.
+- **Voice services list global providers first:** OpenAI, Gemini, ElevenLabs, Deepgram, Azure and Groq come first.
+- **Note:** if an older Aira is installed and the update will not install, uninstall it first.
+
 ## What's new in 0.1.53
 
 - **New 3D Aira logo** for the app icon and the welcome screen.
