@@ -283,7 +283,7 @@ class DeskBrainTest {
         val meter = ConversationMeter { change -> totals = change(totals) }
 
         withContext(meter) {
-            LlmBrain(plain, "rules", emptyList(), recordRequest = false).reply("Hello", ctx)
+            LlmBrain(plain, "rules", emptyList(), recordRequest = false).reply("Hello", Recorder())
             assertEquals(80L, totals.input)
             assertEquals(10L, totals.output)
             assertNull(totals.latest)

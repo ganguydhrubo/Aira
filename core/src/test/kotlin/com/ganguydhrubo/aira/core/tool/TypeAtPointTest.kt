@@ -53,7 +53,7 @@ class TypeAtPointTest {
 
     @Test fun coordinatesTapThenPasteAndMatchIsOk() = runTest {
         val s = PointScreen()
-        val r = d.execute(call("phone_type_text", """{"text":"see you tomorrow","x":500,"y":900,"pressEnter":true}""")).content
+        val r = d(s).execute(call("phone_type_text", """{"text":"see you tomorrow","x":500,"y":900,"pressEnter":true}""")).content
         assertEquals(r.toString(), "true", r.s("ok"))
         // 0-999 is converted to pixels, tapped once and typed once; Enter is pressed only when the check matches
         assertEquals(listOf("typeAt 540,2161 see you tomorrow", "key 66"), s.calls)
@@ -62,7 +62,7 @@ class TypeAtPointTest {
 
     @Test fun mismatchAtThePointIsAnErrorAndNotRetried() = runTest {
         val s = PointScreen(typed = UnseenField.typed("see you tomorrow", emptyList(), emptyList(), changed = false, keyboardUp = false, atPoint = true))
-        val r = d.execute(call("phone_type_text", """{"text":"see you tomorrow","x":500,"y":900,"pressEnter":true}""")).content
+        val r = d(s).execute(call("phone_type_text", """{"text":"see you tomorrow","x":500,"y":900,"pressEnter":true}""")).content
         assertEquals("false", r.s("ok"))
         assertEquals(UnseenField.POINT_NOT_TYPED, r.s("error"))
         assertTrue(r.s("message"), Feedback["type.point_not_typed"] in r.s("message"))
@@ -71,7 +71,7 @@ class TypeAtPointTest {
 
     @Test fun unverifiedPasteDoesNotPressEnter() = runTest {
         val s = PointScreen(typed = ActionResult.Ok(changed = true, verification = Verification.UNKNOWN))
-        val r = d.execute(call("phone_type_text", """{"text":"see you tomorrow","x":500,"y":900,"pressEnter":true}""")).content
+        val r = d(s).execute(call("phone_type_text", """{"text":"see you tomorrow","x":500,"y":900,"pressEnter":true}""")).content
         assertEquals("true", r.s("ok")); assertEquals("true", r.s("enterSkipped"))
         assertFalse(s.calls.any { it.startsWith("key") })
     }

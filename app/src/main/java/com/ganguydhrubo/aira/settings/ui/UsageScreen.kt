@@ -306,16 +306,16 @@ fun UsageScreen(ledger: UsageLedger, store: ProviderStore, onBack: () -> Unit) {
 
 /**
  * The usage page without state, easy to test. [report] null means historical usage is still being counted.
- * [onPreset] When [onPreset] receives [UsagePreset.Custom] the caller opens the date picker; when already custom, tapping "Change dates" also opens it ([onPickCustom]).
- * [selected] [selected] is the selected provider (null for all), changed through [onSelect] by tapping a ranking row or a capsule.
+ * When [onPreset] receives [UsagePreset.Custom] the caller opens the date picker; when already custom, tapping "Change dates" also opens it ([onPickCustom]).
+ * [selected] is the selected provider (null for all), changed through [onSelect] by tapping a ranking row or a capsule.
  */
 @Composable
 fun UsageContent(
     report: UsageReport?,
     preset: UsagePreset,
     today: LocalDate,
- * When [onPreset] receives [UsagePreset.Custom] the caller opens the date picker; when already custom, tapping "Change dates" also opens it ([onPickCustom]).
- * [selected] is the selected provider (null for all), changed through [onSelect] by tapping a ranking row or a capsule.
+    selected: String?,
+    onPreset: (UsagePreset) -> Unit,
     onPickCustom: () -> Unit,
     onSelect: (String?) -> Unit,
     onBack: () -> Unit,

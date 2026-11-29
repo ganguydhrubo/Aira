@@ -102,7 +102,7 @@ class ProgressToolCallTest {
 
     @Test fun closeoutKeepsAnswerAndAcceptsMisplacedReport() = runTest {
         val model = FakeModel(turn(listApps), turn(report(), Part.Text("Results organised")))
-        assertAnswered("Results organised", loop(maxSteps = 1).run("Organise results"))
+        assertAnswered("Results organised", loop(model, maxSteps = 1).run("Organise results"))
         assertEquals(1, events.filterIsInstance<RunEvent.Criteria>().size)
     }
 }

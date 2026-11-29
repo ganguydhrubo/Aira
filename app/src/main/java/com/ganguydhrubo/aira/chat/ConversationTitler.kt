@@ -76,7 +76,7 @@ object ConversationTitler {
     /** The first line with text in the reply becomes the title: quotes at both ends, trailing punctuation and a "Title:" prefix are removed, long ones are truncated, and an empty one gives null. */
     fun clean(raw: String): String? {
         var t = raw.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
-        t = t.replace(Regex("^title\s*:\s*", RegexOption.IGNORE_CASE), "")
+        t = t.replace(Regex("^title\\s*:\\s*", RegexOption.IGNORE_CASE), "")
         t = t.trim { it in WRAP || it.isWhitespace() }.trimEnd { it in TAIL }.trim { it in WRAP || it.isWhitespace() }
         val maxTitle = if (hasCjk(t)) MAX_TITLE_CJK else MAX_TITLE_ALPHABETIC
         return t.take(maxTitle).takeIf(String::isNotBlank)
