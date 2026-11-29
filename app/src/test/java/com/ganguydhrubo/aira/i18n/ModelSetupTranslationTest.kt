@@ -33,7 +33,7 @@ class ModelSetupTranslationTest {
     /** Entry name to the language folders whose spelling may be the same as English; an empty set means it is the same in every language. */
     private val sameSpelling = mapOf(
         // Abbreviations common to all languages
-        "device_access_pin" to emptySet(),
+        "device_access_pin" to emptySet<String>(),
     )
 
     private val en = ResFileTexts.english

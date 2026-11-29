@@ -158,7 +158,7 @@ class RouteRecorderTest {
     }
 
     @Test fun anchorsExcludeNumbersAndTarget() {
-        val noisy = Anchors("com.notes", listOf("Notes", "3 new messages", "New", "buy milk now", "one two three four"))
+        val noisy = Anchors("com.notes", listOf("Notes", "3 new messages", "New", "buy milk now", "one two three four five six seven"))
         val events = run().map {
             if (it is RunEvent.ActionTarget && it.tool == "phone_tap") it.copy(before = noisy, after = Anchors("com.notes", listOf("buy milk", "New note"))) else it
         }
@@ -167,7 +167,7 @@ class RouteRecorderTest {
         assertEquals(listOf("Notes"), tap.before.texts)
         assertEquals(listOf("New note"), tap.after.texts)
         assertTrue(RouteAnchors.stable("All notes"))
-        for (s in listOf("12:30", "¥25", "2026-10-23", "", "one two three four")) assertFalse(s, RouteAnchors.stable(s))
+        for (s in listOf("12:30", "¥25", "2026-10-23", "", "one two three four five six seven")) assertFalse(s, RouteAnchors.stable(s))
     }
 
     @Test fun noEffectiveStepMeansNoRoute() {

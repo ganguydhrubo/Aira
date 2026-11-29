@@ -237,7 +237,7 @@ class TriageRunnerTest {
         e.model.gate!!.complete(Unit)
         runCurrent()
         assertEquals(TriageDecision.Remember, (e.runner.state.value.marks.getValue("a") as TriageMark.Done).verdict.decision)
-        assertEquals("The late "budget used up" does not count", TriageStatus.Idle, e.runner.state.value.status)
+        assertEquals("The late \"budget used up\" does not count", TriageStatus.Idle, e.runner.state.value.status)
     }
 
     @Test fun busyWaitsWithoutPollingThenSendsWhenTheTaskEnds() = runTest {
