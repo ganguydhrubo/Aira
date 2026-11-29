@@ -427,7 +427,7 @@ class ToolDispatcherTest {
         val before = s.snapshots
         val e = d.evidence()
         assertEquals(before + 1, s.snapshots) // The screen was re-read now
-        assertEquals(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + "com.x\nSearch", e.freshText)
+        assertEquals(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + " com.x\nSearch", e.freshText)
         assertEquals(e.read(ObsKind.Read).distinct(), e.read(ObsKind.Read)) // The same screen read is recorded only once
         assertNull(e.freshImage)
         // A password field does not write the original text
@@ -441,7 +441,7 @@ class ToolDispatcherTest {
         }
         val e = toolDispatcher(s).evidence(withImage = true)
         assertNull(e.freshImage)
-        assertEquals(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + "com.x\nSearch", e.freshText)
+        assertEquals(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + " com.x\nSearch", e.freshText)
     }
 
     /** A port with no virtual screen yet: the screen read is an empty screen, and write actions fail with no_app_open. */

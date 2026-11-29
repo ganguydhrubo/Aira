@@ -112,7 +112,8 @@ class AgentLoopUserScreenTest {
         loop(model, "So how do I reply", prior = prior).run("So how do I reply", prior)
         val first = model.requests.first().withoutRuntime().first().plainText()
         assertTrue(first.startsWith(Conversation.HEADER))
-        assertTrue(first.contains("(Screen s1 the user sent earlier: Chat, Oct 28 04:02; the screen begins with \"Are you still going to that party on Saturday Probably, why?\") Look at this"))
+        assertTrue(first.contains("(Screen s1 the user sent earlier: Chat, Oct 28 04:02; the screen begins with \"${com.ganguydhrubo.aira.core.screen.user.UserScreenPrompt.gist(chat)}\") Look at this"))
+        assertTrue(first.contains("the screen begins with \"Are you still going to that party"))
         assertFalse(first.contains("[[screen:"))
         // When an earlier turn has a screen: it can be looked back at by id
         assertTrue(model.offeredTools.first().contains("view_user_screen"))

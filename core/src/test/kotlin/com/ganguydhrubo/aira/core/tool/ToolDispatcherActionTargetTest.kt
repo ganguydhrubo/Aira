@@ -23,7 +23,7 @@ private class NotesScreen(private val inner: FakeScreen = FakeScreen()) : Screen
         el("@e3", "text", "12:30", listOf(0, 60, 200, 100)),
         el("@e4", "text", "All notes", listOf(0, 100, 999, 160)),
         el("@e5", "list", "", listOf(0, 160, 999, 900)),
-        el("@e6", "button", "Shopping list", listOf(0, 200, 999, 260), clickable = true),
+        el("@e6", "button", "Groceries", listOf(0, 200, 999, 260), clickable = true),
         el("@e7", "button", "¥ 25.00", listOf(0, 300, 999, 360), clickable = true),
     )
     var n = 0
@@ -47,10 +47,10 @@ class ToolDispatcherActionTargetTest {
     @Test fun coordinateTapCapturesElementAtPoint() = runTest {
         val s = NotesScreen(); val d = toolDispatcher(s).also { it.captureTargets = true }
         d.execute(call("phone_observe"))
-        // Landing inside the list (large) and "Shopping list" (small): the smallest one is taken
+        // Landing inside the list (large) and "Groceries" (small): the smallest one is taken
         d.execute(call("phone_tap", """{"x":500,"y":230}"""))
         val (target, before) = d.interfaces.lastActionTarget()!!
-        assertEquals(Selector("button", "Shopping list", null, listOf(0, 200, 999, 260), 0, uniqueAtRecord = true), target)
+        assertEquals(Selector("button", "Groceries", null, listOf(0, 200, 999, 260), 0, uniqueAtRecord = true), target)
         // Ones with a resource ID come first
         assertEquals(listOf("New", "Notes", "All notes"), before.texts)
     }

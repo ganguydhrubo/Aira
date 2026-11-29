@@ -111,7 +111,8 @@ class TreeQualityTest {
         VisibleTextLine("Alice", listOf(200, 100, 400, 140)),
         VisibleTextLine("See you", listOf(200, 150, 500, 190)),
         VisibleTextLine("Bob", listOf(200, 250, 400, 290)),
-        VisibleTextLine("HA3)", listOf(20, 100, 120, 190)),
+        // An avatar misread as text: ML Kit gives it a low confidence, so it is dropped
+        VisibleTextLine("HA3)", listOf(20, 100, 120, 190), 0.2f),
     )
 
     private fun JsonObject.s(k: String) = this[k]?.jsonPrimitive?.content

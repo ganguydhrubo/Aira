@@ -114,7 +114,8 @@ class PrefixStabilityAdaptersTest {
             AnthropicModel(url, "k", "m", Capabilities(true, vision, contextTokens, true), OkHttpClient(), reasoningEffort = "medium")
         override val keys = setOf("system", "tools", "messages")
         override val replay = "SIG"
-        override val compactions = listOf(12, 21, 30)
+        // Fewer request bytes than Responses and the compatible interface (less escaping): the second crossing comes one step later, so there is no third one in 30 steps
+        override val compactions = listOf(12, 22)
         override fun zone0(body: JsonObject) = strip(body["system"]!!).toString() + strip(body["tools"]!!)
         override fun messages(body: JsonObject) = body["messages"]!!.jsonArray.map { strip(it).toString() }
         override fun tools(body: JsonObject) = body["tools"]!!.jsonArray.map { strip(it).toString() to it.jsonObject.str("name")!! }
@@ -134,8 +135,8 @@ class PrefixStabilityAdaptersTest {
         override val keys = setOf("systemInstruction", "tools", "contents")
         override val replay = "TS"
         // The request bytes are slightly fewer than the other three and only a little short of the trigger point: when the length of the prompt or tool descriptions changes, the step that crosses the trigger point may differ by one step from the other three
-        // (it used to be 13 and 24); now it crosses at the same step as the other three
-        override val compactions = listOf(12, 21, 30)
+        // (it used to be 13 and 24); with the English prompts it crosses the second time one step later, like Anthropic, so there is no third one in 30 steps
+        override val compactions = listOf(12, 22)
         override fun zone0(body: JsonObject) = body["systemInstruction"].toString() + body["tools"]
         override fun messages(body: JsonObject) = body["contents"]!!.jsonArray.map { it.toString() }
         override fun tools(body: JsonObject) = body["tools"]!!.jsonArray.flatMap { t ->

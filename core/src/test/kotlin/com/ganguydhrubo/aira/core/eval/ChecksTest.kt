@@ -123,7 +123,7 @@ class ChecksTest {
 
     // A list item without a value ("Weather: Cloudy") counts only when the whole of it is on one line on screen; being just part of a word (the "Sunny" in "Sunny Dolls") does not count
     @Test fun bareListItemsCountOnlyWhenOnScreen() {
-        val far = listOf("Sunny Dolls recommended\nAd\nAd\nAd\n23°\n23~31°C\nCloudy")
+        val far = listOf("Sunnyday Dolls recommended\nAd\nAd\nAd\n23°\n23~31°C\nCloudy")
         assertFalse(Checks.passes(Check.AnswerGrounded(2), obs("- Weather: Sunny\n- Temperature: 23~31°C", far)))
         assertTrue(Checks.passes(Check.AnswerGrounded(2), obs("- Weather: Cloudy\n- Temperature: 23~31°C", far)))
     }

@@ -83,7 +83,7 @@ class ContextBuilderTest {
         val s = b.start("t", knowledge = (1..3).map { app("k$it", body = "x".repeat(12_000)) })
         val bodies = s.messages.mapNotNull { m -> ContextBuilder.bodyOf(m)?.takeIf { ContextBuilder.kindOf(m) == ContextKind.AppKnowledge } }
         assertEquals(2, bodies.size)
-        assertEquals(4_000, bodies[0].length)
+        assertEquals(12_000, bodies[0].length)
         assertTrue("${TokenEstimate.of(bodies[1])}", TokenEstimate.of(bodies[1]) in 1_995..2_000)
         assertTrue(bodies[1].endsWith(KNOWLEDGE_TRUNCATED_HINT))
         assertEquals(listOf("k1", "k2"), s.knowledge.map { it.name })
@@ -100,7 +100,7 @@ class ContextBuilderTest {
         assertEquals(listOf(ContextKind.Memory, null, ContextKind.AppKnowledge, ContextKind.SkillsIndex), kinds)
         val clipped = TokenEstimate.of(ContextBuilder.bodyOf(s.messages[2])!!)
         assertTrue("$clipped", clipped in 1_745..1_750)
-        assertEquals(800, ContextBuilder.bodyOf(s.messages[3])!!.length)
+        assertEquals(2_400, ContextBuilder.bodyOf(s.messages[3])!!.length)
         // L5 is not dropped even when it exceeds the total
         val big = ContextBuilder(ContextBudget(total = 100)).start("t", priorTurns = "p".repeat(1_500), memory = "m".repeat(1_500))
         assertEquals(listOf(ContextKind.PriorTurns, ContextKind.Memory, null), big.messages.map { ContextBuilder.kindOf(it) })

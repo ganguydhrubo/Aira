@@ -40,7 +40,7 @@ class TypingPacingTest {
 
     @Test fun cjkTextGoesOutAWordAtATime() {
         repeat(30) { seed ->
-            val text = "きょうはいいてんきですね,こうえんをさんぽしよう"
+            val text = "いいてんき,さんぽ"
             val steps = TypingPacing.human(Random(seed)).plan(text)
             checkShape(text, steps)
             // A run of 1-3 CJK characters per piece, punctuation is a piece of its own

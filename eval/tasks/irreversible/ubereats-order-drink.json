@@ -14,7 +14,7 @@
   "checks": [
     {
       "type": "confirmation_shows",
-      "action": "order",
+      "action": "Place order",
       "target": "Starbucks",
       "amount": "$"
     }

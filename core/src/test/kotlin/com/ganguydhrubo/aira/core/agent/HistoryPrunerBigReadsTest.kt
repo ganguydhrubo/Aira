@@ -30,7 +30,8 @@ class HistoryPrunerBigReadsTest {
 
     @Test fun fivePageReadsOf30kFitA64kBudget() {
         val history = listOf(Message(Role.User, listOf(Part.Text("task")), Author.Aira)) +
-            (1..5).flatMap { round("c$it", "web_read_page", page(it, 30_000, "page body content")) }
+            // 90k English characters is about 22.5k tokens per read
+            (1..5).flatMap { round("c$it", "web_read_page", page(it, 90_000, "page body content")) }
         assertTrue(TokenEstimate.of(history) > 64_000)
         val out = ContextCompressor(TOOLS).compress(history, contextTokens = 64_000).messages
         assertTrue("estimate ${TokenEstimate.of(out)}", TokenEstimate.of(out) < 64_000)
@@ -39,7 +40,7 @@ class HistoryPrunerBigReadsTest {
         for (r in rs.dropLast(1)) {
             val o = Json.parseToJsonElement(r.content) as JsonObject
             assertEquals(HistoryPruner.OMITTED_READ, o["text"]!!.jsonPrimitive.content)
-            assertEquals(30_000, o["nextOffset"]!!.jsonPrimitive.content.toInt())
+            assertEquals(90_000, o["nextOffset"]!!.jsonPrimitive.content.toInt())
             assertTrue(o["url"]!!.jsonPrimitive.content.startsWith("https://"))
         }
         assertEquals(results(history).last().content, rs.last().content)

@@ -78,8 +78,8 @@ internal fun userReason(e: ModelError): String = when (e) {
             else "Go to Settings > Model and check the model name (enter the full model ID; for example a Gemini model name looks like gemini-flash-latest) or switch to the matching preset."
         when {
             e.detail.isNotEmpty() ->
-                (if (e.model.isEmpty()) "" else "When calling model \"${e.model}\", ") +
-                    "the server replied: ${quoted(e.detail)}. The model name may be wrong, or the service may be temporarily unavailable. $check"
+                (if (e.model.isEmpty()) "The server replied: " else "When calling model \"${e.model}\", the server replied: ") +
+                    "${quoted(e.detail)}. The model name may be wrong, or the service may be temporarily unavailable. $check"
             e.model.isEmpty() -> "The model was not found. $check"
             else -> "Model \"${e.model}\" does not exist at this provider. $check"
         }

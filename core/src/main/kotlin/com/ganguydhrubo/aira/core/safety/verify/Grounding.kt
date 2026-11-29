@@ -28,9 +28,10 @@ internal object Grounding {
     /** Words right after a number that show it is a quantity (an ordinal is never followed by them): units, magnitudes. */
     private const val UNIT_WORDS = "[A-Za-z%℃°]"
 
-    /** An ordinal is not a value to check: Step/Item/Page/Row N, the first/last N results..., Top N, No.N, #N, list numbers at the start of a line (1. 2) 3)). A year such as "Season 2026" is a value, not an ordinal. */
+    /** An ordinal is not a value to check: Step/Item/Page/Row N, the first/last N results..., Top N, No.N, #N, list numbers at the start of a line (1. 2) 3)). A year such as "Season 2026" is a value, not an ordinal.
+     * The words must stand alone: the "row" at the end of "tomorrow 35°" does not make 35 an ordinal. */
     private val ORDINAL = Regex(
-        "(?i:(?:step|item|page|row|line|chapter|episode|result|rank|position)[ \\t]+\\d+)|(?i:(?:first|last)[ \\t]+\\d+(?=[ \\t]+(?:results?|items?|rows?|lines?|entries|names?|posts?|videos?|messages?|songs?|tracks?)))|(?i:top)[ \\t]*\\d+|(?i:no)\\.[ \\t]*\\d+|#\\d+" +
+        "(?<![A-Za-z])(?i:(?:step|item|page|row|line|chapter|episode|result|rank|position)[ \\t]+\\d+)|(?<![A-Za-z])(?i:(?:first|last)[ \\t]+\\d+(?=[ \\t]+(?:results?|items?|rows?|lines?|entries|names?|posts?|videos?|messages?|songs?|tracks?)))|(?<![A-Za-z])(?i:top)[ \\t]*\\d+|(?<![A-Za-z])(?i:no)\\.[ \\t]*\\d+|#\\d+" +
             "|(?m)^[ \\t]*\\d+[ \\t]*[.)](?!\\d)" +
             // An ordinal at the start of a line or quote followed by a space is a name ("5 Spirited Away..."): not a value
             "|(?m)(?:^|(?<=[“\"‘]))[ \\t]*\\d{1,3}[ \\t]*[.](?!\\d)|(?m)(?:^|(?<=[“\"‘]))[ \\t]*\\d{1,3}[ \\t]+(?=\\p{L})(?!$UNIT_WORDS)",
@@ -59,10 +60,11 @@ internal object Grounding {
     private val PIECE_BREAK = Regex("[^\\p{L}\\p{N}]+")
     /**
      * How different models write citations: element numbers (@e16, @v2, possibly inside brackets), square-bracket footnotes ([1], [^2]).
-     * They are not part of the answer's content and are removed before comparing. Bounded with lookarounds: a citation followed straight by letters (@e46shows) must also be recognised.
+     * They are not part of the answer's content and are removed before comparing. Bounded with lookarounds: a citation followed straight by letters (@e46shows)
+     * or glued after a word (thousand@e47) must also be recognised; one that runs on into a domain (name@e46mail.com) is an e-mail address, not a citation.
      */
     private val REF_CITATION = Regex(
-        "[(\\[]\\s*@[ev]\\d+(?:\\s*,\\s*@[ev]\\d+)*\\s*[)\\]]|(?<![A-Za-z0-9_])@[ev]\\d+(?!\\d)",
+        "[(\\[]\\s*@[ev]\\d+(?:\\s*,\\s*@[ev]\\d+)*\\s*[)\\]]|(?<![0-9_])@[ev]\\d+(?!\\d)(?![A-Za-z0-9-]*\\.[A-Za-z])",
     )
     private val FOOTNOTE = Regex("\\[\\^?\\d{1,3}]")
     private val MAGNITUDE = mapOf("billion" to 9, "b" to 9, "million" to 6, "m" to 6, "thousand" to 3, "k" to 3)
@@ -248,6 +250,14 @@ internal object Grounding {
 
     /** The Latin letter-and-digit runs in a line (compared as ids, case-insensitive). */
     private fun alnumRuns(s: String) = ALNUM_RUN.findAll(s).map { it.value.lowercase() }.toSet()
+
+    /**
+     * Every Latin word of [item] is a whole word in some line on screen (case-insensitive): "Sunny" is not seen in "Sunnyday Dolls".
+     * Pieces in other scripts are left to [textIn] alone.
+     */
+    private fun latinWordsOn(item: String, ls: List<Line>): Boolean =
+        item.split(PIECE_BREAK).filter { it.isNotEmpty() && it.all { c -> c.isAsciiAlnum() } }
+            .all { w -> ls.any { w.lowercase() in it.tokens } }
 
     /**
      * The ids embedded in Latin letters in [s] (the number is not a whole word, see [wholeToken]), and the text with them replaced by blanks of the same length:
@@ -458,7 +468,7 @@ internal object Grounding {
         val goalNums = numbers(g).map { it.value }.toSet()
         // Numbers in the goal are compared by value (1000.0 and 1000 are the same number)
         val goalValues = numbers(g).mapNotNull { it.scaled }.toSet()
-        val goalText = norm(g)
+        val goalText = norm(g).lowercase()
         val at = EVIDENCE.find(a)
         val basis = at?.let { a.substring(it.range.last + 1) }.orEmpty()
         val body = at?.let { a.substring(0, it.range.first) } ?: a
@@ -484,11 +494,11 @@ internal object Grounding {
         fun values(line: String): List<Claim> {
             val dates = DATE.findAll(line).map { it.value }.filter { d -> components(d).any { it !in goalNums } }.toList()
             val (ids, plain) = idTokens(ORDINAL.replace(DATE.replace(line, " "), " "))
-            return dates.map { Claim(Kind.Date, it.trim()) } + ids.filter { norm(it) !in goalText }.map { Claim(Kind.Token, it) } +
+            return dates.map { Claim(Kind.Date, it.trim()) } + ids.filter { norm(it).lowercase() !in goalText }.map { Claim(Kind.Token, it) } +
                 valueNumbers(plain, goalValues).map { Claim(Kind.Number, it.value + it.magnitude) }
         }
         val plainBody = QUOTED.replace(body, " ")
-        val bodyQuotes = quotes(body).filter { norm(it).length >= 2 && norm(it) !in goalText && !template(it, plainBody) }
+        val bodyQuotes = quotes(body).filter { norm(it).length >= 2 && norm(it).lowercase() !in goalText && !template(it, plainBody) }
         val basisQuotes = quotes(basis).filter { norm(it).length >= 2 }
         val bodyLines = body.lines().map { it.replace(EMPHASIS, "") }
         val lineClaims = bodyLines.map(::values)
@@ -543,7 +553,7 @@ internal object Grounding {
             if (inLine.any { it in okClaims }) { rows += key; return@forEachIndexed }
             if (inLine.isNotEmpty() || !LIST_MARK.containsMatchIn(raw)) return@forEachIndexed
             val item = raw.replace(LIST_MARK, "").trim().let { t -> LABEL_VALUE.find(t)?.groupValues?.get(1) ?: t }
-            if (norm(item).length >= MIN_ITEM && norm(item) !in goalText && textIn(item, ls)) bare += norm(item)
+            if (norm(item).length >= MIN_ITEM && norm(item).lowercase() !in goalText && textIn(item, ls) && latinWordsOn(item, ls)) bare += norm(item)
         }
         val okInBody = (bodyQuotes.map { Claim(Kind.Quote, it) } + lineClaims.flatten()).filter { it in okClaims }.toSet()
         val items = maxOf(rows.size, okInBody.size) + bare.size

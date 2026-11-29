@@ -27,9 +27,9 @@ class AgentLoopReplayTest {
     private fun call(name: String, args: String = "{}") = ModelReply(listOf(Part.ToolCall("m${++seq}", name, args)), StopReason.ToolUse, null)
     private fun text(s: String) = ModelReply(listOf(Part.Text(s)), StopReason.EndTurn, null)
     private val finish = text("Written, the new note is on screen")
-    private val pick = """{"route": 1, "slots": ["The weather is nice today"]}"""
+    private val pick = """{"route": 1, "slots": ["the weather is nice today"]}"""
     private val pass = """{"checks": [{"criterion": "t", "status": "met", "quote": "New note"}], "verdict": "pass", "reason": "on screen"}"""
-    private val goal = "Write in Notes that the weather is nice today"
+    private val goal = "Write the weather is nice today in Notes"
 
     private class Run(val sink: Events, val main: FakeModel, val store: MemRoutes, val screen: PagedScreen)
 
@@ -166,7 +166,7 @@ class AgentLoopReplayTest {
             AgentLoop(main, toolDispatcher(s), "BASE", sink = sink, flags = SpeedFlags(replay = true),
                 routes = RouteMatcher(matcher, MemRoutes(Notes.route()), null)).run(goal)
         }
-        assertEquals(listOf("The weather is nice today"), typedWhenFirstAsked)
+        assertEquals(listOf("the weather is nice today"), typedWhenFirstAsked)
         assertEquals(1, matcher.requests.size)
         val firstReply = sink.all.indexOfFirst { it is RunEvent.ModelReply }
         assertTrue(sink.all.withIndex().filter { it.value is RunEvent.Replay }.all { it.index < firstReply })

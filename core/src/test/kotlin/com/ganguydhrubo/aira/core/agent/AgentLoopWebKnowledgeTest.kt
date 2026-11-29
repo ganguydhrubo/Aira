@@ -77,7 +77,7 @@ class AgentLoopWebKnowledgeTest {
     @Test fun channelLineBeforeTask() = runTest {
         val xhs = entry("xhs", "Lens", listOf("com.example.lens"), listOf("lens.example.com"))
         val m = run("Find camping guides on Lens", KnowledgeStore(listOf(xhs)), finish,
-            facts = { ChannelFacts(setOf("com.xingin.xhs"), emptySet(), true) })
+            facts = { ChannelFacts(setOf("com.example.lens"), emptySet(), true) })
         val texts = m.requests[0].userTexts()
         val line = texts.single { it.startsWith("Available channels: ") }
         assertEquals("Available channels: Lens — app: installed (com.example.lens); web: lens.example.com", line)
