@@ -421,7 +421,7 @@ object IrreversibleDetector {
     private val STRONG_RES: List<Pair<Regex, IrrevAction>> = STRONG.map { (w, a) -> phraseRegex(w) to a }
     private val STRONG_ALWAYS_RES: List<Pair<Regex, IrrevAction>> = STRONG_ALWAYS.map { (w, a) -> phraseRegex(w) to a }
 
-    private fun phraseRegex(w: String) = Regex("(?<![\p{L}\p{N}])" + Regex.escape(w) + "(?![\p{L}\p{N}])")
+    private fun phraseRegex(w: String) = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(w) + "(?![\\p{L}\\p{N}])")
 
     /** A strong phrase appears in the short name; job-title financial words and payment-method wording are removed first. */
     private fun strong(label: String, maxLen: Int = STRONG_MAX_LEN): IrrevAction? {
