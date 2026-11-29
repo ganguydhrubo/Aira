@@ -135,7 +135,7 @@ class VoiceDeskBridgeTest {
         r.attachment.close()
         r.port.states.getValue("t1").value = TaskState.Succeeded("Booked")
         runCurrent()
-        assertEquals(DeskReport(DeskEvent.Succeeded("t1", "Booked"), "please book tomorrow night's sushi".take(8)), r.sink.recorded.single().second)
+        assertEquals(DeskReport(DeskEvent.Succeeded("t1", "Booked"), "please book tomorrow night's sushi".take(com.ganguydhrubo.aira.core.frontdesk.DESK_LINE_MAX_CHARS)), r.sink.recorded.single().second)
     }
 
     @Test fun noticeCutOffGoesToTheSinkNotSpokenAgain() = runTest {
