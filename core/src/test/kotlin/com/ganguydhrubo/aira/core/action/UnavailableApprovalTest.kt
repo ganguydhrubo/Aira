@@ -76,7 +76,7 @@ class UnavailableApprovalTest {
     @Test fun remoteLoopCanExplainDenialWithoutCrashingOrExecutingIt() = runTest {
         // A combined accessibility label with an explicit total is still a paid action.
         // Preserve that decision here: this regression only repairs its delivery.
-        for (label in listOf("Pay now", "Study notes\nOrder total $2.99\nDelete\nEdit")) {
+        for (label in listOf("Pay now", "Study notes\nTotal $2.99\nDelete\nEdit")) {
             val screen = DeniedPaymentScreen(label)
             val message = "The action was not run; the phone owner must handle it."
             val model = FakeModel(

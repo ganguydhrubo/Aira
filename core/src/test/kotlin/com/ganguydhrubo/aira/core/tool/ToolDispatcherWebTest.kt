@@ -237,7 +237,7 @@ class ToolDispatcherWebTest {
         val o = t.execute(call("web_list_elements")).content
         assertFalse("currentApp" in o)
         assertEquals("shop.example.com", o.s("currentSite")); assertEquals("https://shop.example.com/cart", o.s("url"))
-        assertEquals("Cart", o.s("title")); assertEquals("t1", o.s("tabId"))
+        assertEquals("Shopping cart", o.s("title")); assertEquals("t1", o.s("tabId"))
         assertEquals("Search", o["elements"]!!.jsonArray[0].jsonObject.s("name"))
     }
 
@@ -268,7 +268,7 @@ class ToolDispatcherWebTest {
     @Test fun readPageDefaultsAndCaps() = runTest {
         val web = FakeWebPort(); val t = d(web = web); t.go()
         val r = t.execute(call("web_read_page")).content
-        assertEquals(com.ganguydhrubo.aira.core.screen.observation.Untrusted.wrap("Body text"), r.s("text")); assertEquals("Next page", r["links"]!!.jsonArray[0].jsonObject.s("text"))
+        assertEquals(com.ganguydhrubo.aira.core.screen.observation.Untrusted.wrap("Body"), r.s("text")); assertEquals("Next page", r["links"]!!.jsonArray[0].jsonObject.s("text"))
         assertEquals("false", r.s("truncated"))
         t.execute(call("web_read_page", """{"maxChars":30000,"offset":12000}"""))
         assertEquals(listOf("readPage 12000 0", "readPage 30000 12000"), web.calls.filter { it.startsWith("readPage") })

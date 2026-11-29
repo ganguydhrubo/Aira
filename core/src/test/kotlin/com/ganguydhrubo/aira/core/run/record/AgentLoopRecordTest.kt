@@ -222,7 +222,7 @@ class AgentLoopRecordTest {
         assertEquals(1, texts[0].step)
         assertEquals(1, texts[0].id)
         assertEquals(Place.app("com.x"), texts[0].place)
-        assertEquals(listOf(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + "com.x") + els.map { it.name }, texts[0].text.lines())
+        assertEquals(listOf(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + " com.x") + els.map { it.name }, texts[0].text.lines())
     }
 
     @Test fun actionReturnedScreenIsRecorded() {
@@ -234,7 +234,7 @@ class AgentLoopRecordTest {
             val m = FakeModel(reply(call("phone_tap", """{"x":1,"y":1}""")), com.ganguydhrubo.aira.core.testing.answerReply("Sunny tomorrow 25 degrees"))
             val sink = run(m, screen, vision = vision, inline = inline)
             val texts = sink.events.filterIsInstance<RunEvent.Observed>()
-            assertEquals("inline=$inline vision=$vision", listOf(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + "com.x", "Sunny tomorrow 25 degrees"), texts.single().text.lines())
+            assertEquals("inline=$inline vision=$vision", listOf(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER + " com.x", "Sunny tomorrow 25 degrees"), texts.single().text.lines())
             // The evaluation's way of collecting evidence can find an answer that appears only in the screen returned by an action
             assertTrue(com.ganguydhrubo.aira.core.eval.Checks.grounded("Sunny tomorrow 25 degrees", com.ganguydhrubo.aira.core.eval.RunFacts.evidence(sink.events, TOOLS, "", "Sunny tomorrow 25 degrees"), 1))
         }

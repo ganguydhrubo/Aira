@@ -155,7 +155,7 @@ class AgentLoopMemoryTest {
         )
         val end = runBlocking {
             AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s)
-                .run("From now on make answers shorter, and summarise a few more things yourself into memory")
+                .run("From now on make answers shorter, and summarise a few more things yourself and write them into memory")
         }
         assertTrue(end.toString(), end is com.ganguydhrubo.aira.core.agent.TaskState.Succeeded)
         assertEquals("only that one was stored", before + 1, s.items.value.size)
@@ -174,7 +174,7 @@ class AgentLoopMemoryTest {
         val model = FakeModel(*(calls + finishReply).toTypedArray())
         val end = runBlocking {
             AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s)
-                .run("From now on make answers shorter, and summarise a few more things yourself into memory")
+                .run("From now on make answers shorter, and summarise a few more things yourself and write them into memory")
         }
         assertTrue(end.toString(), end is com.ganguydhrubo.aira.core.agent.TaskState.Succeeded)
         assertEquals(11, model.requests.size)
@@ -186,12 +186,12 @@ class AgentLoopMemoryTest {
         val s = memStore(inferenceAllowed = { true })
         val calls = (1..10).map { i ->
             ModelReply(listOf(Part.ToolCall("i$i", "memory_save",
-                """{"kind":"fact","content":"The user goes to ${100 + i} Riverside Road $i times a week","quote":"summarise a few yourself into memory"}""")), StopReason.ToolUse, null)
+                """{"kind":"fact","content":"The user goes to ${100 + i} Riverside Road $i times a week","quote":"summarise a few yourself and write them into memory"}""")), StopReason.ToolUse, null)
         }
         val model = FakeModel(*(calls + finishReply).toTypedArray())
         val end = runBlocking {
             AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s)
-                .run("Based on today's messages see what kind of person I am, summarise a few yourself into memory")
+                .run("Based on today's messages see what kind of person I am, summarise a few yourself and write them into memory")
         }
         assertTrue(end.toString(), end is com.ganguydhrubo.aira.core.agent.TaskState.Succeeded)
         assertEquals(10, s.items.value.size)
@@ -202,7 +202,7 @@ class AgentLoopMemoryTest {
     @Test fun aRunThatFindsAnInferredMemoryFinishesNormally() {
         val s = memStore()
         s.add(MemoryKind.fact, "The user often orders from the place on Riverside Road", listOf("food"),
-            MemorySource(com.ganguydhrubo.aira.core.learn.memory.MemoryContext.INFERRED, "summarise a few yourself into memory", atMs = 1)).getOrThrow()
+            MemorySource(com.ganguydhrubo.aira.core.learn.memory.MemoryContext.INFERRED, "summarise a few yourself and write them into memory", atMs = 1)).getOrThrow()
         val events = mutableListOf<RunEvent>()
         val model = FakeModel(
             ModelReply(listOf(Part.ToolCall("s1", "memory_search", """{"query":"food"}""")), StopReason.ToolUse, null),
@@ -248,7 +248,7 @@ class AgentLoopMemoryTest {
         val model = FakeModel(*(calls + finishReply).toTypedArray())
         val end = runBlocking {
             AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s,
-                maxSteps = AgentLoop.UNLIMITED_STEPS).run("From now on make answers shorter, and summarise a few more things yourself into memory")
+                maxSteps = AgentLoop.UNLIMITED_STEPS).run("From now on make answers shorter, and summarise a few more things yourself and write them into memory")
         }
         assertTrue(end.toString(), end is com.ganguydhrubo.aira.core.agent.TaskState.Failed)
         val limit = com.ganguydhrubo.aira.core.tool.MAX_QUIET_MEMORY_REFUSALS

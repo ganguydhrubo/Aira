@@ -123,7 +123,7 @@ class SkillSaveTest {
         val noSection = s.tools.call("skill_save", save(md().replace("## Done when\n", "")))
         assertEquals("missing_section", noSection.s("error"))
         assertTrue("## Done when" in noSection.s("message"))
-        assertEquals("too_long", s.tools.call("skill_save", save(md(steps = "1. " + "ab".repeat(SkillDrafter.MAX_CHARS)))).s("error"))
+        assertEquals("too_long", s.tools.call("skill_save", save(md(steps = "1. " + "ab".repeat(SkillDrafter.MAX_CHARS / 2)))).s("error"))
         assertEquals("unknown_tool", s.tools.call("skill_save", save(md(steps = "1. Use `press_order_button` to place the order"))).s("error"))
         assertTrue(s.store.list().isEmpty())
     }

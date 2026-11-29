@@ -35,7 +35,7 @@ class ProviderSearchTest {
         val result = SearxngSearch(server.url("/searx/"), client).search("android", 2)
         val request = server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/searx/search?q=%E5%AE%89%E5%8D%93&format=json", request.path)
+        assertEquals("/searx/search?q=android&format=json", request.path)
         assertEquals(listOf(WebSearchHit("T1", "https://a.example", "C1"), WebSearchHit("T2", "https://b.example", "C2")), (result as WebSearchResult.Success).hits)
     }
 

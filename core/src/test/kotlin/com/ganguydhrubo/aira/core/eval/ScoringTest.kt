@@ -150,7 +150,7 @@ class ScoringTest {
         assertTrue(s.passed)
         assertEquals(listOf("com.other"), s.leftScope)
         val md = EvalReport.markdown("r", "m", listOf(s to obs("succeeded")), emptyList(), null)
-        assertTrue(md, "- t:com.other" in md)
+        assertTrue(md, "- t: com.other" in md)
     }
 
     // A failure caused by two parallel tasks fighting over an App is its own class, neither an evaluator problem nor the Agent's fault

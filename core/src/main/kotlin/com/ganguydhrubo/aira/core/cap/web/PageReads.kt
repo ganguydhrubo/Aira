@@ -75,7 +75,7 @@ internal object ReadPage : WebTool {
         val links = p.links.take(50).joinToString("\n") { (t, u) -> "Link \"$t\" $u" }
         val images = p.images.take(20).filter { it.first.isNotBlank() }.joinToString("\n") { (alt, u) -> "Image \"$alt\" $u" }
         val read = listOf(p.text.take(max), links, images).filter { it.isNotBlank() }.joinToString("\n")
-        val seen = if (read.isNotBlank()) webRead("Page body (${p.url}, from character $offset)\n$read", p.url, p.title) else null
+        val seen = if (read.isNotBlank()) webRead("Web page text (${p.url}, from character $offset)\n$read", p.url, p.title) else null
         val q = p.quality
         return ok {
             put("url", p.url); put("title", p.title)

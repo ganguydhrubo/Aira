@@ -47,8 +47,9 @@ internal fun memStore(inferenceAllowed: () -> Boolean = { false }): MemoryStore 
 private var callSeq = 0
 internal fun memCall(name: String, args: JsonObject = JsonObject(emptyMap())) = Part.ToolCall("mc${++callSeq}", name, args.toString())
 internal fun toolReply(c: Part.ToolCall) = ModelReply(listOf(c), StopReason.ToolUse, null)
-internal fun saveArgs(kind: String, content: String, quote: String) = buildJsonObject {
-    put("kind", kind); put("content", content); put("quote", quote); putJsonArray("keywords") { add(kotlinx.serialization.json.JsonPrimitive("takeaway")) }
+// No keywords by default: an English keyword the user never said is itself a detail not from the user and would turn the save into an inferred one
+internal fun saveArgs(kind: String, content: String, quote: String, keywords: List<String> = emptyList()) = buildJsonObject {
+    put("kind", kind); put("content", content); put("quote", quote); putJsonArray("keywords") { keywords.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
 }
 internal fun editArgs(op: String, id: String, quote: String, content: String? = null) = buildJsonObject {
     put("op", op); put("id", id); put("quote", quote); content?.let { put("content", it) }
@@ -523,18 +524,18 @@ class MemoryToolsTest {
         val store = memStore(inferenceAllowed = { true })
         store.add(MemoryKind.preference, "No cilantro in takeaway", listOf("takeaway"), MemorySource("manual", atMs = 1)).getOrThrow()
         val d = dispatcher(store, UserUtterances().apply { add(askedToSum) })
-        d.run("memory_save", saveArgs("fact", "The user often orders takeaway from the place on Maple Street", askedToSumQuote))
+        d.run("memory_save", saveArgs("fact", "The user often orders takeaway from the place on Maple Street", askedToSumQuote, listOf("takeaway")))
         val found = d.search("takeaway")
         val rows = found["memories"]!!.jsonArray.map { it.jsonObject }
         assertEquals(2, rows.size)
-        assertEquals("true", rows.single { "Brooklyn" in it.s("content") }.s("inferred"))
+        assertEquals("true", rows.single { "Maple Street" in it.s("content") }.s("inferred"))
         assertFalse(rows.single { "cilantro" in it.s("content") }.containsKey("inferred"))
         val obs = com.ganguydhrubo.aira.core.general.MemorySearch.observations(
             buildJsonObject { put("query", "takeaway") }, com.ganguydhrubo.aira.core.tool.ToolExecution(found), com.ganguydhrubo.aira.core.tool.EvidenceLog())
         val said = obs.single { it.kind == com.ganguydhrubo.aira.core.screen.observation.ObsKind.UserSaid }
         val own = obs.single { it.kind == com.ganguydhrubo.aira.core.screen.observation.ObsKind.Fact }
-        assertTrue("cilantro" in said.text); assertFalse("Brooklyn" in said.text)
-        assertTrue("Brooklyn" in own.text); assertTrue("not said by the user" in own.text); assertFalse("cilantro" in own.text)
+        assertTrue("cilantro" in said.text); assertFalse("Maple Street" in said.text)
+        assertTrue("Maple Street" in own.text); assertTrue("not said by the user" in own.text); assertFalse("cilantro" in own.text)
     }
 
     @Test fun previousConfirmationDoesNotWeakenCurrentQuoteChecks() {

@@ -22,7 +22,7 @@ class MemoryContextTest {
         val said = mem("The user does not want cilantro in takeaway")
         val own = mem("The user is often active around Maple Street").let { it.copy(source = it.source.copy(type = MemoryContext.INFERRED)) }
         val lines = numberedLines(MemoryContext.build(listOf(said, own), goal = "order takeaway", lastUserTurn = null, mode = MemoryContext.Mode.Full).message!!)
-        assertTrue(lines.single { "Brooklyn" in it }.endsWith("the user did not say this)"))
+        assertTrue(lines.single { "Maple Street" in it }.endsWith("the user did not say this)"))
         assertTrue(lines.single { "cilantro" in it }.endsWith("The user does not want cilantro in takeaway"))
     }
 

@@ -36,7 +36,7 @@ class YouSearchTest {
         val result = you(server).search("android agent", 3)
         val request = server.takeRequest()
         assertEquals("GET", request.method)
-        assertEquals("/v1/agents/search?query=%E5%AE%89%E5%8D%93%20agent&count=3", request.path)
+        assertEquals("/v1/agents/search?query=android%20agent&count=3", request.path)
         assertNull(request.getHeader("X-API-Key"))
         assertNull(request.getHeader("Authorization"))
         assertEquals(

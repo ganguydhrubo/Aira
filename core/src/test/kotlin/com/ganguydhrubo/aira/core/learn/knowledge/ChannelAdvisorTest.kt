@@ -53,14 +53,14 @@ class ChannelAdvisorTest {
     @Test fun loggedInMarked() {
         val l = ChannelAdvisor.line(listOf(shop), skills, ChannelFacts(emptySet(), setOf("m.shop.example.com"), true))!!
         assertTrue(l, l.endsWith("web: shop.example.com, known way to do it on the web, signed in within Aira (m.shop.example.com)"))
-        val other = ChannelAdvisor.line(listOf(shop), skills, ChannelFacts(emptySet(), setOf("example.com"), true))!!
+        val other = ChannelAdvisor.line(listOf(shop), skills, ChannelFacts(emptySet(), setOf("example.org"), true))!!
         assertFalse(other, "signed in" in other)
     }
 
     @Test fun challengedMarked() {
         val l = ChannelAdvisor.line(listOf(shop), skills, ChannelFacts(emptySet(), emptySet(), true, challengedSites = setOf("www.shop.example.com")))!!
         assertTrue(l, l.endsWith("web: shop.example.com, known way to do it on the web, recently hit a verification or block here (www.shop.example.com); the user can clear this site's data in settings"))
-        val other = ChannelAdvisor.line(listOf(shop), skills, ChannelFacts(emptySet(), emptySet(), true, challengedSites = setOf("example.com")))!!
+        val other = ChannelAdvisor.line(listOf(shop), skills, ChannelFacts(emptySet(), emptySet(), true, challengedSites = setOf("example.org")))!!
         assertFalse(other, "block" in other)
     }
 

@@ -148,11 +148,11 @@ class BatchRunnerTest {
     @Test fun stopsWhenALimitIsReported() = runTest {
         val s = BatchScreen(home)
         val port = object : ScreenPort by s {
-            override suspend fun back(): ActionResult { s.replaced = home + ("Today's limit is used up" to listOf(0, 400, 999, 460)); return s.back() }
+            override suspend fun back(): ActionResult { s.replaced = home + ("You have reached today's limit" to listOf(0, 400, 999, 460)); return s.back() }
         }
         val r = runner(toolDispatcher(port)).run(steps(st("phone_back"), st("phone_back")), "c1").content
         assertEquals("limit_reached", r.s("reason"))
-        assertEquals("Today's limit is used up", r["steps"]!!.jsonArray.last().jsonObject.s("limitReached"))
+        assertEquals("You have reached today's limit", r["steps"]!!.jsonArray.last().jsonObject.s("limitReached"))
         assertEquals(listOf("back"), s.calls)
     }
 

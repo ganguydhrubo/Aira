@@ -6,7 +6,7 @@ import java.text.Normalizer
  * What the user personally said during this task: their own words in the opening message, interjections and answers to follow-up questions
  * (the attached screen, browser page descriptions, quoted Aira replies and attachment lines do not count; quoted words the user said earlier do),
  * plus the note left when control is handed back.
- * A memory's `quote` must be a substring of one of these (compared after unifying full/half-width forms and trimming) - text from the screen, web pages or tool results does not count.
+ * A memory's `quote` must be a substring of one of these (compared after unifying full/half-width forms and trimming, ignoring letter case) - text from the screen, web pages or tool results does not count.
  */
 class UserUtterances {
     private val texts = mutableListOf<String>()
@@ -89,7 +89,7 @@ class UserUtterances {
         val q = norm(quote)
         if (q.length < MIN_QUOTE) return emptyList()
         return texts.map(::norm).mapNotNull { m ->
-            val hits = generateSequence(m.indexOf(q)) { at -> m.indexOf(q, at + 1) }.takeWhile { it >= 0 }.toList()
+            val hits = generateSequence(m.indexOf(q, ignoreCase = true)) { at -> m.indexOf(q, at + 1, ignoreCase = true) }.takeWhile { it >= 0 }.toList()
             if (hits.isEmpty()) null
             else clauses(m).filter { c -> hits.any { at -> c.first < at + q.length && at <= c.last } }.map { m.substring(it.first, it.last + 1) }
         }
@@ -115,7 +115,7 @@ class UserUtterances {
     private fun matchingMessages(quote: String, sources: List<String>): Sequence<String> {
         val q = norm(quote)
         if (q.length < MIN_QUOTE) return emptySequence()
-        return sources.asSequence().map(::norm).filter { it.contains(q) }
+        return sources.asSequence().map(::norm).filter { it.contains(q, ignoreCase = true) }
     }
 
     private fun norm(s: String) = Normalizer.normalize(s, Normalizer.Form.NFKC).trim()
@@ -129,7 +129,8 @@ class UserUtterances {
         val PROPOSAL = Regex("""suggest|recommend|how\s+about|what\s+about|would\s+you\s+like|do\s+you\s+want|do\s+you\s+think|why\s+not|shall\s+(?:i|we)|you\s+can\s+call|call\s+(?:me|it)|name|i\s+(?:can|could)|let['’]s""", RegexOption.IGNORE_CASE)
         val QUOTED = Regex("[\u300C\u300E\u201C\"]([^\u300C\u300D\u300E\u300F\u201C\u201D\"\n]+)[\u300D\u300F\u201D\"]")
         val DIGITS = Regex("\\d+")
-        val LATIN = Regex("[A-Za-z][A-Za-z0-9._-]{2,}")
+        /** Details in English text: names (a capital letter) and code-like tokens (with a digit or ._-); ordinary lower-case words are not details. */
+        val LATIN = Regex("\\b(?:[A-Z][A-Za-z0-9._-]{2,}|[A-Za-z0-9]*[0-9._-][A-Za-z0-9._-]*[A-Za-z][A-Za-z0-9._-]*)")
         val PERSON = Regex("""(?i:\b(?:the\s+)?user(?:['’]s)?\b|\bmy\b|\bme\b)|\bI\b""")
     }
 }

@@ -23,7 +23,7 @@ class SkillRedactorTest {
     @Test fun nfkcAndNumberScrub() {
         assertEquals("Order no. <param>, price <param>, open Route66", SkillRedactor.scrubNumbers("Order no. \uFF12\uFF10\uFF12\uFF14\uFF11\uFF10\uFF12\uFF13, price 35 dollars, open Route66", setOf("66")))
         val front = "---\napps: [com.a1b2]\nlearned_from: run-2024\n---\nlearned_from: 2024"
-        assertEquals("---\napps: [com.a1b2]\nlearned_from: run-2024\n---\nlearned_from: <\u53C2\u6570>", SkillRedactor.scrubNumbers(front, emptySet()))
+        assertEquals("---\napps: [com.a1b2]\nlearned_from: run-2024\n---\nlearned_from: <param>",SkillRedactor.scrubNumbers(front, emptySet()))
         assertEquals("total <param>, phone <param>, serial <param>", SkillRedactor.scrubNumbers("total 1,234 dollars, phone 138 0013 8000, serial ١٣٨٠٠١٣٨٠٠٠", emptySet()))
         assertEquals(setOf("Sam: see you tomorrow", "Sam", "see", "you", "tomorrow", "2024"), SkillRedactor.textLiterals(listOf(" Sam: see you tomorrow ", "2024")))
     }

@@ -73,7 +73,7 @@ object RouteCodec {
 /** Takes the selector and anchors from a screen read. */
 object RouteAnchors {
     const val MAX = 3
-    private const val MAX_LEN = 12
+    private const val MAX_LEN = 24
     /** Numbers, times and amounts may change every time, and are not used as anchors. */
     private val VOLATILE = Regex("[0-9\uFF10-\uFF19¥\uFFE5$€£%]")
     private val LIST_ROLES = setOf("list", "grid", "recycler", "scroll")
