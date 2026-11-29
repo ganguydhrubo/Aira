@@ -75,7 +75,7 @@ class PageAskTest {
 
         // The user asked: the panel opens, Aira is working, the edges glow, and the right of the input box is the stop key
         compose.runOnIdle {
-            chat.show("conv-1", card(TaskState.Running(2, "", reason = "Tapping "Add to cart"")), thread)
+            chat.show("conv-1", card(TaskState.Running(2, "", reason = "Tapping \"Add to cart\"")), thread)
             chat.open = true
         }
         compose.onNodeWithTag("page-panel").assertIsDisplayed()
