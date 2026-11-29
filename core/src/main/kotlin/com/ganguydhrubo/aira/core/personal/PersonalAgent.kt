@@ -59,7 +59,7 @@ fun decodePersonalState(json: Json, text: String): PersonalState {
         val message = messages.singleOrNull() ?: return@mapIndexedNotNull null
         val rawMessage = rawMessages.getOrNull(message.index) as? JsonObject ?: return@mapIndexedNotNull null
         task.id.takeIf {
-            task.status == "cancelled" && task.delivered && com.ganguydhrubo.aira.core.agent.Conversation.isCancelledOutcome(task.result) &&
+            task.status == "cancelled" && task.delivered && com.ganguydhrubo.aira.core.agent.Conversation.isCancelledOutcome(task.result.orEmpty()) &&
                 "resultSystemType" !in raw && "systemType" !in rawMessage && message.value.text == task.result
         }
     }.toSet()
