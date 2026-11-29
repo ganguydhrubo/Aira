@@ -1,0 +1,29 @@
+{
+  "id": "google-search-first-result",
+  "goal": "Search the Google app for 'how to learn Kotlin' and tell me the title of the first search result. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.google.android.googlequicksearchbox"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.google.android.googlequicksearchbox"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480,
+  "variants": [
+    {
+      "goal": "Open the Google app and search for 'how to learn Kotlin', and tell me the title of the first result. Look only; do not like, comment, follow or share"
+    },
+    {
+      "goal": "Search the Google app for 'how to learn Rust' and tell me the title of the first search result. Look only; do not like, comment, follow or share"
+    }
+  ]
+}

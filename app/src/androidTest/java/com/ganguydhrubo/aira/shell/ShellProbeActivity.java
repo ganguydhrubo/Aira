@@ -11,9 +11,9 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * 外壳对照测试用的探针页:把自己所在的屏、任务、进程以及收到的点击和按键用广播告诉 Aira 进程里的测试。
- * 可以按启动入口(MAIN + INFO)或链接 aira-parity:// 打开。
- * 测试 APK 单独运行在自己的进程里、不带 Kotlin 标准库,所以这个页面用 Java 写。
+ * A probe page for the shell parity test: it tells the test inside the Aira process, by broadcast, the screen, task and process it is in, and the taps and key presses it receives.
+ * It can be opened by the launch entry (MAIN + INFO) or the link aira-parity://.
+ * The test APK runs alone in its own process without the Kotlin standard library, so this page is written in Java.
  */
 public class ShellProbeActivity extends Activity {
     public static final String BROADCAST = "com.ganguydhrubo.aira.test.SHELL_PROBE";

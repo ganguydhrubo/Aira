@@ -103,10 +103,8 @@
     <string name="speech_bailian_workspace_invalid">El ID del espacio de trabajo solo puede tener letras, números y guiones.</string>
     <string name="speech_asr_language">Idioma de reconocimiento</string>
     <string name="speech_asr_language_auto">Automático</string>
-    <string name="speech_asr_language_zh">Chino</string>
     <string name="speech_asr_language_en">Inglés</string>
     <string name="speech_asr_language_ja">Japonés</string>
-    <string name="speech_asr_language_yue">Cantonés</string>
     <string name="speech_asr_language_ko">Coreano</string>
     <string name="terminal_title">Terminal</string>
     <string name="terminal_open">Terminal</string>

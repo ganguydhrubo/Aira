@@ -4,9 +4,9 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /**
- * 把一次自检写成纯文字报告:抬头是版本和设备事实,下面每项一行「编号 名字: 结论 — 事实」,英文键,谁都看得懂。
- * 只写 [DeviceFacts] 和各项的 [CheckResult.detail],不写账号、App 列表、用户的内容、序列号;
- * 最后整段交给 [sanitize](App 里是「复制诊断信息」那一套脱敏),每一项的事实先压成一行、截短。
+ * Writes one self-check as a plain-text report: the head is the version and device facts, and below it one line per item, "number name: conclusion - fact", with English keys that anyone can understand.
+ * Only [DeviceFacts] and each item's [CheckResult.detail] are written, never accounts, app lists, user content or serial numbers;
+ * finally the whole text is handed to [sanitize] (in the App, the redaction used by "Copy diagnostics"), and each item's fact is first squeezed into one line and shortened.
  */
 object SelfCheckReport {
     const val HEADER = "Aira self-check"
@@ -28,7 +28,7 @@ object SelfCheckReport {
         for (r in state.results) appendLine(line(r))
     }.trimEnd() + "\n")
 
-    /** 一项一行:`8 stays alive: FAIL — frames stopped after 6 s`。 */
+    /** One line per item: `8 stays alive: FAIL — frames stopped after 6 s`. */
     fun line(r: CheckResult): String {
         val detail = oneLine(r.detail)
         return "${r.check.number} ${r.check.key}: ${label(r.status)}" + if (detail.isEmpty()) "" else " — $detail"
@@ -64,8 +64,8 @@ object SelfCheckReport {
         if (f == null) "[Compatibility]" else "[Compatibility] Android ${f.androidRelease} ${f.model.trim()}".trim()
 
     /**
-     * 新建问题的地址:选好设备反馈的模板,只预填标题。报告太长,不放进地址里(地址有长度上限),由用户粘贴。
-     * [newIssue] 是仓库的新建问题地址。
+     * Address of a new issue: the device-feedback template is chosen and only the title is pre-filled. The report is too long to put in the address (addresses have a length limit), so the user pastes it.
+     * [newIssue] is the repo's new-issue address.
      */
     fun issueUrl(newIssue: String, f: DeviceFacts?): String =
         "$newIssue?template=$ISSUE_TEMPLATE&title=${encode(issueTitle(f))}"

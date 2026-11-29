@@ -23,11 +23,11 @@ import kotlinx.coroutines.selects.select
 import com.ganguydhrubo.aira.core.agent.AgentLoop.Companion.VERIFYING_NOTE
 import com.ganguydhrubo.aira.core.agent.AgentLoop.Companion.UNCONFIRMED_NOTE
 
-// Agent 循环:结束、中断、改道与收尾轮
+// Agent loop: finishing, interruption, redirection and the closing round
 /**
- * 不带调用的回复已经记进历史、也显示出来了,这时有插话:接上插话接着做(返回 true)。
- * 屏幕上那段回复要留着:下一步一开始界面上的实时文字就清掉了,所以发 `reply_finished_before_steer` 把它挂到插话上方。
- * 没有插话返回 false,什么也不动。
+ * A reply with no calls was already recorded into history and shown, and now there is an interjection: carry on with the interjection (returns true).
+ * The reply on the screen must be kept: the live text in the UI is cleared right at the start of the next step, so `reply_finished_before_steer` is sent to hang it above the interjection.
+ * With no interjection it returns false and does nothing.
  */
 internal suspend fun AgentLoop.keepFinished(history: MutableList<Message>, inbox: RunInbox?): Boolean {
     val steers = inbox?.takeSteers().orEmpty()
@@ -35,13 +35,13 @@ internal suspend fun AgentLoop.keepFinished(history: MutableList<Message>, inbox
     val current = _state.value as? TaskState.Running
     val shown = current?.preview?.trim()
     if (current?.preview != null) _state.value = current.copy(preview = null)
-    // 不截短:这是一段完整的回答,界面要和没插话时一样显示全文(长度本来就受模型输出上限约束)
+    // Not shortened: this is a complete answer, and the UI should show the full text just as when there is no interjection (its length is bounded by the model's output limit anyway)
     if (!shown.isNullOrEmpty()) emit(RunEvent.State(now(), "reply_finished_before_steer", Redactor.text(shown)))
     appendSteers(history, steers)
     return true
 }
 
-/** 插话只取消正在等待的模型请求(本步不写进历史,下一步带着插话重问);工具调用进入执行入口后由它自己做完。 */
+/** An interjection cancels only the model request that is being waited for (this step is not written into history, and the next step asks again with the interjection); once a tool call has entered the execution entry it finishes by itself. */
 internal suspend fun AgentLoop.routedOrRedirect(
     inbox: RunInbox?, history: List<Message>, specs: List<ToolSpec>, track: StepTrack, step: Int, restarted: (Long) -> Unit,
     onText: ((String) -> Unit)?,
@@ -60,9 +60,9 @@ internal suspend fun AgentLoop.routedOrRedirect(
 }
 
 /**
- * 插话撤掉了第 [step] 步的请求:用户已经看到的那段字(界面上的 preview)作为一条只有文字的回复记进历史,
- * 接着才是插话,模型下一次看到的和用户看到的一样。没看到字、或没有插话时什么也不记。
- * 思考内容和半截工具调用本来就不在 preview 里。界面上的那段字在这里清掉,改由 `reply_interrupted` 事件挂到插话上方。
+ * An interjection cancelled the request of step [step]: the text the user had already seen (the preview in the UI) is recorded into history as a reply with text only,
+ * and then comes the interjection, so what the model sees next time is the same as what the user saw. When no text was seen, or there is no interjection, nothing is recorded.
+ * Thinking content and half tool calls are not in the preview anyway. The text in the UI is cleared here, and hung above the interjection by the `reply_interrupted` event instead.
  */
 internal suspend fun AgentLoop.keepInterrupted(history: MutableList<Message>, inbox: RunInbox?, step: Int) {
     val steers = inbox?.takeSteers().orEmpty()
@@ -78,21 +78,21 @@ internal suspend fun AgentLoop.keepInterrupted(history: MutableList<Message>, in
 }
 
 /**
- * 用户同意了、还没用掉的那次操作,或回答了的追问([answered] 是那个问题,之后又做了别的就是 null):回答交出前还欠着的下文;
- * 都没有为 null。
+ * An operation the user consented to and that has not been used up, or a follow-up they answered ([answered] is that question; null if something else was done afterwards): the follow-up still owed before the answer is handed over;
+ * null if neither.
  */
 internal fun AgentLoop.owedFollowUp(answered: String?): String? {
     confirmations?.granted?.let { r ->
-        val what = listOfNotNull(r.action.name, r.target.takeIf(String::isNotBlank), r.content.takeIf(String::isNotBlank)?.let { "「$it」" }).joinToString(" ")
+        val what = listOfNotNull(r.action.name, r.target.takeIf(String::isNotBlank), r.content.takeIf(String::isNotBlank)?.let { "\"$it\"" }).joinToString(" ")
         return Feedback.format("followup_approved", "action" to what)
     }
     return answered?.let { Feedback.format("followup_answered", "prompt" to it.take(200)) }
 }
 
 /**
- * 第 [step] 步的回复没调工具,文字 [answer] 就是最终回答:按风险核对([AnswerReview]),来源由代码找。
- * 核对没对上:能退回([history] 不为 null,而且本任务还没退回过)就提醒模型一次、返回 null 接着做;
- * 否则照样交出,没对上的几处标成未确认。[facts] 是核对要看的任务情况(见 [ReviewFacts])。
+ * The reply of step [step] called no tool, and the text [answer] is the final answer: check it by risk ([AnswerReview]), with the sources found by code.
+ * If the check does not match: if it can be sent back ([history] is not null and this task has not sent one back yet) the model is reminded once and null is returned to carry on;
+ * otherwise it is handed over anyway, with the places that did not match marked unconfirmed. [facts] is the task situation the check needs to see (see [ReviewFacts]).
  */
 internal suspend fun AgentLoop.conclude(task: String, answer: String, step: Int, facts: ReviewFacts, history: MutableList<Message>?): TaskState? {
     if (!reviewFinalAnswer) {
@@ -113,12 +113,12 @@ internal suspend fun AgentLoop.conclude(task: String, answer: String, step: Int,
     if (missing.isNotEmpty()) emit(RunEvent.Unconfirmed(now(), step, missing.map(::detail)))
     if (r.sources.isNotEmpty()) emit(RunEvent.Sources(now(), r.sources))
     return if (missing.isEmpty()) TaskState.Succeeded(answer, r.verified, r.note, r.sources, reviewed = r.reviewed)
-    else TaskState.Succeeded(answer, verified = false, note = UNCONFIRMED_NOTE + missing.joinToString("、"), sources = r.sources, unconfirmed = missing)
+    else TaskState.Succeeded(answer, verified = false, note = UNCONFIRMED_NOTE + missing.joinToString(", "), sources = r.sources, unconfirmed = missing)
 }
 
 /**
- * 步数用完后最后给一轮,工具只剩 end_not_done:做完了就用文字回答(照样核对,但不再退回,没对上的标成未确认),
- * 做不成就如实说查过什么。这一轮什么也没给(或被截断)仍算步数用完。
+ * After steps run out one last round is given, with only end_not_done left as a tool: if it is done, answer in text (still checked, but not sent back any more, and places that did not match are marked unconfirmed),
+ * if it cannot be done, say honestly what was looked up. If this round gives nothing (or is cut off) it still counts as steps used up.
  */
 internal suspend fun AgentLoop.finalTurn(
     task: String, history: MutableList<Message>, specs: List<ToolSpec>, step: Int, labels: Map<String, String>, place: Place?, recorder: ActionRecorder,
@@ -160,7 +160,7 @@ internal suspend fun AgentLoop.finalTurn(
             model = used.name, role = if (caller.recordRoles) caller.roleOf(used) else null,
             group = caller.groupOf(used), repliedAtMs = repliedAtMs,
         ))
-        // 收尾模型也可能正在生成时收到插话。最多重答两次，其余交给下一任务。
+        // The closing-out model may also be generating when an interjection arrives. At most two re-answers, the rest goes to the next task.
         if (attempt < 2 && inbox?.hasSteers() == true) {
             if (!calls.isEmpty) history += calls.results()
             if (keepFinished(history, inbox)) return@repeat
@@ -174,7 +174,7 @@ internal suspend fun AgentLoop.finalTurn(
             return conclude(task, text, step, facts, history = null)!!
         }
         val started = now()
-        // 只剩放弃,不改变手机
+        // Only giving up remains, which does not change the phone
         val exec = tools.executeRead(call)
         recorder.result(step, call.name, tools.verb(call.name), exec.content, exec.record, null, null, now() - started, "model", call.id)
         return StopRules.afterFinalTurn(exec.outcome, maxSteps)

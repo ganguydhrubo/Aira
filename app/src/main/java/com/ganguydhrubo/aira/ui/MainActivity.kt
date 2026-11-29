@@ -173,12 +173,12 @@ class MainActivity : ComponentActivity() {
     private var verifiedShareUris: List<String> = emptyList()
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        // 用户选过「不再询问」时系统不再弹窗,只能去设置里打开
+        // When the user chose "Do not ask again" the system no longer shows the dialog, so it can only be turned on in Settings
         if (!granted && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) openNotificationSettings()
         monitor.refresh()
     }
 
-    // 安卓 12 及以前套上 App 里选的语言;13 起系统自己套
+    // On Android 12 and earlier apply the language chosen in the app; from 13 the system applies it itself
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -200,18 +200,18 @@ class MainActivity : ComponentActivity() {
         shareInCurrent = savedInstanceState?.getBoolean(STATE_SHARE_IN_CURRENT, false) ?: false
         shareHandled = savedInstanceState?.getBoolean(STATE_SHARE_HANDLED, false) ?: false
         verifiedShareUris = savedInstanceState?.getStringArrayList(STATE_VERIFIED_SHARE_URIS).orEmpty()
-        // 已处理完的分享在旋转/重建时不重复触发;真正的冷启动分享或尚未完成的后台分享继续收下。
+        // A share that was already handled is not triggered again on rotation/recreation; a real cold-start share or a background share not yet finished is still accepted.
         if (!shareHandled && (savedInstanceState == null || isShareIntent(intent))) {
             receiveShare(intent, inCurrentConversation = shareInCurrent)
         }
         monitor = SystemStatusMonitor(this, PhoneServices.of(this).shellControl)
         val store = ProviderStore.get(this)
         setContent {
-            // 外观按设置来,改了当场换;系统栏图标的深浅跟着界面
+            // Appearance follows Settings and changes on the spot; the light/dark of the system bar icons follows the UI
             val dark = appearanceDark()
             LaunchedEffect(dark) { systemBarsFor(dark) }
             AiraTheme(dark = dark, reduceMotion = animationsOff(this)) {
-                // 在输入框外面点一下或拖动就收起键盘,全 App 统一
+                // Tapping or dragging outside the input box closes the keyboard, the same across the whole app
                 KeyboardDismissArea(Modifier.fillMaxSize()) {
                     AiraRoot(
                         store, monitor, ::perform, requestedConversation, { requestedConversation = null },
@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                         onSharedDraftOpened = { accepted, draft ->
                             requestedSharedDraft = null
                             shareHandled = true
-                            // 处理完后换掉 intent,避免后续旋转屏幕再次把这次分享当成新分享或重复弹失败提示。
+                            // After handling, replace the intent, so later screen rotations do not treat this share as a new share or show the failure notice again.
                             setIntent(Intent(this@MainActivity, MainActivity::class.java))
                             if (!accepted) {
                                 (application as AiraApp).sharedDrafts.discard(draft.attachments)
@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
         takeTeach(intent)
         requestedSharedDraft?.let { app.sharedDrafts.discard(it.draft.attachments) }
         requestedSharedDraft = null
-        // 界面已在后台存活时收到分享:放入当前打开的会话,而不是新建会话。
+        // A share received while the UI is already alive in the background: put it into the currently open conversation instead of creating a new one.
         shareInCurrent = true
         shareHandled = false
         verifiedShareUris = emptyList()
@@ -309,19 +309,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // 用户先前点了「完全退出」:打开 Aira 就回来,胶囊和退出时略过的启动工作在这里补上
+        // The user earlier tapped "Exit completely": opening Aira brings it back, and the capsule and the startup work skipped at exit are made up here
         com.ganguydhrubo.aira.AiraQuit.resume(this)
-        // 主人亲手打开 Aira:清掉「系统里被主动停止」的记录,按已有授权重新排上来电待命的周期检查
+        // The owner opened Aira by hand: clear the record of "stopped by force in the system" and re-schedule the periodic check that stands by for incoming calls from the existing authorisation
         CallStandbyRecoveryJob.onOwnerOpenedApp(application as AiraApp)
         monitor.start()
-        // 每次打开都悄悄查一次新版本(两分钟内连着打开的只查一次),失败不吭声
+        // Quietly check for a new version on every open (opens within two minutes of each other check only once), and say nothing on failure
         val app = application as AiraApp
         val check = app.updates.autoCheckInBackground()
         updateWatch = lifecycleScope.launch {
             check.join()
             app.automaticUpdates.watch(app.updates.state)
         }
-        // 电脑连接开着、服务却不在(被系统停过、从后台没能起来):界面在前台时补起来
+        // The computer connection is on but the service is not there (stopped by the system, could not start from the background): bring it back while the UI is in the foreground
         (application as AiraApp).mcp.ensureRunning()
     }
 
@@ -330,7 +330,7 @@ class MainActivity : ComponentActivity() {
         foreground = true
         monitor.refresh()
         recentsExclusion.reapply()
-        // 回到前台时按最新设置查一次自动归档(启动时也查过,这里照顾长期不退出的进程)
+        // On returning to the foreground check auto-archive once with the latest settings (also checked at startup; this covers a process that is never exited for a long time)
         (application as AiraApp).autoArchiveNow()
     }
 
@@ -343,7 +343,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         shareJob?.cancel()
-        // 还没绑到对话的私有副本随这次接收结束清掉;已接受的草稿由 CurrentChat 恢复,不在这里删除。
+        // A private copy not yet bound to a conversation is cleared when this receive ends; an accepted draft is restored by CurrentChat and is not deleted here.
         requestedSharedDraft?.let { (application as AiraApp).sharedDrafts.discard(it.draft.attachments) }
         requestedSharedDraft = null
         if (isFinishing) {
@@ -375,8 +375,8 @@ class MainActivity : ComponentActivity() {
                 }
             } else openNotificationSettings()
             Fix.OpenPairingChannel -> openChannelSettings(PairingNotifier.ensureChannel(this).id)
-            Fix.AddModel -> Unit // 设置页自己处理
-            // 换页由 AiraRoot 处理
+            Fix.AddModel -> Unit // The settings page handles it itself
+            // Page switching is handled by AiraRoot
             Fix.OpenPhoneSetup, Fix.OpenPhoneOps, Fix.RepairPhoneHelper, Fix.OpenPause -> Unit
             Fix.RetryPhoneHelper -> phone.pairing.scope.launch {
                 phone.sharedShell.reconnect()
@@ -396,7 +396,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openNotificationSettings() = open(appNotificationSettings())
 
-    /** 直接打开某个通知频道的设置页;系统没有这个页面时退回应用通知总页。 */
+    /** Open the settings page of a notification channel directly; when the system has no such page, fall back to the app notifications overview page. */
     private fun openChannelSettings(channelId: String) {
         val channelPage = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
@@ -406,7 +406,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 依次试,第一个能打开的就用:各家设置页不一定都认同一个入口。 */
+    /** Try in turn and use the first one that can be opened: not every vendor settings page accepts the same entry. */
     private fun openFirst(intents: List<Intent>) {
         val hit = intents.firstOrNull { it.resolveActivity(packageManager) != null } ?: intents.last()
         open(hit)
@@ -427,14 +427,14 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(EXTRA_OPEN_TEACH)
     }
 
-    /** 胶囊菜单「语音聊天」直开:信号 +1 交给界面层;读一次就摘掉,旋转不重复触发。 */
+    /** Capsule menu "Voice chat" opens directly: the signal goes up by 1 and is handed to the UI layer; it is taken off after one read, so rotation does not trigger it again. */
     private fun takeVoiceCall(intent: Intent) {
         if (!intent.getBooleanExtra(EXTRA_OPEN_VOICE_CALL, false)) return
         voiceCallSignal++
         intent.removeExtra(EXTRA_OPEN_VOICE_CALL)
     }
 
-    /** 待命通知「去处理」直开电话页的待命检查:一次性请求,电话页打开检查页后清掉;读一次就摘掉,旋转不重复触发。 */
+    /** The standby notification "Handle" opens the standby check of the call page directly: a one-time request, cleared after the call page opens the check page; it is taken off after one read, so rotation does not trigger it again. */
     private fun takeCallStandby(intent: Intent) {
         if (!intent.getBooleanExtra(EXTRA_OPEN_CALL_STANDBY, false)) return
         requestedCallStandby = true
@@ -454,14 +454,14 @@ class MainActivity : ComponentActivity() {
         private const val STATE_VERIFIED_SHARE_URIS = "verified_share_uris"
         private const val TAG = "AiraMain"
 
-        /** 主界面(聊天)此刻是否在前台可见。任务完成时据此决定要不要弹完成通知(#731)。 */
+        /** Whether the main UI (chat) is visible in the foreground right now. When a task completes this decides whether to show a completion notification (#731). */
         @Volatile var foreground: Boolean = false
     }
 }
 
 /**
- * 打开网页链接(GitHub、X、说明文档等):Aira 自带浏览器,网页一律在内置浏览器的新标签页里打开;
- * 不是网页的链接(或内置浏览器还没准备好)才交给系统。
+ * Open a web link (GitHub, X, documentation and so on): Aira has its own browser, and web pages always open in a new tab of the built-in browser;
+ * only links that are not web pages (or when the built-in browser is not ready yet) are handed to the system.
  */
 internal fun openInBrowser(context: Context, url: String) {
     val web = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
@@ -469,12 +469,12 @@ internal fun openInBrowser(context: Context, url: String) {
     openInSystemBrowser(context, url)
 }
 
-/** 内置浏览器打开网页的入口,由主界面在显示时挂上。 */
+/** Entry point for the built-in browser to open web pages, attached by the main UI when it is shown. */
 internal object InAppLinks {
     @Volatile var open: ((String) -> Boolean)? = null
 }
 
-/** 一定用系统浏览器打开:登录授权页要回跳 Aira,得走系统浏览器。 */
+/** Always open with the system browser: the login authorisation page must jump back to Aira, so it must go through the system browser. */
 internal fun openInSystemBrowser(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
@@ -483,7 +483,7 @@ internal fun openInSystemBrowser(context: Context, url: String) {
     }
 }
 
-/** 依次试 [candidates],第一个 [start] 成功的就停;都不行返回 false。系统设置页各家不一定都有,靠这个退回通用页。 */
+/** Try [candidates] in turn and stop at the first one where [start] succeeds; return false if none works. Not every vendor has every system settings page, so this falls back to a general page. */
 internal fun <T> firstThatStarts(candidates: List<T>, start: (T) -> Boolean): Boolean = candidates.any(start)
 
 private data class SharedDraftRequest(
@@ -495,8 +495,8 @@ private data class SharedDraftRequest(
 )
 
 /**
- * 页面切换:对话页是根,侧栏和设置等入口把页面压进 [NavStack],返回键和页面上的返回按钮都走 [NavStack.back]。
- * 各页面只通过回调进出,不知道彼此。
+ * Page switching: the conversation page is the root, and entries such as the sidebar and Settings push pages onto [NavStack]; the back key and the back button on a page both go through [NavStack.back].
+ * Pages enter and leave only through callbacks and do not know about each other.
  */
 @Composable
 private fun AiraRoot(
@@ -522,9 +522,9 @@ private fun AiraRoot(
     val nav = rememberNavStack(if (personalStart && requestedConversation == null) Route.Personal else Route.Chat)
     var filesFromDrawer by rememberSaveable { mutableStateOf(false) }
     var filesConversation by rememberSaveable { mutableStateOf<String?>(null) }
-    // 从设置页「重新配对」进来时先回到配对一步
+    // When coming from "Re-pair" in Settings go back to the pairing step first
     var setupRepair by rememberSaveable { mutableStateOf(false) }
-    // 首次上手正在走哪一步;为空时不在上手流程里。配置模型页从哪儿来就回哪儿去
+    // Which step of first-time setup is in progress; when empty we are not in the setup flow. The configure-model page returns to wherever it came from
     var onboarding by rememberSaveable { mutableStateOf<OnboardingStep?>(null) }
     var openPhoneOps by rememberSaveable { mutableStateOf(false) }
     var openPause by rememberSaveable { mutableStateOf(false) }
@@ -539,7 +539,7 @@ private fun AiraRoot(
                 openPhoneOps = true
                 nav.push(Route.Settings)
             }
-            // 「暂停 Aira」是设置里的一页:直接打开它。
+            // "Pause Aira" is a page in Settings: open it directly.
             Fix.OpenPause -> {
                 openPause = true
                 nav.push(Route.Settings)
@@ -548,7 +548,7 @@ private fun AiraRoot(
         }
     }
     var runId by rememberSaveable { mutableStateOf<String?>(null) }
-    // 「运行过程」是从通话页点开的:返回时调它把通话页亮回来;从别处打开时为 null
+    // "Running process" is opened from the call page: on return call it to bring the call page back; null when opened from elsewhere
     var reportRunId by rememberSaveable { mutableStateOf<String?>(null) }
     var playbackScreenshotId by rememberSaveable { mutableStateOf<Int?>(null) }
     var sourceRunId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -559,7 +559,7 @@ private fun AiraRoot(
     val check = Prerequisites.check(status, hasMain)
     val app = context.applicationContext as AiraApp
     val personasOn = FeatureFlags.get(context).persona()
-    // 通话入口:输入栏常驻听筒按钮;信号一涨就亮出通话页(直开 extra 或按钮都行)
+    // Call entry: a handset button always sits in the input bar; as soon as the signal rises the call page shows (either the direct-open extra or the button works)
     var localVoiceCall by remember { mutableIntStateOf(0) }
     val voiceCallScope = rememberCoroutineScope()
     val voiceCallResumed = remember { MutableStateFlow(true) }
@@ -578,7 +578,7 @@ private fun AiraRoot(
             newConversation = { app.chat.claimConversation() },
             deskParent = { ConversationStore.shared(context).deskParent(it) },
             turns = { ConversationStore.shared(context).turns(it) },
-            // 通话里边说边存,从应用级作用域调过来:文件读写放到 IO 上
+            // The call saves as it goes, called from the app-level scope: file reads and writes go onto IO
             appendTurn = { id, turn -> withContext(Dispatchers.IO) { ConversationStore.shared(context).append(id, turn) } },
             recordCall = { id, call -> withContext(Dispatchers.IO) { ConversationStore.shared(context).recordCall(id, call) } },
             attachService = { VoiceCallService.attach(context, it) },
@@ -587,13 +587,13 @@ private fun AiraRoot(
                 app.chat.openConversation(id)
                 nav.reset()
             },
-            // 运行过程压在通话页上面,返回就回到通话页
+            // The running process is pushed on top of the call page, and back returns to the call page
             openRun = { id ->
                 runId = id
                 nav.push(Route.Run)
             },
             calls = { ConversationStore.shared(context).observeCalls(it) },
-            // 通话记录里点一条:到聊天里那一通开头(通话接着通,顶上有「通话中」那条)
+            // Tapping an entry in the call log: go to the start of that call in the chat (the call continues the call, with the "In a call" bar at the top)
             openCallRecord = { id, callId ->
                 app.chat.openConversationAt(id, com.ganguydhrubo.aira.chat.ui.ChatTarget.Call(callId))
                 nav.reset()
@@ -605,7 +605,7 @@ private fun AiraRoot(
         )
     }
     val voiceCall = rememberVoiceCallController(voiceCallDeps)
-    // 查到的新版本:侧栏、设置首页、关于页的红点都看它
+    // The new version found: the red dots on the sidebar, Settings home and About page all look at it
     val updateState by app.updates.state.collectAsState()
     val autoUpdate by app.automaticUpdates.enabled.collectAsState()
     val readyUpdate by app.automaticUpdates.ready.collectAsState()
@@ -629,7 +629,7 @@ private fun AiraRoot(
             onCallsOpened()
         }
     }
-    // 只负责把电话页摆到最上面;请求留到电话页真的打开检查页时才清(onCallStandbyOpened)
+    // Only brings the call page to the top; the request is kept until the call page really opens the check page (onCallStandbyOpened)
     LaunchedEffect(requestedCallStandby) {
         if (requestedCallStandby) {
             focusedCallHistoryId = null
@@ -649,7 +649,7 @@ private fun AiraRoot(
             onSharedDraftOpened(accepted, draft)
         }
     }
-    // 消费任务或内部通知入口提交的自身操作请求。
+    // Consume the own-action requests submitted by the task or internal notification entry.
     suspend fun openSelfFile(file: com.ganguydhrubo.aira.self.SelfFileRequest) {
         if (!AttachFiles.openSent(context, file.conversationId, file.path)) {
             Toast.makeText(context, R.string.self_file_failed, Toast.LENGTH_SHORT).show()
@@ -666,7 +666,7 @@ private fun AiraRoot(
         UserBrowser.of(context).openFavorite(com.ganguydhrubo.aira.browser.FavoriteSite(host, loggedIn = false))
             ?.let { Toast.makeText(context, R.string.self_browser_failed, Toast.LENGTH_SHORT).show() }
     }
-    // 设置、关于、说明里的网页链接都进内置浏览器;这样打开的,退到头就回原来的页面
+    // Web links in Settings, About and the documentation all go into the built-in browser; one opened this way returns to the original page when backed out to the start
     var browserReturn by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         val open: (String) -> Boolean = { url -> browserReturn = true; openSelfUrl(url, newTab = true); true }
@@ -685,7 +685,7 @@ private fun AiraRoot(
         app.selfUi.consumed(r.id)
     }
     val release = remember { Build.VERSION.RELEASE }
-    // 结果卡片上点了「看看」:打开技能分段
+    // Tapped "Take a look" on a result card: open the skill section
     val memoryRuntime = remember { MemoryRuntime.of(context) }
     val phoneSetup = remember { PhoneServices.of(context).setupPrompt }
     val openMemory by memoryRuntime.openRequest.collectAsState()
@@ -696,7 +696,7 @@ private fun AiraRoot(
             onTeachOpened()
         }
     }
-    // 第一次打开:欢迎 → 配置模型 → 手机操作;配过模型的跳过前两步,手机操作已就绪或看过引导的跳过最后一步
+    // First open: welcome, configure model, phone operation; those who already configured a model skip the first two steps, and those whose phone operation is ready or who saw the guide skip the last step
     val onboardingState = remember { OnboardingState(context) }
     fun onboardingInputs() = Onboarding.Inputs(
         hasMainModel = store.roles.value.hasMain,
@@ -707,7 +707,7 @@ private fun AiraRoot(
     fun goOnboarding(step: OnboardingStep?) {
         onboarding = step
         when (step) {
-            // 上手的每一步都直接放在对话页上面一层,做完回到对话页
+            // Each setup step sits directly on top of the conversation page, and returns to the conversation page when done
             OnboardingStep.Welcome -> nav.show(Route.Welcome)
             OnboardingStep.Model -> nav.show(Route.ModelSetup)
             OnboardingStep.Phone -> { setupRepair = false; nav.show(Route.PhoneSetup) }
@@ -720,14 +720,14 @@ private fun AiraRoot(
         }
     }
     val phoneSetupNeed by phoneSetup.needed.collectAsState()
-    // 页面有自己的返回处理时(设置页里的子页、侧栏)由它们先接;这里只管退回上一页
+    // When a page has its own back handling (sub-pages in Settings, the sidebar) they take it first; here only going back to the previous page is handled
     BackHandler(enabled = nav.canGoBack) { nav.back() }
     val back: () -> Unit = { nav.back() }
-    // 各页离开组合树时保留列表位置和输入内容:还在返回栈里的页按返回原样恢复,出栈的页丢掉、下次进来从头开始;
-    // 对话页和个人助理是来回切的根页面,一直留着
+    // When pages leave the composition they keep list position and input content: pages still in the back stack are restored as they were on back, popped pages are dropped and start afresh next time;
+    // the conversation page and the personal assistant are root pages switched back and forth, and are always kept
     val screenStates = rememberPageStates(keep = { it == Route.Chat.name || it == Route.Personal.name })
     val sidebarPage = nav.current in setOf(Route.Chat, Route.Personal, Route.Plans, Route.Memory, Route.Browser)
-    // 通话页不在最上面时,顶上一条「通话中 · 回到通话」;下面的页面从它下面开始
+    // When the call page is not on top, a bar "In a call · Back to call" sits on top; the pages below start under it
     val liveCall = voiceCall.liveCall()
     val callBar = liveCall != null && nav.current != Route.VoiceCall
     Column(Modifier.fillMaxSize()) {
@@ -735,7 +735,7 @@ private fun AiraRoot(
     Box(Modifier.weight(1f).fillMaxWidth().then(if (callBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
     AdaptiveWindow(navigation = sidebarPage) {
         val page: @Composable (() -> Unit) -> Unit = { openDrawer ->
-    // 全局换页套滑动推入过渡;页内一律用 route 不用 nav.current:过渡动画期间旧页还在渲染,读实时状态会瞬间变脸
+    // Global page switching gets a slide-in transition; inside pages always use route and not nav.current: during the transition the old page is still rendering, and reading live state would make it change face at once
     NavSlide(nav.stack, depth = { it.size }, states = screenStates, pageKey = { it.last().name }) { stack ->
     val route = stack.last()
     when (route) {
@@ -758,12 +758,12 @@ private fun AiraRoot(
             )
         }
         Route.Chat, Route.Personal -> {
-            // 对话页重新看得见(回到前台、从别的页面回来):补上别处存进来的轮次,接上别处开始的任务
+            // The conversation page is visible again (back to the foreground, back from another page): add turns saved elsewhere and pick up tasks started elsewhere
             LifecycleStartEffect(Unit) {
                 app.chat.refresh()
                 onStopOrDispose {}
             }
-            // 聊天页看得见时,前台的汇报说在对话里;离开或退到后台就交回兜底(通知)
+            // While the chat page is visible the foreground report speaks in the conversation; on leaving or going to the background it hands back to the fallback (notification)
             LifecycleStartEffect(route) {
                 app.chat.pageShown(route == Route.Chat)
                 onStopOrDispose { app.chat.pageShown(false) }
@@ -805,7 +805,7 @@ private fun AiraRoot(
                                 app.teach.prefill(hint)
                                 nav.push(Route.Teach)
                             },
-                            // 入口常驻:没配凭据/协议不兼容时进的是门禁页(说明 + 去配置),不静默消失
+                            // The entry always stays: when credentials are not configured or the protocol is incompatible it leads to the gate page (explanation + go configure), and does not silently disappear
                             onVoiceCall = { localVoiceCall++ },
                             openDeskRun = { id, phase ->
                                 voiceCallScope.launch {
@@ -841,7 +841,7 @@ private fun AiraRoot(
         }
         Route.Settings -> {
             val autonomous by app.approvals.autonomous.collectAsState()
-            // 设置用简约列表:浅灰页面、纯白分组、图标不垫底块
+            // Settings uses the simple list: light grey page, pure white groups, icons without a block behind them
             com.ganguydhrubo.aira.ui.components.PlainListTheme { SettingsScreen(store, status, release, onFix, onBack = back, onOpenMemory = { nav.push(Route.Memory) },
                 onOpenModels = { nav.push(Route.Models) },
                 onOpenBrowser = { nav.push(Route.Browser) },
@@ -867,7 +867,7 @@ private fun AiraRoot(
                     })
                 }) }
         }
-        // 设置里点进去的独立页面同样用简约列表样式
+        // Standalone pages opened from Settings use the same simple list style
         Route.Models -> com.ganguydhrubo.aira.ui.components.PlainListTheme { ModelsScreen(store, onBack = back, onOpenSpeech = { nav.push(Route.SpeechModel) }, onOpenVoice = { nav.push(Route.VoiceModel) }, onOpenImage = { nav.push(Route.ImageModel) }, onOpenVideo = { nav.push(Route.VideoModel) }, onOpenUsage = { nav.push(Route.Usage) }, onOpenVoiceCatalog = { nav.push(Route.VoiceServices) }, onOpenCallMode = { nav.push(Route.CallMode) }) }
         Route.VoiceModel -> com.ganguydhrubo.aira.ui.components.PlainListTheme { VoiceModelScreen(store, onBack = back, onOpenServices = { nav.push(Route.VoiceServices) }) }
         Route.VoiceCall -> VoiceCallScreen(voiceCall, onGone = { nav.leave(Route.VoiceCall) })
@@ -937,7 +937,7 @@ private fun AiraRoot(
             )
             val routeStore = remember { FileRouteStore.shared(context) }
             var routeCount by remember { mutableStateOf<Int?>(null) }
-            // 第一次取记忆要读盘解密,放到后台线程;页面的协程跟着这一屏走
+            // The first read of memory reads the disk and decrypts, so put it on a background thread; the coroutine of the page follows this screen
             val vmScope = rememberCoroutineScope()
             LaunchedEffect(Unit) { routeCount = withContext(Dispatchers.IO) { runCatching { routeStore.count() }.getOrNull() } }
             val vm by produceState<MemoryViewModel?>(null) {
@@ -956,7 +956,7 @@ private fun AiraRoot(
                 }
             }
             vm?.let { m ->
-                // 从结果卡片的「看看」进来:直接看技能分段
+                // Coming in from "Take a look" on a result card: look at the skill section directly
                 LaunchedEffect(m) {
                     val open = memoryRuntime.openRequest.value
                     if (open != null) m.select(if (open.draftId != null) Segment.Pending else Segment.Skills)
@@ -1049,9 +1049,9 @@ private fun AiraRoot(
     }
     }
 
-    // 通话的宿主在导航外面:通话页是页面栈里的一页,离开它通话接着通(服务保活),随时能回去
+    // The call host is outside navigation: the call page is one page in the page stack, and leaving it the call continues (the service keeps it alive), and one can go back at any time
     VoiceCallHost(voiceCall, voiceCallSignal + localVoiceCall, showPage = { nav.bringToTop(Route.VoiceCall) }, hidePage = { nav.leave(Route.VoiceCall) }, onGoConfigure = { gate ->
-        // 标准通话缺的是听和说的模型,去「通话方式」;实时通话缺凭据,去电话页的语音设置
+        // What a standard call lacks is the listening and speaking models, so go to "Call method"; a live call lacks credentials, so go to the voice settings on the call page
         nav.push(if (gate == com.ganguydhrubo.aira.voicecall.ui.VoiceCallGateStage.NeedListenSpeak) Route.CallMode else Route.Calls)
     })
 
@@ -1072,7 +1072,7 @@ private fun AiraRoot(
     }
 }
 
-/** 自身工具能打开的 Aira 顶层页;只给这几页,不给权限/root/开发者子页。 */
+/** The top-level Aira pages that its own tools can open; only these pages, not the permission/root/developer sub-pages. */
 private fun com.ganguydhrubo.aira.core.self.SelfScreen.route(): Route = when (this) {
     com.ganguydhrubo.aira.core.self.SelfScreen.Chat -> Route.Chat
     com.ganguydhrubo.aira.core.self.SelfScreen.Settings -> Route.Settings

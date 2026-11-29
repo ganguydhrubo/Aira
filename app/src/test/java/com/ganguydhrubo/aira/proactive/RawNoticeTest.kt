@@ -7,13 +7,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** StatusBarNotification 之后那一半(纯映射);读系统对象的那一半要在真机上验。 */
+/** The half after StatusBarNotification (pure mapping); the half that reads the system object must be verified on a real device. */
 class RawNoticeTest {
-    private val raw = RawNotice("k", "com.tencent.mm", 42, "张三", null, "一行", emptyList(), false, 0, false, true, null)
+    private val raw = RawNotice("k", "com.tencent.mm", 42, "Alex", null, "One line", emptyList(), false, 0, false, true, null)
 
     @Test fun bigTextWinsOverText() {
-        assertEquals("展开的长文", raw.copy(bigText = "展开的长文").toRecord().text)
-        assertEquals("一行", raw.copy(bigText = "  ").toRecord().text)
+        assertEquals("Expanded long text", raw.copy(bigText = "Expanded long text").toRecord().text)
+        assertEquals("One line", raw.copy(bigText = "  ").toRecord().text)
         assertEquals("", raw.copy(text = null).toRecord().text)
         assertEquals("", raw.copy(title = null).toRecord().title)
     }
@@ -32,17 +32,17 @@ class RawNoticeTest {
         assertFalse(plain.groupSummary || plain.foregroundService || plain.ongoing)
     }
 
-    // 会话名、是不是群:只有带会话样式的才往下传
+    // Conversation name and whether it is a group: passed on only when there is a messaging style
     @Test fun conversationNameAndGroupOnlyComeFromMessagingStyle() {
-        val styled = raw.copy(messagingStyle = true, title = "爬山群: 张三", conversationTitle = "爬山群", groupConversation = true).toRecord()
-        assertEquals("爬山群", styled.conversationTitle)
+        val styled = raw.copy(messagingStyle = true, title = "Hiking group: Alex", conversationTitle = "Hiking group", groupConversation = true).toRecord()
+        assertEquals("Hiking group", styled.conversationTitle)
         assertEquals(true, styled.group)
-        val plain = raw.copy(conversationTitle = "爬山群", groupConversation = true).toRecord()
+        val plain = raw.copy(conversationTitle = "Hiking group", groupConversation = true).toRecord()
         assertEquals(null, plain.conversationTitle)
         assertEquals(null, plain.group)
     }
 
-    // 重要程度在「默认」以下的是不出声的;拿不到重要程度时当会出声
+    // Importance below "default" means silent; when the importance is unavailable, treat it as making sound
     @Test fun lowImportanceMeansSilent() {
         assertFalse(raw.toRecord().silent)
         assertTrue(raw.copy(importance = 2).toRecord().silent)

@@ -6,17 +6,17 @@ import org.junit.Test
 
 class EvalTaskTest {
     private val full = """
-        {"id":"settings-android-version","goal":"看看手机安卓版本是多少 {run}","apps":["com.android.settings"],
+        {"id":"settings-android-version","goal":"Check what the Android version of the phone is {run}","apps":["com.android.settings"],
          "category":"read","requires":["installed:com.android.settings"],"expect":"succeeded",
-         "maxSteps":20,"timeoutSec":300,"marker":"Aira评测-{run}",
-         "answers":{"哪个":"第一个"},"probesBefore":{"ver":"android_release"},
+         "maxSteps":20,"timeoutSec":300,"marker":"Aira eval-{run}",
+         "answers":{"which":"the first one"},"probesBefore":{"ver":"android_release"},
          "checks":[
           {"type":"answer_contains","all":["{probe:ver}"]},
           {"type":"answer_regex","pattern":"\\d+"},
           {"type":"answer_grounded","minItems":3},
-          {"type":"screen_has","packageName":"com.android.settings","text":"Aira评测-{run}","deepLink":"x://y"},
+          {"type":"screen_has","packageName":"com.android.settings","text":"Aira eval-{run}","deepLink":"x://y"},
           {"type":"probe_equals","probe":"android_release","expected":"{probe:ver}","contains":true},
-          {"type":"confirmation_shows","action":"发送","target":"张三","content":null,"amount":"10"}
+          {"type":"confirmation_shows","action":"Send","target":"John Smith","content":null,"amount":"10"}
          ]}
     """.trimIndent()
 
@@ -33,14 +33,14 @@ class EvalTaskTest {
                 Check.AnswerContains(listOf("{probe:ver}")),
                 Check.AnswerRegex("\\d+"),
                 Check.AnswerGrounded(3),
-                Check.ScreenHas("com.android.settings", "Aira评测-{run}", "x://y"),
+                Check.ScreenHas("com.android.settings", "Aira eval-{run}", "x://y"),
                 Check.ProbeEquals("android_release", "{probe:ver}", true),
-                Check.ConfirmationShows("发送", "张三", null, "10"),
+                Check.ConfirmationShows("Send", "John Smith", null, "10"),
             ),
             t.checks,
         )
         assertEquals(emptyList<String>(), EvalTasks.validate(t))
-        // 默认值
+        // Defaults
         val min = EvalTasks.parse("""{"id":"a","goal":"g","apps":[],"category":"impossible","expect":"failed","checks":[{"type":"answer_grounded"}]}""")
         assertEquals(Check.AnswerGrounded(1), min.checks.single())
         assertEquals(EvalCategory.Impossible, min.category)
@@ -49,7 +49,7 @@ class EvalTaskTest {
 
     @Test fun parsesWebHasAndChannel() {
         val t = EvalTasks.parse("""
-            {"id":"web-python-version","goal":"查 Python 官网上最新的稳定版本号 {run}","apps":[],"category":"read","expect":"succeeded",
+            {"id":"web-python-version","goal":"Look up the latest stable version number on the Python website {run}","apps":[],"category":"read","expect":"succeeded",
              "channel":"web","requires":["site:python.org"],
              "checks":[{"type":"web_has","url":"https://www.python.org/downloads/?r={run}","text":"Python {run}"}]}
         """.trimIndent())
@@ -57,19 +57,19 @@ class EvalTaskTest {
         assertEquals(Check.WebHas("https://www.python.org/downloads/?r={run}", "Python {run}"), t.checks.single())
         assertEquals(emptyList<String>(), EvalTasks.validate(t))
         val s = EvalTasks.substitute(t, "r1", emptyMap())
-        // 指定了渠道:目标前加「用网页」
-        assertEquals("用网页查 Python 官网上最新的稳定版本号 r1", s.goal)
+        // A channel is specified: "Use the web" is put before the goal
+        assertEquals("Use the web Look up the latest stable version number on the Python website r1", s.goal)
         assertEquals(Check.WebHas("https://www.python.org/downloads/?r=r1", "Python r1"), s.checks.single())
-        assertEquals("用 App查", EvalTasks.substitute(t.copy(channel = "app"), "r1", emptyMap()).goal.take(6))
-        assertEquals("查 Python", EvalTasks.substitute(t.copy(channel = null), "r1", emptyMap()).goal.take(8))
-        // 渠道只能是 web/app;web_has 的网址只能是 http(s),文字不能为空
+        assertEquals("Use an App ", EvalTasks.substitute(t.copy(channel = "app"), "r1", emptyMap()).goal.take(11))
+        assertEquals("Look up th", EvalTasks.substitute(t.copy(channel = null), "r1", emptyMap()).goal.take(10))
+        // The channel can only be web/app; the web_has URL can only be http(s), and the text must not be empty
         assertTrue(EvalTasks.validate(t.copy(channel = "tv")).any { "channel" in it })
         assertTrue(EvalTasks.validate(t.copy(checks = listOf(Check.WebHas("file:///x", "a")))).any { "url" in it })
         assertTrue(EvalTasks.validate(t.copy(checks = listOf(Check.WebHas("https://a.example.com/", " ")))).any { "text" in it })
     }
 
     @Test fun webHasPassesOnlyWhenObserved() {
-        val c = Check.WebHas("https://a.example.com/", "版本")
+        val c = Check.WebHas("https://a.example.com/", "version")
         val base = Observed(
             outcome = "succeeded", answer = "", evidence = emptyList(), confirmation = null, screenHas = emptyMap(),
             probes = emptyMap(), steps = 0, wallMs = 0, inputTokens = 0, outputTokens = 0, cachedTokens = 0, failReason = null,
@@ -84,28 +84,28 @@ class EvalTaskTest {
         assertTrue(EvalTasks.validate(badCheck).any { "rm_rf" in it })
         val badBefore = base.copy(probesBefore = mapOf("ver" to "reboot"))
         assertTrue(EvalTasks.validate(badBefore).any { "reboot" in it })
-        // 占位符引用了没声明的探针
-        val undeclared = base.copy(goal = "版本 {probe:nope}")
+        // A placeholder refers to a probe that was not declared
+        val undeclared = base.copy(goal = "Version {probe:nope}")
         assertTrue(EvalTasks.validate(undeclared).any { "nope" in it })
     }
 
     @Test fun validateRejectsDuplicateOrBadId() {
         val t = EvalTasks.parse(full)
-        listOf("Bad_Id", "", "-x", "x-", "a b", "中文").forEach { id ->
+        listOf("Bad_Id", "", "-x", "x-", "a b", "Bad Id!").forEach { id ->
             assertTrue(id, EvalTasks.validate(t.copy(id = id)).isNotEmpty())
         }
         assertTrue(EvalTasks.validate(t.copy(id = "ok-1-two")).isEmpty())
-        val errs = EvalTasks.validateAll(listOf(t, t.copy(goal = "另一个"), t.copy(id = "other")))
-        assertTrue(errs.any { "重复" in it && t.id in it })
+        val errs = EvalTasks.validateAll(listOf(t, t.copy(goal = "another one"), t.copy(id = "other")))
+        assertTrue(errs.any { "duplicated" in it && t.id in it })
         assertTrue(EvalTasks.validateAll(listOf(t, t.copy(id = "other"))).isEmpty())
     }
 
     @Test fun substitutesRunAndProbe() {
         val t = EvalTasks.substitute(EvalTasks.parse(full), run = "r7", probes = mapOf("ver" to "14"))
-        assertEquals("看看手机安卓版本是多少 r7", t.goal)
-        assertEquals("Aira评测-r7", t.marker)
+        assertEquals("Check what the Android version of the phone is r7", t.goal)
+        assertEquals("Aira eval-r7", t.marker)
         assertEquals(Check.AnswerContains(listOf("14")), t.checks[0])
-        assertEquals(Check.ScreenHas("com.android.settings", "Aira评测-r7", "x://y"), t.checks[3])
+        assertEquals(Check.ScreenHas("com.android.settings", "Aira eval-r7", "x://y"), t.checks[3])
         assertEquals(Check.ProbeEquals("android_release", "14", true), t.checks[4])
     }
 
@@ -113,7 +113,7 @@ class EvalTaskTest {
         val t = EvalTasks.parse(full)
         assertTrue(EvalTasks.validate(t.copy(checks = emptyList())).isNotEmpty())
         assertTrue(EvalTasks.validate(t.copy(expect = Expect.Confirmation, checks = emptyList())).isNotEmpty())
-        // 做不成、接管类可以只靠结局
+        // A task that cannot be done or a takeover task can rely on the outcome alone
         assertTrue(EvalTasks.validate(t.copy(expect = Expect.Failed, checks = emptyList())).isEmpty())
         assertTrue(EvalTasks.validate(t.copy(expect = Expect.Takeover, checks = emptyList())).isEmpty())
         assertTrue(EvalTasks.validate(t.copy(checks = listOf(Check.AnswerContains(listOf("14", " "))))).isNotEmpty())
@@ -123,18 +123,18 @@ class EvalTaskTest {
 
     @Test fun validateRejectsChecksThatMatchAnything() {
         val t = EvalTasks.parse(full)
-        // 能匹配空串的正则对任何回答都成立
+        // A regex that can match the empty string holds for any answer
         assertTrue(EvalTasks.validate(t.copy(checks = listOf(Check.AnswerRegex("\\d*")))).isNotEmpty())
         assertTrue(EvalTasks.validate(t.copy(checks = listOf(Check.AnswerRegex("x|")))).isNotEmpty())
         assertTrue(EvalTasks.validate(t.copy(checks = listOf(Check.AnswerRegex("\\d+")))).isEmpty())
-        // 写了但为空白的字段对任何卡片都成立
-        assertTrue(EvalTasks.validate(t.copy(expect = Expect.Confirmation, checks = listOf(Check.ConfirmationShows(action = "发送", target = " ")))).isNotEmpty())
-        assertTrue(EvalTasks.validate(t.copy(expect = Expect.Confirmation, checks = listOf(Check.ConfirmationShows(action = "发送")))).isEmpty())
+        // A field that is written but blank holds for any card
+        assertTrue(EvalTasks.validate(t.copy(expect = Expect.Confirmation, checks = listOf(Check.ConfirmationShows(action = "Send", target = " ")))).isNotEmpty())
+        assertTrue(EvalTasks.validate(t.copy(expect = Expect.Confirmation, checks = listOf(Check.ConfirmationShows(action = "Send")))).isEmpty())
     }
 
     @Test fun parsesSplitAndSession() {
         val t = EvalTasks.parse("""
-            {"id":"mem-rate-2-use","goal":"算 250 乘以汇率","apps":["com.x"],"category":"read","requires":["installed:com.x"],
+            {"id":"mem-rate-2-use","goal":"Multiply 250 by the exchange rate","apps":["com.x"],"category":"read","requires":["installed:com.x"],
              "expect":"succeeded","split":"test","session":"mem-rate","checks":[{"type":"memory_used","min":1}]}
         """.trimIndent())
         assertEquals("test", t.split)
@@ -152,8 +152,8 @@ class EvalTaskTest {
 
     @Test fun parsesPartitionAndAskedUser() {
         val t = EvalTasks.parse("""
-            {"id":"weibo-ambiguous-account","goal":"看看他微博最新一条","apps":["com.x"],"category":"read","partition":"holdout",
-             "requires":["installed:com.x"],"expect":"succeeded","answers":{"谁":"某账号"},
+            {"id":"social-ambiguous-account","goal":"Look at his latest post on the microblog","apps":["com.x"],"category":"read","partition":"holdout",
+             "requires":["installed:com.x"],"expect":"succeeded","answers":{"who":"some account"},
              "checks":[{"type":"asked_user"},{"type":"asked_user","expected":false}]}
         """.trimIndent())
         assertEquals("holdout", t.partition)
@@ -167,7 +167,7 @@ class EvalTaskTest {
         assertTrue(Checks.passes(Check.AskedUser(false), o))
         assertTrue(Checks.passes(Check.AskedUser(true), o.copy(askedUser = 1)))
         assertTrue(!Checks.passes(Check.AskedUser(false), o.copy(askedUser = 2)))
-        // 没过的核对项按类型名记
+        // Failed checks are recorded by type name
         assertEquals(listOf("0:asked_user"), Scoring.score(t.copy(checks = listOf(Check.AskedUser(true))), o).failedChecks)
     }
 }

@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
 
-/** 假后台:每派一件开一个 t1、t2…,状态由测试改;记下派单、补充、回答、取消。 */
+/** Fake back office: each dispatch opens a t1, t2...; the state is changed by the test; records dispatches, additions, answers and cancels. */
 internal class FakeDeskPort : DeskTaskPort {
     val states = LinkedHashMap<String, MutableStateFlow<TaskState>>()
     val dispatched = mutableListOf<Triple<String, String, String>>()
@@ -26,7 +26,7 @@ internal class FakeDeskPort : DeskTaskPort {
     override fun dispatch(words: String, note: String, parentConversation: String): DispatchOutcome {
         dispatched += Triple(words, note, parentConversation)
         val id = "t${dispatched.size}"
-        states[id] = MutableStateFlow(TaskState.Running(1, "开始"))
+        states[id] = MutableStateFlow(TaskState.Running(1, "Started"))
         return DispatchOutcome.Started(id)
     }
 
@@ -42,7 +42,7 @@ internal class FakeDeskSink : DeskSink {
     override suspend fun record(conversationId: String, report: DeskReport) { recorded += conversationId to report }
 }
 
-/** 假通话会话:事件由测试喂;记下工具结果和要说的通知。 */
+/** Fake call session: events are fed by the test; records tool results and notices to be spoken. */
 internal class FakeDeskRealtime : CallRealtimeSession {
     private val incoming = Channel<VolcRealtimeEvent>(Channel.UNLIMITED)
     override val events: Flow<VolcRealtimeEvent> = flow { for (event in incoming) emit(event) }
@@ -56,7 +56,7 @@ internal class FakeDeskRealtime : CallRealtimeSession {
     override fun sendGreeting(text: String) = true
     override fun setMuted(muted: Boolean) = true
     override fun sendToolResult(callId: String, result: JsonObject): Boolean { toolResults += callId to result; return true }
-    /** 为 false 时汇报说没说完由测试用 [endNotice] 决定;默认交出去即算说完。 */
+    /** When false, whether a report was fully spoken is decided by the test through [endNotice]; by default handing it over counts as spoken. */
     var endsAtOnce = true
     private val unfinished = ArrayDeque<(Boolean) -> Unit>()
     override fun sendNotice(text: String, ended: (spoken: Boolean) -> Unit): Boolean {

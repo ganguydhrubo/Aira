@@ -34,13 +34,13 @@ import com.ganguydhrubo.aira.task.TaskEnvironment
 import com.ganguydhrubo.aira.ui.MainActivity
 
 /**
- * 真机:脚本模型跑一个 3 步任务(打开设置、看屏幕、交结果),在结果卡片上点「查看过程」,
- * 时间线上应有 3 行,点有画面的那行能看到当时的缩略图。需要内置助手在运行、Aira 无障碍服务已开启。
+ * Real device: the scripted model runs a 3-step task (open Settings, look at the screen, hand over the result), taps "See how it went" on the result card,
+ * the timeline should show 3 rows, and tapping a row with a picture shows the thumbnail from that time. Needs the built-in helper running and the Aira accessibility service enabled.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class RunTimelineDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
@@ -69,31 +69,31 @@ class RunTimelineDeviceTest {
 
     @Test
     fun opensFromTaskCard() {
-        compose.runOnUiThread { assertTrue(vm.send("设置首页有什么", Prerequisites.Check(emptyList()))) }
+        compose.runOnUiThread { assertTrue(vm.send("What is on the Settings home page", Prerequisites.Check(emptyList()))) }
         model.awaitCall()
-        model.feed("phone_launch_app", """{"package":"$SETTINGS"}""", say = "先打开系统设置")
+        model.feed("phone_launch_app", """{"package":"$SETTINGS"}""", say = "Open system Settings first")
         model.awaitCall()
-        model.feed("phone_observe", say = "看看设置首页")
+        model.feed("phone_observe", say = "Look at the Settings home page")
         model.awaitCall()
-        model.answer("脚本演示:设置首页有网络、电池等。")
+        model.answer("Script demo: the Settings home page has network, battery and more.")
         assertNotNull(pollUntil(15_000) { DeviceTaskState.state.value as? TaskState.Succeeded })
         assertNotNull(pollUntil(15_000) { DeviceTaskState.busy.value.takeIf { !it } })
 
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("查看过程").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("查看过程").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("第 1 步").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("See how it went").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("See how it went").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Step 1").fetchSemanticsNodes().isNotEmpty() }
 
-        compose.onNodeWithText("共 3 步").assertExists()
-        for (n in 1..3) compose.onNodeWithText("第 $n 步").assertExists()
-        compose.onNodeWithText("第 4 步").assertDoesNotExist()
-        compose.onNodeWithText("办成了").assertExists()
+        compose.onNodeWithText("3 steps").assertExists()
+        for (n in 1..3) compose.onNodeWithText("Step $n").assertExists()
+        compose.onNodeWithText("Step 4").assertDoesNotExist()
+        compose.onNodeWithText("Done").assertExists()
 
-        // 当时的画面跟在步骤里:点开「看看设置首页」那一步就显示,再点收起
-        val shots = hasContentDescription("的画面", substring = true)
+        // The picture from that time follows the step: it shows when that step is opened and hides when tapped again
+        val shots = hasContentDescription("Screen at step", substring = true)
         compose.onAllNodes(shots).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-        compose.onNodeWithText("第 2 步").performClick()
+        compose.onNodeWithText("Step 2").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(shots).fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithText("第 2 步").performClick()
+        compose.onNodeWithText("Step 2").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(shots).fetchSemanticsNodes().isEmpty() }
     }
 }

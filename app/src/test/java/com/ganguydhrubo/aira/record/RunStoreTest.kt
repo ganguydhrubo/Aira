@@ -76,17 +76,17 @@ class RunStoreTest {
 
     @Test fun writesRunJsonEventsAndScreens() {
         val s = store()
-        val h = s.open("查天气")
-        h.event(RunEvent.TaskStarted(clock, "查天气", "m1"))
-        h.event(RunEvent.Criteria(clock, listOf("看到今天的气温"), emptyList()))
-        h.event(RunEvent.ModelReply(clock, 1, "看一下", "phone_observe", "{}", 100, 10, 50))
+        val h = s.open("Check the weather")
+        h.event(RunEvent.TaskStarted(clock, "Check the weather", "m1"))
+        h.event(RunEvent.Criteria(clock, listOf("See today's temperature"), emptyList()))
+        h.event(RunEvent.ModelReply(clock, 1, "Take a look", "phone_observe", "{}", 100, 10, 50))
         h.event(RunEvent.ToolResult(clock, 1, "phone_observe", "{\"ok\":true}", null, 1))
         h.media(1, byteArrayOf(1, 2))
         h.event(RunEvent.Media(clock, 1, 1, "com.x"))
         h.event(RunEvent.ModelReply(clock, 2, "", "finish", "{}", 200, 20, null))
         h.event(RunEvent.Verifier(clock, "pass", "{}"))
         clock += 5_000
-        h.event(RunEvent.TaskEnded(clock, "succeeded", "25 度"))
+        h.event(RunEvent.TaskEnded(clock, "succeeded", "25 degrees"))
         h.close()
 
         val dir = tmp.root.resolve("files/runs/${h.runId}")
@@ -99,24 +99,24 @@ class RunStoreTest {
 
         val sum = s.list().single()
         assertEquals(h.runId, sum.id)
-        assertEquals("查天气", sum.goal)
+        assertEquals("Check the weather", sum.goal)
         assertEquals("m1", sum.model)
         assertEquals("succeeded", sum.outcome)
-        assertEquals("25 度", sum.answerOrReason)
-        assertEquals(listOf("看到今天的气温"), sum.criteria)
+        assertEquals("25 degrees", sum.answerOrReason)
+        assertEquals(listOf("See today's temperature"), sum.criteria)
         assertEquals("pass", sum.verdict)
         assertEquals(2, sum.steps)
         assertEquals(300, sum.inputTokens); assertEquals(30, sum.outputTokens); assertEquals(50, sum.cachedTokens)
         assertEquals(sum.startedAtMs + 5_000, sum.endedAtMs)
     }
 
-    // 跑起来过的运行关上时记一份小结;交出回答后判的结局补进去;记录清掉了小结还在
+    // When a run that actually started is closed a summary is recorded; the outcome judged after the answer was handed in is added to it; the summary is still there after the record is cleared
     @Test fun closingWritesMetricsThatOutliveTheRecord() {
         val s = store(keep = 1)
-        val h = s.open("查天气")
-        h.event(RunEvent.TaskStarted(clock, "查天气", "m1"))
+        val h = s.open("Check the weather")
+        h.event(RunEvent.TaskStarted(clock, "Check the weather", "m1"))
         h.event(RunEvent.ModelReply(clock + 2_000, 1, "", null, null, 100, 10, null, 1_500, repliedAtMs = clock + 2_000))
-        h.event(RunEvent.TaskEnded(clock + 3_000, "succeeded", "晴"))
+        h.event(RunEvent.TaskEnded(clock + 3_000, "succeeded", "Sunny"))
         h.close()
         val m = s.metrics.all().single()
         assertEquals(h.runId, m.runId)
@@ -126,14 +126,14 @@ class RunStoreTest {
         assertEquals("partial", s.metrics.all().single().judged)
 
         clock += 1_000
-        s.open("别的").close()
+        s.open("Other").close()
         assertTrue(s.list().none { it.id == h.runId })
         assertEquals(listOf(h.runId), s.metrics.all().map { it.runId })
     }
 
     @Test fun runThatNeverStartedWritesNoMetrics() {
         val s = store()
-        s.open("没跑起来").close()
+        s.open("Did not run").close()
         assertTrue(s.metrics.all().isEmpty())
     }
 
@@ -141,11 +141,11 @@ class RunStoreTest {
         val s = store()
         val ids = (1..35).map {
             clock += 1_000
-            s.open("任务 $it").also { h -> h.close() }.runId
+        s.open("Task $it").also { h -> h.close() }.runId
         }
         val left = s.list().map { it.id }
         assertEquals(30, left.size)
-        assertEquals(ids.drop(5).reversed(), left) // 新的在前
+        assertEquals(ids.drop(5).reversed(), left) // newest first
         ids.take(5).forEach { assertFalse(tmp.root.resolve("files/runs/$it").exists()) }
     }
 
@@ -154,9 +154,9 @@ class RunStoreTest {
         val h = s.open("g")
         val written = listOf(
             RunEvent.TaskStarted(1, "g", "m"),
-            RunEvent.ToolResult(2, 1, "phone_tap", "{\"ok\":true,\"note\":\"换行\\n也行\"}", true, null),
+            RunEvent.ToolResult(2, 1, "phone_tap", "{\"ok\":true,\"note\":\"line\\nbreak is fine\"}", true, null),
             RunEvent.Takeover(3, "login", "handed_back", 1200, 4),
-            RunEvent.TaskEnded(4, "failed", "没办成"),
+            RunEvent.TaskEnded(4, "failed", "Not done"),
         )
         written.forEach(h::event)
         h.close()
@@ -180,7 +180,7 @@ class RunStoreTest {
     @Test fun goalInRunJsonIsRedacted() {
         val key = "sk-" + "abcdefghijklmnopqrstuvwx"
         val s = store()
-        s.open("用 $key 调接口").close()
+        s.open("Call the API with $key").close()
         val goal = s.list().single().goal
         assertFalse(goal.contains(key))
         assertTrue(goal.contains("***"))
@@ -193,7 +193,7 @@ class RunStoreTest {
         val h = s.open("g")
         val t0 = System.nanoTime()
         h.media(1, byteArrayOf(1))
-        assertTrue(entered.await(5, TimeUnit.SECONDS)) // 写线程卡在第 1 张上
+        assertTrue(entered.await(5, TimeUnit.SECONDS)) // the writer thread is stuck on frame 1
         for (id in 2..20) h.media(id, byteArrayOf(id.toByte()))
         repeat(50) { h.event(RunEvent.State(clock, "x", "$it")) }
         val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
@@ -201,7 +201,7 @@ class RunStoreTest {
         release.countDown()
         h.close()
         val saved = (1..20).filter { s.screen(h.runId, it) != null }
-        // 卡住的那张 + 积压里最新的几张
+        // The stuck one + the latest few in the backlog
         assertEquals(listOf(1) + (21 - RunHandle.MAX_PENDING_FRAMES..20).toList(), saved)
         assertEquals(50, s.events(h.runId).size)
     }

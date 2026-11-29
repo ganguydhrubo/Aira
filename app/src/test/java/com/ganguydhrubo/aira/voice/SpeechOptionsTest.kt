@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.voice
 
 import com.ganguydhrubo.aira.core.model.ListedModel
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.settings.Provider
 import com.ganguydhrubo.aira.settings.ProviderConfig
 import org.junit.Assert.assertEquals
@@ -11,16 +11,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** 「语音转文字」选择页的分组和设置卡片上的两行字。 */
+/** The grouping on the "Speech to text" selection page and the two lines on the settings card. */
 class SpeechOptionsTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val openAi = Provider(
         "p1", "OpenAI", ProviderConfig.Kind.OpenAiCompat, "https://api.openai.com/v1",
         listOf(ListedModel("gpt-4o"), ListedModel("whisper-1"), ListedModel("gpt-4o-mini")),
     )
     private val anthropic = Provider("p2", "Claude", ProviderConfig.Kind.Anthropic, "https://api.anthropic.com", listOf(ListedModel("claude-x")))
-    private val noList = Provider("p3", "中转站", ProviderConfig.Kind.OpenAiCompat, "https://relay.example/v1", emptyList())
+    private val noList = Provider("p3", "Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.example/v1", emptyList())
 
     @Test fun anthropicIsNotOffered() {
         val groups = SpeechOptions.groups(listOf(openAi, anthropic, noList))
@@ -47,7 +47,7 @@ class SpeechOptionsTest {
         assertEquals(listOf("p1", "speech-out"), groups.map { it.provider.id })
         assertEquals(listOf("gpt-4o", "whisper-1", "gpt-4o-mini", "speech-local", "speech-tts"), groups.first().models)
 
-        // 标了 ttsModels 的模型仍可按显式选择转写;summary 不再因此显示未设置
+        // A model marked ttsModels can still transcribe by explicit choice; summary no longer shows not set because of it
         val choice = SpeechChoice.Provider(ttsOnly.id, "speech-local", TranscribeMethod.AudioTranscriptions)
         assertEquals("speech-local", SpeechOptions.summary(choice, SystemCapability(false, false), listOf(ttsOnly)).title)
     }

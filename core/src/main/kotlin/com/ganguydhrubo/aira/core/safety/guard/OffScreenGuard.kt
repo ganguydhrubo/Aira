@@ -3,17 +3,17 @@ package com.ganguydhrubo.aira.core.safety.guard
 import com.ganguydhrubo.aira.core.model.Part
 import kotlinx.serialization.json.JsonObject
 
-/** 不动屏幕的工具(沙箱一类)的守卫,每个任务一份;屏幕守卫不看这些工具。 */
+/** Guard for tools that do not touch the screen (sandbox and the like), one per task; the screen guard does not look at these tools. */
 interface OffScreenGuard {
-    /** 叫停的结论;没叫停为 null。 */
+    /** The verdict to stop; null when there is no stop. */
     val stop: GuardVerdict?
 
-    /** 这类工具的额度用完时代替执行的结果;没用完为 null。 */
+    /** The result returned instead of running when the quota of these tools is used up; null when it is not. */
     fun exhausted(tool: String): JsonObject?
 
-    /** 执行前按剩下的额度调整调用;不用调整原样返回。 */
+    /** Adjusts the call to the remaining quota before running; returned unchanged when no adjustment is needed. */
     fun capTimeout(call: Part.ToolCall, args: JsonObject): Part.ToolCall
 
-    /** 执行后的结论。 */
+    /** The verdicts after running. */
     fun result(tool: String, args: JsonObject, content: JsonObject): List<GuardVerdict>
 }

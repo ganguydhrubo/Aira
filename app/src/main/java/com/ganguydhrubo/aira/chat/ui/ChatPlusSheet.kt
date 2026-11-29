@@ -69,17 +69,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ganguydhrubo.aira.ui.Route
 
-/** 技能列表里的一项:界面用 SKILL.md 头部写的显示名和说明。 */
+/** One item in the skill list: the UI uses the display name and description written in the head of SKILL.md. */
 internal data class PlusSkill(val name: String, val display: String, val description: String)
 
-/** 「＋」面板里正在看的那一页。 */
+/** The page being looked at in the "+" panel. */
 private enum class PlusView { Main, Photos, Skills, Tasks }
 
-/** 弹窗顶部把手占的高度;整屏的 82% 里要把它扣掉。 */
+/** The height the drag handle at the top of the dialog takes; it must be subtracted from the 82% of the whole screen. */
 private val PlusHandleHeight = 22.dp
 private val PlusInset = 12.dp
 
-/** 剪贴板里的文字;没有、或者只有非文字内容时为 null。 */
+/** Text on the clipboard; null when there is none, or when there is only non-text content. */
 internal fun readClipboardText(context: Context): String? {
     val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return null
     if (clip.itemCount == 0) return null
@@ -87,9 +87,9 @@ internal fun readClipboardText(context: Context): String? {
 }
 
 /**
- * 「＋」打开的功能面板:从底部升起,先占半屏;往上拖(或滚)到 82%,往下拖、点遮罩或返回关掉。
- * 分三层:最上面一排四个按钮和最近照片,往这条消息里放东西;中间两张大卡片(教 Aira、技能)决定这一轮怎么做;
- * 最下面「常用」一行,进去是常用说法、已存清单和流程。相册、技能、常用在面板里翻到二级页。
+ * The feature panel opened by "+": it rises from the bottom and first takes half the screen; drag (or scroll) up to 82%, and drag down, tap the scrim or press back to close.
+ * In three layers: at the top a row of four buttons and recent photos, to put things into this message; in the middle two large cards (Teach Aira, Skills) that decide how this turn is done; at the bottom
+ * a "Common" row that leads to common phrases, saved lists and flows. The album, skills and common items turn to second-level pages inside the panel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +101,7 @@ internal fun ChatPlusSheet(
     onFull: () -> Unit,
     onDeviceFiles: (() -> Unit)?,
     onPaste: () -> Unit,
-    /** 只有空着的时候才能开始示范;任务在跑时为 null,这一行不出现。 */
+    /** A demonstration can start only when empty; null while a task is running, and this row does not appear. */
     onTeach: (() -> Unit)?,
     onChecklists: () -> Unit,
     onWorkflows: () -> Unit,
@@ -112,14 +112,14 @@ internal fun ChatPlusSheet(
     val context = LocalContext.current
     val attach = rememberAttachLaunchers(onPicked, onToggle, onFull, onDeviceFiles)
     var view by remember { mutableStateOf(PlusView.Main) }
-    // 技能要读盘;真到「技能」那一页才读,面板开合不额外读
+    // Skills need disk reads; they are read only when the "Skills" page is really reached, so opening and closing the panel does no extra reading
     val skills by produceState<List<PlusSkill>?>(null, view) {
         if (view == PlusView.Skills && value == null) {
             value = withContext(Dispatchers.IO) { loadSkills(context) }
         }
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    // 和设置页一样的简约列表配色:浅灰底上放白块,不描边
+    // The same simple-list colors as the settings page: white blocks on a light gray base, with no outline
     PlainListTheme {
     val c = AiraTheme.colors
     ModalBottomSheet(
@@ -131,14 +131,14 @@ internal fun ChatPlusSheet(
         scrimColor = Color.Black.copy(alpha = 0.28f),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // 半屏→展开到整屏的 82%:把手加上内容正好这么高
+            // From half screen to 82% of the whole screen: the handle plus the content is exactly this tall
             val body = (maxHeight * 0.82f - PlusHandleHeight).coerceAtLeast(0.dp)
             Column(Modifier.fillMaxWidth().height(body)) {
                 when (view) {
                     PlusView.Main -> Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PlusInset, vertical = 4.dp),
                     ) {
-                        // 第一块:往这条消息里放东西。四个按钮和最近照片放在同一张白卡片里
+                        // The first block: put things into this message. The four buttons and recent photos sit in the same white card
                         AiraCard {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
                                 QuickButton(AiraIcons.PhotoCamera, AttachCopy.CAMERA, "plus-camera", attach.camera)
@@ -152,7 +152,7 @@ internal fun ChatPlusSheet(
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        // 第二块:这一轮怎么做、存下来的拿来再用。和设置页一样的列表
+                        // The second block: how this turn is done, and reuse of what was saved. The same list as the settings page
                         AiraCard {
                             var first = true
                             onTeach?.let { teach ->
@@ -202,7 +202,7 @@ internal fun ChatPlusSheet(
 }
 }
 
-/** 顶部把手:一条 36×5 的短横线;拖动和点按的语义由 Material 的弹窗壳子给。 */
+/** The handle at the top: a short 36x5 line; the semantics of dragging and tapping are given by the Material dialog shell. */
 @Composable
 private fun PlusHandle() {
     Box(Modifier.fillMaxWidth().height(PlusHandleHeight), contentAlignment = Alignment.Center) {
@@ -211,8 +211,8 @@ private fun PlusHandle() {
 }
 
 /**
- * 面板里的一行:图标块、标题、一句说明,右边可以带箭头或别的。
- * [first] 为卡片首行时不画上分隔线;分隔线从文字处开始。
+ * One row in the panel: an icon block, a title, a line of explanation, and on the right there may be an arrow or something else.
+ * When [first] is the first row of a card the upper divider is not drawn; the divider starts from the text.
  */
 @Composable
 private fun PlusRow(
@@ -247,7 +247,7 @@ private fun PlusRow(
     }
 }
 
-/** 二级页顶上的一行:返回、标题,右边放链接。 */
+/** The row at the top of a second-level page: back, title, and a link on the right. */
 @Composable
 private fun SheetHead(title: String, onBack: () -> Unit, trailing: (@Composable RowScope.() -> Unit)? = null) {
     val c = AiraTheme.colors
@@ -267,7 +267,7 @@ private fun SheetHead(title: String, onBack: () -> Unit, trailing: (@Composable 
     }
 }
 
-/** 二级页里的小链接(「全部照片」「更改范围」)。 */
+/** A small link inside a second-level page ("All photos", "Change access"). */
 @Composable
 private fun SheetLink(text: String, onClick: () -> Unit) {
     Text(
@@ -278,8 +278,8 @@ private fun SheetLink(text: String, onClick: () -> Unit) {
 }
 
 /**
- * 第一张卡片里的最近照片:最新的四张缩略图,末尾一块「更多」进「最近的照片」页。
- * 点一下选上或取消,长按看大图(选中状态不变);[onPreview] 为空时用 App 自带的查看页。
+ * The recent photos in the first card: the newest four thumbnails, with a "More" tile at the end that leads to the "Recent photos" page.
+ * A tap selects or deselects, and a long press shows the large picture (the selected state does not change); when [onPreview] is empty the built-in viewer page of the App is used.
  */
 @Composable
 internal fun PlusRecentRow(
@@ -304,7 +304,7 @@ internal fun PlusRecentRow(
     }
 }
 
-/** 最近照片末尾的「更多」:和缩略图一样大的灰砖,图标加一行字。字放不下时省略,不折行。 */
+/** The "More" at the end of the recent photos: a gray tile as big as a thumbnail, with an icon and a line of text. When the text does not fit it is shortened and does not wrap. */
 @Composable
 private fun RowScope.MorePhotosTile(onClick: () -> Unit) {
     val c = AiraTheme.colors
@@ -313,7 +313,7 @@ private fun RowScope.MorePhotosTile(onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick).testTag("plus-more-photos"),
         contentAlignment = Alignment.Center,
     ) {
-        // 图标带权重但不撑满:Column 先量文字,格子矮时缩的是图标,字不被裁
+        // The icon has weight but does not fill: Column measures the text first, and when the cell is short it is the icon that shrinks, so the text is not cropped
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Icon(AiraIcons.Photos, null, Modifier.weight(1f, fill = false).size(22.dp), tint = c.ink2)
             Text(
@@ -324,7 +324,7 @@ private fun RowScope.MorePhotosTile(onClick: () -> Unit) {
     }
 }
 
-/** 相册的二级页:四列最近的照片(点一下选上,右上角是序号;再点取消;长按看大图,选中状态不变)。[onGrant] 是没给照片权限时。 */
+/** The second-level page of the album: four columns of recent photos (a tap selects, with the number at the top right; tap again to deselect; a long press shows the large picture and the selected state does not change). [onGrant] is for when photo permission was not given. */
 @Composable
 internal fun PlusPhotosPage(
     access: PhotoAccess,
@@ -375,7 +375,7 @@ internal fun PlusPhotosPage(
     }
 }
 
-/** 技能的二级页:点一个把「用这个技能」写进输入框,回对话页。 */
+/** The second-level page of skills: tapping one writes "Use this skill" into the input box and returns to the chat page. */
 @Composable
 private fun PlusSkillsPage(skills: List<PlusSkill>?, onPick: (PlusSkill) -> Unit, onBack: () -> Unit) {
     val c = AiraTheme.colors
@@ -398,7 +398,7 @@ private fun PlusSkillsPage(skills: List<PlusSkill>?, onPick: (PlusSkill) -> Unit
     }
 }
 
-/** 「常用」的二级页:上面去已存清单和流程,下面是常用说法(点一条填进输入框,不自动发)。 */
+/** The second-level page of "Common": at the top go to saved lists and flows, and below are common phrases (a tap fills one into the input box, without sending). */
 @Composable
 private fun PlusReusePage(
     tasks: List<RecommendedTask>,
@@ -438,7 +438,7 @@ private fun PlusLabel(text: String) {
     Text(text, Modifier.padding(start = 16.dp, bottom = 6.dp), style = AiraType.Caption, color = AiraTheme.colors.ink3)
 }
 
-/** 第一排的按钮:图标和下面一行字,整块可点。 */
+/** A button in the first row: the icon and a line of text below it, the whole block tappable. */
 @Composable
 private fun RowScope.QuickButton(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
     val c = AiraTheme.colors
@@ -452,7 +452,7 @@ private fun RowScope.QuickButton(icon: ImageVector, label: String, tag: String, 
     }
 }
 
-/** 已收下的个人技能;停用的不列(它已经不用了),显示名和说明取 SKILL.md 头部。 */
+/** Personal skills that have been accepted; disabled ones are not listed (it is no longer used), and the display name and description are taken from the head of SKILL.md. */
 private fun loadSkills(context: Context): List<PlusSkill> {
     val files = (context.applicationContext as? AiraApp)?.memory?.skills() ?: return emptyList()
     return files.list()

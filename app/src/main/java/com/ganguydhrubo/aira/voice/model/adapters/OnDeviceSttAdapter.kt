@@ -27,12 +27,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 本机离线识别(已安装的语音包)。和整段上传识别一样:按着录音,松手后整段转写,所以它能当备援链的链头,
- * 也能接在云端模型后面。只认 [com.ganguydhrubo.aira.voice.ondevice.OnDeviceSttBackend] /
- * [com.ganguydhrubo.aira.voice.ondevice.OnDeviceSttEngine] 两个接口,不知道具体是哪个推理库。
+ * Local offline recognition (an installed voice pack). Like whole-recording upload recognition: it records while held and transcribes the whole recording after release, so it can be the head of a fallback chain,
+ * and can also follow a cloud model. It recognises only the two interfaces [com.ganguydhrubo.aira.voice.ondevice.OnDeviceSttBackend] /
+ * [com.ganguydhrubo.aira.voice.ondevice.OnDeviceSttEngine], and does not know which inference library it is.
  *
- * 失败都换成 [VoiceModelError]:包不在是 [VoiceModelError.PackMissing],其余是 [VoiceModelError.OnDeviceFailed],
- * 都会换链上的下一个,也都不是网络错误。[budgetMs] 只为测试可换,默认按录音长短([OnDeviceTimeout.budgetMs])。
+ * All failures are turned into [VoiceModelError]: a pack not present is [VoiceModelError.PackMissing], and the rest are [VoiceModelError.OnDeviceFailed],
+ * both switch to the next on the chain, and neither is a network error. [budgetMs] can be replaced only for tests, and by default follows the recording length ([OnDeviceTimeout.budgetMs]).
  */
 class OnDeviceSttAdapter(
     private val catalog: () -> VoicePackCatalog,
@@ -55,15 +55,15 @@ class OnDeviceSttAdapter(
 
     override fun start(context: Context, model: ResolvedVoiceModel, language: String?, hooks: SttHooks): SpeechSession {
         spec(model)
-        // 通话的声音从外面送进来;第一版通话不用本机语音包(出字太慢)
+        // Call sound is fed in from outside; the first version of calls does not use a local voice pack (words come out too slowly)
         if (hooks.recorder != null) return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.OnDeviceUnsupported))
         prewarm(model)
         val transcribe = utterance(context, model, languageTag(context, language))
-        // 转写的上限由 utterance 自己按录音长短算,不套整段上传那 30 秒(到点会被当成「连不上」)
+        // The transcription limit is worked out by the utterance itself from the recording length, and does not use the 30 seconds of whole-recording upload (it would be taken as "cannot connect" at the deadline)
         return categorizedSession { ProviderSpeech(PcmRecorder(), transcribe, timeoutMs = Long.MAX_VALUE) }
     }
 
-    /** 按下说话时就在后台开始加载模型,和录音同时进行;出错留到转写时再报。 */
+    /** When pressing to talk, model loading starts in the background at once, in parallel with recording; an error is kept until transcription reports it. */
     override fun prewarm(model: ResolvedVoiceModel) {
         val pack = runCatching { installed(entry(packId(model))) }.getOrNull() ?: return
         engines.prewarm(pack)
@@ -72,37 +72,37 @@ class OnDeviceSttAdapter(
     override fun utterance(context: Context, model: ResolvedVoiceModel, language: String?): UtteranceTranscribe {
         val packId = packId(model)
         return { wav ->
-            // 每次现查:文件后来才下好也能直接用,删掉了就报「需要下载」
+            // Looked up fresh each time: one downloaded later can be used directly, and a deleted one reports "needs a download"
             val entry = entry(packId)
             val pack = installed(entry)
             try {
                 val pcm = Wav.decode(wav)
                 val code = OnDeviceLanguage.pick(language, entry.languages)
-                // 等模型加载(有自己的上限)不算在识别预算里
+                // Waiting for the model to load (it has its own limit) does not count in the recognition budget
                 val engine = engines.engine(pack)
                 val budget = budgetMs(pcm.size)
-                // 原生解码在 OnDeviceEngines 里单独跑,这里到点就能返回,不等它
+                // Native decoding runs separately in OnDeviceEngines, so here it can return at the deadline without waiting for it
                 withTimeoutOrNull(budget) { engine.transcribe(pcm, code) }
-                    // 记成本机失败,不是网络超时:慢机器上不该显示「连不上」
+                    // Recorded as a local failure, not a network timeout: on a slow machine "cannot connect" should not be shown
                     ?: throw VoiceModelError.OnDeviceFailed("On-device recognition took longer than $budget ms")
             } catch (e: OnDeviceSttException) {
                 throw mapped(e, entry)
             } catch (e: VoiceModelError) {
                 throw e
             } catch (e: CancellationException) {
-                // 调用方自己被取消就照常往外传;调用方还在等,却拿到取消(比如加载被取消),算这一次本机失败,换下一个
+                // When the caller itself is cancelled it is passed outward as usual; when the caller is still waiting but gets a cancellation (for example the load was cancelled), it counts as this local failure and the next is tried
                 currentCoroutineContext().ensureActive()
                 throw VoiceModelError.OnDeviceFailed("On-device recognition was cancelled", e)
             } catch (e: Exception) {
-                // 音频解不开、选语言出错等意外:也算本机失败,一定能换下一个(否则会被当成协议错误停在这里)
+                // Unexpected things such as audio that cannot be decoded or an error selecting the language: also count as a local failure and the next can always be tried (otherwise it would be taken as a protocol error and stop here)
                 throw VoiceModelError.OnDeviceFailed("On-device recognition failed: ${e.message}", e)
             }
         }
     }
 
     /**
-     * 文件不在([OnDeviceSttException.Kind.Missing])只有包这时真的没装才说「需要下载」;
-     * 包还装着(模型被释放、换版本时正在识别)就是这一次本机失败,换下一个,不让用户去重新下载。
+     * A missing file ([OnDeviceSttException.Kind.Missing]) says "needs a download" only when the pack really is not installed at this moment;
+     * if the pack is still installed (the model was released, or a recognition was in progress at a version change) it is a local failure this time, the next is tried, and the user is not made to download again.
      */
     private fun mapped(error: OnDeviceSttException, entry: VoicePackEntry): VoiceModelError =
         if (error.kind == OnDeviceSttException.Kind.Missing && store.installedAny(entry) != null) {
@@ -120,7 +120,7 @@ class OnDeviceSttAdapter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // 随 APK 的清单读不出来是打包问题,算本机不可用,不当成网络错误
+            // A manifest shipped with the APK that cannot be read is a packaging problem, counted as local unavailability, and not taken as a network error
             throw VoiceModelError.OnDeviceFailed("Voice pack catalog is unavailable", e)
         }
         return packs.entry(packId) ?: throw VoiceModelError.PackMissing(packId)

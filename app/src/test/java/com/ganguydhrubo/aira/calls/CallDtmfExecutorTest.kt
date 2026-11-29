@@ -32,7 +32,7 @@ class CallDtmfExecutorTest {
 
     @Test fun `empty whitespace unicode unsupported and oversized keys never reach Telecom`() = runTest {
         val executor = CallDtmfExecutor()
-        for (invalid in listOf("", " ", "1 2", "1,2", "1;2", "A", "１２", "1\n", "1".repeat(33))) {
+        for (invalid in listOf("", " ", "1 2", "1,2", "1;2", "A", "١٢", "1\n", "1".repeat(33))) {
             val result = executor.send(invalid, { true }, { error("must not play") }, { error("must not stop") })
             assertEquals("invalid_digits", result.status)
             assertEquals(0, result.sentDigits)

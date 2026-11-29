@@ -133,7 +133,7 @@ aira ui                      # open the task desk in a local browser
 aira ui --device SERIAL --no-open
 ```
 
-`aira ui` serves a page for this computer only on a random `127.0.0.1` port. It uses the same task commands to start tasks, follow progress, answer questions, add instructions and cancel, and shows Simplified Chinese or English depending on the browser's language. The part of the link after `#` is the session secret for this run; browsers do not send it anywhere. The server also checks Host and Origin and accepts only a fixed set of actions. It is an interactive page for people and does not support `--json`. See [Use Aira from a computer](computer.md#task-desk-aira-ui).
+`aira ui` serves a page for this computer only on a random `127.0.0.1` port. It uses the same task commands to start tasks, follow progress, answer questions, add instructions and cancel, and is shown in English. The part of the link after `#` is the session secret for this run; browsers do not send it anywhere. The server also checks Host and Origin and accepts only a fixed set of actions. It is an interactive page for people and does not support `--json`. See [Use Aira from a computer](computer.md#task-desk-aira-ui).
 
 ## HTTP contract
 

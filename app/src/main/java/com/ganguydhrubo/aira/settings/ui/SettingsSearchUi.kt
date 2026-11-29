@@ -32,7 +32,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraSize
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 设置首页顶上的搜索框。 */
+/** The search box at the top of the Settings home. */
 @Composable
 internal fun SettingsSearchBar(query: String, onQuery: (String) -> Unit) {
     SearchField(
@@ -43,8 +43,8 @@ internal fun SettingsSearchBar(query: String, onQuery: (String) -> Unit) {
 }
 
 /**
- * 搜索结果:[available] 是此刻设置里看得到的条目,按当前界面语言取字后匹配 [query]。
- * 每行写标题和它在哪(组 › 上级页),命中的字高亮;点一行交给 [onOpen]。
+ * Search results: [available] are the entries visible in Settings now, matched against [query] after fetching text in the current UI language.
+ * Each row shows the title and where it is (group > parent page), hit characters are highlighted; tapping a row hands over to [onOpen].
  */
 @Composable
 internal fun SettingsSearchResults(
@@ -88,7 +88,7 @@ private fun SettingsSearchResultRow(hit: SettingsSearchHit, accent: Color, onCli
     }
 }
 
-/** 把 [ranges] 这几段标成强调色加粗。 */
+/** Mark these [ranges] with the accent colour and bold. */
 internal fun highlighted(text: String, ranges: List<IntRange>, color: Color): AnnotatedString = buildAnnotatedString {
     append(text)
     val style = SpanStyle(color = color, fontWeight = FontWeight.SemiBold)

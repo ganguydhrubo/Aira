@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.core.safety.gate
 
-/** 目标 App 无法恢复到 Aira 的屏幕,把原因交给模型。 */
+/** The target app cannot be restored to Aira's screen; the reason is handed to the model. */
 class TargetAppRestoreFailed(val packageName: String, message: String) : Exception(message) {
     internal companion object { const val CODE = "target_app_restore_failed" }
 }

@@ -10,8 +10,8 @@ class CallFarewellPlaybackTest {
     @Test fun naturalClosingCanFinishWithoutACallerFarewellButOnlyAfterPlayback() {
         val turn = CallFarewellPlayback()
         turn.afterPairedFlush()
-        turn.callerFinal("时间地址都清楚了，好的", complete = true)
-        turn.assistantFinal("周三下午两点，我记下了。那就先这样。")
+        turn.callerFinal("The time and address are clear, okay", complete = true)
+        turn.assistantFinal("Wednesday at two in the afternoon, noted. That's all for now.")
         assertNull(turn.takeFence())
         turn.audioStarted()
         turn.audio(4_800)
@@ -29,14 +29,14 @@ class CallFarewellPlaybackTest {
     @Test fun dialogueContinuesOnCourtesyQuestionsIncompleteSpeechAndInterruption() {
         val turn = CallFarewellPlayback()
         for ((caller, complete, reply) in listOf(
-            Triple("谢谢", true, "不客气，您还有别的问题吗？"),
-            Triple("好的", true, "谢谢您。"),
-            Triple("我考虑一下", true, "这样吧。"),
-            Triple("再见", false, "好的，再见"),
-            Triple("我还有个问题", true, "你刚才是说‘那就先这样’吗？"),
-            Triple("怎么结束推销电话", true, "遇到推销电话，您可以说：谢谢，我们就聊到这里。"),
-            Triple("举个例子", true, "比如，谢谢您，那就先这样。"),
-            Triple("刚才他怎么说", true, "对方说，谢谢，我们先这样吧。"),
+            Triple("Thanks", true, "You're welcome, do you have any other questions?"),
+            Triple("Okay", true, "Thank you."),
+            Triple("I'll think about it", true, "That works."),
+            Triple("Goodbye", false, "Okay, goodbye"),
+            Triple("I have another question", true, "Did you just say 'that's all for now'?"),
+            Triple("How do I end a sales call", true, "For a sales call you can say: thank you, we can leave it there."),
+            Triple("Give me an example", true, "For example, thank you, that's all for now."),
+            Triple("What did he say just now", true, "The other party said, thank you, that's all for now."),
         )) {
             turn.afterPairedFlush()
             turn.callerFinal(caller, complete)
@@ -46,8 +46,8 @@ class CallFarewellPlaybackTest {
             turn.assistantFinal(reply)
             assertNull(turn.takeFence())
         }
-        turn.callerFinal("好的，再见", complete = true)
-        turn.assistantFinal("好的，再见")
+        turn.callerFinal("Okay, goodbye", complete = true)
+        turn.assistantFinal("Okay, goodbye")
         turn.audioStarted()
         turn.audio(480)
         turn.cancelCandidate()
@@ -57,12 +57,12 @@ class CallFarewellPlaybackTest {
 
     @Test fun explicitFarewellWorksWhenAudioEndsBeforeText() {
         val turn = CallFarewellPlayback()
-        turn.callerFinal("好的，再见", complete = true)
+        turn.callerFinal("Okay, goodbye", complete = true)
         turn.audioStarted()
         turn.audio(480)
         turn.audioEnded()
         assertNull(turn.takeFence())
-        turn.assistantFinal("好的，再见")
+        turn.assistantFinal("Okay, goodbye")
         val fence = turn.takeFence()
         assertNotNull(fence)
         assertTrue(checkNotNull(fence).explicit)

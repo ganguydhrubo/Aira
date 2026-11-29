@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">API シークレット</string>
     <string name="voice_field_region">リージョン</string>
-    <string name="voice_region_cn">中国本土</string>
+    <string name="voice_region_cn">本土エンドポイント</string>
     <string name="voice_region_intl">国際</string>
     <string name="calls_voice_phone_lead">電話で使う認識・合成・通話方式です。</string>
     <string name="calls_voice_follow_settings">音声設定に合わせる</string>

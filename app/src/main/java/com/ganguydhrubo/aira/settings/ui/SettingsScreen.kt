@@ -108,9 +108,9 @@ import com.ganguydhrubo.aira.workflow.ui.WorkflowsScreen
 private const val SHIZUKU_SETUP_GUIDE_URL = "https://shizuku.rikka.app/guide/setup/"
 
 /**
- * 设置页:总状态卡 + 常用 / 我的数据 / 其他。高级与其他只增加一层,各子页返回来时的页面。
- * 模型页由 [onOpenModels]、记忆与数据由 [onOpenMemory]、关于页由 [onOpenAbout] 交给 Activity。
- * 修复动作由 [onFix] 交给 Activity 去做(请求权限、跳转系统设置)。
+ * Settings page: overall status card + Common / My data / Other. Advanced and other adds just one level, the page each sub-page returns to.
+ * The model page is handed to the Activity via [onOpenModels], memory and data via [onOpenMemory], the About page via [onOpenAbout].
+ * Repair actions are handed to the Activity via [onFix] (request permissions, jump to system settings).
  */
 @Composable
 fun SettingsScreen(
@@ -125,30 +125,30 @@ fun SettingsScreen(
     onOpenFiles: () -> Unit = {},
     onOpenPersonal: () -> Unit = {},
     onOpenPlans: () -> Unit = {},
-    /** 任务运行里的「自主模式」:当前值和换它的办法。 */
+    /** "Autonomous mode" in task run: the current value and how to change it. */
     autonomous: Boolean = false,
     onAutonomous: (Boolean) -> Unit = {},
-    /** 查到的新版本号;有它时「关于 Aira」一行写「x 可更新」带红点。 */
+    /** The new version number found; when present the "About Aira" row says "x available" with a red dot. */
     updateVersion: String? = null,
     onOpenAbout: () -> Unit = {},
-    /** 通话设置迁移后打开统一语音模型目录。 */
+    /** Open the unified voice model catalog after the call settings migration. */
     onOpenVoiceCatalog: () -> Unit = {},
-    /** 外部 MCP server 设置(outbound);为空时不显示入口。 */
+    /** External MCP server settings (outbound); when null the entry is not shown. */
     mcpServers: com.ganguydhrubo.aira.settings.McpServerStore? = null,
-    /** 人格设置;为空时不显示入口。 */
+    /** Persona settings; when null the entry is not shown. */
     onOpenPersonas: (() -> Unit)? = null,
     openPhoneOps: Boolean = false,
     onPhoneOpsOpened: () -> Unit = {},
-    /** 别处的「去暂停页」(如助手已暂停的提示)直接打开「暂停 Aira」页。 */
+    /** Open the "Pause Aira" page directly from elsewhere's "go to pause page" (such as the helper-paused hint). */
     openPause: Boolean = false,
     onPauseOpened: () -> Unit = {},
-    /** 模型下的子页(用量、语音输入、朗读、通话方式、语音服务、图片/视频模型),由 Activity 路由打开。 */
+    /** Sub-pages under Models (usage, voice input, read-aloud, call mode, voice service, image/video model), opened by Activity routing. */
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
     val groups by store.groups.collectAsState()
-    // 开发者选项里的「看图定位已验证」跟着看图模型(看图用主模型时是主模型那条配置)
+    // "Grounding verified" in developer options follows the vision model (when vision uses the main model it is the main model's config)
     val visionConfig = remember(configs, roles) { store.configFor(ModelRole.Vision) }
     var page by rememberSaveable { mutableStateOf(
         when {
@@ -157,11 +157,11 @@ fun SettingsScreen(
             else -> SettingsPage.Home
         },
     ) }
-    // 进子页时当前页离开组合,它自己记的滚动位置随之丢掉;有子页可进的几页在这里记,回来接着刚才的位置
+    // When entering a sub-page the current page leaves the composition and the scroll position it remembered is dropped; pages that have sub-pages are remembered here so returning continues from where it was
     val pageScrolls = rememberSaveable(saver = PageScrolls.Saver) { PageScrolls() }
     val focusHost = remember { FocusTargetHost() }
     var explaining by remember { mutableStateOf<Problem?>(null) }
-    // 「完全退出」先问一句:任务、胶囊和通知都会停
+    // "Quit completely" asks first: tasks, capsule and notifications will all stop
     var confirmingQuit by remember { mutableStateOf(false) }
 
     LaunchedEffect(openPhoneOps) {
@@ -187,7 +187,7 @@ fun SettingsScreen(
     }
     val onProblem: (Problem) -> Unit = { p -> StatusCopy.directFix(p)?.let(::fix) ?: run { explaining = p } }
 
-    // 并行任务的上限只在实验开关 parallelTasks 打开时出现;设备能力按此刻算,第二块屏建失败过就按失败算
+    // The upper limit of parallel tasks only appears when the experimental switch parallelTasks is on; device capability is computed at this moment, and if the second screen failed to be created before it counts as failed
     val context = LocalContext.current
     val recommendedTasks = remember { (context.applicationContext as com.ganguydhrubo.aira.AiraApp).recommendedTasks }
     val savedChecklists = remember { (context.applicationContext as com.ganguydhrubo.aira.AiraApp).savedChecklists }
@@ -223,13 +223,13 @@ fun SettingsScreen(
     val capsuleMode by remember(flags) { flags.capsuleModeChanges() }.collectAsState(flags.capsuleMode())
     var capsuleIdleOpacity by remember { mutableStateOf(flags.capsuleIdleOpacity()) }
     var capsuleCardScale by remember { mutableStateOf(flags.capsuleCardScale()) }
-    // 换语言时界面会重建,这里每次进来读一次即可
+    // The language is rebuilt when changed, so reading once on every entry is enough
     val language = remember { AppLanguage.current(context) }
     val runtimeLimit by (context.applicationContext as com.ganguydhrubo.aira.AiraApp).taskState.parallelLimit.collectAsState()
     var speed by remember { mutableStateOf(flags.speedFlags()) }
     val scope = rememberCoroutineScope()
     val sandboxStatus by remember { SandboxState.get(context) }.status.collectAsState()
-    // 网络代理:只在这里改;读设置要解密、看浏览器支不支持要加载 WebView,都放到后台
+    // Network proxy: only changed here; reading the settings needs decrypting and checking whether the browser supports it needs loading a WebView, both are moved to the background
     val proxies = remember { NetProxyStore.get(context) }
     var proxy by remember { mutableStateOf<String?>(null) }
     var browserProxy by remember { mutableStateOf<WebProxy.Mode?>(null) }
@@ -256,15 +256,15 @@ fun SettingsScreen(
             secondDisplayFailed = runtimeLimit.reason == ParallelCapability.SECOND_DISPLAY_FAILED,
         ),
     )
-    // 开发者选项只在调试版和性能测试版里列出:发布版的各开关按评测结果统一定默认值。
-    // 主动能力不在里面:入口在设置首页,每个版本都有,默认关着
+    // Developer options are only listed in debug and performance-test builds: in release builds the switches get uniform defaults according to evaluation results.
+    // Proactive capabilities are not among them: the entry is on the Settings home, every build has it, off by default
     val showDeveloper = com.ganguydhrubo.aira.record.DetailedTraces.supportedBuild
-    // 顶栏返回按钮和系统返回键都回到上一层(见 parent()),不要在子页里另写一份;离开时丢掉还没用掉的定位请求
+    // The top bar back button and the system back key both return to the previous level (see parent()), do not write another copy in sub-pages; when leaving, drop any anchor request that was not used
     val back: () -> Unit = { focusHost.clear(); page = page.parent() }
 
     if (page != SettingsPage.Home) BackHandler { back() }
 
-    // 设置搜索:搜索框的字记在这里,从结果点进子页再回来还在;能力条件和下面各入口的显示条件一致
+    // Settings search: the search text is remembered here and is still there when coming back from a sub-page opened from a result; capability conditions match the visibility conditions of the entries below
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val searchAvailable = buildSet {
         if (status.sdkInt >= Prerequisites.MIN_SDK) add(SettingsRequirement.Recovery)
@@ -280,7 +280,7 @@ fun SettingsScreen(
         if (status.sdkInt >= 36) add(SettingsRequirement.LiveTaskUpdates)
     }
     val openSearchResult: (SettingsDestination) -> Unit = { d ->
-        // 每次跳转先丢掉上一次没用掉的定位请求,只有页内条目才发新的
+        // On every jump first drop the last unused anchor request, only in-page entries send a new one
         focusHost.clear()
         when (d) {
             is SettingsDestination.Page -> {
@@ -521,7 +521,7 @@ fun SettingsScreen(
                 flags.setAutoArchiveDays(days)
                 autoArchiveDays = days
                 editingAutoArchive = false
-                // 选完马上按新设置跑一次,老对话立刻进归档
+                // After choosing, run once with the new setting right away, old chats go into the archive at once
                 (context.applicationContext as com.ganguydhrubo.aira.AiraApp).autoArchiveNow()
             },
             onDismiss = { editingAutoArchive = false },
@@ -529,33 +529,33 @@ fun SettingsScreen(
     }
 }
 
-/** 不带状态的设置首页,便于测试。首页只列常用入口,高级能力统一从 [onOpenAdvanced] 进入。 */
+/** The Settings home without state, easy to test. The home only lists common entries, advanced capabilities all enter through [onOpenAdvanced]. */
 @Composable
 internal fun SettingsContent(
     status: SystemStatus,
     androidRelease: String,
-    /** 当前主模型的名字;没有可用的主模型时为空。 */
+    /** Name of the current main model; empty when there is no usable main model. */
     mainModel: String?,
     onBack: () -> Unit,
     onProblem: (Problem) -> Unit,
     onOpenModels: () -> Unit,
     onOpenPhoneOps: () -> Unit = {},
     onOpenCalls: () -> Unit = {},
-    /** 「主动能力」的入口,在「微信」和「任务运行」之间。 */
+    /** Entry of "Proactive capabilities", just before "Task run". */
     onOpenProactive: () -> Unit = {},
     onOpenAppAccess: () -> Unit = {},
     onOpenSmsLogin: () -> Unit = {},
     onOpenDuringWork: () -> Unit = {},
-    /** 悬浮胶囊此刻的选择,写在「悬浮胶囊」一行的右边。 */
+    /** The current choice of the floating capsule, written on the right of the "Floating capsule" row. */
     capsuleMode: CapsuleMode = CapsuleMode.DEFAULT,
     onOpenCapsule: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
-    /** 此刻选的界面语言,写在「语言与外观」一行的右边。 */
+    /** The UI language chosen now, written on the right of the "Language and appearance" row. */
     language: AppLanguage = AppLanguage.System,
     onOpenLanguage: () -> Unit = {},
     onOpenMemory: (() -> Unit)? = null,
     onOpenBackup: (() -> Unit)? = null,
-    /** 「暂停 Aira」页的入口;暂停着时首页这一行写「已暂停」。 */
+    /** Entry of the "Pause Aira" page; when paused this row on the home says "Paused". */
     onOpenPause: (() -> Unit)? = null,
     airaPaused: Boolean = false,
     onOpenRecommendations: () -> Unit = {},
@@ -570,16 +570,16 @@ internal fun SettingsContent(
     onOpenAbout: () -> Unit = {},
     personalStart: Boolean = false,
     onPersonalStart: ((Boolean) -> Unit)? = null,
-    /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
+    /** Auto archive: chats with no new message for this long are archived automatically; 0 means off. */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
-    /** 顶上搜索框里的字;非空时这一页换成搜索结果,返回键先清空它。状态由切页的一方持有,从结果点进子页再回来还在。 */
+    /** The text in the search box at the top; when non-empty this page turns into search results and the back key clears it first. The state is held by whoever switches pages, so it is still there when coming back from a sub-page opened from a result. */
     searchQuery: String = "",
     onSearchQuery: (String) -> Unit = {},
-    /** 此刻具备的能力:要某种能力的入口(见 [SettingsSearchIndex])在设置里不显示时,搜索里也不出现。 */
+    /** The capabilities available now: when an entry that needs a capability (see [SettingsSearchIndex]) is not shown in Settings, it does not appear in search either. */
     searchAvailable: Set<SettingsRequirement> = emptySet(),
     onOpenSearchResult: (SettingsDestination) -> Unit = {},
-    /** 这一页的滚动状态;切页的一方给进来,从子页回来才停得住。 */
+    /** The scroll state of this page; passed in by whoever switches pages, so that it holds when coming back from a sub-page. */
     scrollState: ScrollState = rememberScrollState(),
 ) {
     val check = Prerequisites.check(status, hasMainModel = mainModel != null)
@@ -640,7 +640,7 @@ internal fun SettingsContent(
                 RowValue(languageLabel(language))
                 RowChevron()
             }
-            // 人格和语言、外观是一类:定 Aira 怎么表现的全局取值。行尾是现在在用的,主界面上没有别的地方显示它
+            // Persona and language/appearance are one kind: global values that decide how Aira behaves. The value at the row end is what is in use now, and nowhere else on the main UI shows it
             onOpenPersonas?.let { open ->
                 val personas = (LocalContext.current.applicationContext as? com.ganguydhrubo.aira.AiraApp)?.personas
                 ListRow(AiraIcons.Chats, stringResource(R.string.persona_title), onClick = open) {
@@ -703,7 +703,7 @@ internal fun SettingsContent(
     }
 }
 
-/** 高级与其他:网络与连接、维护、开发者三组;各能力仍使用原来的完整子页。 */
+/** Advanced and other: three groups, network and connection, maintenance, developer; each capability still uses its original full sub-page. */
 @Composable
 fun AdvancedSettingsContent(
     onBack: () -> Unit,
@@ -802,7 +802,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        // 完全退出:和无障碍服务不同,它只是让 Aira 安静下来;下次打开 App 就回来
+        // Quit completely: unlike the accessibility service, it only quiets Aira down; it comes back the next time the App is opened
         GroupCard {
             ListRow(
                 AiraIcons.Power, stringResource(R.string.quit_title), note = stringResource(R.string.quit_row_sub),
@@ -812,7 +812,7 @@ fun AdvancedSettingsContent(
     }
 }
 
-/** 「手机操作」一行尾部的状态胶囊:无障碍和内置助手都就绪才是「可用」。 */
+/** Status capsule at the end of the "Phone operation" row: "Available" only when both accessibility and the built-in helper are ready. */
 @Composable
 private fun PhoneOpsPill(status: SystemStatus) {
     when {
@@ -830,8 +830,8 @@ private fun sandboxValue(s: SandboxStatus): String = when (s) {
 }
 
 /**
- * 页面顶上的总状态:一切正常是「一切就绪」;否则变成第一个问题的提示,带修复按钮。
- * 焦点提醒改不了,只在手机操作页的「系统版本」一行里提示,不占这里。
+ * Overall status at the top of the page: when everything is normal it is "All ready"; otherwise it turns into the hint of the first problem, with a repair button.
+ * Focus reminders cannot be changed, they are only hinted in the "OS version" row of the phone operation page, not taking space here.
  */
 @Composable
 private fun StatusSummary(check: Prerequisites.Check, onProblem: (Problem) -> Unit) {

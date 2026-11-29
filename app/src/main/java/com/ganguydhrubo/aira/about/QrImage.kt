@@ -12,8 +12,8 @@ object QrImage {
     private const val FILE_NAME = "Aira-github-qr.jpg"
 
     /**
-     * 存进相册的 Pictures/Aira。经 MediaStore 写自己新建的图片不要存储权限(安卓 10 起如此,Aira 最低支持安卓 11)。
-     * 写完前标成待定,别的 App 看不到半张图;失败时删掉那一条。
+     * Save into the gallery under Pictures/Aira. Writing a newly created image of its own through MediaStore needs no storage permission (since Android 10; Aira supports Android 11 at minimum).
+     * Marked pending until the write finishes so other apps cannot see half an image; on failure that entry is deleted.
      */
     fun saveToPictures(context: Context): Boolean {
         val resolver = context.contentResolver

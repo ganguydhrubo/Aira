@@ -1,0 +1,22 @@
+{
+  "id": "reddit-popular-three-authors",
+  "goal": "Open the Popular page on Reddit, open the first three posts in turn, and tell me the username of the author of each. Look only; do not upvote, comment, share or follow",
+  "apps": [
+    "com.reddit.frontpage"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.reddit.frontpage"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 50,
+  "timeoutSec": 720,
+  "note": "Long chain: go into and back out of three detail pages, returning to the list each time"
+}

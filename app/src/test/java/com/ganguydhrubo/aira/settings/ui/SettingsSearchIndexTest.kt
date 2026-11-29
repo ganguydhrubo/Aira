@@ -8,8 +8,8 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * 设置搜索登记了哪些页面:设置里每个子页要么登记了搜索条目,要么写明为什么不登记。
- * 新加一个 [SettingsPage] 而忘了登记,这里会失败。
+ * Which pages the settings search registers: every sub-page in settings either registers search entries or says why it does not.
+ * If a new [SettingsPage] is added and registering is forgotten, this fails.
  */
 class SettingsSearchIndexTest {
     private val entries = SettingsSearchIndex.entries
@@ -19,20 +19,20 @@ class SettingsSearchIndexTest {
         val indexed = entries.mapNotNull { (it.destination as? SettingsDestination.Page)?.takeIf { d -> d.item == null }?.page }.toSet()
         val leftOut = SettingsSearchIndex.unindexedPages.keys
         val missing = SettingsPage.entries.filter { it !in indexed && it !in leftOut }
-        assertTrue("设置子页没有搜索条目,也没写明不登记的原因: $missing", missing.isEmpty())
+        assertTrue("A settings sub-page has no search entry and no stated reason for not registering: $missing", missing.isEmpty())
         val both = indexed intersect leftOut
-        assertTrue("既登记了又写着不登记: $both", both.isEmpty())
-        for ((page, reason) in SettingsSearchIndex.unindexedPages) assertTrue("$page 不登记要写原因", reason.isNotBlank())
+        assertTrue("Both registered and marked as not registered: $both", both.isEmpty())
+        for ((page, reason) in SettingsSearchIndex.unindexedPages) assertTrue("$page needs a reason for not registering", reason.isNotBlank())
     }
 
     @Test
     fun inPageItemsUseKnownFocusKeys() {
         val keyed = entries.mapNotNull { it.destination as? SettingsDestination.Page }.filter { it.item != null }
         val items = keyed.map { it.item!! }
-        assertTrue("未知定位标识: ${items.filterNot { it in SettingsFocusKey.ALL }}", items.all { it in SettingsFocusKey.ALL })
-        assertEquals("SettingsFocusKey 有未进搜索索引的项", SettingsFocusKey.ALL, items.toSet())
+        assertTrue("Unknown focus key: ${items.filterNot { it in SettingsFocusKey.ALL }}", items.all { it in SettingsFocusKey.ALL })
+        assertEquals("SettingsFocusKey has items that are not in the search index", SettingsFocusKey.ALL, items.toSet())
         val pairs = keyed.map { it.page to it.item }
-        assertEquals("同一子页下定位标识重复", pairs.distinct(), pairs)
+        assertEquals("Focus keys are duplicated under the same sub-page", pairs.distinct(), pairs)
     }
 
     @Test
@@ -42,7 +42,7 @@ class SettingsSearchIndexTest {
         assertTrue(ids.all { it.matches(Regex("[a-z_]+")) })
     }
 
-    /** 能力不在时,对应的入口在设置里不显示,搜索里也不出现。 */
+    /** When a capability is absent, the matching entry is not shown in settings and does not appear in search either. */
     @Test
     fun entriesNeedingAMissingCapabilityAreHidden() {
         val none = SettingsSearchIndex.available(emptySet()).map { it.id }.toSet()
@@ -56,7 +56,7 @@ class SettingsSearchIndexTest {
             "usage", "voice_stt", "voice_tts", "call_mode", "voice_services", "image_model", "video_model",
             "parallel_tasks", "live_task_updates", "shizuku", "shell_transport",
         )) {
-            assertFalse("$id 不该无条件出现", id in none)
+            assertFalse("$id should not appear unconditionally", id in none)
         }
         val devOnly = SettingsSearchIndex.available(setOf(SettingsRequirement.Developer)).map { it.id }
         assertTrue("developer" in devOnly && "run_stats" in devOnly && "root" !in devOnly)
@@ -64,20 +64,20 @@ class SettingsSearchIndexTest {
         assertTrue("usage" in modelOnly && "voice_tts" in modelOnly && "parallel_tasks" !in modelOnly)
     }
 
-    /** 13 种界面语言里,每个条目都按该语言的标题和同义词找得到;不靠英文关键词。 */
+    /** In every UI language, each entry can be found by that language's title and synonyms; English keywords are not relied on. */
     @Test
     fun everyEntryIsFoundByItsLocalizedTitleInEveryLanguage() {
         for ((folder, locale) in LANGUAGES) {
             val texts = ResFileTexts(folder, locale)
             val items = SettingsSearchIndex.resolve(entries) { texts.string(it, emptyArray()) }
             for (item in items) {
-                assertTrue("$folder ${item.entry.id} 标题为空", item.title.isNotBlank())
+                assertTrue("$folder ${item.entry.id} title is empty", item.title.isNotBlank())
                 val hits = SettingsSearch.search(items, item.title)
-                assertTrue("$folder: 搜「${item.title}」找不到 ${item.entry.id}", hits.any { it.item.entry.id == item.entry.id })
+                assertTrue("$folder: searching \"${item.title}\" does not find ${item.entry.id}", hits.any { it.item.entry.id == item.entry.id })
                 for (alias in item.aliases) {
-                    assertTrue("$folder ${item.entry.id} 同义词为空", alias.isNotBlank())
+                    assertTrue("$folder ${item.entry.id} synonym is empty", alias.isNotBlank())
                     val aliasHits = SettingsSearch.search(items, alias)
-                    assertTrue("$folder: 搜「$alias」找不到 ${item.entry.id}", aliasHits.any { it.item.entry.id == item.entry.id })
+                    assertTrue("$folder: searching \"$alias\" does not find ${item.entry.id}", aliasHits.any { it.item.entry.id == item.entry.id })
                 }
             }
         }

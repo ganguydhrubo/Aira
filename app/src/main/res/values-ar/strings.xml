@@ -103,10 +103,8 @@
     <string name="speech_bailian_workspace_invalid">يمكن أن يحتوي معرّف مساحة العمل على أحرف وأرقام وشرطات فقط.</string>
     <string name="speech_asr_language">لغة التعرّف</string>
     <string name="speech_asr_language_auto">تلقائي</string>
-    <string name="speech_asr_language_zh">الصينية</string>
     <string name="speech_asr_language_en">الإنجليزية</string>
     <string name="speech_asr_language_ja">اليابانية</string>
-    <string name="speech_asr_language_yue">الكانتونية</string>
     <string name="speech_asr_language_ko">الكورية</string>
     <string name="terminal_title">الطرفية</string>
     <string name="terminal_open">الطرفية</string>

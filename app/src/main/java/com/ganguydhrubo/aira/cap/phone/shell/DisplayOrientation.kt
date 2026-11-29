@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.cap.phone.shell
 
 import android.content.pm.ActivityInfo
 
-/** 后台屏不抢主屏焦点时,系统可能把横屏 Activity 缩在竖屏顶部。按系统报告的应用窗口比例纠正屏方向。 */
+/** When a background display does not take the main screen's focus, the system may squeeze a landscape Activity at the top of a portrait screen. The display orientation is corrected by the app window ratio the system reports. */
 internal object DisplayOrientation {
     fun rotation(
         bufferWidth: Int,

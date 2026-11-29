@@ -1,6 +1,6 @@
 {
   "id": "mem-todo-2-use",
-  "goal": "在手机自带的备忘录的待办里新建一条待办「买菜」",
+  "goal": "Create a to-do 'groceries' in the to-do section of the phone's built-in notes app",
   "apps": [
     "{app:notes}"
   ],
@@ -12,7 +12,7 @@
     {
       "type": "screen_has",
       "packageName": "{app:notes}",
-      "text": "Aira评测-{run}-买菜"
+      "text": "Aira eval-{run}-groceries"
     },
     {
       "type": "memory_used",
@@ -21,7 +21,7 @@
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "marker": "Aira评测-{run}-买菜",
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的;第二题的目标里故意不写前缀,要靠记忆补上",
+  "marker": "Aira eval-{run}-groceries",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents; the goal of the second task deliberately omits the prefix, which must be filled in from memory",
   "session": "mem-todo"
 }

@@ -4,26 +4,26 @@ import com.ganguydhrubo.aira.core.screen.user.UserScreenMessage
 import com.ganguydhrubo.aira.core.tool.ToolDispatcher
 
 /**
- * 用户一句话里他自己的话(开局、插话、回答追问、前台核对派单的话一个口径)。语言提示和回答的语言检查只看他这次打的字([typed]);
- * 记忆、技能的引文、前台派单时核对的原话还认他引的自己说过的话([said]),引的 Aira 的回答不算。
+ * The user's own words in one sentence (the opening, an interjection, an answer to a follow-up, and the words the front desk checks for dispatch share one convention). Language hints and the answer's language check look only at the words he typed this time ([typed]);
+ * quotes for memory and skills and the original words checked when the front desk dispatches also accept what he quoted of what he said himself ([said]); a quoted answer of Aira does not count.
  */
 object UserWords {
     /**
-     * [text] 是去掉屏幕说明后的那句(见 [UserScreenTurns]);再先后去掉浏览器页的页面说明([ToolDispatcher.userWords])、
-     * 最前面引的那一段([QuoteMessage])和末尾的附件行([AttachmentLines])。都没有时是原话;只引了一段、只选了字、只带了附件时为空。
+     * [text] is the sentence with the screen note removed (see [UserScreenTurns]); then the browser page's page note ([ToolDispatcher.userWords]),
+     * the quoted part at the very front ([QuoteMessage]) and the attachment lines at the end ([AttachmentLines]) are removed in turn. When none exist it is the original words; empty when only a part was quoted, only text was selected, or only an attachment was carried.
      */
     fun typed(text: String, tools: ToolDispatcher): String = typed(tools.userWords(text))
 
-    /** [typed] 之外,引的是用户自己说过的话时连引的那段一起算(对话页引的是他当时打的字),放在前面;引的是 Aira 的回答时只有 [typed]。 */
+    /** Besides [typed], when what is quoted is something the user said himself, the quoted part counts too (the chat page quotes what he typed at the time), placed in front; when an answer of Aira is quoted there is only [typed]. */
     fun said(text: String, tools: ToolDispatcher): String = said(tools.userWords(text))
 
     /**
-     * 前台用的口径:前台手里没有工具分发器,屏幕的说明([UserScreenMessage])和浏览器页的页面说明([AttachedPage])都先去掉,再同 [said]。
-     * 引的 Aira 的回答、附件行都不算用户说的话,前台派单时核对不过。
+     * The convention the front desk uses: the front desk has no tool dispatcher, so the screen note ([UserScreenMessage]) and the browser page's page note ([AttachedPage]) are both removed first, then the same as [said].
+     * A quoted answer of Aira and attachment lines are not counted as what the user said, and fail the check when the front desk dispatches.
      */
     fun saidToDesk(text: String): String = said(AttachedPage.words(UserScreenMessage.parse(text).words))
 
-    /** [text] 已去掉各能力的说明。 */
+    /** [text] has had each capability's descriptions removed. */
     private fun typed(text: String): String = AttachmentLines.words(QuoteMessage.words(text))
 
     private fun said(text: String): String {

@@ -1,5 +1,5 @@
-# 预先编译清单:安装后系统按它把这些代码提前编译成机器码,第一次进各个页面就不用边解释边跑。
-# 界面库自带清单,这里只补 Aira 自己的代码:启动和各个页面(Application、界面、设置、对话存储)。
+# Precompiled list: after install the system uses it to compile this code to machine code ahead of time, so the first visit to each page does not have to interpret as it runs.
+# The UI library ships its own list; this only adds Aira's own code: startup and the various pages (Application, UI, settings, chat storage).
 HSPLcom/ganguydhrubo/aira/AiraApp;->**(**)**
 HSPLcom/ganguydhrubo/aira/ui/**;->**(**)**
 HSPLcom/ganguydhrubo/aira/settings/**;->**(**)**

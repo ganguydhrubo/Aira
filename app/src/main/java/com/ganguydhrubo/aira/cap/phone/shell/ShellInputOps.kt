@@ -9,11 +9,11 @@ import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.INJECT_MODE_
 import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.injectMode
 import com.ganguydhrubo.aira.cap.phone.shell.ShellService.Companion.sendPair
 
-// 助手服务:向指定屏幕注入按键与触摸
+// Helper service: injecting key presses and touch onto a given display
 internal inline fun ShellService.injectPair(down: InputEvent, up: InputEvent, displayId: Int, fallback: () -> Boolean): Boolean =
     sendPair({ inject(down, displayId) }, { inject(up, displayId) }, fallback)
 
-/** 同 [injectPair],但定向投给 [targetUid] 拥有的焦点窗口,不经过全局输入焦点。 */
+/** Same as [injectPair], but targeted at the focused window owned by [targetUid], not going through the global input focus. */
 internal inline fun ShellService.injectPairTo(down: InputEvent, up: InputEvent, displayId: Int, targetUid: Int, fallback: () -> Boolean): Boolean =
     sendPair({ injectTo(down, displayId, targetUid) }, { injectTo(up, displayId, targetUid) }, fallback)
 
@@ -29,9 +29,9 @@ internal fun ShellService.inject(event: InputEvent, displayId: Int, waitForFinis
 }
 
 /**
- * 只投给 [targetUid] 拥有的焦点窗口,等处理完再返回;焦点不在它那里时系统拒绝,事件不会落到别的窗口。
- * 用安卓 13 起的隐藏重载 `injectInputEvent(event, mode, targetUid)`,没有这个重载时不注入。
- * 失败只记异常类型:被拒的原因里不含按键,但这条路径输入的是锁屏凭据,不留多余信息。
+ * Delivered only to the focused window owned by [targetUid], returning after it is handled; when focus is not there the system refuses and the event does not land in another window.
+ * Uses the hidden overload `injectInputEvent(event, mode, targetUid)` from Android 13, and when this overload is absent nothing is injected.
+ * A failure records only the exception type: the reason for a refusal contains no key, but this path inputs lock-screen credentials, so no extra information is left.
  */
 @SuppressLint("PrivateApi")
 internal fun ShellService.injectTo(event: InputEvent, displayId: Int, targetUid: Int): Boolean = try {
@@ -44,7 +44,7 @@ internal fun ShellService.injectTo(event: InputEvent, displayId: Int, targetUid:
     false
 }
 
-/** API 34 起注入入口在 InputManagerGlobal,更早在 InputManager。 */
+/** From API 34 the injection entry is in InputManagerGlobal, earlier it is in InputManager. */
 @SuppressLint("PrivateApi")
 internal fun ShellService.inputManager(): Any = runCatching {
     Class.forName("android.hardware.input.InputManagerGlobal").getMethod("getInstance").invoke(null)

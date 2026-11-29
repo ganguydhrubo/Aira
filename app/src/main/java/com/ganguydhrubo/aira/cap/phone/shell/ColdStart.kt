@@ -1,8 +1,8 @@
 package com.ganguydhrubo.aira.cap.phone.shell
 
 /**
- * launch_app cold=true 时能不能结束进程。结束进程会连带清掉这个 App 在任何屏上的状态,
- * 所以只要它在 Aira 的屏以外还有任务(哪怕在后台),就不结束,改为普通启动。
+ * Whether launch_app cold=true can end the process. Ending the process also clears this app's state on any display,
+ * so as long as it has a task outside Aira's display (even in the background) it is not ended, and a normal launch is done instead.
  */
 enum class ColdStart {
     RESTART, WARM, IN_USE;

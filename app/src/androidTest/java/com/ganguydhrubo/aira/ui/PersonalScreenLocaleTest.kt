@@ -121,7 +121,7 @@ class PersonalScreenLocaleTest {
     @Test fun dateFollowsConfigurationWhenLanguageChanges() {
         val date = LocalDate.of(2026, 11, 12)
         val english = Locale.US
-        val chinese = Locale.SIMPLIFIED_CHINESE
+        val japanese = Locale.JAPAN
         fun configuration(locale: Locale) = Configuration().apply { setLocale(locale) }
         fun expected(locale: Locale) = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
             .withLocale(locale).format(date)
@@ -132,8 +132,8 @@ class PersonalScreenLocaleTest {
             }
         }
         compose.onNodeWithText(expected(english)).assertExists()
-        compose.runOnIdle { current.value = configuration(chinese) }
-        compose.onNodeWithText(expected(chinese)).assertExists()
+        compose.runOnIdle { current.value = configuration(japanese) }
+        compose.onNodeWithText(expected(japanese)).assertExists()
         compose.onNodeWithText(expected(english)).assertDoesNotExist()
     }
 }

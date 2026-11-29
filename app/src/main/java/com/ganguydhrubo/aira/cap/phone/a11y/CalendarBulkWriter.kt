@@ -12,8 +12,8 @@ import com.ganguydhrubo.aira.core.screen.uistate.SystemActionResult
 import java.util.TimeZone
 
 /**
- * 用安卓公开的 CalendarContract 在 App 进程里写日程。只选系统报告的可见、可写日历，
- * 不读已有日程；不弹权限框，也不使用 shell 或厂商接口。所有操作一次 applyBatch 提交。
+ * Writes events inside the app process with Android's public CalendarContract. Only calendars the system reports as visible and writable are chosen,
+ * existing events are not read; no permission dialog is shown, and no shell or vendor interface is used. All operations are submitted in one applyBatch.
  */
 internal object CalendarBulkWriter {
     fun insert(context: Context, events: List<SystemAction.AddCalendarEvent>): SystemActionResult {
@@ -49,7 +49,7 @@ internal object CalendarBulkWriter {
         val uris = try {
             resolver.applyBatch(CalendarContract.AUTHORITY, ArrayList(operations)).map { it.uri?.toString() }
         } catch (_: Exception) {
-            // 提供方可能已提交前几条；这里既不能报零写入，也不能让上层自动重写整批。
+            // The provider may have committed the first few; here it must neither report zero writes nor let the upper layer rewrite the whole batch automatically.
             return failed("calendar_write_unconfirmed")
         }
         if (uris.size != events.size || uris.any { it == null || !validEventUri(it) }) {

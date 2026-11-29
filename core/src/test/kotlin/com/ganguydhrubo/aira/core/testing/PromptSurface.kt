@@ -7,8 +7,8 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * 提示词表面的金样:全文写出(不是摘要),审改动时直接看得到差在哪。
- * 金样在 core/src/test/resources/prompt-surface/;重新生成:
+ * Golden files of the prompt surface: written out in full (not a digest), so that when reviewing a change the difference can be seen directly.
+ * The golden files are in core/src/test/resources/prompt-surface/; to regenerate:
  *   ./gradlew :core:test --tests '*PromptSurface*' -PupdateSnapshots
  */
 object PromptSurface {
@@ -22,11 +22,11 @@ object PromptSurface {
             file.writeText(actual)
             return
         }
-        if (!file.exists()) fail("没有金样 ${file.path};用 ./gradlew :core:test --tests '*PromptSurface*' -PupdateSnapshots 生成")
-        assertEquals("提示词表面 $name 变了;确认是有意的改动后用 -PupdateSnapshots 重新生成", file.readText(), actual)
+        if (!file.exists()) fail("There is no golden file ${file.path}; generate it with ./gradlew :core:test --tests '*PromptSurface*' -PupdateSnapshots")
+        assertEquals("Prompt surface $name has changed; after confirming the change is intended, regenerate it with -PupdateSnapshots", file.readText(), actual)
     }
 
-    /** 一种能力组合:系统提示词全文,再列发给模型的工具(名字 + 定义摘要,定义全文在 tools 里)。 */
+    /** One capability combination: the full system prompt, then the tools sent to the model (name + definition digest, the full definition is in tools). */
     fun system(system: String, tools: List<ToolSpec>): String = buildString {
         appendLine(system)
         appendLine()
@@ -34,7 +34,7 @@ object PromptSurface {
         tools.forEach { appendLine("${it.name} #${hash(spec(it))}") }
     }
 
-    /** 一次请求的全貌:系统提示词全文,再按发给模型的顺序列每个工具的定义全文。 */
+    /** The whole picture of one request: the full system prompt, then the full definition of each tool in the order sent to the model. */
     fun layer(system: String, tools: List<ToolSpec>): String = buildString {
         appendLine(system)
         appendLine()
@@ -48,7 +48,7 @@ object PromptSurface {
 
     private fun spec(t: ToolSpec) = "## ${t.name}\n${t.description}\n${t.parametersJsonSchema}\n"
 
-    /** 内部角色(标准、核查、描述、定位等)的提示词全文。 */
+    /** The prompts of internal roles (criteria, verification, description, locating and so on) in full. */
     fun roles(): String = buildString {
         for (name in ROLES) {
             appendLine("## $name")
@@ -62,7 +62,7 @@ object PromptSurface {
         checkNotNull(PromptSurface::class.java.getResourceAsStream("/prompts/roles/$name.md")) { "missing role prompt $name" }
             .bufferedReader(Charsets.UTF_8).use { it.readText() }
 
-    /** 一组「标签 → 发给模型的字」逐条写出。 */
+    /** A group of "label -> text sent to the model" written out one by one. */
     fun entries(items: List<Pair<String, String>>): String = buildString {
         items.forEach { (k, v) -> appendLine("### $k"); appendLine(v) }
     }

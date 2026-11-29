@@ -8,7 +8,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** 一份示范轨迹，只留合并后的步骤。放弃、拒绝、删除或收下后整个目录删掉。 */
+/** One demonstration trace, keeping only the merged steps. After giving up, rejecting, deleting or accepting, the whole directory is deleted. */
 class TeachFiles(dir: File) {
     private val root = File(dir, "teach")
     private val file = File(root, "session.json")

@@ -6,22 +6,22 @@ data class Capabilities(
     val contextTokens: Int,
     val reasoning: Boolean,
     /**
-     * 看图定位(在截图上框出元素)的准度已经过验证。没验证的模型框出来的点,find_visually 要另有佐证才交出去。
+     * The accuracy of visual grounding (boxing elements on a screenshot) has been verified. For a model that has not been verified, find_visually must have other corroboration before handing over a point it boxed.
      */
     val groundingVerified: Boolean = false,
-    /** 服务端怎样复用相同的提示词开头(省钱、提速);由适配器按它决定请求里带不带缓存标记。 */
+    /** How the server reuses an identical prompt beginning (saves money, faster); the adapter decides from it whether the request carries cache markers. */
     val promptCaching: PromptCaching = PromptCaching.Implicit,
-    /** 服务商明确公布的一次请求图片上限;未知时不猜。 */
+    /** The per-request image limit the provider explicitly publishes; when unknown, no guessing. */
     val maxImages: Int = Int.MAX_VALUE,
-    /** 可选的本地压缩触发点，按整份请求的 token 数计。 */
+    /** An optional local compression trigger point, counted in tokens of the whole request. */
     val compactionTriggerTokens: Int? = null,
-    /** 按往返轮数触发压缩:活着的工具往返超过 keepRecent + 这个值就折(null=不按轮数,只按大小)。 */
+    /** Trigger compression by round trips: when live tool round trips exceed keepRecent + this value they are folded (null = not by round count, only by size). */
     val compactionEveryRounds: Int? = null,
 )
 
 /**
- * [Implicit]:服务端自动按相同开头复用,请求里不用标。[Explicit]:要在消息上标出缓存到哪里(cache_control),
- * 不标就不复用。[None]:不复用。
+ * [Implicit]: the server reuses an identical beginning automatically, no marking in the request. [Explicit]: the message must mark where the cache goes up to (cache_control),
+ * and without marking nothing is reused. [None]: no reuse.
  */
 enum class PromptCaching(val wire: String) {
     Implicit("implicit"), Explicit("explicit"), None("none");

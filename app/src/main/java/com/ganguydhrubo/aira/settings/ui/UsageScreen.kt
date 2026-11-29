@@ -103,13 +103,13 @@ import com.ganguydhrubo.aira.i18n.uiLocale
 import kotlin.math.roundToInt
 import com.ganguydhrubo.aira.settings.ui.models.pick
 
-/** 用量页顶上的五段:前四段是固定的范围,[Custom] 打开日期选择。 */
+/** The five segments at the top of the usage page: the first four are fixed ranges, [Custom] opens the date picker. */
 enum class UsagePreset(private val labelRes: Int) {
     Day(R.string.usage_24h), Week(R.string.usage_7d), Month(R.string.usage_30d), Quarter(R.string.usage_90d), Custom(R.string.usage_custom);
 
     val label: String get() = tr(labelRes)
 
-    /** 这一段对应的范围;[Custom] 要给出 [from]..[to](本地日期)。 */
+    /** The range this segment stands for; [Custom] must give [from]..[to] (local dates). */
     fun range(from: LocalDate?, to: LocalDate?): UsageRange = when (this) {
         Day -> UsageRange.Last24Hours
         Week -> UsageRange.LastDays(7)
@@ -119,10 +119,10 @@ enum class UsagePreset(private val labelRes: Int) {
     }
 }
 
-/** 按模型排行里的一行:[share] 是占这一排(全部服务商,或选中的那家)的比例。 */
+/** One row of the ranking by model: [share] is the share of this ranking (all providers, or the selected one). */
 data class ModelRank(val provider: ProviderUsage, val model: ModelUsage, val share: Double)
 
-/** Token 用量的文字、数字写法和图表用的小规则。 */
+/** Text, number formats and small rules for charts of Token usage. */
 object UsageCopy {
     val TITLE: String get() = tr(R.string.usage_title)
     val NONE: String get() = tr(R.string.usage_none)
@@ -141,23 +141,15 @@ object UsageCopy {
     val CHANGE_DATES: String get() = tr(R.string.usage_change_dates)
     const val UNIT = "Token"
 
-    /** 图表里有自己颜色的服务商最多几家(主题里 [AiraColors.series] 的个数),其余在趋势图里归为「其他」。 */
+    /** At most how many providers have their own colour in the chart (the number of [AiraColors.series] in the theme), the rest are grouped as "Other" in the trend chart. */
     const val COLORED = 3
 
     /**
-     * token 数:一万以下照写;往上按万、亿,保留三位有效数字(四舍五入,去掉末尾的 0),
-     * 例如 8765、1.23 万、12.3 万、123 万、1.5 亿;繁体写成萬、億。
+     * Token count: below ten thousand it is written as is; above that it uses K/M/B with three significant digits (rounded, trailing 0 removed),
+     * for example 8765, 12.3K, 123K, 1.23M, 1.5B.
      */
     fun tokens(n: Long): String {
         if (n < 10_000) return n.toString()
-        val wan = round3(BigDecimal(n).divide(BigDecimal(10_000)))
-        val locale = uiLocale()
-        if (locale.language == "zh") {
-            val hant = locale.script == "Hant"
-            if (wan < BigDecimal(10_000)) return "${wan.stripTrailingZeros().toPlainString()} ${if (hant) "萬" else "万"}"
-            val yi = round3(BigDecimal(n).divide(BigDecimal(100_000_000)))
-            return "${yi.stripTrailingZeros().toPlainString()} ${if (hant) "億" else "亿"}"
-        }
         return formatMetricTokens(n, ::round3)
     }
 
@@ -185,12 +177,12 @@ object UsageCopy {
         RoundingMode.HALF_UP,
     )
 
-    /** 设置首页那一行的值:近 7 天的合计,没有时写「还没有」。 */
+    /** Value of the row on the Settings home: the total of the last 7 days, "None yet" when there is none. */
     fun settingsValue(weekTokens: Long): String = if (weekTokens <= 0) NONE else tr(R.string.usage_last_7d, tokens(weekTokens))
 
     fun calls(n: Long) = trPlural(R.plurals.times, n.toInt())
 
-    /** 占比:不到 1% 但不是 0 时写「<1%」。 */
+    /** Share: when under 1% but not 0 write "<1%". */
     fun percent(share: Double): String {
         if (share > 0 && share < 0.01) return "<1%"
         return "${(share * 100).roundToInt()}%"
@@ -206,12 +198,12 @@ object UsageCopy {
         UsageStep.Week -> tr(R.string.usage_weekly)
     }
 
-    /** 本地日期:今年的不写年份。 */
+    /** Local date: this year's dates do not carry the year. */
     fun date(d: LocalDate, today: LocalDate): String =
         if (d.year == today.year) tr(R.string.date_month_day, d.monthValue, d.month.getDisplayName(java.time.format.TextStyle.SHORT, uiLocale()), d.dayOfMonth)
         else tr(R.string.date_year_month_day, d.year, d.monthValue, d.month.getDisplayName(java.time.format.TextStyle.SHORT, uiLocale()), d.dayOfMonth)
 
-    /** 范围选择下面那一行,写出实际是哪几天。 */
+    /** The line under the range selector, stating which days it actually is. */
     fun rangeText(range: UsageRange, today: LocalDate): String = when (range) {
         UsageRange.Last24Hours -> tr(R.string.usage_past_24h)
         is UsageRange.LastDays -> tr(R.string.usage_until_today, date(UsageQuery.days(range, today).first, today))
@@ -220,7 +212,7 @@ object UsageCopy {
         }
     }
 
-    /** 趋势图下面的刻度:按小时写「18:00」(此刻那一格写「现在」),按天、按周写「10/27」(今天写「今天」)。 */
+    /** Ticks under the trend chart: by hour write "18:00" (the current slot says "Now"), by day or by week write "10/27" (today says "Today"). */
     fun axis(b: UsageBucket, step: UsageStep, today: LocalDate, last: Boolean = false): String = when {
         step == UsageStep.Hour && last -> tr(R.string.usage_now)
         step == UsageStep.Hour -> "%d:%02d".format(b.start.hour, b.start.minute)
@@ -228,7 +220,7 @@ object UsageCopy {
         else -> "${b.start.monthValue}/${b.start.dayOfMonth}"
     }
 
-    /** 点中一根柱子时说的是哪段时间。 */
+    /** What period is meant when one bar is tapped. */
     fun period(b: UsageBucket, step: UsageStep, today: LocalDate): String = when (step) {
         UsageStep.Hour -> "%d:%02d".format(b.start.hour, b.start.minute)
         UsageStep.Day -> date(b.start.toLocalDate(), today)
@@ -239,10 +231,10 @@ object UsageCopy {
         }
     }
 
-    /** 这家服务商在图表里用第几种颜色;排在 [COLORED] 家之后的为 null(灰色、趋势图里归「其他」)。 */
+    /** Which colour number this provider uses in the chart; those after [COLORED] providers are null (grey, grouped as "Other" in the trend chart). */
     fun colorSlot(p: ProviderUsage): Int? = p.order.takeIf { it < COLORED }
 
-    /** 网格线的顶:不小于 [max] 的 1、2、4、6、8 乘 10 的幂,一半处的刻度也是整数。 */
+    /** The top of the grid lines: 1, 2, 4, 6, 8 times a power of 10 that is not less than [max], and the tick at half is also an integer. */
     fun niceMax(max: Long): Long {
         if (max <= 0) return 1
         var scale = 1L
@@ -250,7 +242,7 @@ object UsageCopy {
         return listOf(1L, 2L, 4L, 6L, 8L, 10L).map { it * scale }.first { it >= max }
     }
 
-    /** 按模型排行:选了服务商只列这家的,没选列全部服务商的;按 token 从多到少,占比按这一排的合计。 */
+    /** Ranking by model: if a provider is selected only its models are listed, otherwise all providers'; from most to fewest tokens, share is of this ranking's total. */
     fun modelRanking(report: UsageReport, providerId: String?): List<ModelRank> {
         val from = providerId?.let { id -> listOfNotNull(report.provider(id)) } ?: report.providers
         val rows = from.flatMap { p -> p.models.map { p to it } }
@@ -261,15 +253,15 @@ object UsageCopy {
 }
 
 /**
- * 设置 › Token 用量。选时间和查看总用量及三张图：用量趋势(按服务商叠起来)、
- * 按服务商排行(点一家选中,再点取消)、按模型排行(可切服务商)。选中的服务商只影响图里亮哪家、模型列哪家的,
- * 总用量始终是全部。账本每记一笔([UsageLedger.version])就重新统计;本地时区在统计时换算。
- * 服务商的当前额度在服务商页面上看([UsageAllowanceCard])。
+ * Settings > Token usage. Pick a time range and see the total usage and three charts: usage trend (stacked by provider),
+ * ranking by provider (tap one to select, tap again to deselect), ranking by model (provider can be switched). The selected provider only affects which one is lit in the charts and which one's models are listed,
+ * the total usage is always all. Every time the ledger records an entry ([UsageLedger.version]) it is counted again; the local time zone is applied when counting.
+ * A provider's current allowance is seen on the provider page ([UsageAllowanceCard]).
  */
 @Composable
 fun UsageScreen(ledger: UsageLedger, store: ProviderStore, onBack: () -> Unit) {
     var preset by rememberSaveable { mutableStateOf(UsagePreset.Week) }
-    // 自定义范围的两头,存成纪元日(rememberSaveable 能存的类型)
+    // The two ends of the custom range, stored as epoch days (a type rememberSaveable can store)
     var customFrom by rememberSaveable { mutableStateOf<Long?>(null) }
     var customTo by rememberSaveable { mutableStateOf<Long?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -280,11 +272,11 @@ fun UsageScreen(ledger: UsageLedger, store: ProviderStore, onBack: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val report by produceState<UsageReport?>(null, version, range, live) {
         value = withContext(Dispatchers.Default) {
-            // 连着的服务商按连接先后传进去,配色按这个先后固定
+            // Connected providers are passed in by connection order, and the colours are fixed by that order
             UsageQuery.report(ledger.snapshot(), range, Instant.now(), zone, live.associate { it.id to it.name })
         }
     }
-    // 换了时间后选中的服务商在这段里没有用量了,就退回全部
+    // After the time range changes, if the selected provider has no usage in it, fall back to all
     LaunchedEffect(report) {
         val r = report ?: return@LaunchedEffect
         if (selected?.let(r::provider) == null) selected = null
@@ -313,17 +305,17 @@ fun UsageScreen(ledger: UsageLedger, store: ProviderStore, onBack: () -> Unit) {
 }
 
 /**
- * 不带状态的用量页，便于测试。[report] 为 null 表示还在统计历史用量。
- * [onPreset] 收到 [UsagePreset.Custom] 时由调用方打开日期选择;已经是自定义时点「改日期」也打开([onPickCustom])。
- * [selected] 是选中的服务商(null 为全部),点排行或胶囊经 [onSelect] 改。
+ * The usage page without state, easy to test. [report] null means historical usage is still being counted.
+ * [onPreset] When [onPreset] receives [UsagePreset.Custom] the caller opens the date picker; when already custom, tapping "Change dates" also opens it ([onPickCustom]).
+ * [selected] [selected] is the selected provider (null for all), changed through [onSelect] by tapping a ranking row or a capsule.
  */
 @Composable
 fun UsageContent(
     report: UsageReport?,
     preset: UsagePreset,
     today: LocalDate,
-    selected: String?,
-    onPreset: (UsagePreset) -> Unit,
+ * When [onPreset] receives [UsagePreset.Custom] the caller opens the date picker; when already custom, tapping "Change dates" also opens it ([onPickCustom]).
+ * [selected] is the selected provider (null for all), changed through [onSelect] by tapping a ranking row or a capsule.
     onPickCustom: () -> Unit,
     onSelect: (String?) -> Unit,
     onBack: () -> Unit,
@@ -401,7 +393,7 @@ fun UsageContent(
 
 private fun seriesColor(c: AiraColors, p: ProviderUsage): Color = UsageCopy.colorSlot(p)?.let { c.series.getOrNull(it) } ?: c.seriesOther
 
-/** 总用量卡:大字是输入加输出,下面一排输入、输出、缓存命中、调用次数。 */
+/** Total usage card: the big number is input plus output, below it a row of input, output, cache hits, number of calls. */
 @Composable
 private fun TotalsCard(t: UsageTotals) {
     val c = AiraTheme.colors
@@ -438,7 +430,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** 一张图的卡片:左边标题,右边一句小字。 */
+/** One chart card: title on the left, one small line on the right. */
 @Composable
 private fun ChartCard(title: String, hint: String, content: @Composable () -> Unit) {
     val c = AiraTheme.colors
@@ -455,7 +447,7 @@ private fun ChartCard(title: String, hint: String, content: @Composable () -> Un
 
 private val CardTitle = AiraType.Value.copy(fontWeight = FontWeight.SemiBold)
 
-/** 没有用量时:一张居中的说明卡。 */
+/** When there is no usage: a centred explanation card. */
 @Composable
 private fun EmptyCard() {
     val c = AiraTheme.colors
@@ -472,8 +464,8 @@ private fun EmptyCard() {
 }
 
 /**
- * 排行的一行:名字、横条(颜色是服务商的)、用量和占比。[dim] 时整行变淡(选了别的服务商),[bold] 时名字加粗(选中的);
- * [muted] 的名字用辅助文字色(已删除的服务商)。
+ * One ranking row: name, horizontal bar (colour is the provider's), usage and share. With [dim] the whole row fades (another provider selected), with [bold] the name is bold (the selected one);
+ * [muted] the name with [muted] uses the secondary text colour (a deleted provider).
  */
 @Composable
 private fun RankRow(
@@ -481,7 +473,7 @@ private fun RankRow(
     dim: Boolean = false, bold: Boolean = false, onClick: (() -> Unit)? = null, tag: String,
 ) {
     val c = AiraTheme.colors
-    Row(
+ * the name with [muted] uses the secondary text colour (a deleted provider).
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clip(RowShape).clickable(role = Role.Button, onClick = onClick) else Modifier)
             .alpha(if (dim) 0.4f else 1f)
@@ -518,7 +510,7 @@ private val RankMono = AiraType.Hint.copy(fontWeight = FontWeight.Medium, fontFa
 private val RankValue = AiraType.Caption
 private val RankShare = AiraType.Micro
 
-/** 切换服务商的胶囊:选中时强调色实底;[deleted] 的名字变淡、后面写「（已删除）」。 */
+/** Capsule to switch provider: when selected an accent-coloured fill; the name of a [deleted] one fades, with "(deleted)" written after it. */
 @Composable
 private fun UsageChip(text: String, selected: Boolean, onClick: () -> Unit, deleted: Boolean = false, tag: String) {
     val c = AiraTheme.colors
@@ -542,13 +534,13 @@ private fun UsageChip(text: String, selected: Boolean, onClick: () -> Unit, dele
 
 private val ChipText = AiraType.Body.copy(fontWeight = FontWeight.Medium)
 
-/** 趋势图里的一段:有自己颜色的服务商各一段([slot] 是颜色序号),其余合成「其他」([slot] 为 null)。 */
+/** One segment in the trend chart: each provider with its own colour has one segment ([slot] is the colour number), the rest are merged as "Other" ([slot] is null). */
 private data class StackPart(val slot: Int?, val tokens: Long)
 
 /**
- * 用量趋势:每格一根柱子,按服务商叠起来(有颜色的在下、「其他」在最上),段与段、柱与柱之间留 2dp,每根柱子顶上圆角 4dp。
- * 右边留一列写两条虚线网格的刻度(整数的顶和一半)。点一根在上方写出这一格的合计和各家的用量,再点一次收起;
- * 选了服务商时别家的段淡到四分之一。
+ * Usage trend: one bar per slot, stacked by provider (coloured ones at the bottom, "Other" at the top), 2dp between segments and between bars, 4dp rounded corners at the top of each bar.
+ * On the right a column is kept for the ticks of two dashed grid lines (the integer top and the half). Tapping a bar writes this slot's total and each provider's usage above it, tapping again collapses it;
+ * when a provider is selected the segments of others fade to a quarter.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -561,7 +553,7 @@ private fun TrendChart(report: UsageReport, selected: String?, today: LocalDate)
     val colored = report.providers.filter { UsageCopy.colorSlot(it) != null }.sortedBy { it.order }
     val hasOthers = report.providers.any { UsageCopy.colorSlot(it) == null && it.totals.tokens > 0 }
     val selectedSlot = selected?.let(byId::get)?.let { UsageCopy.colorSlot(it) ?: -1 }
-    // 自下而上:有颜色的按先后,「其他」在最上
+    // From bottom to top: coloured ones in order, "Other" at the very top
     val slots: List<Int?> = colored.map(UsageCopy::colorSlot) + if (hasOthers) listOf(null) else emptyList()
     val stacks = series.map { b ->
         val bySlot = b.byProvider.entries.groupBy { byId[it.key]?.let(UsageCopy::colorSlot) }
@@ -578,7 +570,7 @@ private fun TrendChart(report: UsageReport, selected: String?, today: LocalDate)
     Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(132.dp)) {
         Canvas(
             Modifier.fillMaxSize().testTag("usage-chart")
-                .semantics { contentDescription = "${UsageCopy.TREND}，${UsageCopy.stepLabel(report.step)}" }
+                .semantics { contentDescription = "${UsageCopy.TREND}, ${UsageCopy.stepLabel(report.step)}" }
                 .pointerInput(series, rtl) {
                     detectTapGestures { o ->
                         val plot = size.width - gutter.toPx()
@@ -623,7 +615,7 @@ private fun TrendChart(report: UsageReport, selected: String?, today: LocalDate)
                 }
             }
         }
-        // 网格刻度写在右边那一列
+        // Grid ticks are written in the right-hand column
         GridLabel(UsageCopy.tokens(nice), Modifier.align(Alignment.TopEnd).offset(y = (-7).dp))
         GridLabel(UsageCopy.tokens(nice / 2), Modifier.align(Alignment.CenterEnd).offset(y = (-7).dp))
         tapped?.let { i -> TrendTip(series[i], report, i, gutter, today) }
@@ -657,7 +649,7 @@ private fun GridLabel(text: String, modifier: Modifier) {
 
 private val GridText = AiraType.Micro
 
-/** 点中一根柱子时的说明:哪段时间、合计,下面各家服务商各一行(按用量从多到少);横向对着那根柱子,不出图的左右边。 */
+/** Description when one bar is tapped: which period, the total, and below one row per provider (from most to least usage); horizontally aligned to that bar, not going past the left and right edges of the chart. */
 @Composable
 private fun TrendTip(b: UsageBucket, report: UsageReport, index: Int, gutter: Dp, today: LocalDate) {
     val c = AiraTheme.colors
@@ -680,7 +672,7 @@ private fun TrendTip(b: UsageBucket, report: UsageReport, index: Int, gutter: Dp
         )
         rows.forEach { (id, v) ->
             val name = report.provider(id)?.let(UsageCopy::providerName) ?: id
-            Text("$name　${UsageCopy.tokens(v)}", style = TipText, color = c.bg, maxLines = 1)
+            Text("$name  ${UsageCopy.tokens(v)}", style = TipText, color = c.bg, maxLines = 1)
         }
     }
 }
@@ -688,11 +680,11 @@ private fun TrendTip(b: UsageBucket, report: UsageReport, index: Int, gutter: Dp
 private val TipShape = AiraShapes.Tile
 private val TipText = AiraType.Micro
 
-/** 自定义范围的日期选择:只能选账本还留着的日子(最近 [UsageLedger.KEEP_DAYS] 天)到今天,两头都选了才可查看。 */
+/** Date picker for the custom range: only days the ledger still keeps (the last [UsageLedger.KEEP_DAYS] days) up to today can be chosen, and viewing is only possible once both ends are chosen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UsageRangePicker(today: LocalDate, from: LocalDate?, to: LocalDate?, onPicked: (LocalDate, LocalDate) -> Unit, onDismiss: () -> Unit) {
-    // 日期选择器的日期是 UTC 零点的毫秒数
+    // The date picker's date is milliseconds at UTC midnight
     fun millis(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     fun date(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
     val earliest = today.minusDays(UsageLedger.KEEP_DAYS.toLong())

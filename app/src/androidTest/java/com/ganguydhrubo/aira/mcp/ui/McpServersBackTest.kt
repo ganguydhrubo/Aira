@@ -18,10 +18,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
-/** MCP 服务器页的返回:页内逐级回上一层,到了服务列表才离开这一页(以前系统返回键直接退出整页)。 */
+/** Back on the MCP servers page: go back one level at a time inside the page, and leave the page only when the service list is reached (before, the system back key quit the whole page directly). */
 @RunWith(AndroidJUnit4::class)
 class McpServersBackTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -33,12 +33,12 @@ class McpServersBackTest {
         var left = 0
         compose.setContent { McpServersScreen(store, onBack = { left++ }) }
 
-        compose.onNodeWithText("MCP 服务器").assertIsDisplayed()
-        compose.onNodeWithText("浏览服务目录").performClick()
-        compose.onNodeWithText("MCP 服务").assertIsDisplayed()
+        compose.onNodeWithText("MCP servers").assertIsDisplayed()
+        compose.onNodeWithText("Browse service catalog").performClick()
+        compose.onNodeWithText("MCP services").assertIsDisplayed()
 
         Espresso.pressBack()
-        compose.onNodeWithText("MCP 服务器").assertIsDisplayed()
+        compose.onNodeWithText("MCP servers").assertIsDisplayed()
         assertEquals(0, left)
 
         Espresso.pressBack()

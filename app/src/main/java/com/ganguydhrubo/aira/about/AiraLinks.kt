@@ -4,7 +4,7 @@ import com.ganguydhrubo.aira.R
 import com.ganguydhrubo.aira.i18n.tr
 import java.net.URLEncoder
 
-/** Aira 对外的地址都在这里:仓库、问题、检查更新用的两个来源。换地址只改这一处。 */
+/** All Aira's outside addresses live here: the repo, issues, and the two sources used to check for updates. Change an address in this one place only. */
 object AiraLinks {
     const val REPO = "https://github.com/ganguydhrubo/Aira"
     const val REPO_LABEL = "github.com/ganguydhrubo/Aira"
@@ -16,10 +16,10 @@ object AiraLinks {
     const val TELEGRAM_HANDLE = "@druboG"
     const val EMAIL = "gangulydhrubo@gmail.com"
     const val MAILTO = "mailto:$EMAIL"
-    /** 检查更新只问 GitHub 发布页(不登录,每小时有次数限制)。 */
+    /** Update checks only ask the GitHub releases page (no login, hourly rate limit). */
     const val LATEST_RELEASE_API = "https://api.github.com/repos/ganguydhrubo/Aira/releases/latest"
 
-    /** 反馈时预先填进问题模板的设备与版本信息。 */
+    /** Device and version info pre-filled into the issue template when sending feedback. */
     data class Device(
         val manufacturer: String,
         val model: String,
@@ -29,7 +29,7 @@ object AiraLinks {
         val build: String,
     )
 
-    /** 预先填好的问题正文:机型、安卓版本、Aira 版本三行,下面留空几段给用户写。 */
+    /** Pre-filled issue body: three lines (model, Android version, Aira version), with a few blank sections below for the user to write in. */
     fun issueBody(d: Device): String {
         val model = if (d.model.startsWith(d.manufacturer, ignoreCase = true)) d.model else "${d.manufacturer} ${d.model}"
         return buildString {
@@ -37,7 +37,7 @@ object AiraLinks {
         }
     }
 
-    /** 新建问题的地址,标题留空、正文预先填好;参数按 URL 编码(空格写成 %20)。 */
+    /** Address for a new issue, title blank and body pre-filled; parameters are URL-encoded (space written as %20). */
     fun issueUrl(d: Device): String = "$NEW_ISSUE?title=&body=${encode(issueBody(d))}"
 
     private fun encode(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")

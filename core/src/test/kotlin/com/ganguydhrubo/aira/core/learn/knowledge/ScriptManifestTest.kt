@@ -10,7 +10,7 @@ class ScriptManifestTest {
         val list = ScriptManifest.parse("""[
             {"file":"scripts/palettes.py","runnable":true,"needs":["apk:py3-pillow"],"extra":1},
             {"file":"scripts/fetch.mjs","runnable":true,"network":true},
-            {"file":"scripts/login.py","runnable":false,"reason":"需要账号授权"},
+            {"file":"scripts/login.py","runnable":false,"reason":"Needs account authorization"},
             {"file":"../../etc/passwd","runnable":true},
             {"file":"/bin/sh","runnable":true}
         ]""")
@@ -29,7 +29,7 @@ class ScriptManifestTest {
         val net = ScriptEntry("scripts/fetch.mjs", runnable = true, network = true)
         assertEquals(false to ScriptManifest.NEEDS_NETWORK, ScriptManifest.effectiveRunnable(net, networkAllowed = false))
         assertEquals(true to null, ScriptManifest.effectiveRunnable(net, networkAllowed = true))
-        assertEquals(false to "需要账号授权", ScriptManifest.effectiveRunnable(ScriptEntry("scripts/a.py", false, reason = "需要账号授权"), true))
+        assertEquals(false to "Needs account authorization", ScriptManifest.effectiveRunnable(ScriptEntry("scripts/a.py", false, reason = "Needs account authorization"), true))
         assertEquals(false, ScriptManifest.effectiveRunnable(ScriptEntry("scripts/a.rb", true), true).first)
     }
 }

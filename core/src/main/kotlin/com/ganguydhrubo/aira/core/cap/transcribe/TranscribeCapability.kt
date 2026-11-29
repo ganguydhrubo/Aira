@@ -8,7 +8,7 @@ import com.ganguydhrubo.aira.core.prompt.Prompts
 import com.ganguydhrubo.aira.core.tool.AgentTool
 import com.ganguydhrubo.aira.core.tool.ToolContext
 
-/** 转写能力:把工作区里的音频文件转成文字;动态端口由目录和执行按当前选择过滤。 */
+/** Transcription capability: turns audio files in the workspace into text; dynamic ports are filtered by the catalogue and execution according to the current choice. */
 const val TRANSCRIBE = "transcribe"
 
 internal class TranscribeCapability(

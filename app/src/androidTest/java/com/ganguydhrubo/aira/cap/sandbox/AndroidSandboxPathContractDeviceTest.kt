@@ -7,7 +7,7 @@ import com.ganguydhrubo.aira.core.cap.sandbox.SandboxPort
 import org.junit.runner.RunWith
 import java.io.File
 
-/** 路径规则契约在真机的文件系统上跑(符号链接、canonicalFile 的行为以安卓为准)。 */
+/** The path rule contract runs on a real device's file system (symbolic links and canonicalFile behave by Android). */
 @RunWith(AndroidJUnit4::class)
 class AndroidSandboxPathContractDeviceTest : SandboxPathContract() {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext

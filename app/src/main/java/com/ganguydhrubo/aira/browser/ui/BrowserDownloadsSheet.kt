@@ -58,8 +58,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraShapes
 import kotlinx.coroutines.delay
 
 /**
- * 下载面板:系统下载里的这个 App 的下载,最新的在前;每秒刷新一次。
- * 正在下载的可取消;下完的点一行打开,旁边分享或删除;删除前确认。
+ * The downloads panel: this App's downloads among the system downloads, newest first; refreshed once a second.
+ * One in progress can be cancelled; a finished one opens when its row is tapped, with share or delete beside it; deleting asks for confirmation first.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

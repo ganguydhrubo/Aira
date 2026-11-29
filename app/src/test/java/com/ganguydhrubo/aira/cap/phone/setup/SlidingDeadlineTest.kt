@@ -28,7 +28,7 @@ class SlidingDeadlineTest {
         assertFalse(result.await())
     }
 
-    /** 引导页开着放了九分多钟才去系统设置:从这时起再看 10 分钟,不按第一次开始的时候收工。 */
+    /** The guide page was left open for over nine minutes before going to system settings: from this moment watch for another 10 minutes, rather than wrapping up from when it first started. */
     @Test
     fun extendingWhileWaitingCountsFromThen() = runTest {
         val d = deadline()

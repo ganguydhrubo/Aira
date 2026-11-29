@@ -20,7 +20,7 @@ import com.ganguydhrubo.aira.task.TaskService.Companion.notifyDelivery
 import com.ganguydhrubo.aira.task.TaskService.Companion.ID_RESULT
 import com.ganguydhrubo.aira.task.TaskService.Companion.start
 
-// 任务服务:并发名额、追问排队与渠道回执
+// Task service: concurrency slots, follow-up queueing and channel receipts
 internal fun TaskService.localDeliveryChannel(scheduled: Boolean) = LocalChannel { _, delivery ->
     if (delivery is Delivery.Ask) {
         center.byConversation(delivery.threadId)?.let(::refreshNotifications)
@@ -35,9 +35,9 @@ internal fun TaskService.localDeliveryChannel(scheduled: Boolean) = LocalChannel
 }
 
 /**
- * 任务办完时自己发不发「任务完成」通知:运行 [runKey] 以 [end] 收尾、有前台此刻正跟着它并会把这个结局说出来
- * ([deskReportsEnding])时不发,前台那一条就是唯一的声音;进程没了以后补送的([Delivery.Result.restored])、
- * 找不到是哪次运行的,和其余情况一样照旧自己发。
+ * Whether a task sends its own "Task complete" notification when it finishes: when run [runKey] ends with [end] and a foreground is following it right now and will say this outcome
+ * ([deskReportsEnding]), it does not send, and the foreground's one is the only voice; ones delivered late after the process was gone ([Delivery.Result.restored]),
+ * and ones where it cannot be found which run it was, send their own as in all other cases.
  */
 internal fun ownResultNotice(
     delivery: Delivery.Result,
@@ -53,24 +53,24 @@ internal fun TaskService.limit(): ParallelLimit {
         .also { taskState._parallelLimit.value = it }
 }
 
-/** 登记处里没人用的最小槽位;只在登记处的锁内调用。 */
+/** The smallest slot not used by anyone in the registry; call it only inside the registry's lock. */
 internal fun TaskService.freeSlot(): Int {
     val used = center.runs().map { it.slot }.toSet()
     return generateSequence(0) { it + 1 }.first { it !in used }
 }
 
-/** 这个对话空着就当场开始;还有任务就留在持久队列里,它收尾时([onRunEnded])交出来。查与留在同一把锁里。 */
+/** If this conversation is idle, start on the spot; if it still has a task, keep it in the persistent queue and hand it out when that task ends ([onRunEnded]). The check and the keeping are under the same lock. */
 internal fun TaskService.deferMessage(threadId: String, text: String, messageId: String) {
-    // 暂停时不留给下一件:恢复后不能自己跑起来
+    // When paused do not leave it for the next one: it must not run by itself after resume
     if (pausedBlocks()) return
     val item = QueuedFollowUp(messageId, threadId, text, System.currentTimeMillis(), QueuedSource.Fallback)
     if (center.deferOrStart(threadId, text, messageId, QueuedSource.Fallback)) startFollowUp(item)
     else keepForeground()
 }
 
-/** 用户明确选了「排队」:这个对话还有任务就写进持久队列;刚好空了就当场开始。 */
+/** The user explicitly chose "queue": if this conversation still has a task, write it into the persistent queue; if it has just become idle, start on the spot. */
 internal fun TaskService.queueFollowUp(threadId: String, text: String, messageId: String, source: QueuedSource) {
-    // 暂停时不入队:入了队,恢复后就会自己跑起来。调用方写进去的那一项也拿掉
+    // When paused do not enqueue: if enqueued, it would run by itself after resume. The item the caller wrote is also removed
     if (pausedBlocks()) {
         center.followUps.remove(messageId)
         finishPausedStart(com.ganguydhrubo.aira.core.run.RunProvenance(), null, null, null, null, null, followUp = null)
@@ -78,20 +78,20 @@ internal fun TaskService.queueFollowUp(threadId: String, text: String, messageId
     }
     val item = QueuedFollowUp(messageId, threadId, text, System.currentTimeMillis(), source)
     if (center.deferOrStart(threadId, text, messageId, source)) {
-        // 这个对话刚空:不先入队,直接走 startNew;若这中间又来了任务,tryStart 会把它原子放回队列
+        // This conversation has just become idle: do not enqueue first, go straight to startNew; if another task arrives in between, tryStart puts it back into the queue atomically
         startFollowUp(item)
     } else {
         keepForeground()
     }
 }
 
-/** 取这个对话的下一件;只取一件,由 startNew 登记或放回。 */
+/** Take the next one of this conversation; take only one, and startNew registers or puts it back. */
 internal fun TaskService.drainReady(conversationId: String?) {
     if (pausedBlocks() || teachingBlocks()) return
     center.takeReady(conversationId).forEach(::startFollowUp)
 }
 
-/** 起动一件排队项;先确认已经写盘,起不来就放回队列,别停在 claim 状态。 */
+/** Start a queued item; first confirm it has been written to disk, and if it cannot start put it back into the queue, and do not stay in the claim state. */
 internal fun TaskService.startFollowUp(item: QueuedFollowUp) {
     if (!center.persistFollowUp(item)) return
     runCatching {
@@ -110,8 +110,8 @@ internal fun TaskService.acknowledgeChannel(peer: ChannelPeer?, messageId: Strin
 }
 
 /**
- * 每个新登记的任务只确认一次，不转发运行阶段。立即进入可靠送达账本并占住发送顺序，
- * 网络发送在后台进行；重复消息不会建任务，因此也不会再确认。
+ * Each newly registered task is acknowledged only once, and run stages are not forwarded. It goes at once into the reliable delivery ledger and takes its place in the send order,
+ * and the network send happens in the background; a duplicate message does not create a task, so it is not acknowledged again.
  */
 internal fun TaskService.acceptChannel(run: TaskRun) {
     val peer = run.channelPeer ?: return
@@ -121,7 +121,7 @@ internal fun TaskService.acceptChannel(run: TaskRun) {
     }
 }
 
-/** 排队中的任务被取消(已移出队伍):没开跑,直接记为已取消;排在它后面的下一件接着取。 */
+/** A queued task is cancelled (already removed from the line): it never started, so record it directly as cancelled; the next one behind it is taken in turn. */
 internal fun TaskService.cancelQueued(run: TaskRun) {
     run.handoffUnconsumed(cancelled = true)
     run.mcpExternalId?.let { (application as com.ganguydhrubo.aira.AiraApp).remoteTasks.ended(it, TaskState.Cancelled, run.steers.value, run.runId.value, run.sharedFiles.value) }

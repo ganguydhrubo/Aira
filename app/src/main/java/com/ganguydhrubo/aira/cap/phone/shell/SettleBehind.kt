@@ -1,32 +1,32 @@
 package com.ganguydhrubo.aira.cap.phone.shell
 
 /**
- * 收尾时挪到主屏后面的任务,等它们真的退到用户看不见的地方(纯逻辑,不碰系统接口,单元测试直接测)。
+ * Tasks moved behind the main screen at wrap-up, waiting until they have really retreated to somewhere the user cannot see (pure logic, touches no system interfaces, directly unit-tested).
  *
- * 挪过去以后系统要放一段 TO_BACK 过渡,这期间 TaskInfo.isVisible 仍是 true,不能拿某一次读到的「看得见」当失败,
- * 所以隔 [POLL_MS] 看一次:都看不见了就定下来;还看得见的每隔 [REORDER_EVERY_MS] 再排一次到最后面;
- * 到 [TIMEOUT_MS] 还看得见的不能留在用户眼前,交给退路([Plan.Done.fallback]):挪回 Aira 的屏随屏关掉,挪不回再直接关掉
- * (和挪过去又出声的同一条路),结果里记成没留下。已经不在主屏的(被别的任务拿去用了,或已经关了)不再管,也不算留下。
+ * After the move the system plays a TO_BACK transition, during which TaskInfo.isVisible is still true, so one read of "visible" cannot be taken as failure;
+ * so it looks once every [POLL_MS]: when none is visible any more it settles; ones still visible are arranged to the very back again every [REORDER_EVERY_MS];
+ * ones still visible at [TIMEOUT_MS] must not stay in front of the user and are given to the fallback ([Plan.Done.fallback]): moved back to Aira's display and closed with it, and closed directly if they cannot be moved back
+ * (the same path as ones that made sound again after the move), recorded as not kept. Ones no longer on the main screen (taken by another task, or already closed) are left alone and do not count as kept.
  */
 object SettleBehind {
     const val TIMEOUT_MS = 2_000L
     const val REORDER_EVERY_MS = 750L
     const val POLL_MS = 100L
 
-    /** 一个挪过去的任务此刻的样子:[onMain] 还在主屏上;[visible] 在主屏看得见(读不到 isVisible 时调用方按「是不是主屏最上面」给)。 */
+    /** What a moved task looks like now: [onMain] is still on the main screen; [visible] is visible on the main screen (when isVisible cannot be read the caller gives "is it the top of the main screen"). */
     data class Seen(val id: Int, val onMain: Boolean, val visible: Boolean)
 
     sealed interface Plan {
-        /** 还在过渡:[reorder] 是这一轮要再排到最后面的(可能为空),[gone] 从此不再跟;过 [POLL_MS] 再看。 */
+        /** Still in transition: [reorder] are those to arrange to the very back again this round (possibly empty), [gone] are no longer followed; look again after [POLL_MS]. */
         data class Wait(val reorder: Set<Int>, val gone: Set<Int>) : Plan
 
-        /** 定了:[kept] 留在主屏后面;[fallback] 超时还看得见,走退路;[gone] 已不在主屏。 */
+        /** Settled: [kept] stay behind the main screen; [fallback] still visible at the timeout, take the fallback; [gone] no longer on the main screen. */
         data class Done(val kept: Set<Int>, val fallback: Set<Int>, val gone: Set<Int>) : Plan
     }
 
     /**
-     * 这一轮怎么办。[moved] 是还在跟的任务,[seen] 是它们此刻的样子(没列出的当作已不在主屏),
-     * [elapsedMs] 是从开始等起过了多久,[sinceReorderMs] 是离上次再排过了多久(还没排过为 null)。
+     * What to do this round. [moved] are the tasks still followed, [seen] is how they look now (ones not listed count as no longer on the main screen),
+     * [elapsedMs] is how long since waiting began, and [sinceReorderMs] is how long since the last re-arrangement (null if never arranged).
      */
     fun plan(moved: Set<Int>, seen: List<Seen>, elapsedMs: Long, sinceReorderMs: Long?): Plan {
         val byId = seen.associateBy { it.id }
@@ -40,9 +40,9 @@ object SettleBehind {
     }
 
     /**
-     * 等完以后、回到锁里再定一次(等的时候不占锁,这段时间里任务可能被别的任务拿走)。[moved] 是挪过去的全部,
-     * [fallback] 是等到超时还看得见的,[seen] 是此刻主屏上的样子:不在主屏的不再算留下;走退路的只限超时那几个、此刻仍看得见的;
-     * 原本已退到后面、此刻又看得见的是用户自己点开的,照留不动。
+     * Decide once more after waiting, back inside the lock (the lock is not held while waiting, and in the meantime a task may be taken by another task). [moved] is all of those moved over,
+     * [fallback] are those still visible at the timeout, [seen] is how the main screen looks now: ones not on the main screen no longer count as kept; the fallback is limited to those that timed out and are still visible now;
+     * ones that had already retreated to the back and are visible now again were opened by the user themselves, and are kept as they are.
      */
     fun closeOut(moved: Set<Int>, fallback: Set<Int>, seen: List<Seen>): Plan.Done {
         val byId = seen.associateBy { it.id }

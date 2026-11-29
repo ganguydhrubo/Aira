@@ -70,18 +70,18 @@ import com.ganguydhrubo.aira.ui.MainActivity
 import com.ganguydhrubo.aira.ui.typeAndSend
 
 /**
- * 真机走一遍对话页:脚本模型在虚拟屏上打开设置,检查步骤、小窗(收起、展开、拖动、需要你时自动展开)和结果卡片,
- * 每个阶段截一张图到 App 的外部文件目录 shots/(由开发机 adb pull 出来人工查看)。
- * 需要内置助手在运行、Aira 无障碍服务已开启。
+ * Walks through the chat page on a real device: the scripted model opens Settings on the virtual screen; checks the steps, the small window (collapse, expand, drag, auto-expand when it needs you) and the result card,
+ * and takes a screenshot at each stage into the App's external files folder shots/ (pulled out by the dev machine with adb pull for manual review).
+ * Needs the built-in assistant running and the Aira accessibility service turned on.
  */
 @RunWith(AndroidJUnit4::class)
 class ChatScreenDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    // 从界面发起的任务在第一个动作前要另问一次意图;固定答「要操作」,脚本里每一问都是任务循环本身的一步
+    // A task started from the UI asks the intent once more before the first action; it always answers "operate", and every question in the script is itself a step of the task loop
     private val model = ScriptedModel().apply { intent = "ACT" }
     private val vm get() = (context.applicationContext as AiraApp).chat
     private val anyway = Prerequisites.Check(emptyList())
@@ -96,12 +96,12 @@ class ChatScreenDeviceTest {
         testTasks.lightModelFactory = { _, _ -> null }
         testTasks.visionModelFactory = { _, _ -> null }
         File(context.getExternalFilesDir(null), "shots").mkdirs()
-        // 界面状态是整个进程共用的:等上一个测试的任务全部收尾,再换成新对话,免得接上它的结束状态
+        // UI state is shared by the whole process: wait for all tasks of the previous test to wind down, then switch to a new conversation, so it does not pick up that test's end state
         DeviceTaskState.runs.value.forEach { it.cancel() }
         pollUntil(20_000) { DeviceTaskState.busy.value.takeIf { !it } }
-        // 并行开关是持久设置,别的测试(或中途崩掉的)可能留着 true;每个测试自己决定,默认关
+        // The parallel switch is a persistent setting, other tests (or ones that crashed midway) may have left it true; each test decides for itself, default off
         FeatureFlags.get(context).let { f -> savedSpeed = f.speedFlags(); f.setSpeed(savedSpeed!!.copy(parallelTasks = false)) }
-        // 对话页还挂着上一个对话的结束状态时 newConversation 会被当成「忙」而不执行:等它回到空闲,并确认真换成了空对话
+        // While the chat page still holds the previous conversation's end state, newConversation counts as "busy" and does nothing: wait for it to return to idle, and confirm it really switched to an empty conversation
         assertNotNull("composer never went idle", pollUntil(20_000) { true.takeIf { !vm.busy() } })
         compose.runOnUiThread { vm.newConversation() }
         compose.waitForIdle()
@@ -117,7 +117,7 @@ class ChatScreenDeviceTest {
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
         testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
         testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
-        // 把持久设置还原成本次测试之前的样子,不把设备留在测试用的开关上
+        // Restore the persistent setting to how it was before this test, do not leave the device on the test switch
         savedSpeed?.let { FeatureFlags.get(context).setSpeed(it) }
     }
 
@@ -127,17 +127,17 @@ class ChatScreenDeviceTest {
         compose.waitForIdle()
         Thread.sleep(400)
         compose.waitForIdle()
-        // 默认的 UiAutomation 会压制其他无障碍服务,Aira 的服务会被断开
+        // The default UiAutomation suppresses other accessibility services, which would disconnect Aira's service
         val bmp = InstrumentationRegistry.getInstrumentation()
             .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).takeScreenshot()
         File(context.getExternalFilesDir(null), "shots/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** dumpsys 里此刻在前台的那个 Activity 那一行。 */
+    /** The dumpsys line of the Activity that is in the foreground right now. */
     private fun topResumed(dump: String): String? =
         dump.lineSequence().firstOrNull { it.contains("topResumedActivity") || it.contains("mResumedActivity") }
 
-    /** 前台那个 Activity 是不是本 App 的 [cls](dumpsys 里写成「包名/.相对类名」)。 */
+    /** Whether the foreground Activity is this App's [cls] (dumpsys writes it as "package/.relative.ClassName"). */
     private fun onTop(cls: Class<*>): Boolean {
         val line = topResumed(sh("dumpsys activity activities")) ?: return false
         val short = "${context.packageName}/" + cls.name.removePrefix(context.packageName)
@@ -145,9 +145,9 @@ class ChatScreenDeviceTest {
     }
 
     /**
-     * 开一条前台派活开出的子对话并切过去:聊天走前台后,顶层对话里打的字先交给前台(真模型)再派活;
-     * 这里测的是任务本身在对话页里怎么画(步骤、小窗、结果、用量、并行),要在子对话里打字,字直接交给任务、由脚本模型回。
-     * 子对话标记用另一个 store 写:它的前台对话从没存下来过,子对话照常进对话列表(和重启后前台对话没存下的情形一样)。
+     * Opens a child conversation created by a foreground dispatch and switches to it: once chat goes through the foreground, text typed in the top-level conversation goes to the foreground (real model) first and then dispatches;
+     * this test is about how the task itself is drawn on the chat page (steps, small window, result, usage, parallel), so we type in the child conversation, where the text goes straight to the task and the scripted model replies.
+     * The child conversation mark is written with another store: its foreground conversation was never saved, so the child conversation enters the conversation list as usual (the same as when the foreground conversation was not saved after a restart).
      */
     private fun openTaskConversation(): String {
         val id = ConversationStore.shared(context).newConversation()
@@ -178,7 +178,7 @@ class ChatScreenDeviceTest {
         }
         fun close() = compose.onNodeWithTag("close-conversation-usage").performClick()
         // The user's configured start page can be Personal or onboarding. Open this chat via its normal entry point.
-        // 测的是任务的用量:在前台派出的子对话里发,字直接交给任务(见 openTaskConversation)
+        // Tests the task's usage: send in the child conversation dispatched by the foreground, the text goes straight to the task (see openTaskConversation)
         val id = ConversationStore.shared(context).newConversation()
         ConversationStore(context).setDeskParent(id, "desk-test-parent-$id")
         compose.runOnUiThread {
@@ -186,29 +186,29 @@ class ChatScreenDeviceTest {
             InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, intent)
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("chat-usage-title").fetchSemanticsNodes().isNotEmpty() }
-        compose.runOnUiThread { assertTrue(vm.send("你好", anyway)) }
+        compose.runOnUiThread { assertTrue(vm.send("Hello", anyway)) }
         model.awaitCall()
         open()
-        waitFor("最近一次主模型请求")
-        compose.onNodeWithText("系统提示与工具定义").assertExists()
-        model.answer("你好。")
-        waitFor("本对话共 1.1K Token")
+        waitFor("Latest main model request")
+        compose.onNodeWithText("System prompt and tool definitions").assertExists()
+        model.answer("Hello.")
+        waitFor("This chat: 1.1K Token")
         compose.onNodeWithText("80%").assertExists()
         close()
         compose.waitUntil(15_000) { !vm.busy() }
         compose.onNodeWithText("80%").assertDoesNotExist()
-        compose.runOnUiThread { assertTrue(vm.send("再问一次", anyway)) }
+        compose.runOnUiThread { assertTrue(vm.send("Ask once more", anyway)) }
         model.awaitCall()
-        model.answer("好的。")
+        model.answer("Okay.")
         compose.waitUntil(15_000) { !vm.busy() }
         open()
-        waitFor("本对话共 2.2K Token")
+        waitFor("This chat: 2.2K Token")
         compose.onNodeWithText("80%").assertExists()
         close()
         compose.runOnUiThread { vm.newConversation() }
         open()
-        waitFor("本对话共 0 Token")
-        compose.onNodeWithText("还没有记录到请求的上下文构成。").assertExists()
+        waitFor("This chat: 0 Token")
+        compose.onNodeWithText("No context breakdown recorded yet.").assertExists()
     }
 
     @Test
@@ -216,90 +216,90 @@ class ChatScreenDeviceTest {
         shot("01-idle")
 
         openTaskConversation()
-        compose.typeAndSend("打开设置看看电池")
+        compose.typeAndSend("Open Settings and check the battery")
         if (vm.ui.value.blocked != null) {
-            // 这台手机没配模型等:被拦下的提示也截一张,再绕过检查用脚本模型跑
+            // This phone has no model configured and so on: also take a screenshot of the blocked notice, then bypass the check and run with the scripted model
             shot("02-blocked")
-            // 绕过检查直接交给界面状态,输入框里的字界面不会替它清掉;任务开始后输入框不可编辑,所以先清
+            // Bypassing the check hands it straight to the UI state, which does not clear the text in the input box for it; the input is not editable once the task starts, so clear it first
             compose.onNode(hasSetTextAction()).performTextClearance()
-            compose.runOnUiThread { vm.dismissBlocked(); assertTrue(vm.send("打开设置看看电池", anyway)) }
+            compose.runOnUiThread { vm.dismissBlocked(); assertTrue(vm.send("Open Settings and check the battery", anyway)) }
         }
 
         assertEquals(1, model.awaitCall().number)
-        model.feed("phone_launch_app", """{"package":"$SETTINGS","reason":"先打开系统设置"}""")
+        model.feed("phone_launch_app", """{"package":"$SETTINGS","reason":"Open system settings first"}""")
         assertEquals(2, model.awaitCall().number)
-        model.feed("phone_observe", """{"reason":"看看设置首页有什么"}""")
+        model.feed("phone_observe", """{"reason":"See what is on the Settings home page"}""")
         assertEquals(3, model.awaitCall().number)
         assertNotNull(pollUntil(5_000) { DeviceTaskState.frames.value })
-        // 在跑时一行此刻的进展,下面竖线列出做过的事:动作用模型自己的话,读取写看了哪里(不写模型给读取的用意)。
-        // 此刻在等模型的第 3 次调用,进展行写「正在处理」,最后一步「看了设置」是当前步
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("正在处理").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("看了设置").assertExists()
+        // While running there is one line of current progress, and below it a vertical line lists what was done: actions in the model's own words, reads say where they looked (not the intent the model gave the read).
+        // Now waiting for the model's 3rd call, so the progress line says "Working", and the last step "Viewed Settings" is the current step
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Working").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Viewed Settings").assertExists()
         compose.onNodeWithText(ChatCopy.BACKGROUND_NOTE).assertExists()
-        compose.onNodeWithText("先打开系统设置").assertExists()
-        // 能按住说话的机器上输入栏显示语音版灰字,否则是打字版;两种都表示「此刻可以补充」
+        compose.onNodeWithText("Open system settings first").assertExists()
+        // On a machine that can hold to talk, the input bar shows the voice-version grey hint, otherwise the typing version; both mean "you can add something now"
         compose.onNode(hasText(ChatCopy.placeholder(ComposerMode.Busy, hasHistory = true)) or
             hasText(ChatCopy.voicePlaceholder(ComposerMode.Busy), substring = true)).assertExists()
         assertTrue(vm.ui.value.pip.visible)
         shot("03-running-collapsed")
 
-        compose.onNodeWithContentDescription("Aira 的虚拟屏").performClick()
+        compose.onNodeWithContentDescription("Aira’s virtual screen").performClick()
         compose.waitForIdle()
         assertTrue(vm.ui.value.pip.expanded)
         shot("04-running-expanded")
-        compose.onNodeWithContentDescription("收起").performClick()
+        compose.onNodeWithContentDescription("Collapse").performClick()
         compose.waitForIdle()
 
-        // 小窗平时在右下角(输入栏上方):往左上甩,应吸到左上角
+        // The small window is normally at the bottom right (above the input bar): flick it to the top left, it should snap to the top left corner
         val d = context.resources.displayMetrics.density
-        val pip = compose.onNodeWithContentDescription("Aira 的虚拟屏").fetchSemanticsNode().boundsInWindow
+        val pip = compose.onNodeWithContentDescription("Aira’s virtual screen").fetchSemanticsNode().boundsInWindow
         val x = pip.center.x
         val y = pip.center.y
         sh("input swipe ${x.toInt()} ${y.toInt()} ${(x - 250 * d).toInt()} ${(y - 300 * d).toInt()} 120")
         compose.waitForIdle()
-        val moved = compose.onNodeWithContentDescription("Aira 的虚拟屏").fetchSemanticsNode().boundsInWindow
+        val moved = compose.onNodeWithContentDescription("Aira’s virtual screen").fetchSemanticsNode().boundsInWindow
         assertTrue("pip did not move up-left: $pip -> $moved", moved.center.x < x && moved.center.y < y)
         shot("05-dragged")
 
-        model.feed("hand_to_user", """{"reason":"captcha","message":"设置里弹出了验证(脚本演示),需要你处理。"}""")
+        model.feed("hand_to_user", """{"reason":"captcha","message":"A verification popped up in Settings (script demo), it needs you."}""")
         awaitState { it is TaskState.WaitingTakeover }
         compose.waitForIdle()
         assertTrue(vm.ui.value.pip.expanded)
-        compose.onNodeWithText("需要你处理:验证码").assertExists()
-        compose.onNodeWithText("已暂停").assertExists()
+        compose.onNodeWithText("Needs you: CAPTCHA").assertExists()
+        compose.onNodeWithText("Paused").assertExists()
         shot("06-takeover")
 
-        // 展开的小窗和遮罩盖住了对话里的卡片:先收起再点卡片上的按钮
-        compose.onNodeWithContentDescription("收起").performClick()
+        // The expanded small window and the scrim cover the card in the conversation: collapse first, then tap the button on the card
+        compose.onNodeWithContentDescription("Collapse").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("取消任务").performClick()
+        compose.onNodeWithText("Cancel task").performClick()
         awaitState { it == TaskState.Cancelled }
-        // 停止后补上的交代(脚本模型不写,按记录直接拼)排在「已停止。」下面
-        compose.onNodeWithText("已停止。").assertExists()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("已经停下,停止前做了这些:", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // The account added after stopping (the scripted model does not write it, it is assembled straight from the record) comes below "Stopped."
+        compose.onNodeWithText("Stopped.").assertExists()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("Stopped. Actions before stop:", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("06b-stopped-summary")
 
-        // 紧接着开新任务:服务可能还在收尾上一个,界面要等它收完再交过去
-        compose.runOnUiThread { assertTrue(vm.send("设置里电池是多少", anyway)) }
-        model.awaitCall() // 脚本模型的调用编号接着上一个任务往下数
-        model.feed("phone_launch_app", """{"package":"$SETTINGS"}""", say = "打开设置")
+        // Start a new task right away: the service may still be winding down the previous one, so the UI has to wait for it to finish before handing over
+        compose.runOnUiThread { assertTrue(vm.send("What is the battery level in Settings", anyway)) }
+        model.awaitCall() // The scripted model's call numbering continues from the previous task
+        model.feed("phone_launch_app", """{"package":"$SETTINGS"}""", say = "Open Settings")
         model.awaitCall()
-        model.answer("脚本演示:电池信息在「设置 › 电池」里。")
+        model.answer("Script demo: battery info is under “Settings › Battery”.")
         awaitState { it is TaskState.Succeeded }
         compose.waitForIdle()
-        assertTrue(compose.onAllNodesWithContentDescription("来源", substring = true).fetchSemanticsNodes().isNotEmpty())
-        // 取消的那一问和办成的这一问各有一个「查看过程」
-        assertEquals(2, compose.onAllNodesWithContentDescription("查看过程").fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodesWithContentDescription("Source", substring = true).fetchSemanticsNodes().isNotEmpty())
+        // The cancelled question and the completed question each have one "See how it went"
+        assertEquals(2, compose.onAllNodesWithContentDescription("See how it went").fetchSemanticsNodes().size)
         shot("07-done")
 
-        // 侧栏:点「菜单」打开(侧栏关着时返回交回系统,不再当作打开菜单);侧栏只留主线:搜索、项目、最近的对话、设置
-        compose.onNodeWithContentDescription("菜单").performClick()
+        // Drawer: tap "Menu" to open it (when the drawer is closed, Back is handed to the system and no longer counts as opening the menu); the drawer keeps only the main line: search, projects, recent conversations, settings
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("drawer").assertIsDisplayed()
         compose.onNodeWithTag("drawer-search").assertIsDisplayed()
-        compose.onNodeWithText("项目").assertIsDisplayed()
-        compose.onNodeWithText("最近").assertIsDisplayed()
-        compose.onNodeWithText("设置").assertIsDisplayed()
+        compose.onNodeWithText("Projects").assertIsDisplayed()
+        compose.onNodeWithText("Recent").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
         shot("08-drawer")
     }
 
@@ -308,29 +308,29 @@ class ChatScreenDeviceTest {
         val store = ConversationStore(context)
         val id = store.newConversation()
         repeat(30) { i ->
-            store.append(id, Turn("旧问题 $i", "旧回答 $i\n" + "这是一段用于撑满长会话视口的历史内容。\n".repeat(8), "succeeded"), emptyList())
+            store.append(id, Turn("Old question $i", "Old answer $i\n" + "This is history text that fills the long conversation viewport.\n".repeat(8), "succeeded"), emptyList())
         }
         compose.runOnUiThread { vm.openConversation(id) }
         compose.waitUntil(5_000) { vm.ui.value.conversationId == id && vm.ui.value.exchanges.size == 30 }
         compose.waitForIdle()
 
-        val message = "刚发送的新一轮必须直接显示"
+        val message = "The newly sent turn must show right away"
         compose.runOnUiThread { assertTrue(vm.send(message, anyway)) }
         compose.waitUntil(5_000) { vm.ui.value.exchanges.size == 31 }
-        // 不能只 assertExists:回归的正是新行已存在、却被旧布局行数留在视口外。
+        // Not enough to only assertExists: the regression is exactly that the new row exists but is left outside the viewport by the old layout row count.
         compose.onNodeWithText(message).assertIsDisplayed()
     }
 
-    /** 附件按钮只在沙箱不是「此设备不支持」时出现(未安装、安装中、坏了都还能装、能修)。 */
+    /** The attach button appears only when the sandbox is not "unsupported on this device" (not installed, installing, broken can all still be installed or repaired). */
     @Test
     fun attachButtonHiddenOnlyWhenSandboxUnsupported() {
         val unsupported = SandboxState.get(context).status.value is SandboxStatus.Unsupported
         compose.waitForIdle()
-        val nodes = compose.onAllNodesWithContentDescription("添加附件").fetchSemanticsNodes()
+        val nodes = compose.onAllNodesWithContentDescription("Add attachment").fetchSemanticsNodes()
         assertEquals("sandbox unsupported=$unsupported", !unsupported, nodes.isNotEmpty())
     }
 
-    /** 文件卡片显示名字和大小;点开文本文件进 App 里的查看页(不再交给系统选 App),看得到文件内容,返回回到对话。 */
+    /** The file card shows name and size; tapping a text file opens the in-App viewer page (no longer handed to a system App chooser), the file content is visible, and Back returns to the conversation. */
     @Test
     fun fileCardOpens() {
         val ws = SandboxDirs(context).workspace(WorkspaceKey.Conversation("card-device-test")).apply { mkdirs() }
@@ -339,14 +339,14 @@ class ChatScreenDeviceTest {
         val card = runBlocking { com.ganguydhrubo.aira.cap.sandbox.AndroidFdSys.gate.openRead(ws, f.name).use { ShareExporter(context).export(it, name) } }
         val store = ConversationStore(context)
         val id = store.newConversation()
-        store.append(id, Turn("导出", "好了", "succeeded"), listOf(card))
+        store.append(id, Turn("Export", "All set", "succeeded"), listOf(card))
         try {
             compose.runOnUiThread { vm.openConversation(id) }
             compose.onNodeWithText(card.name).assertExists()
             compose.onNodeWithText(card.name).performClick()
             val shown = pollUntil(5_000) { true.takeIf { onTop(FileViewerActivity::class.java) } }
             assertNotNull("file viewer did not open: ${topResumed(sh("dumpsys activity activities"))}", shown)
-            // 查看页是另一个 Activity,但和对话页在同一个进程里,它的界面这里也查得到:名字在顶栏,内容按原样显示
+            // The viewer page is another Activity, but it is in the same process as the chat page, so its UI can be queried here too: the name is in the top bar, the content is shown as it is
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("viewer.text").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("hello", substring = true, useUnmergedTree = true).assertIsDisplayed()
             shot("file-viewer")
@@ -359,42 +359,42 @@ class ChatScreenDeviceTest {
         }
     }
 
-    /** 并行开关打开:两个对话各跑一个任务,菜单上有小圆点,侧栏「进行中」里点另一个对话切过去。 */
+    /** With the parallel switch on: two conversations each run one task, the menu has a small dot, and tapping the other conversation under "Running" in the drawer switches to it. */
     @Test
     fun otherTaskChipSwitches() {
         val flags = FeatureFlags.get(context)
         val prior = flags.speedFlags()
         flags.setSpeed(prior.copy(parallelTasks = true))
         val models = listOf(ScriptedModel().apply { intent = "ACT" }, ScriptedModel().apply { intent = "ACT" })
-        // 模型工厂不只任务开工时取:新对话起标题也在后台另取一次,先后不定。按次数轮换会让第一个任务拿到第二个模型;
-        // 改成第一个任务真的问过模型之前都给第一个,之后都给第二个(起标题的那一问哪个模型都固定回答)
+        // The model factory is not only read when a task starts: a new conversation's title is also fetched in the background once more, in an unknown order. Rotating by count would give the first task the second model;
+        // so instead the first model is given until the first task has really asked the model, and the second afterwards (the title question gets a fixed answer from either model)
         val firstStarted = AtomicBoolean(false)
         testTasks.modelFactory = { _, _ -> if (firstStarted.get()) models[1] else models[0] }
         try {
             val first = openTaskConversation()
-            compose.runOnUiThread { assertTrue(vm.send("第一个任务", anyway)) }
+            compose.runOnUiThread { assertTrue(vm.send("First task", anyway)) }
             assertEquals(1, models[0].awaitCall().number)
             firstStarted.set(true)
             val second = openTaskConversation()
-            compose.runOnUiThread { assertTrue(vm.send("第二个任务", anyway)) }
+            compose.runOnUiThread { assertTrue(vm.send("Second task", anyway)) }
             assertEquals(1, models[1].awaitCall().number)
             assertTrue(first != second)
 
-            compose.onNodeWithContentDescription("菜单").performClick()
+            compose.onNodeWithContentDescription("Menu").performClick()
             compose.waitForIdle()
-            // 「进行中」既是分段标题,也是另一个对话那一行下面的小字:按位置分开认——标题在上,下面是那一行(标题和小字合在一个可点的节点里)
+            // "Running" is both a section title and the small text under the other conversation's row: tell them apart by position, the title is above and below it is that row (the title and small text are merged into one clickable node)
             val inDrawer = hasAnyAncestor(hasTestTag("drawer"))
-            val other = compose.onNode(hasText("第一个任务") and hasText("进行中") and inDrawer)
+            val other = compose.onNode(hasText("First task") and hasText("Running") and inDrawer)
             other.assertIsDisplayed()
-            val header = compose.onNode(hasText("进行中") and !hasText("第一个任务") and inDrawer)
+            val header = compose.onNode(hasText("Running") and !hasText("First task") and inDrawer)
             header.assertIsDisplayed()
             val headerTop = header.fetchSemanticsNode().boundsInWindow.top
             val otherTop = other.fetchSemanticsNode().boundsInWindow.top
-            assertTrue("running entry not under the 进行中 header: $headerTop vs $otherTop", otherTop > headerTop)
+            assertTrue("running entry not under the Running header: $headerTop vs $otherTop", otherTop > headerTop)
             other.performClick()
             compose.waitForIdle()
             assertEquals(first, vm.ui.value.conversationId)
-            assertEquals("第一个任务", vm.ui.value.exchanges.last().goal)
+            assertEquals("First task", vm.ui.value.exchanges.last().goal)
             shot("parallel-drawer")
 
             models.forEach { it.answer("done") }

@@ -7,13 +7,13 @@ import java.io.File
 import java.time.ZoneId
 
 /**
- * 离线重算:用现在的 [Grounding] 重新核对录下来的运行(不调模型)。没设目录时跳过。
+ * Offline rescoring: re-checks recorded runs with the current [Grounding] (no model calls). Skipped when no directory is set.
  *
  *   AIRA_RESCORE_DIR=/path/to/runs ./gradlew :core:test --tests '*RescoreRecordedRuns*' --rerun
  *
- * 递归找目录下所有 events.jsonl;每次核查(verifier 事件)按 [RecordedVerifications] 配上它核的那次 finish(不论先后)取回答,
- * 证据用核查之前的全部读屏文字和工具结果里的全部字符串(不含那次 finish 自己的),相对日期按那次核查的时刻换算(时区取
- * AIRA_RESCORE_ZONE,没设用本机的)。结果写到 <目录>/rescore.tsv:运行、当时的结论与理由、现在的兜底结论、找不到的事实。
+ * Finds every events.jsonl under the directory recursively; each check (verifier event) is paired with the finish it checked by [RecordedVerifications] (in either order) to get the answer,
+ * the evidence is all screen-read text and all strings in tool results before the check (not including that finish itself), and relative dates are resolved at the time of that check (the zone is taken from
+ * AIRA_RESCORE_ZONE, or the machine's if not set). The result is written to <directory>/rescore.tsv: run, the verdict and reason then, the backstop verdict now, the facts not found.
  */
 class RescoreRecordedRuns {
     @Test fun rescore() {

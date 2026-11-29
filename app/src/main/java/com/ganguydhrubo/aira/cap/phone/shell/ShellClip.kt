@@ -1,17 +1,17 @@
 package com.ganguydhrubo.aira.cap.phone.shell
 
 /**
- * 剪贴板换出与还原的判断,不碰系统剪贴板,方便单测。
- * 读剪贴板可能被系统悄悄拦下:取到的内容为空,但「有没有内容」「内容描述」显示有。这时分不清「原来是空的」
- * 和「有内容但看不到」,一律当读不到,不能把它当成空的去清空或覆盖。
+ * Judgement for swapping the clipboard out and restoring it, touching no system clipboard, which makes unit tests easy.
+ * Reading the clipboard may be silently blocked by the system: the content obtained is empty, but "whether there is content" and "content description" show there is. Then "was empty"
+ * cannot be told from "has content but cannot be seen", so it is always treated as unreadable, and must not be taken as empty and cleared or overwritten.
  */
 internal object ShellClip {
     enum class Read {
-        /** 确实是空的(内容、有无、描述都说没有)。 */
+        /** Really empty (content, presence and description all say none). */
         Empty,
-        /** 读到了内容。 */
+        /** Content was read. */
         Has,
-        /** 有内容但读不到。 */
+        /** There is content but it cannot be read. */
         Unreadable,
     }
 
@@ -21,22 +21,22 @@ internal object ShellClip {
         else -> Read.Empty
     }
 
-    /** 还原前剪贴板此刻的样子。 */
+    /** What the clipboard looks like now before restoring. */
     enum class Now { Ours, Empty, Other, Unreadable }
 
     enum class Restore {
-        /** 把用户原来的放回去。 */
+        /** Put the user's original back. */
         PutBack,
-        /** 原来就是空的,把 Aira 的清掉。 */
+        /** It was empty to begin with: clear Aira's. */
         Clear,
-        /** 不动:用户中途复制了别的、或此刻读不到。 */
+        /** Leave it alone: the user copied something else meanwhile, or it cannot be read now. */
         Leave,
     }
 
     /**
-     * [priorEmpty] 为 true 表示换出前读到的确实是空的(读不到的情况根本不会换出)。
-     * 剪贴板被别人清空了(比如系统定时自动清空)而原来有内容时也放回去:空的剪贴板不是用户新复制的东西,
-     * 放回去不会盖掉用户的内容;不放回去用户原来的就丢了。
+     * [priorEmpty] true means what was read before swapping out was really empty (an unreadable case is never swapped out at all).
+     * If the clipboard was cleared by someone else (for example the system auto-clears it on a timer) while the original had content, it is also put back: an empty clipboard is not something the user newly copied,
+     * putting it back does not overwrite the user's content; not putting it back would lose the user's original.
      */
     fun restore(priorEmpty: Boolean, now: Now): Restore = when (now) {
         Now.Ours -> if (priorEmpty) Restore.Clear else Restore.PutBack

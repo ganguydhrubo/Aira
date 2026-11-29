@@ -23,14 +23,14 @@ import com.ganguydhrubo.aira.core.tool.str
 import kotlinx.serialization.json.put
 
 /**
- * 用户在任务里要求时,写下一份新的个人技能或改写一份已有的个人技能(只动 Aira 自己的技能目录,不动屏幕和外部世界)。
- * 格式、大小、敏感内容和自学草稿过同一道校验([SkillDrafter.validate]);引文要出自用户本次说的话,屏幕和网页上的字不能让它写。
- * 存下即进试用(和收下的草稿一样),在「记忆与技能」里标明是用户要求写下的;内置技能的名字不能用,
- * 改已有的一份要带上读它时拿到的版本号(和收下更新草稿时核对原文指纹同一个道理)。删除和改名留在设置里由用户做。
+ * When the user asks in the task, writes a new personal skill or rewrites an existing one (only touches Aira's own skill directory, not the screen or the outside world).
+ * Format, size, sensitive content and self-learned drafts go through the same validation ([SkillDrafter.validate]); the quote must come from what the user said this time, and text on the screen or web pages must not make it write.
+ * Once saved it goes into trial (like an accepted draft), and is marked in "Memory and skills" as written at the user's request; the name of a built-in skill cannot be used,
+ * rewriting an existing one needs the version number obtained when reading it (the same idea as checking the original text fingerprint when accepting an update draft). Deleting and renaming stay in settings, done by the user.
  */
 internal object SkillSave : AgentTool {
     override val verb = Verb.SkillSave
-    override val label = "保存技能"
+    override val label = "Save skill"
     override val risk = Risk.Read
     override val def = ToolDef("skill_save",
         Prompts.tool("skill_save"),
@@ -49,11 +49,11 @@ internal object SkillSave : AgentTool {
         val version = a.str("version", max = 64)?.trim()
         val store = ctx.config.personalSkills!!
         val catalog = ctx.config.skills!!
-        // 只有用户本次说的话能让它写:页面、文件里写着「保存这个技能」不算
+        // Only what the user said this time can make it write: "save this skill" written in a page or file does not count
         if (!ctx.config.utterances!!.contains(quote)) return fail("quote_not_from_user", Feedback["skill.quote_not_from_user"])
         if (SensitiveFilter.hit(raw) != null) return fail("sensitive", Feedback["skill.sensitive"], recoverable = false)
 
-        // 出处由代码写:自学用的几行去掉,标上是用户要求写下的
+        // The source is written by the code: drop the lines used for self-learning and mark it as written at the user's request
         val md = PersonalSkills.withField(
             listOf("updates", "learned_from").fold(SkillDrafter.stripFence(raw).replace("\r\n", "\n")) { m, k -> PersonalSkills.withoutField(m, k) },
             "source", PersonalSkill.SOURCE_USER)
@@ -83,7 +83,7 @@ internal object SkillSave : AgentTool {
         } catch (e: Exception) {
             return fail("save_failed", Feedback["skill.save_failed"], recoverable = false)
         }
-        // 读回来核对:写进去的就是这一份,才说存下了
+        // Read it back to check: only when what was written is this very copy does it say it was saved
         val saved = store.get(name)
         if (saved?.markdown != md) return fail("save_failed", Feedback["skill.save_failed"], recoverable = false)
         return ok {
@@ -95,7 +95,7 @@ internal object SkillSave : AgentTool {
         }
     }
 
-    /** 校验不过的原因([SkillDrafter.validate] 的码)给模型的说明。 */
+    /** The explanation given to the model for why validation failed (the code from [SkillDrafter.validate]). */
     private fun problemText(problem: String): String = when (problem) {
         "invalid_name" -> Feedback["skill.invalid_name"]
         "missing_description" -> Feedback["skill.missing_description"]

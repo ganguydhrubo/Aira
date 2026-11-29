@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.ui
 
-/** 全部使用窗口内容区域内的 dp；不依赖设备型号、屏幕方向或 Android Rect，方便验证边界。 */
+/** All values are dp within the window content area; independent of device model, screen orientation or Android Rect, which makes the boundaries easy to verify. */
 internal data class PaneBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     val width get() = right - left
     val height get() = bottom - top
@@ -18,10 +18,10 @@ internal data class AdaptiveLayout(
 }
 
 /**
- * 640dp 起常驻 280dp 侧栏，840dp 起侧栏加宽到 304dp。竖折屏按真实铰链分栏。
- * 至少给列表 280dp、聊天 360dp，兼顾展开后仍不足 840dp 的折叠屏。
- * 横向折痕、多个铰链或任意一栏太窄时，选择最大的完整区域；同面积优先左侧/上侧。
- * 非分隔、无遮挡的平展折痕由调用方过滤，不应浪费可用空间。
+ * From 640dp a 280dp sidebar is permanent, and from 840dp the sidebar widens to 304dp. Portrait foldables are split along the real hinge.
+ * The list gets at least 280dp and the chat 360dp, which also suits foldables that are still under 840dp when unfolded.
+ * With a horizontal fold, several hinges, or any pane too narrow, the largest complete area is chosen; for equal areas the left/top one is preferred.
+ * Flat folds that do not separate or obstruct are filtered by the caller and should not waste usable space.
  */
 internal fun adaptiveLayout(width: Float, height: Float, folds: List<FoldObstacle>, navigation: Boolean): AdaptiveLayout {
     val full = PaneBounds(0f, 0f, width.coerceAtLeast(0f), height.coerceAtLeast(0f))

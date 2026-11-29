@@ -35,8 +35,8 @@ class HistoryPhone:
         if not self.enabled:
             return 403, {"error": {"code": "history_disabled", "message": "disabled"}}, {}
         if path == "/api/v1/history/conversations":
-            return 200, {"conversations": [{"id": "phone-only", "title": "手机采集", "updated_at_ms": 20},
-                                           {"id": "mcp-session", "title": "远程对话", "updated_at_ms": 30}], "next_offset": None}, {}
+            return 200, {"conversations": [{"id": "phone-only", "title": "Phone capture", "updated_at_ms": 20},
+                                           {"id": "mcp-session", "title": "Remote conversation", "updated_at_ms": 30}], "next_offset": None}, {}
         parts = path.split("/")
         conversation = parts[5]
         if len(parts) == 6:
@@ -69,17 +69,17 @@ class DeskHistoryTest(unittest.TestCase):
     def test_phone_only_history_body_paging_missing_trace_and_draft(self):
         fixture = HistoryPhone()
         with browser_desk(fixture.respond) as (page, phone):
-            expect(page.locator("#thread-title")).to_have_text("远程对话")
-            expect(page.locator("#compose-mode")).to_contain_text("回答追问")
+            expect(page.locator("#thread-title")).to_have_text("Remote conversation")
+            expect(page.locator("#compose-mode")).to_contain_text("Answer question")
             page.locator("#goal").fill("Keep this draft")
-            page.get_by_role("button", name="手机采集", exact=True).click()
+            page.get_by_role("button", name="Phone capture", exact=True).click()
             expect(page.locator(".turn")).to_have_count(2)
             expect(page.locator("#goal")).to_be_disabled()
             page.locator(".turn-process").nth(1).click()
             expect(page.locator(".trace-entry")).to_contain_text("phone-new-run")
-            expect(page.locator(".trace-tokens")).to_contain_text("缓存 未知")
-            expect(page.locator(".trace-tokens")).to_contain_text("输出 0")
-            page.get_by_role("button", name="查看请求与回复", exact=True).click()
+            expect(page.locator(".trace-tokens")).to_contain_text("cached Unknown")
+            expect(page.locator(".trace-tokens")).to_contain_text("output 0")
+            page.get_by_role("button", name="Read request and reply", exact=True).click()
             expect(page.locator(".trace-entry pre")).to_contain_text("<script>")
             self.assertIsNone(page.evaluate("window.badHistory"))
             page.locator(".trace-entry [data-body-page]").last.click()
@@ -89,7 +89,7 @@ class DeskHistoryTest(unittest.TestCase):
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
             page.set_viewport_size({"width": 1200, "height": 900})
             page.locator(".turn-process").first.click()
-            expect(page.locator("#process-content")).to_contain_text("可能未开启录制")
+            expect(page.locator("#process-content")).to_contain_text("Recording may have been off")
             page.locator('button[data-group="chat:mcp-session"]').click()
             expect(page.locator("#goal")).to_have_value("Keep this draft")
             self.assertEqual([], mutations(phone))
@@ -117,15 +117,15 @@ class DeskHistoryTest(unittest.TestCase):
         fixture = HistoryPhone()
         fixture.recording = True
         with browser_desk(fixture.respond) as (page, phone):
-            page.get_by_role("button", name="手机采集", exact=True).click()
+            page.get_by_role("button", name="Phone capture", exact=True).click()
             page.locator(".turn-process").nth(1).click()
-            expect(page.locator("#process-content")).to_contain_text("录制中")
+            expect(page.locator("#process-content")).to_contain_text("Recording")
             fixture.row_name = "later request"
             expect(page.locator(".trace-entry")).to_contain_text("later request", timeout=12000)
             fixture.enabled = False
-            expect(page.locator("#threads")).to_contain_text("允许电脑查看历史记录", timeout=12000)
+            expect(page.locator("#threads")).to_contain_text("allow computers to view history", timeout=12000)
             expect(page.locator(".trace-entry")).to_have_count(0)
-            expect(page.get_by_role("button", name="手机采集", exact=True)).to_have_count(0)
+            expect(page.get_by_role("button", name="Phone capture", exact=True)).to_have_count(0)
             self.assertEqual([], mutations(phone))
 
     def test_queued_remote_task_is_not_duplicated_by_phone_history(self):
@@ -136,7 +136,7 @@ class DeskHistoryTest(unittest.TestCase):
             expect(page.locator(".turn")).to_have_count(2)
             expect(page.locator(".turn").last).to_contain_text("Queued turn")
             fixture.tasks[0] = snapshot("current", "mcp-session", "Queued turn", "running", run_id="current-run", step=1)
-            expect(page.locator(".turn").last).to_contain_text("第 1 步", timeout=12000)
+            expect(page.locator(".turn").last).to_contain_text("Step 1", timeout=12000)
             expect(page.locator(".turn")).to_have_count(2)
             self.assertEqual([], mutations(phone))
 
@@ -169,9 +169,9 @@ class DeskHistoryTest(unittest.TestCase):
                 return 200, {"turns": turns, "total": total, "next_offset": offset + 20 if end > 20 else None}, {}
             return fixture.respond(method, url, body)
         with browser_desk(respond) as (page, phone):
-            page.get_by_role("button", name="手机采集", exact=True).click()
+            page.get_by_role("button", name="Phone capture", exact=True).click()
             expect(page.locator(".turn")).to_have_count(20)
-            page.get_by_role("button", name="加载更早的轮次").click()
+            page.get_by_role("button", name="Load earlier turns").click()
             expect(page.locator(".turn")).to_have_count(24)
             expect(page.locator(".turn").first).to_contain_text("Saved request 0")
             page.locator('.turn-process').first.click()
@@ -183,7 +183,7 @@ class DeskHistoryTest(unittest.TestCase):
             total = 49
             page.locator("#refresh").dispatch_event("click")
             expect(page.locator(".turn")).to_have_count(44)
-            page.get_by_role("button", name="加载更早的轮次").click()
+            page.get_by_role("button", name="Load earlier turns").click()
             expect(page.locator(".turn")).to_have_count(49)
             self.assertEqual([f"Saved request {i}" for i in range(49)], page.locator(".turn .request p").all_text_contents())
             expect(page.locator(".trace-entry")).to_contain_text("archived-0")
@@ -203,9 +203,9 @@ class DeskHistoryTest(unittest.TestCase):
             return fixture.respond(method, url, body)
         with browser_desk(respond) as (page, phone):
             expect(page.locator('button[data-group="chat:active"] .archive-mark')).to_have_count(0)
-            page.get_by_role("button", name="加载更多对话").click()
+            page.get_by_role("button", name="Load more conversations").click()
             old = page.locator('button[data-group="chat:phone-only"]')
-            expect(old.locator(".archive-mark")).to_have_text("已归档")
+            expect(old.locator(".archive-mark")).to_have_text("Archived")
             old.click()
             expect(page.locator(".turn")).to_have_count(2)
             expect(page.locator(".turn").last).to_contain_text("Phone-only result")
@@ -216,11 +216,11 @@ class DeskHistoryTest(unittest.TestCase):
         archived = True
         def respond(method, url, body):
             if urlsplit(url).path == "/api/v1/history/conversations":
-                return 200, {"conversations": [{"id": "mcp-session", "title": "远程对话", "updated_at_ms": 30, "archived": archived}], "next_offset": None}, {}
+                return 200, {"conversations": [{"id": "mcp-session", "title": "Remote conversation", "updated_at_ms": 30, "archived": archived}], "next_offset": None}, {}
             return fixture.respond(method, url, body)
         with browser_desk(respond) as (page, phone):
             row = page.locator('button[data-group="chat:mcp-session"]')
-            expect(row.locator(".archive-mark")).to_have_text("已归档")
+            expect(row.locator(".archive-mark")).to_have_text("Archived")
             expect(row.locator("small")).to_have_count(2)
             archived = False
             page.locator("#refresh").dispatch_event("click")
@@ -244,7 +244,7 @@ class DeskHistoryTest(unittest.TestCase):
             expect(page.locator("#threads .conversation")).to_have_count(1)
             total = 26
             page.locator("#refresh").dispatch_event("click")
-            more = page.get_by_role("button", name="加载更多对话")
+            more = page.get_by_role("button", name="Load more conversations")
             more.click(timeout=5000)
             names = page.locator("#threads .conversation .name")
             expect(names).to_have_count(26)

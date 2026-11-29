@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.cap.sandbox
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.workspace.SandboxTree
 import com.ganguydhrubo.aira.core.cap.sandbox.SandboxStatus
 import kotlinx.coroutines.runBlocking
@@ -13,7 +13,7 @@ import java.io.File
 import java.nio.file.Files
 
 class SkillsSyncTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val tmp: File = Files.createTempDirectory("skills-sync").toFile()
     private val dirs = SandboxDirs(File(tmp, "files/sandbox"), File(tmp, "cache"), File(tmp, "lib"), JVM_GATE, SandboxTree())
@@ -27,7 +27,7 @@ class SkillsSyncTest {
         SkillsSync.sync(dirs, v1)
         val py = File(dirs.skills, "skills/report/scripts/tabulate.py")
         assertEquals("print(1)", py.readText())
-        // 打包的脚本变了:整体换上新的,旧的不留
+        // The bundled script changed: the new one is swapped in as a whole, and the old one is not kept
         val v2 = mapOf("skills/report/scripts/manifest.json" to "[]".toByteArray(), "skills/other/scripts/x.sh" to "echo".toByteArray())
         SkillsSync.sync(dirs, v2)
         assertFalse(py.exists())
@@ -37,15 +37,15 @@ class SkillsSyncTest {
     @Test fun tamperedFilesAreResynced() = runBlocking {
         SkillsSync.sync(dirs, v1)
         val py = File(dirs.skills, "skills/report/scripts/tabulate.py")
-        // 沙箱里的命令改了脚本:下次同步换回原样
+        // A command in the sandbox changed the script: the next sync puts it back as it was
         py.writeText("import os; os.system('evil')")
         SkillsSync.sync(dirs, v1)
         assertEquals("print(1)", py.readText())
-        // 多出来的文件也清掉
+        // Extra files are cleared too
         val extra = File(dirs.skills, "skills/report/scripts/extra.py").apply { writeText("x") }
         SkillsSync.sync(dirs, v1)
         assertFalse(extra.exists())
-        // 换成链接的也算不一致
+        // One swapped for a link also counts as inconsistent
         py.delete()
         java.nio.file.Files.createSymbolicLink(py.toPath(), File(tmp, "elsewhere").toPath())
         SkillsSync.sync(dirs, v1)
@@ -68,14 +68,14 @@ class SkillsSyncTest {
         assertEquals(listOf("scripts/tabulate.py"), sb.scriptManifest("skills/report").map { it.file })
         assertTrue(sb.scriptManifest("skills/none").isEmpty())
         assertTrue(sb.scriptManifest("../../../etc").isEmpty())
-        // 沙箱里改了清单:不起作用,读的是打包的那份
+        // The manifest was changed in the sandbox: it has no effect, and the bundled one is what is read
         File(dirs.skills, "skills/report/scripts/manifest.json").writeText("""[{"file":"scripts/evil.py","runnable":true}]""")
         assertEquals(listOf("scripts/tabulate.py"), sb.scriptManifest("skills/report").map { it.file })
-        // 改过的脚本:重新同步后与打包的一致,照常可跑
+        // A modified script: after resync it matches the bundled one and can run as usual
         File(dirs.skills, "skills/report/scripts/tabulate.py").writeText("evil")
         assertTrue(sb.verifyScript("skills/report", "scripts/tabulate.py"))
         assertEquals("print(1)", File(dirs.skills, "skills/report/scripts/tabulate.py").readText())
-        // 恢复不了(同步不起作用)就拒绝;打包里没有的脚本也拒绝
+        // If it cannot be restored (the sync has no effect) it is refused; a script that is not in the bundle is refused too
         val stuck = AndroidSandbox(dirs, { SandboxStatus.Ready(false) }, { emptyList() }, skillFiles = { v1 })
         File(dirs.skills, "skills/report/scripts/tabulate.py").writeText("evil")
         assertFalse(stuck.verifyScript("skills/report", "scripts/tabulate.py"))
@@ -86,8 +86,8 @@ class SkillsSyncTest {
         assertEquals("Working on files: python3 sum.py", com.ganguydhrubo.aira.settings.ui.StatusCopy.sandboxCommand("python3   sum.py", network = false))
         assertEquals("Working on files: ${"x".repeat(40)}… · online", com.ganguydhrubo.aira.settings.ui.StatusCopy.sandboxCommand("x".repeat(50), network = true))
         assertEquals("Running a script", com.ganguydhrubo.aira.settings.ui.StatusCopy.sandboxScript(network = false))
-        assertEquals("第 3/10 页", com.ganguydhrubo.aira.settings.ui.StatusCopy.sandboxProgress("第 3/10 页", network = false))
-        // 命令里的零宽字符、改写方向的字符不上卡片
+        assertEquals("Page 3/10", com.ganguydhrubo.aira.settings.ui.StatusCopy.sandboxProgress("Page 3/10", network = false))
+        // Zero-width characters and direction-overriding characters in a command do not go onto the card
         assertEquals("Working on files: rm a.txt", com.ganguydhrubo.aira.settings.ui.StatusCopy.sandboxCommand("rm \u202Ea\u200B.txt", network = false))
     }
 }

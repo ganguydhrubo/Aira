@@ -21,11 +21,11 @@ import com.ganguydhrubo.aira.core.workspace.SandboxPaths
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.put
 
-/** 把工作区里的一段音频转成文字;只读,不动屏幕。 */
+/** Turns a piece of audio in the workspace into text; read-only, does not move the screen. */
 internal object AudioTranscribe : AgentTool {
     override val capability: String get() = TRANSCRIBE
     override val verb = Verb.AudioTranscribe
-    override val label = "转写音频"
+    override val label = "Transcribe audio"
     override val risk = Risk.Read
     override val offScreen = true
     override val concurrency = Concurrency.ParallelSafe

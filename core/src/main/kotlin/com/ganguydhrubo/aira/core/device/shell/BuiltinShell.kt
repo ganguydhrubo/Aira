@@ -3,107 +3,107 @@ package com.ganguydhrubo.aira.core.device.shell
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 内置助手(经本机「无线调试」、电脑或 su 以 shell 身份拉起的特权进程)此刻的状态。
- * 界面、设置页和任务入口都只看它;配对、连接、看门狗的实现各自把结果写成这几种之一。
+ * The state right now of the built-in helper (a privileged process started as the shell user through this device's "wireless debugging", a computer, or su).
+ * The UI, settings page and task entry all look only at it; the pairing, connecting and watchdog implementations each write their result as one of these.
  */
 sealed interface BuiltinShellStatus {
-    /** 还没配对过(或解除了配对):要走一遍引导。 */
+    /** Never paired (or unpaired): the guide has to be gone through. */
     data object NotPaired : BuiltinShellStatus
 
-    /** 配对过,但无线调试关着:打开后会自动连上。 */
+    /** Paired, but wireless debugging is off: it connects automatically once turned on. */
     data object WirelessDebuggingOff : BuiltinShellStatus
 
-    /** 正在配对、连接或启动助手。 */
+    /** Pairing, connecting or starting the helper. */
     data object Connecting : BuiltinShellStatus
 
     data object Running : BuiltinShellStatus
 
     /**
-     * 用户手动暂停了 Aira:助手已停下,看门狗不会把它起回来。
-     * 配对没有解除(钥匙、端口缓存都还在),恢复时直接用已配对的连接重连,不用重新配对。
-     * [BuiltinShellControl.paired] 仍为 true,所以这不是 [NotPaired]。
+     * The user paused Aira by hand: the helper has stopped and the watchdog will not bring it back.
+     * Pairing is not removed (key and port cache are still there), and on resume it reconnects directly with the paired connection, with no need to pair again.
+     * [BuiltinShellControl.paired] is still true, so this is not [NotPaired].
      */
     data object Paused : BuiltinShellStatus
 
-    /** 出错了:[reason] 说明是哪一类,[fix] 是一键修复走哪条路。 */
+    /** An error: [reason] says which kind, [fix] is which route the one-tap fix takes. */
     data class Failed(val reason: BuiltinShellFailure, val fix: BuiltinShellFix = reason.defaultFix) : BuiltinShellStatus
 }
 
-/** 失败的类别。文案在界面层;这里只区分「用户该做什么」不同的情况。 */
+/** The kinds of failure. The wording is in the UI layer; here only cases where "what the user should do" differs are told apart. */
 enum class BuiltinShellFailure(val defaultFix: BuiltinShellFix, val duringPairing: Boolean) {
-    /** 配对码不对或已过期。 */
+    /** The pairing code is wrong or expired. */
     WrongCode(BuiltinShellFix.RePair, duringPairing = true),
-    /** 配对窗口在填码前关掉了(找不到配对端口)。 */
+    /** The pairing window closed before the code was entered (the pairing port cannot be found). */
     PairingWindowClosed(BuiltinShellFix.RePair, duringPairing = true),
-    /** 没连 Wi-Fi:无线调试打不开或连不上。 */
+    /** Not on Wi-Fi: wireless debugging cannot be turned on or connected. */
     NoWifi(BuiltinShellFix.OpenWifi, duringPairing = false),
-    /** Aira 替用户打开无线调试,系统马上又关掉了:这个 Wi-Fi 还没被允许无线调试,要用户亲手打开一次并允许。 */
+    /** Aira turned on wireless debugging for the user and the system turned it off again at once: this Wi-Fi has not been allowed for wireless debugging yet, and the user must turn it on by hand once and allow it. */
     WifiNotAllowed(BuiltinShellFix.OpenWirelessDebugging, duringPairing = false),
-    /** 连不上本机的无线调试。 */
+    /** Cannot connect to this device's wireless debugging. */
     ConnectFailed(BuiltinShellFix.Retry, duringPairing = false),
-    /** ADB 目标不是本机自己的地址:调用方错误,不是会自己恢复的网络故障。 */
+    /** The ADB target is not this device's own address: a caller error, not a network fault that recovers by itself. */
     NotLocal(BuiltinShellFix.Retry, duringPairing = false),
-    /** 已配对的授权不认了(太久没用被系统撤销,或用户在系统里删了)。 */
+    /** The paired authorisation is no longer accepted (revoked by the system after not being used for too long, or the user deleted it in the system). */
     AuthorizationRevoked(BuiltinShellFix.RePair, duringPairing = false),
-    /** 配对用的钥匙存着却读不出来了:设备只认那一把,不能悄悄换,要重新配对(配对时才换新钥匙)。 */
+    /** The pairing key is stored but can no longer be read: the device only accepts that one key and it must not be swapped quietly, so pair again (the key is replaced only when pairing). */
     KeyUnreadable(BuiltinShellFix.RePair, duringPairing = false),
-    /** 连上了,助手却没能启动或交接。 */
+    /** Connected, but the helper could not start or hand over. */
     HelperStartFailed(BuiltinShellFix.Retry, duringPairing = false),
     /**
-     * 经 USB 启动命令起的助手停了(多半是手机重启过),又没配对过无线调试,Aira 自己起不来:
-     * 再运行一次启动命令。不往无线调试引:有的手机根本没有能用的无线调试。
+     * The helper started by the USB start command stopped (probably the phone was restarted), it was never paired with wireless debugging, and Aira cannot start it itself:
+     * run the start command again. Do not guide to wireless debugging: some phones have no usable wireless debugging at all.
      */
     UsbHelperStopped(BuiltinShellFix.RunUsbCommand, duringPairing = false),
-    /** 打开了「用 root 启动」,su 却拒绝了:不再自己去问,等用户点重试(重试时 su 会再弹一次授权)。 */
+    /** "Start with root" is on but su refused: it does not ask again by itself and waits for the user to tap retry (su will show the authorisation prompt again on retry). */
     RootDenied(BuiltinShellFix.Retry, duringPairing = false),
-    /** su 没回话(授权弹框没人点):同样等用户点重试。 */
+    /** su did not answer (nobody tapped the authorisation dialog): likewise wait for the user to tap retry. */
     RootNoAnswer(BuiltinShellFix.Retry, duringPairing = false),
-    /** 打开了「用 root 启动」,手机上却找不到 su 了(root 被去掉了):关掉这一项,或去配对无线调试。 */
+    /** "Start with root" is on but su can no longer be found on the phone (root was removed): turn this item off, or go and pair wireless debugging. */
     RootUnavailable(BuiltinShellFix.RePair, duringPairing = false),
-    /** su 答应了,却切不到 shell 身份:这种 su 起不了助手,改用无线调试或电脑。 */
+    /** su agreed but cannot switch to the shell user: this kind of su cannot start the helper, so use wireless debugging or a computer instead. */
     RootNoShellUid(BuiltinShellFix.RePair, duringPairing = false),
-    /** 手机上还没装 Shizuku。 */
+    /** Shizuku is not installed on the phone yet. */
     ShizukuNotInstalled(BuiltinShellFix.Retry, duringPairing = false),
-    /** Shizuku 装了但服务没跑起来(比如重启后还没激活)。 */
+    /** Shizuku is installed but its service is not running (for example not yet activated after a restart). */
     ShizukuNotRunning(BuiltinShellFix.Retry, duringPairing = false),
-    /** Shizuku 跑着,还没给 Aira 授权。 */
+    /** Shizuku is running and has not authorised Aira yet. */
     ShizukuPermissionNeeded(BuiltinShellFix.Retry, duringPairing = false),
-    /** 经 Shizuku 调起助手,却没能绑定或交接过来。 */
+    /** The helper was started through Shizuku but could not bind or hand over. */
     ShizukuBindFailed(BuiltinShellFix.Retry, duringPairing = false),
     Unknown(BuiltinShellFix.Retry, duringPairing = false),
 }
 
 enum class BuiltinShellFix {
-    /** 用已配对的钥匙再连一次。 */
+    /** Connect again with the paired key. */
     Retry,
-    /** 重新走配对那一步。 */
+    /** Go through the pairing step again. */
     RePair,
-    /** 去系统的 Wi-Fi 设置。 */
+    /** Go to the system's Wi-Fi settings. */
     OpenWifi,
-    /** 去开发者选项里亲手打开无线调试。 */
+    /** Go to developer options and turn on wireless debugging by hand. */
     OpenWirelessDebugging,
-    /** 再运行一次 USB 启动命令(界面给出命令和复制按钮)。 */
+    /** Run the USB start command again (the UI shows the command and a copy button). */
     RunUsbCommand,
 }
 
 /**
- * 助手停了以后靠什么再起来,取决于它上次是怎么起的。停了时往哪儿引用户、成功页和设置页怎么说,都看它。
+ * What brings the helper back after it stops depends on how it was started last time. Where to guide the user when it stops, and what the success page and settings page say, all look at it.
  */
 enum class HelperRestart {
-    /** 还没设置过。 */
+    /** Not set up yet. */
     None,
-    /** 配对过无线调试:Aira 自己经它再起;手机重启后打开无线调试就行(能替用户打开时连这一步也不用)。 */
+    /** Wireless debugging was paired: Aira starts it again by itself through that; after a phone restart just turn on wireless debugging (when it can be turned on for the user, even this step is not needed). */
     Wireless,
     /**
-     * 只用 USB 启动命令起过、没配对过无线调试:Aira 自己起不来,停了(比如手机重启后)要再运行一次命令。
-     * 有的手机没有能用的无线调试,只能走这条路,所以这时不提示去打开无线调试。
+     * Started only with the USB start command and never paired with wireless debugging: Aira cannot start it itself, and after it stops (for example after a phone restart) the command has to be run again.
+     * Some phones have no usable wireless debugging and can only take this route, so in this case it does not prompt to turn on wireless debugging.
      */
     UsbCommand,
-    /** 经 Shizuku 起助手:不需要无线调试或电脑命令。 */
+    /** Helper started through Shizuku: no wireless debugging or computer command needed. */
     Shizuku,
 }
 
-/** 找「使用配对码配对设备」窗口公布的配对端口(本机 mDNS)的结果。 */
+/** The result of finding the pairing port published by the "Pair device with pairing code" window (this device's mDNS). */
 sealed interface PairingDiscovery {
     data object Idle : PairingDiscovery
     data object Searching : PairingDiscovery
@@ -111,72 +111,72 @@ sealed interface PairingDiscovery {
 }
 
 /**
- * 内置助手对界面的接口。实现负责配对(mDNS 找端口、6 位码)、连接本机 adbd、拉起并看住助手;
- * 所有结果都通过 [status] 反映出来,动作本身不抛异常。
+ * The interface of the built-in helper to the UI. The implementation handles pairing (mDNS to find the port, 6-digit code), connecting to this device's adbd, and starting and watching the helper;
+ * all results are reflected through [status], and the actions themselves do not throw.
  */
 interface BuiltinShellControl {
     val status: StateFlow<BuiltinShellStatus>
     val pairingDiscovery: StateFlow<PairingDiscovery>
 
-    /** 配对过无线调试(Aira 能自己经它起助手、跑命令)。助手也可能是电脑经 USB 起的,所以在运行不等于配对过。 */
+    /** Paired with wireless debugging (Aira can start the helper and run commands through it itself). The helper may also have been started from a computer over USB, so running does not mean paired. */
     val paired: Boolean get() = status.value != BuiltinShellStatus.NotPaired
 
-    /** 助手停了以后靠什么再起来(见 [HelperRestart])。 */
+    /** What brings the helper back after it stops (see [HelperRestart]). */
     val restart: HelperRestart get() = when {
         status.value == BuiltinShellStatus.Failed(BuiltinShellFailure.UsbHelperStopped) -> HelperRestart.UsbCommand
         paired -> HelperRestart.Wireless
         else -> HelperRestart.None
     }
 
-    /** 用户打开了「用 root 启动」且此刻能用:看门狗先经 su 起助手(状态是正在连接时,界面说正在用 root 启动)。 */
+    /** The user turned on "start with root" and it is usable now: the watchdog starts the helper through su first (when the state is connecting, the UI says it is starting with root). */
     val rootStart: Boolean get() = false
 
-    /** 此刻优先走 Shizuku 起助手(非仅无线调试模式且 Shizuku 已就绪)。 */
+    /** Starting the helper through Shizuku is preferred right now (not wireless-debugging-only mode and Shizuku is ready). */
     val shizukuStart: Boolean get() = false
 
-    /** 当前选择的启动通道。 */
+    /** The currently selected start channel. */
     val transport: ShellTransport get() = ShellTransport.Auto
 
-    /** 切换启动通道。 */
+    /** Switch the start channel. */
     fun selectTransport(transport: ShellTransport) {}
 
-    /** 开始找配对端口(用户正在去打开配对窗口)。重复调用无害:还在找就从这时起重新计时。 */
+    /** Start finding the pairing port (the user is on the way to open the pairing window). Repeated calls are harmless: if still searching, the timing restarts from here. */
     fun startDiscovery()
     fun stopDiscovery()
 
-    /** 用 6 位配对码配对,成功后接着连接并启动助手。[port] 为空时用找到的配对端口。 */
+    /** Pair with the 6-digit pairing code; on success go on to connect and start the helper. When [port] is empty the pairing port found is used. */
     suspend fun startPairing(code: String, port: Int? = null)
 
-    /** 用已配对的钥匙重新连接并启动助手。 */
+    /** Reconnect with the paired key and start the helper. */
     suspend fun retry()
 
-    /** 删除配对钥匙、停掉助手、撤销助手给 Aira 的授权;之后状态是 [BuiltinShellStatus.NotPaired]。 */
+    /** Delete the pairing key, stop the helper, and revoke the authorisation the helper gave Aira; afterwards the state is [BuiltinShellStatus.NotPaired]. */
     suspend fun unpair()
 
-    /** 用户是否暂停了 Aira(读持久化的暂停标记,不另存):暂停时看门狗不重起助手,[status] 是 [BuiltinShellStatus.Paused]。 */
+    /** Whether the user paused Aira (reads the persisted pause flag, no separate copy): when paused the watchdog does not restart the helper, and [status] is [BuiltinShellStatus.Paused]. */
     val paused: Boolean get() = false
 
     /**
-     * 暂停标记刚变过,按它重新投影:暂停就停掉助手、取消重试和配对发现;恢复就按已有配对重连。
-     * 配对不解除,钥匙和端口缓存都留着。重复调用无害。
+     * The pause flag has just changed: project again from it: on pause stop the helper, cancel retries and pairing discovery; on resume reconnect with the existing pairing.
+     * Pairing is not removed, and the key and port cache stay. Repeated calls are harmless.
      */
     fun pauseChanged() {}
 }
 
-/** 配对码:6 位数字。用户可能带空格、横线或全角数字,一并规范掉;不是 6 位数字就返回 null。 */
+/** The pairing code: 6 digits. The user may include spaces, dashes or full-width digits, which are all normalised; if it is not 6 digits it returns null. */
 object PairingCode {
     const val LENGTH = 6
 
-    /** 输入法可能打出的各种横线:半角、全角、连字号、短横、长横。 */
-    private const val DASHES = "-－‐‑–—"
+    /** The various dashes an input method may type: half-width, full-width, hyphen, en dash, em dash. */
+    private const val DASHES = "-\uFF0D\u2010\u2011\u2013\u2014"
 
     fun normalize(input: String): String? {
         val digits = input.filterNot { it.isWhitespace() || it in DASHES }
-            .map { c -> if (c in '０'..'９') '0' + (c - '０') else c }
+            .map { c -> if (c in '\uFF10'..'\uFF19') '0' + (c - '\uFF10') else c }
             .joinToString("")
         return digits.takeIf { it.length == LENGTH && it.all { c -> c in '0'..'9' } }
     }
 
-    /** 手动输入的端口:1–65535。 */
+    /** A manually entered port: 1-65535. */
     fun port(input: String): Int? = input.trim().toIntOrNull()?.takeIf { it in 1..65535 }
 }

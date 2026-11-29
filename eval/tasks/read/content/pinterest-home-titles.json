@@ -1,0 +1,21 @@
+{
+  "id": "pinterest-home-titles",
+  "goal": "Open Pinterest and tell me the titles of the first three pins on the home feed. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.pinterest"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.pinterest"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

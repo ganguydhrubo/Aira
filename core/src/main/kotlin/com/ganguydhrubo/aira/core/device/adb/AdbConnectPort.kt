@@ -3,15 +3,15 @@ package com.ganguydhrubo.aira.core.device.adb
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** 上次连上的无线调试端口(App 私有存储)。 */
+/** The wireless debugging port connected last time (app private storage). */
 interface PortCache {
     fun load(): Int?
     fun save(port: Int)
 }
 
 /**
- * 一次找连接端口各来源给出了几个候选(不含端口本身,诊断信息用)。
- * [scanned] 为真时扫过本机:[scanOpen] 个端口开着,其中 [scanAdb] 个像 adbd;[manual] 是这次带着用户填的端口。
+ * How many candidates each source gave in one search for the connection port (not including the ports themselves, for diagnostics).
+ * When [scanned] is true this device was scanned: [scanOpen] ports are open, [scanAdb] of them look like adbd; [manual] is the port the user filled in this time.
  */
 data class ConnectCandidates(
     val property: Int,
@@ -25,33 +25,33 @@ data class ConnectCandidates(
 )
 
 /**
- * 找本机无线调试的连接端口并连上。按顺序试,哪个连上就停:上次连上的端口、系统属性(读得到才用)、mDNS 查到的每一个、
- * 扫本机端口([scan],前面都不行时才扫)、用户在引导页填的端口([manual])。
- * 只靠 mDNS 不行:adbd 只在打开无线调试时登记一次服务,mDNS 守护进程重启后登记就没了,有的网络还拦着组播;
- * mDNS 也可能同时查到已经失效的旧端口,所以查到几个试几个。缓存的端口失效时被拒得很快,所以排第一。
- * 用户填了端口就不再扫(之前就是扫不到才让填的),直接试它。
- * TLS 上被拒(UNAUTHORIZED、TLS_FAILED)不一定是钥匙不对:有的系统让另一个服务先接住同一端口的第一次 TLS 握手,
- * 对谁的证书都拒,紧接着再连才落到 adbd。所以同一端口隔 [tlsRetryDelayMs] 再试一次,还不行就接着试其余候选;
- * 只有试遍都连不上、且有端口这样拒了我们,才报 UNAUTHORIZED(要重新配对)。有端口拒了我们也照样扫本机端口(跳过已试过的):
- * 缓存、属性、mDNS 给的可能是旧端口,上面还有服务回话却不认当前钥匙,而 adbd 已经换到别的端口上了。
- * 扫描有时间上限,扫不到别的才报 UNAUTHORIZED。
+ * Finds the connection port of this device's wireless debugging and connects. Tries in order and stops at the first that connects: the port connected last time, the system property (used only if readable), each one mDNS found,
+ * scanning this device's ports ([scan], only when all the above failed), and the port the user filled in on the guide page ([manual]).
+ * mDNS alone is not enough: adbd registers the service only once when wireless debugging is turned on, and the registration is lost after the mDNS daemon restarts, and some networks block multicast;
+ * mDNS may also find old ports that are no longer valid, so as many as it finds are tried. A cached port that is no longer valid is refused very fast, so it goes first.
+ * When the user filled in a port, scanning is skipped (the port was asked for because scanning found nothing), and that port is tried directly.
+ * Being refused over TLS (UNAUTHORIZED, TLS_FAILED) does not always mean the key is wrong: some systems let another service take the first TLS handshake on the same port,
+ * refusing every certificate, and the next connection then reaches adbd. So the same port is tried once more after [tlsRetryDelayMs], and if that still fails the other candidates are tried;
+ * only when all were tried without connecting and some port refused us like this is UNAUTHORIZED reported (pair again). Even when a port refused us the device's ports are still scanned (skipping those already tried):
+ * what the cache, property and mDNS gave may be old ports, with some service still answering but not accepting the current key, while adbd has moved to another port.
+ * Scanning has a time limit, and UNAUTHORIZED is reported only when nothing else is found.
  */
 class AdbConnectPort(
     private val property: () -> Int?,
     private val finder: AdbServiceFinder,
     private val cache: PortCache,
     private val mdnsTimeoutMs: Long = 3_000,
-    /** 每次连接结束(连上或失败)报一次各来源的候选个数。 */
+    /** Reports once per connection end (connected or failed) how many candidates each source had. */
     private val report: (ConnectCandidates) -> Unit = {},
     private val scan: LocalPortScan? = null,
-    /** 用户这次填的端口;没填为 null。 */
+    /** The port the user filled in this time; null if none. */
     private val manual: () -> Int? = { null },
-    /** 开始、结束扫本机端口时各报一次(界面显示「正在本机查找…」)。 */
+    /** Reports once when scanning this device's ports starts and ends (the UI shows "searching on this device..."). */
     private val scanning: (Boolean) -> Unit = {},
     private val localHost: String = LOCALHOST,
     private val tlsRetryDelayMs: Long = 300,
 ) {
-    /** 用 [open] 依次试候选,返回第一个连上的结果;一个都连不上时抛有端口拒了我们的 UNAUTHORIZED,否则抛最后一个错。 */
+    /** Tries the candidates one by one with [open] and returns the first that connects; when none connects it throws the UNAUTHORIZED of a port that refused us, otherwise it throws the last error. */
     suspend fun <T> connect(open: (host: String, port: Int) -> T): T {
         val tried = HashSet<AdbEndpoint>()
         val triedPorts = HashSet<Int>()
@@ -80,7 +80,7 @@ class AdbConnectPort(
         var connected = false
         try {
             for ((i, source) in sources.withIndex()) {
-                // 读不到的来源(属性被拦、mDNS 起不来)当作没有,不算失败
+                // A source that cannot be read (property blocked, mDNS cannot start) counts as none, not a failure
                 val endpoints = try {
                     source()
                 } catch (e: CancellationException) {
@@ -97,7 +97,7 @@ class AdbConnectPort(
                         try {
                             return open(ep.host, ep.port).also { cache.save(ep.port); connected = true }
                         } catch (e: AdbConnectionException) {
-                            // 地址策略失败不是这个端口暂时不可用:不能换端口继续,更不能稍后自动重试。
+                            // An address policy failure does not mean this port is temporarily unavailable: it must not switch port and go on, still less retry automatically later.
                             if (e.reason == AdbConnectionException.Reason.NOT_LOCAL) throw e
                             val tls = e.reason == AdbConnectionException.Reason.UNAUTHORIZED ||
                                 e.reason == AdbConnectionException.Reason.TLS_FAILED

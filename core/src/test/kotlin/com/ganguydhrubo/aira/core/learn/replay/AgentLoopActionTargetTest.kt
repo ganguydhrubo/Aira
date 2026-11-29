@@ -27,20 +27,20 @@ class AgentLoopActionTargetTest {
         val m = FakeModel(
             reply(call("phone_observe")),
             reply(call("phone_tap", """{"ref":"@e1","snapshotId":"snap1"}""")),
-            com.ganguydhrubo.aira.core.testing.answerReply("好了"),
+            com.ganguydhrubo.aira.core.testing.answerReply("Done"),
         )
         val got = mutableListOf<RunEvent>()
         val sink = object : RunSink { override fun event(e: RunEvent) { got += e }; override fun media(mediaId: Int, png: ByteArray) {} }
-        runBlocking { AgentLoop(m, toolDispatcher(screen), "BASE", sink = sink, confirmations = null, flags = flags).run("点搜索") }
+        runBlocking { AgentLoop(m, toolDispatcher(screen), "BASE", sink = sink, confirmations = null, flags = flags).run("tap search") }
         return got
     }
 
     @Test fun emitsActionTargetAfterWriteWhenReplayOn() {
         val t = events(SpeedFlags(replay = true), ActionResult.Ok(changed = true)).filterIsInstance<RunEvent.ActionTarget>().single()
         assertEquals("phone_tap", t.tool); assertEquals(2, t.step); assertTrue(t.effective)
-        assertEquals(Selector("button", "搜索", "a:id/s", listOf(0, 0, 999, 100), 0, uniqueAtRecord = true), t.target)
+        assertEquals(Selector("button", "Search", "a:id/s", listOf(0, 0, 999, 100), 0, uniqueAtRecord = true), t.target)
         assertEquals("com.x", t.before.packageName)
-        // 和同一调用的工具结果按调用 id 配对
+        // Paired with the tool result of the same call by call id
         val all = events(SpeedFlags(replay = true), ActionResult.Ok(changed = true))
         val at = all.filterIsInstance<RunEvent.ActionTarget>().single()
         assertTrue(at.callId != null)
@@ -59,7 +59,7 @@ class AgentLoopActionTargetTest {
         val m = FakeModel(
             reply(call("phone_observe")),
             reply(Part.ToolCall("b", "do_steps", """{"steps":[{"tool":"phone_tap","args":{"ref":"@e1","snapshotId":"p1"}},{"tool":"phone_back","args":{}},{"tool":"wait","args":{"seconds":0.2}}]}""")),
-            com.ganguydhrubo.aira.core.testing.answerReply("好了"),
+            com.ganguydhrubo.aira.core.testing.answerReply("Done"),
         )
         val got = mutableListOf<RunEvent>()
         val shots = mutableListOf<Int>()
@@ -67,14 +67,14 @@ class AgentLoopActionTargetTest {
         val screen = FakeScreen().also { it.result = ActionResult.Ok(changed = true) }
         runBlocking {
             AgentLoop(m, toolDispatcher(screen, recordFrames = true, inlineScreen = true), "BASE", sink = sink, confirmations = null,
-                flags = SpeedFlags(replay = true, batchSteps = true, inlineScreen = true)).run("点搜索")
+                flags = SpeedFlags(replay = true, batchSteps = true, inlineScreen = true)).run("tap search")
         }
         val targets = got.filterIsInstance<RunEvent.ActionTarget>().filter { it.source == "batch" }
         assertEquals(listOf("phone_tap", "phone_back"), targets.map { it.tool })
         assertEquals(listOf("b.1", "b.2"), targets.map { it.callId })
-        assertEquals("搜索", targets[0].target!!.name)
+        assertEquals("Search", targets[0].target!!.name)
         assertFalse(targets.any { it.incomplete })
-        // 界面变了的子步各存一张画面(wait 没有屏幕),工具结果里带编号
+        // Each sub-step that changed the screen stores a frame (wait has no screen), and the tool result carries the id
         val subResults = got.filterIsInstance<RunEvent.ToolResult>().filter { it.source == "batch" }
         assertEquals(2, subResults.count { it.screenshotId != null })
         assertTrue(shots.containsAll(subResults.mapNotNull { it.screenshotId }))

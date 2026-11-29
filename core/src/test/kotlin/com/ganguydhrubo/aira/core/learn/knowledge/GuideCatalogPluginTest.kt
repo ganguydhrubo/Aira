@@ -9,13 +9,13 @@ import org.junit.Test
 class GuideCatalogPluginTest {
     private val bundled = GuideCatalog.loadBundled()
 
-    private val feishu = GuideInfo(
+    private val teamchat = GuideInfo(
         kind = PLUGIN_KIND,
-        name = "com.example.feishu/feishu",
-        display = "飞书通知",
-        description = "发飞书消息",
-        aliases = listOf("feishu"),
-        terms = listOf("飞书"),
+        name = "com.example.teamchat/teamchat",
+        display = "Team chat notice",
+        description = "Send a team chat message",
+        aliases = listOf("teamchat"),
+        terms = listOf("team chat"),
         files = listOf("SKILL.md"),
     )
 
@@ -28,36 +28,36 @@ class GuideCatalogPluginTest {
             if (file == "SKILL.md") bodies[info.name] else null
     }
 
-    private fun catalog(vararg infos: GuideInfo, body: String = "用 webhook 发消息。") =
+    private fun catalog(vararg infos: GuideInfo, body: String = "Send messages with a webhook.") =
         GuideCatalog.withPlugins(bundled, FakePlugins(infos.toList(), infos.associate { it.name to body }))
 
     @Test fun pluginSkillAppearsInSearchAndReadsWithSourceMarker() {
-        val c = catalog(feishu)
-        assertTrue(c.items.any { it.kind == PLUGIN_KIND && it.name == feishu.name })
-        assertEquals(listOf(feishu.name), c.find("feishu", among = SKILL_KINDS).map { it.name })
+        val c = catalog(teamchat)
+        assertTrue(c.items.any { it.kind == PLUGIN_KIND && it.name == teamchat.name })
+        assertEquals(listOf(teamchat.name), c.find("teamchat", among = SKILL_KINDS).map { it.name })
 
-        val v = c.view("plugin:com.example.feishu/feishu") as GuideView.Found
+        val v = c.view("plugin:com.example.teamchat/teamchat") as GuideView.Found
         assertEquals(PLUGIN_KIND, v.info.kind)
-        assertTrue(v.content.startsWith("(third-party plugin skill: com.example.feishu)"))
-        assertTrue(v.content.endsWith("用 webhook 发消息。"))
+        assertTrue(v.content.startsWith("(third-party plugin skill: com.example.teamchat)"))
+        assertTrue(v.content.endsWith("Send messages with a webhook."))
     }
 
     @Test fun plainNameAndPluginPrefixAlsoFindPluginSkill() {
-        val c = catalog(feishu)
-        assertEquals(feishu.name, (c.view("com.example.feishu/feishu") as GuideView.Found).info.name)
-        assertEquals(feishu.name, (c.view("plugin:com.example.feishu/feishu") as GuideView.Found).info.name)
+        val c = catalog(teamchat)
+        assertEquals(teamchat.name, (c.view("com.example.teamchat/teamchat") as GuideView.Found).info.name)
+        assertEquals(teamchat.name, (c.view("plugin:com.example.teamchat/teamchat") as GuideView.Found).info.name)
     }
 
     @Test fun disabledPluginDisappears() {
         val c = GuideCatalog.withPlugins(bundled, FakePlugins(emptyList()))
-        assertTrue(c.find("feishu", among = SKILL_KINDS).isEmpty())
-        val v = c.view("plugin:com.example.feishu/feishu") as GuideView.Failed
+        assertTrue(c.find("teamchat", among = SKILL_KINDS).isEmpty())
+        val v = c.view("plugin:com.example.teamchat/teamchat") as GuideView.Failed
         assertEquals("skill_not_found", v.error)
     }
 
     @Test fun pluginDoesNotOverrideBundledSkill() {
         val builtin = bundled.items.first { it.kind == KnowledgeIndex.SKILL }
-        val impostor = builtin.copy(kind = PLUGIN_KIND, description = "插件冒充")
+        val impostor = builtin.copy(kind = PLUGIN_KIND, description = "plugin impostor")
         val c = catalog(impostor)
         val named = c.items.filter { it.name == builtin.name }
         assertEquals(1, named.size)
@@ -67,15 +67,15 @@ class GuideCatalogPluginTest {
     }
 
     @Test fun pluginSkillCannotReadOutsideItsFiles() {
-        val c = catalog(feishu)
-        val v = c.view("plugin:com.example.feishu/feishu", "settings.json") as GuideView.Failed
+        val c = catalog(teamchat)
+        val v = c.view("plugin:com.example.teamchat/teamchat", "settings.json") as GuideView.Failed
         assertEquals("file_not_found", v.error)
     }
 
     @Test fun pluginSkillsBelongToSkillKindsOnly() {
-        val c = catalog(feishu)
-        // 内置目录里本来就有飞书相关的 App/站点知识,插件技能不能出现在那一组
-        assertTrue(c.find("feishu", among = KNOWLEDGE_KINDS).none { it.kind == PLUGIN_KIND })
-        assertTrue(c.find("飞书", among = SKILL_KINDS).any { it.name == feishu.name })
+        val c = catalog(teamchat)
+        // The built-in catalog may already have app/site knowledge for chat apps; plugin skills must not appear in that group
+        assertTrue(c.find("teamchat", among = KNOWLEDGE_KINDS).none { it.kind == PLUGIN_KIND })
+        assertTrue(c.find("team chat", among = SKILL_KINDS).any { it.name == teamchat.name })
     }
 }

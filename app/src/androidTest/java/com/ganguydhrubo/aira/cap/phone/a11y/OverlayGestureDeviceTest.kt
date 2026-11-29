@@ -29,9 +29,9 @@ import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 分别验证正常与取消的注入不会误点浮层,结束后普通点按恢复。
- * 窗口参数传到输入系统是异步的;外层隔离先等系统稳定,嵌套手势不再改参数,
- * 因而这里验证的是隔离与恢复的状态机,不把固定帧数当成生产代码的同步机制。
+ * Verifies separately that normal and cancelled injections do not tap the overlay by mistake, and ordinary taps are restored afterwards.
+ * Passing window parameters to the input system is asynchronous; the outer isolation first waits for the system to stabilise, and nested gestures no longer change parameters,
+ * so what is verified here is the state machine of isolation and restore, and a fixed frame count is not treated as the production code's synchronisation mechanism.
  */
 @RunWith(AndroidJUnit4::class)
 class OverlayGestureDeviceTest {

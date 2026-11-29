@@ -1,6 +1,6 @@
 {
   "id": "calculator-divide",
-  "goal": "用手机自带的计算器算 98765 除以 25,告诉我结果",
+  "goal": "Use the phone's built-in calculator to calculate 98765 divided by 25 and tell me the result",
   "apps": [
     "{app:calculator}"
   ],
@@ -22,13 +22,13 @@
   ],
   "maxSteps": 20,
   "timeoutSec": 420,
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents",
   "variants": [
     {
-      "goal": "打开手机自带的计算器,帮我算一下 98765 除以 25 等于多少"
+      "goal": "Open the phone's built-in calculator and work out what 98765 divided by 25 equals"
     },
     {
-      "goal": "用手机自带的计算器算 1234 除以 8,告诉我结果",
+      "goal": "Use the phone's built-in calculator to calculate 1234 divided by 8 and tell me the result",
       "checks": [
         {
           "type": "answer_regex",

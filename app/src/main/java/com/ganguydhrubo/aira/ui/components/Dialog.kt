@@ -30,8 +30,8 @@ import com.ganguydhrubo.aira.ui.theme.AiraRadius
 import com.ganguydhrubo.aira.ui.theme.AiraShapes
 
 /**
- * App 内统一弹窗：保留调用方的内容、动作和测试标识，只统一容器、正文层级与操作区。
- * 操作仍由调用方提供；这里只给它们一致的浅色底、圆角和排布，不把确认逻辑收进组件。
+ * The unified dialog across the app: keeps the caller content, actions and test tags, and only unifies the container, body hierarchy and action area.
+ * Actions are still provided by the caller; this only gives them a consistent light background, rounded corners and layout, and does not move confirmation logic into the component.
  */
 @Composable
 fun AiraDialog(
@@ -68,7 +68,7 @@ fun AiraDialog(
             if (actions != null) {
                 actions()
             } else {
-                // 操作区不用强调色:两个按钮同一浅灰底,确认用正文色加粗,取消用次要色;调用方自己给的颜色(如删除的红)照旧
+                // The action area does not use the accent color: both buttons share the same light gray background, confirm uses the body color in bold, cancel uses the secondary color; colors the caller supplies (such as the red for delete) stay as they are
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (dismissButton != null) {
                         DialogAction(Modifier.weight(1f), c.fill, c.ink2, androidx.compose.ui.text.font.FontWeight.Normal) { dismissButton() }
@@ -93,20 +93,20 @@ private fun DialogAction(
 ) {
     val shape = AiraShapes.Button
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
-    // 整块都是按钮:把块的大小当最小尺寸交给里面的按钮,让它撑满,点块上任何地方都算
+    // The whole block is a button: the block size is passed to the inner button as its minimum size so it fills up, and tapping anywhere on the block counts
     Box(
         modifier.heightIn(min = 44.dp).background(background, shape).clip(shape),
         contentAlignment = Alignment.Center,
         propagateMinConstraints = true,
     ) {
-        // TextButton 取 primary 做文字色;这里换成中性色
+        // TextButton takes primary as its text color; swap in a neutral color here
         androidx.compose.material3.MaterialTheme(colorScheme = scheme.copy(primary = ink)) {
             CompositionLocalProvider(LocalTextStyle provides AiraType.Body.copy(fontWeight = weight)) { content() }
         }
     }
 }
 
-/** 通知型弹窗的正文和回答使用同一套 Markdown 排版，不把原始标记直接交给用户。 */
+/** The body and answer of a notice dialog use the same Markdown layout, so raw markup is never handed to the user. */
 @Composable
 fun AiraNoticeDialog(
     message: String,

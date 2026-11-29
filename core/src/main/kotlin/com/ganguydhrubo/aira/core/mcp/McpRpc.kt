@@ -19,15 +19,15 @@ import kotlinx.serialization.json.putJsonObject
 import java.util.Base64
 
 /**
- * MCP 的 JSON-RPC 处理(Streamable HTTP 传输,只回单个 JSON,不开 SSE 流)。两代协议都认:
- * 新一代每个请求自带版本和客户端能力(`_meta` 里的 `io.modelcontextprotocol/…`,并在 HTTP 头里重复一遍,两边要一致),
- * 没有握手和会话;老一代先 `initialize` 握手。服务端不发请求、不发通知,也不发会话编号,所以老一代也是无状态的。
- * 进到这里的请求已经过了 [RemoteAccess](令牌、来源、限流、路径)。
+ * JSON-RPC handling for MCP (Streamable HTTP transport, replying with a single JSON only and opening no SSE stream). Both protocol generations are accepted:
+ * in the new generation every request carries its own version and client capabilities (the `io.modelcontextprotocol/...` entries in `_meta`, repeated in the HTTP headers, and the two must agree),
+ * with no handshake and no session; the old generation does an `initialize` handshake first. The server sends no requests, no notifications and no session id, so the old generation is stateless too.
+ * A request that gets here has already passed [RemoteAccess] (token, origin, rate limit, path).
  */
 class McpRpc(
     private val tools: McpTaskTools,
     private val serverVersion: String,
-    /** 每个过了门口、能读出来的请求:对方说自己是哪个客户端(没说时为空)。 */
+    /** For every request that passed the door and could be read: which client the peer says it is (empty when it did not say). */
     private val onRequest: (remote: java.net.InetAddress, clientName: String?) -> Unit = { _, _ -> },
 ) {
     fun handle(req: HttpRequest): HttpResponse {
@@ -45,7 +45,7 @@ class McpRpc(
         if (msg !is JsonObject || (msg["jsonrpc"] as? JsonPrimitive)?.contentOrNull != "2.0") return error(400, null, INVALID_REQUEST, "Not a JSON-RPC 2.0 message")
         val method = (msg["method"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         val id = msg["id"]
-        // 客户端发来的回应(我们不发请求,不会有)和通知:收下,不回内容
+        // Responses sent by the client (we send no requests, so there should be none) and notifications: accepted, with no content returned
         if (method == null) return if ("result" in msg || "error" in msg) HttpResponse.empty(202) else error(400, null, INVALID_REQUEST, "Missing method")
         if (id == null) {
             onRequest(req.remote, null)
@@ -65,7 +65,7 @@ class McpRpc(
         else legacy(req, id, method, params)
     }
 
-    /** 新一代:版本、方法、工具名在头里各写一遍,和正文对不上就拒绝;不认的版本列出认的。 */
+    /** New generation: the version, method and tool name are each written in the headers too, and a mismatch with the body is refused; an unknown version is refused with the known ones listed. */
     private fun modern(req: HttpRequest, id: JsonElement, method: String, params: JsonObject, meta: JsonObject, version: String): HttpResponse {
         val headerVersion = req.header("mcp-protocol-version")
         if (headerVersion == null) return error(400, id, HEADER_MISMATCH, "Missing MCP-Protocol-Version header")
@@ -107,11 +107,11 @@ class McpRpc(
         return ok(id, complete)
     }
 
-    /** 老一代:先握手(选双方都认的版本),之后照常调用;不发会话编号。 */
+    /** Old generation: handshake first (choose a version both sides know), then call as usual; no session id is sent. */
     private fun legacy(req: HttpRequest, id: JsonElement, method: String, params: JsonObject): HttpResponse {
         val headerVersion = req.header("mcp-protocol-version")
         if (headerVersion != null && method != "initialize" && headerVersion !in LEGACY_VERSIONS) {
-            // 头里写的是新一代的版本,正文却没带新一代必有的 _meta
+            // The headers carry a new-generation version, but the body lacks the _meta that the new generation must have
             return if (headerVersion in MODERN_VERSIONS) error(400, id, INVALID_PARAMS, "Missing _meta.$META_VERSION")
             else unsupported(id, headerVersion)
         }
@@ -145,7 +145,7 @@ class McpRpc(
         data class Bad(val message: String) : Call
     }
 
-    /** 工具名不认得、参数不是对象:协议错误。参数内容不对、任务找不到:工具执行出错(isError),交给对面的模型看着改。 */
+    /** An unknown tool name or arguments that are not an object: a protocol error. Wrong argument contents or a task that cannot be found: the tool execution fails (isError), for the model on the other side to read and correct. */
     private fun callTool(params: JsonObject): Call {
         val name = (params["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return Call.Bad("params.name must be a string")
         if (!tools.has(name)) return Call.Bad("Unknown tool: $name")
@@ -196,12 +196,12 @@ class McpRpc(
         const val PATH = "/mcp"
         const val MODERN = "2026-07-28"
         val MODERN_VERSIONS = listOf(MODERN)
-        /** 新的在前;握手时对方要的不认就给第一个。 */
+        /** Newest first; when the peer asks for one we do not know during the handshake, the first is given. */
         val LEGACY_VERSIONS = listOf("2025-11-25", "2025-06-18", "2025-03-26")
 
         /**
-         * 新一代要求这些方法的完整结果带缓存提示(`ttlMs`、`cacheScope`),缺了客户端会拒收整个结果。
-         * 工具列表要看这台手机接没接设备能力,不是人人一样,所以只许同一令牌复用(private),新鲜 5 分钟。
+         * The new generation requires the full results of these methods to carry a cache hint (`ttlMs`, `cacheScope`), and a client rejects the whole result without it.
+         * The tool list depends on whether this phone has device capabilities connected, so it is not the same for everyone; it may therefore be reused only by the same token (private), fresh for 5 minutes.
          */
         val CACHEABLE = setOf("server/discover", "tools/list")
         const val LIST_TTL_MS = 300_000L
@@ -230,14 +230,14 @@ class McpRpc(
             putJsonObject("error") { put("code", code); put("message", message) }
         }.toString())
 
-        /** 门口挡下的请求:HTTP 状态码说明白,正文是不带 id 的 JSON-RPC 错误。 */
+        /** A request blocked at the door: the HTTP status code says it plainly, and the body is a JSON-RPC error without an id. */
         fun transportError(status: Int, message: String, headers: Map<String, String> = emptyMap()): HttpResponse =
             HttpResponse.json(status, buildJsonObject {
                 put("jsonrpc", "2.0")
                 putJsonObject("error") { put("code", INVALID_REQUEST); put("message", message) }
             }.toString(), headers)
 
-        /** 头里放不下的值写成 `=?base64?…?=`,比较前先解开。 */
+        /** A value that cannot fit in a header is written as `=?base64?...?=`, and is decoded before comparing. */
         fun decodeHeader(v: String): String? =
             if (v.startsWith("=?base64?") && v.endsWith("?=") && v.length >= 11) {
                 runCatching { String(Base64.getDecoder().decode(v.substring(9, v.length - 2)), Charsets.UTF_8) }.getOrNull()

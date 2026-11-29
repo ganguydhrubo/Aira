@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">سر API</string>
     <string name="voice_field_region">المنطقة</string>
-    <string name="voice_region_cn">البر الرئيسي للصين</string>
+    <string name="voice_region_cn">نقطة الوصول القارية</string>
     <string name="voice_region_intl">دولي</string>
     <string name="calls_voice_phone_lead">التعرف والنطق وطريقة المكالمة للهاتف.</string>
     <string name="calls_voice_follow_settings">اتباع إعدادات الصوت</string>

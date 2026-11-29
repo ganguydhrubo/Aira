@@ -42,10 +42,10 @@ import com.ganguydhrubo.aira.core.model.usage.TokenBudgetLimits
 import com.ganguydhrubo.aira.device.ui.DeviceAccessSection
 
 /**
- * 设置 › 任务运行:自主模式默认关;屏幕常亮、被操作的 App 静音默认开,可以关;[parallel] 不为空(实验开关打开了)时多一行同时进行的任务数。
- * 下面一组是操作节奏:快 / 标准(默认) / 像人,选了下一个任务起生效。
- * [deviceAccess] 非空时挂「锁屏时运行本机任务」一组:与「连接电脑」的远程开关互不影响,凭据编辑区共用。
- * [scrollState] 由切页的一方给进来,从「操作节奏」回来才停在原来的位置。
+ * Settings > Task run: autonomous mode is off by default; keep screen on and muting the operated app are on by default and can be turned off; when [parallel] is not null (the experimental switch is on) there is one more row for the number of parallel tasks.
+ * The next group is the operation pace: fast / standard (default) / human-like, takes effect from the next task.
+ * When [deviceAccess] is not null, the "Run local tasks while locked" group is shown: independent of the remote switch of "Connect to computer", the credential editor is shared.
+ * [scrollState] is passed in by whoever switches pages, so returning from "Operation pace" keeps the original position.
  */
 @Composable
 fun DuringWorkScreen(
@@ -165,7 +165,7 @@ fun DuringWorkScreen(
             }
             parallel?.let { ParallelRow(it, onParallelMax, Modifier.focusHighlightTarget(SettingsFocusKey.PARALLEL_TASKS)) }
         }
-        // 锁屏时运行本机任务:独立开关 + 共用的锁屏凭据编辑区(组名/脚注说清与远程开关互不影响)
+        // Run local tasks while locked: an independent switch plus the shared lock-screen credential editor (group name and footnote say it is independent of the remote switch)
         deviceAccess?.let { DeviceAccessSection(it, localTasks = true) }
         if (editingLimit) StepLimitDialog(
             current = stepLimit,
@@ -188,7 +188,7 @@ fun DuringWorkScreen(
             onPick = { onTokenBudget(it); editingTokenBudget = false },
             onDismiss = { editingTokenBudget = false },
         )
-        // 允许 Aira 改自己的设置:默认关,打开后任务里才有 settings_list、settings_set
+        // Allow Aira to change its own settings: off by default, only when on do tasks get settings_list and settings_set
         GroupCard {
             ListRow(
                 AiraIcons.Spark, stringResource(R.string.settings_self_config),
@@ -200,7 +200,7 @@ fun DuringWorkScreen(
                 AiraSwitch(selfConfig, onSelfConfig, Modifier.testTag("work-self-config"))
             }
         }
-        // 允许 Aira 操作自己的界面:默认关;打开后任务里才有 aira_open_screen/open_file/notify/copy
+        // Allow Aira to operate its own UI: off by default; only when on do tasks get aira_open_screen/open_file/notify/copy
         GroupCard {
             ListRow(
                 AiraIcons.Screens, stringResource(R.string.settings_self_operate),
@@ -212,7 +212,7 @@ fun DuringWorkScreen(
                 AiraSwitch(selfOperate, onSelfOperate, Modifier.testTag("work-self-operate"))
             }
         }
-        // 允许你在对话里的小窗直接操作虚拟屏(点/滑/返回);默认关,开着时展开小窗就能直接点
+        // Allow you to operate the virtual screen directly from the small window in the chat (tap/swipe/back); off by default, when on expanding the small window lets you tap directly
         GroupCard {
             ListRow(
                 AiraIcons.Back, stringResource(R.string.settings_pip_operate),
@@ -223,7 +223,7 @@ fun DuringWorkScreen(
                 AiraSwitch(pipOperate, onPipOperate, Modifier.testTag("work-pip-operate"))
             }
         }
-        // 允许外部脚本经广播建定时任务;默认关,开着时仍受每分钟限流并标记来源
+        // Allow external scripts to create scheduled tasks by broadcast; off by default, when on it is still rate-limited per minute and the source is marked
         GroupCard {
             ListRow(
                 AiraIcons.Code, stringResource(R.string.settings_external_schedule),
@@ -242,7 +242,7 @@ fun DuringWorkScreen(
                     RadioRow(paceLabel(p), selected = p == operatingPace, onClick = { onOperatingPace(p) }, note = paceDetail(p), first = i == 0)
                 }
             }
-            // 按应用覆盖:单个 App 单独设快慢,没设的跟着上面选的全局档
+            // Per-app override: set fast or slow for a single app, apps not set follow the global level chosen above
             ListRow(
                 null, stringResource(R.string.settings_pace_per_app), note = stringResource(R.string.settings_pace_per_app_sub),
                 onClick = onOpenAppPace,
@@ -252,10 +252,10 @@ fun DuringWorkScreen(
     }
 }
 
-/** 步数上限的几个现成选项;别的数在输入框里填。 */
+/** Ready-made options for the step limit; other numbers are typed in the input box. */
 private val STEP_LIMIT_PRESETS = listOf(30, 60, 120, 240)
 
-/** 定时任务最长运行时间:不限制或几档分钟数,选了就生效。 */
+/** Longest run time of a scheduled task: unlimited or a few minute options, takes effect once chosen. */
 @Composable
 private fun TriggerRunLimitDialog(current: Int?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
     AiraDialog(
@@ -332,7 +332,7 @@ private fun paceDetail(p: OperatingPace): String = stringResource(
     },
 )
 
-/** 同时进行几个任务:设备不支持时灰掉、写明原因,上限固定为 1。 */
+/** Number of tasks running at the same time: greyed out with the reason when the device does not support it, the limit is fixed at 1. */
 @Composable
 private fun ParallelRow(p: ParallelSetting, onMax: (Int) -> Unit, modifier: Modifier = Modifier) {
     val supported = p.limit.reason == null
@@ -358,4 +358,4 @@ private fun ParallelRow(p: ParallelSetting, onMax: (Int) -> Unit, modifier: Modi
     }
 }
 
-// ---------- 悬浮胶囊 ----------
+// ---------- ---------- Floating capsule ----------

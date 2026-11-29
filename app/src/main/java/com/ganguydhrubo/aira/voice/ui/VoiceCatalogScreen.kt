@@ -78,8 +78,8 @@ import kotlinx.coroutines.launch
 import com.ganguydhrubo.aira.settings.ui.models.edit
 
 /**
- * 设置 › 模型 › 语音模型:统一管理语音转文字、文字转语音和实时通话的模型。
- * 服务商、账号、每个能力各自的协议与接口在此声明;语音输入、朗读和通话设置页只负责选择与使用偏好。
+ * Settings > Models > Voice models: manages the models for speech to text, text to speech and real-time calls in one place.
+ * Providers, accounts, and the protocol and interface of each capability are declared here; the voice input, read-aloud and call settings pages only handle choosing and usage preferences.
  */
 
 /** Resource id for a built-in system model's localized name, or null for user-defined models. */
@@ -144,7 +144,7 @@ internal fun VoiceCatalogContent(viewModel: VoiceCatalogViewModel, onBack: () ->
             modifier = Modifier.fillMaxWidth().testTag("voice-catalog-add"),
         )
 
-        // 本机语音包由「离线语音包」页管(下载、删除),不在这里当普通服务编辑
+        // Local voice packs are managed by the "Offline voice packs" page (download, delete), and are not edited here as an ordinary service
         val services = snapshot.services.filter { it.id != OnDeviceCatalog.SERVICE_ID }
         val groups = snapshot.models.groupBy { it.serviceId }
         if (services.isEmpty() && snapshot.models.none { it.serviceId != OnDeviceCatalog.SERVICE_ID }) {
@@ -613,8 +613,8 @@ private fun ProtocolBlock(
 }
 
 /*
- * 表单只露出协议和接口地址。编辑时协议没换,就在原绑定上只改地址,表单之外的参数
- * (计费方案、地域、工作空间、识别语言、音色)原样保留;换了协议,旧协议的参数不再适用,从头建。
+ * The form shows only the protocol and the interface address. When editing, if the protocol is unchanged, only the address is changed on the original binding and the parameters outside the form
+ * (billing plan, region, workspace, recognition language, voice) are kept as they are; if the protocol is changed, the old protocol's parameters no longer apply, and it is built from scratch.
  */
 internal fun editedSttBinding(saved: SttBinding?, protocol: SttProtocol, endpoint: String): SttBinding =
     if (saved?.protocol == protocol) saved.copy(endpoint = endpoint) else SttBinding(protocol, endpoint = endpoint)

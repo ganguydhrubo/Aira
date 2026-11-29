@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.browser
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,24 +9,24 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 class StartPageModelTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val zone = ZoneId.of("Asia/Shanghai")
     private fun at(y: Int, mo: Int, d: Int, h: Int, mi: Int) = LocalDateTime.of(y, mo, d, h, mi).atZone(zone).toInstant().toEpochMilli()
-    private val name: (String) -> String = { if (it == "shop.example.com") "购物" else SiteNames.fallback(it) }
+    private val name: (String) -> String = { if (it == "shop.example.com") "Shopping" else SiteNames.fallback(it) }
 
     @Test
     fun recentRowsShowSearchesAndPages() {
         val rows = StartPageModel.recentRows(
             listOf(
-                RecentPage(AddressInput.search("周末去哪玩"), "周末去哪玩 - 搜索", 3_000),
-                RecentPage("https://shop.example.com/item/1", "清新薄荷牙膏", 2_000),
+                RecentPage(AddressInput.search("weekend plans"), "weekend plans - Search", 3_000),
+                RecentPage("https://shop.example.com/item/1", "Mint toothpaste", 2_000),
                 RecentPage("https://news.example.org/a", "", 1_000),
             ),
             name,
         )
-        assertEquals(listOf("Search: 周末去哪玩", "清新薄荷牙膏", "example"), rows.map { it.title })
-        assertEquals(listOf("Bing", "购物", "example"), rows.map { it.subtitle })
+        assertEquals(listOf("Search: weekend plans", "Mint toothpaste", "example"), rows.map { it.title })
+        assertEquals(listOf("Bing", "Shopping", "example"), rows.map { it.subtitle })
         assertEquals(listOf(true, false, false), rows.map { it.search })
         assertEquals(listOf(null, "shop.example.com", "news.example.org"), rows.map { it.host })
     }
@@ -35,8 +35,8 @@ class StartPageModelTest {
     fun recentSearchesShowWhichEngineWasUsed() {
         val rows = StartPageModel.recentRows(
             listOf(
-                RecentPage(SearchEngine.Google.searchUrl("天气"), "", 2_000),
-                RecentPage(SearchEngine.Bing.searchUrl("天气"), "", 1_000),
+                RecentPage(SearchEngine.Google.searchUrl("weather"), "", 2_000),
+                RecentPage(SearchEngine.Bing.searchUrl("weather"), "", 1_000),
             ),
             name,
         )
@@ -46,33 +46,33 @@ class StartPageModelTest {
 
     @Test
     fun suggestionsUseTheChosenEngine() {
-        val s = StartPageModel.suggestions("周末", emptyList(), SearchEngine.Baidu)
-        assertEquals(SearchEngine.Baidu.searchUrl("周末"), s[0].url)
+        val s = StartPageModel.suggestions("weekend", emptyList(), SearchEngine.Baidu)
+        assertEquals(SearchEngine.Baidu.searchUrl("weekend"), s[0].url)
         assertEquals("Baidu", s[0].subtitle)
     }
 
     @Test
     fun customEngineRowsAndSuggestionsUseItsName() {
-        val custom = CustomSearchEngine.create("站内搜", "https://s.example.com/?q=%s")!!
+        val custom = CustomSearchEngine.create("Site search", "https://s.example.com/?q=%s")!!
         val engines = SearchEngine.entries + custom
-        val rows = StartPageModel.recentRows(listOf(RecentPage(custom.searchUrl("天气"), "", 1_000)), name, engines)
-        assertEquals(listOf("站内搜"), rows.map { it.subtitle })
-        val s = StartPageModel.suggestions("天气", rows, custom)
-        assertEquals(custom.searchUrl("天气"), s[0].url)
-        assertEquals("站内搜", s[0].subtitle)
+        val rows = StartPageModel.recentRows(listOf(RecentPage(custom.searchUrl("weather"), "", 1_000)), name, engines)
+        assertEquals(listOf("Site search"), rows.map { it.subtitle })
+        val s = StartPageModel.suggestions("weather", rows, custom)
+        assertEquals(custom.searchUrl("weather"), s[0].url)
+        assertEquals("Site search", s[0].subtitle)
     }
 
     @Test
     fun recentRowsKeepOnlyTheNewestOfTheSameAddress() {
         val rows = StartPageModel.recentRows(
             listOf(
-                RecentPage("https://a.example.com/x#top", "旧", 1_000),
+                RecentPage("https://a.example.com/x#top", "Old", 1_000),
                 RecentPage("https://b.example.com/", "B", 2_000),
-                RecentPage("https://a.example.com/x", "新", 3_000),
+                RecentPage("https://a.example.com/x", "New", 3_000),
             ),
             name,
         )
-        assertEquals(listOf("新", "B"), rows.map { it.title })
+        assertEquals(listOf("New", "B"), rows.map { it.title })
         assertEquals(3_000L, rows[0].openedAtMs)
     }
 
@@ -80,23 +80,23 @@ class StartPageModelTest {
     fun suggestionsStartWithSearchThenMatchingRecent() {
         val recent = StartPageModel.recentRows(
             listOf(
-                RecentPage(AddressInput.search("周末去哪玩"), "", 3_000),
-                RecentPage("https://news.example.org/weekend", "周末亲子活动推荐", 2_000),
-                RecentPage("https://shop.example.com/", "购物首页", 1_000),
+                RecentPage(AddressInput.search("weekend plans"), "", 3_000),
+                RecentPage("https://news.example.org/weekend", "Weekend family activities recommended", 2_000),
+                RecentPage("https://shop.example.com/", "Shopping home", 1_000),
             ),
             name,
         )
-        val s = StartPageModel.suggestions("周末", recent)
-        assertEquals(listOf("Search “周末”", "Search: 周末去哪玩", "周末亲子活动推荐"), s.map { it.title })
+        val s = StartPageModel.suggestions("weekend", recent)
+        assertEquals(listOf("Search “weekend”", "Search: weekend plans", "Weekend family activities recommended"), s.map { it.title })
         assertEquals(listOf("Bing", "Recently opened", "Recently opened"), s.map { it.subtitle })
         assertTrue(s[0].search)
-        assertEquals(AddressInput.search("周末"), s[0].url)
+        assertEquals(AddressInput.search("weekend"), s[0].url)
     }
 
     @Test
     fun suggestionsMatchAddressIgnoringCase() {
-        val recent = StartPageModel.recentRows(listOf(RecentPage("https://Shop.example.com/cart", "购物车", 1_000)), name)
-        assertEquals(listOf("Search “SHOP”", "购物车"),StartPageModel.suggestions("SHOP", recent).map { it.title })
+        val recent = StartPageModel.recentRows(listOf(RecentPage("https://Shop.example.com/cart", "Shopping cart", 1_000)), name)
+        assertEquals(listOf("Search “SHOP”", "Shopping cart"),StartPageModel.suggestions("SHOP", recent).map { it.title })
     }
 
     @Test
@@ -111,8 +111,8 @@ class StartPageModelTest {
 
     @Test
     fun suggestionsCapRecentHits() {
-        val recent = StartPageModel.recentRows((1..9).map { RecentPage("https://s$it.example.com/", "页面 $it", it.toLong()) }, name)
-        assertEquals(1 + StartPageModel.MAX_RECENT_SUGGESTIONS, StartPageModel.suggestions("页面", recent).size)
+        val recent = StartPageModel.recentRows((1..9).map { RecentPage("https://s$it.example.com/", "Page $it", it.toLong()) }, name)
+        assertEquals(1 + StartPageModel.MAX_RECENT_SUGGESTIONS, StartPageModel.suggestions("Page", recent).size)
     }
 
     @Test

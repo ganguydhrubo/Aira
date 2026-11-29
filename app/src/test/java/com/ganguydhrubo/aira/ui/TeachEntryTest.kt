@@ -10,19 +10,19 @@ import com.ganguydhrubo.aira.teach.ui.showDone
 class TeachEntryTest {
     private fun saved(goal: String) = TeachSession(id = "s1", goal = goal, phase = TeachPhase.Saved)
 
-    /** 收下以后又带着另一个目标进来:先问新目标,不要停在上一份的「已学会」页。 */
+    /** After saving, coming back with a different goal: ask about the new goal first, and do not stay on the "Learned" page of the previous one. */
     @Test fun aNewGoalBringsBackTheIntroInsteadOfTheOldDonePage() {
-        assertFalse(showDone(saved("在小红书搜装修"), "在地图里找充电桩"))
+        assertFalse(showDone(saved("Search renovation ideas on Pinterest"), "Find charging stations on the map"))
     }
 
     @Test fun enteringWithoutANewGoalStaysOnTheDonePage() {
-        assertTrue(showDone(saved("在小红书搜装修"), null))
-        assertTrue(showDone(saved("在小红书搜装修"), ""))
-        assertTrue(showDone(saved("在小红书搜装修"), "在小红书搜装修"))
+        assertTrue(showDone(saved("Search renovation ideas on Pinterest"), null))
+        assertTrue(showDone(saved("Search renovation ideas on Pinterest"), ""))
+        assertTrue(showDone(saved("Search renovation ideas on Pinterest"), "Search renovation ideas on Pinterest"))
     }
 
     @Test fun onlyTheSavedPageIsDone() {
-        assertFalse(showDone(saved("目标").copy(phase = TeachPhase.Recording), "别的目标"))
-        assertFalse(showDone(null, "别的目标"))
+        assertFalse(showDone(saved("Goal").copy(phase = TeachPhase.Recording), "Another goal"))
+        assertFalse(showDone(null, "Another goal"))
     }
 }

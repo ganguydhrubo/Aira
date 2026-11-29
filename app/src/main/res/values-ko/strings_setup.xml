@@ -101,7 +101,7 @@
     <string name="model_fallback_backup_badge">백업 #%1$d</string>
     <string name="model_fallback_add_first">백업 모델 추가</string>
     <string name="model_fallback_add_another">백업 모델 추가 (%1$d/%2$d)</string>
-    <string name="model_fallback_footer_note">%1$s의 요금 한도나 쿼터가 초과되면 Aira가 체인을 따라 자동으로 백업 모델로 전환하여 작업이 중단 없이 완료됩니다。</string>
+    <string name="model_fallback_footer_note">%1$s의 요금 한도나 쿼터가 초과되면 Aira가 체인을 따라 자동으로 백업 모델로 전환하여 작업이 중단 없이 완료됩니다.</string>
     <string name="model_fallback_collapse_hint">장애 조치 체인 펼침 · 눌러서 접기</string>
     <string name="model_keys_title">API 키</string>
     <string name="model_keys_pool_one">API 키 풀 · 키 1개</string>

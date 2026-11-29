@@ -1,11 +1,11 @@
 #!/bin/sh
-# 公开信息台账:只做两件事——记一条(必须带来源)、列出来。
-# 参数:{"action":"add","text":"...","source":"https://...","tag":"可选"}
+# Public-information ledger: does only two things: record an entry (a source is required) and list entries.
+# Arguments: {"action":"add","text":"...","source":"https://...","tag":"optional"}
 #       {"action":"list","limit":20}
 args="$1"
 [ -n "$args" ] || args="$AIRA_ARGS_FILE"
 
-# 取 JSON 字符串字段。不用 sed 的 \| 交替:toybox 的 sed 不支持,真机上会永远取不到值。
+# Read a JSON string field. Does not use sed's \| alternation: toybox sed does not support it, and on a real device the value would never be found.
 field() {
     raw=$(awk -v key="$1" '
     BEGIN { pat = "\"" key "\"[[:space:]]*:[[:space:]]*\"" }
@@ -42,12 +42,12 @@ case "$limit" in *[!0-9]*) limit=20 ;; esac
 
 if [ "$action" = "list" ]; then
     if [ ! -f "$ledger" ]; then
-        echo "台账还是空的:$ledger"
+        echo "The ledger is still empty: $ledger"
         exit 0
     fi
     total=$(grep -c '^- ' "$ledger" 2>/dev/null || echo 0)
-    echo "台账:$ledger"
-    echo "条目:$total"
+    echo "ledger: $ledger"
+    echo "entries: $total"
     echo "---"
     grep '^- ' "$ledger" 2>/dev/null | tail -n "$limit"
     exit 0
@@ -61,16 +61,16 @@ if [ -z "$text" ]; then
     echo "error: text is required"
     exit 3
 fi
-# 没有来源的条目一律不收:这是这套流程唯一不能让步的规矩
+# An entry without a source is never accepted: this is the one rule of this process that cannot be bent
 case "$source" in
     http://*|https://*) ;;
-    *) echo "error: source is required and must be an http(s) URL — 没有来源的线索不收"; exit 4 ;;
+    *) echo "error: source is required and must be an http(s) URL; a lead without a source is not accepted"; exit 4 ;;
 esac
 
 stamp=$(date '+%Y-%m-%d %H:%M')
 {
-    printf -- '- %s | %s | 来源: %s' "$stamp" "$text" "$source"
-    [ -n "$tag" ] && printf ' | 标签: %s' "$tag"
+    printf -- '- %s | %s | source: %s' "$stamp" "$text" "$source"
+    [ -n "$tag" ] && printf ' | tag: %s' "$tag"
     printf '\n'
 } >> "$ledger"
 

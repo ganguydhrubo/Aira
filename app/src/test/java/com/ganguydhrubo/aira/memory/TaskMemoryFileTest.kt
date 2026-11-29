@@ -24,14 +24,14 @@ class TaskMemoryFileTest {
     private fun memDir() = File(tmp.root, "task_memory")
 
     private val items = listOf(
-        TaskMemory("a", "帮妈妈买药", "已下单", listOf("com.taobao"), listOf("example.com"), 1L, listOf(TaskMemoryStep(2L, "打开", "药房首页"))),
-        TaskMemory("b", "订酒店", "没办成", emptyList(), emptyList(), 3L, emptyList()),
+        TaskMemory("a", "Buy medicine for Mum", "Order placed", listOf("com.taobao"), listOf("example.com"), 1L, listOf(TaskMemoryStep(2L, "Open", "Pharmacy home page"))),
+        TaskMemory("b", "Book a hotel", "Not done", emptyList(), emptyList(), 3L, emptyList()),
     )
 
     private fun brokenFiles() = memDir().listFiles { f -> f.name.startsWith("task_memory.bin.broken-") }.orEmpty().toList()
 
     @Test fun roundTrip() {
-        assertEquals(emptyList<TaskMemory>(), file().load()) // 没有文件 = 空,不算坏
+        assertEquals(emptyList<TaskMemory>(), file().load()) // No file = empty, not counted as broken
         file().save(items)
         assertEquals(items, file().load())
     }
@@ -39,7 +39,7 @@ class TaskMemoryFileTest {
     @Test fun fileHasNoPlaintext() {
         file().save(items)
         val bytes = bin.readBytes()
-        val needle = "买药".toByteArray(Charsets.UTF_8)
+        val needle = "medicine".toByteArray(Charsets.UTF_8)
         assertFalse(bytes.indices.any { i -> i + needle.size <= bytes.size && needle.indices.all { bytes[i + it] == needle[it] } })
     }
 
@@ -54,7 +54,7 @@ class TaskMemoryFileTest {
         assertEquals("task_memory.bin.broken-$stamp", broken.name)
         assertArrayEquals(original, broken.readBytes())
         assertFalse(bin.exists())
-        // 之后的写入不碰另存的文件
+        // Later writes do not touch the file kept aside
         f.save(items.take(1))
         assertArrayEquals(original, broken.readBytes())
         assertEquals(items.take(1), file(other).load())
@@ -76,7 +76,7 @@ class TaskMemoryFileTest {
 
     @Test fun wipeRemovesFiles() {
         file().save(items)
-        file(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()).load() // 产生一份另存
+        file(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()).load() // Produces one kept aside
         file().save(items)
         val f = file()
         f.wipe()

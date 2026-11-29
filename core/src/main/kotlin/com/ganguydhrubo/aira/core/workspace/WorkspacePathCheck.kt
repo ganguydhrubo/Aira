@@ -1,4 +1,4 @@
 package com.ganguydhrubo.aira.core.workspace
 
-/** 工作区路径检查的结果(由 app 侧按工作区的路径规范化实现)。 */
+/** The result of a workspace path check (implemented on the app side according to the workspace's path normalisation). */
 enum class WorkspacePathCheck { Ok, NotFound, Outside }

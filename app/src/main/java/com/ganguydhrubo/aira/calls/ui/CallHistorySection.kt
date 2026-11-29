@@ -167,7 +167,7 @@ internal fun CallHistorySection(
                         },
                         onDelete = { pendingDelete = record.id },
                         onSaveDraft = onSaveDraft?.let { save -> { text -> save(record.id, text) } },
-                        onRetrySummary = { change("摘要已更新", summaryFailure) { onRetrySummary(record.id) } },
+                        onRetrySummary = { change("Summary updated", summaryFailure) { onRetrySummary(record.id) } },
                         onReuse = if (record.number != null && record.task != null && onReuseTask != null) {
                             { onReuseTask(record.number, record.task) }
                         } else null,
@@ -185,7 +185,7 @@ internal fun CallHistorySection(
             }
         }
     }
-    // 清空是危险操作,放在列表最下面,不放在最显眼的顶上
+    // Clearing is a dangerous action, so it goes at the very bottom of the list and not at the most prominent top
     if (history.isNotEmpty() || historyWriteFailed) {
         TextButton(
             onClick = { pendingClear = true },
@@ -274,12 +274,12 @@ private fun CallHistoryItem(
                 Text(stringResource(R.string.calls_history_period, start, end) + " · " + record.result,
                     style = MaterialTheme.typography.bodySmall, color = AiraTheme.colors.ink3)
                 record.summary?.let { summary ->
-                    summary.purpose?.let { Text("${stringResource(R.string.calls_summary_purpose)}：$it") }
+                    summary.purpose?.let { Text("${stringResource(R.string.calls_summary_purpose)}: $it") }
                     if (summary.highlights.isNotEmpty()) {
                         Text(stringResource(R.string.calls_summary_highlights), style = MaterialTheme.typography.labelLarge)
                         summary.highlights.forEach { Text("• $it") }
                     }
-                    summary.conclusion?.let { Text("${stringResource(R.string.calls_summary_conclusion)}：$it") }
+                    summary.conclusion?.let { Text("${stringResource(R.string.calls_summary_conclusion)}: $it") }
                     if (summary.uncertainties.isNotEmpty()) {
                         Text(stringResource(R.string.calls_summary_uncertainties), style = MaterialTheme.typography.labelLarge)
                         summary.uncertainties.forEach { Text("• $it") }
@@ -292,7 +292,7 @@ private fun CallHistoryItem(
                                 com.ganguydhrubo.aira.calls.CallFollowUp.Status.DONE -> R.string.calls_summary_done
                                 com.ganguydhrubo.aira.calls.CallFollowUp.Status.UNKNOWN -> R.string.calls_summary_unknown
                             }
-                            Text("${stringResource(state)}：${item.text}")
+                            Text("${stringResource(state)}: ${item.text}")
                         }
                     }
                 }
@@ -396,7 +396,7 @@ internal fun callTranscriptSpeakerLabel(role: String): Int = when (role) {
     else -> R.string.calls_caller
 }
 
-/** 记录行尾的时间:当天只写时刻,其他日子只写日期。 */
+/** The time at the end of a record row: only the time for today, and only the date for other days. */
 internal fun callShortTime(at: Long, locale: java.util.Locale): String {
     val now = java.util.Calendar.getInstance()
     val then = java.util.Calendar.getInstance().apply { timeInMillis = at }

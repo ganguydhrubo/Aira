@@ -27,7 +27,7 @@ import com.ganguydhrubo.aira.teach.ui.TeachSummaryView
 
 @RunWith(AndroidJUnit4::class)
 class TeachScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -35,22 +35,22 @@ class TeachScreenTest {
         InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
     private fun view(
-        folded: List<String> = listOf("切到「桌面」", "点了「小红书」"),
+        folded: List<String> = listOf("Switched to the Home screen", "Tapped Pinterest"),
         basic: Boolean = false,
     ) = TeachSummaryView(
-        display = "小红书搜装修并收藏",
-        description = "当你说「帮我找装修案例并收藏第一条」时用",
+        display = "Search Pinterest for renovation ideas and save one",
+        description = "Use when you say: find renovation ideas and save the first one",
         body = """
             ## Entry
-            直接启动小红书。
+            Launch Pinterest directly.
             ## Steps
-            1. 启动小红书
+            1. Launch Pinterest
             ## Common mistakes
-            收藏在笔记右下角。
+            The save button is at the bottom right of the pin.
             ## Done when (proof)
-            底部出现已收藏。
+            Saved appears at the bottom.
             ## When to stop and hand over
-            进入登录页时停。
+            Stop when the login page appears.
         """.trimIndent(),
         folded = folded,
         basic = basic,
@@ -84,26 +84,26 @@ class TeachScreenTest {
     @Test fun introStartCallsBack() {
         val started = mutableListOf<String>()
         compose.setContent { AiraTheme { TeachIntroPage("", { started += it }) } }
-        // 没写目标:不开始,框下面直接说
+        // No goal written: it does not start, and the message is said directly below the box
         compose.onNodeWithTag("teach-start").performClick()
         assertEquals(0, started.size)
-        compose.onNodeWithText("先写一句目标。").assertExists()
-        // 写了目标再开始
-        compose.onNodeWithTag("teach-goal").performTextInput("每天早上打卡")
+        compose.onNodeWithText("Enter a goal first.").assertExists()
+        // Start once the goal is written
+        compose.onNodeWithTag("teach-goal").performTextInput("Clock in every morning")
         compose.onNodeWithTag("teach-start").performClick()
-        assertEquals(listOf("每天早上打卡"), started)
+        assertEquals(listOf("Clock in every morning"), started)
     }
 
     @Test fun donePageOffersChatAndTeachAgain() {
         compose.setContent {
-            AiraTheme { TeachDonePage("小红书搜装修并收藏", "帮你在小红书找案例并收藏第一条", {}, {}) }
+            AiraTheme { TeachDonePage("Search Pinterest for renovation ideas and save one", "Finds ideas on Pinterest and saves the first one", {}, {}) }
         }
         compose.onNodeWithTag("teach-done").assertIsDisplayed()
         compose.onNodeWithTag("teach-back-chat").assertHasClickAction()
         compose.onNodeWithTag("teach-again").assertHasClickAction()
     }
 
-    /** 没看到操作的总结页:说清是哪一种失败,并留出「再整理一次」和「放弃」两条路。 */
+    /** The summary page when no actions were seen: it says which kind of failure it was, and leaves two ways out, "Organize again" and "Give up". */
     @Test fun failedSummaryExplainsItselfAndOffersRetryAndDiscard() {
         var retried = 0
         var discarded = 0

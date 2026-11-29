@@ -103,10 +103,8 @@
     <string name="speech_bailian_workspace_invalid">ID рабочего пространства может содержать только буквы, цифры и дефисы.</string>
     <string name="speech_asr_language">Язык распознавания</string>
     <string name="speech_asr_language_auto">Авто</string>
-    <string name="speech_asr_language_zh">Китайский</string>
     <string name="speech_asr_language_en">Английский</string>
     <string name="speech_asr_language_ja">Японский</string>
-    <string name="speech_asr_language_yue">Кантонский</string>
     <string name="speech_asr_language_ko">Корейский</string>
     <string name="terminal_title">Терминал</string>
     <string name="terminal_open">Терминал</string>

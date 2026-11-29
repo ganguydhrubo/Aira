@@ -9,9 +9,9 @@ import java.text.NumberFormat
 import java.util.Currency
 import com.ganguydhrubo.aira.settings.ui.UsageCopy
 
-/** 对话页上的 token 用量:每轮结束那一行显示这一轮的用量。 */
+/** Token usage on the chat page: the line at the end of each turn shows that turn's usage. */
 object ChatTokensCopy {
-    /** 「1.2 万 Token」,写法和 Token 用量页同一个。 */
+    /** "12K Tokens", written the same way as on the Token usage page. */
     fun amount(n: Long): String = "${UsageCopy.tokens(n)} ${UsageCopy.UNIT}"
 
     fun cost(estimate: DeepSeekCost): String {

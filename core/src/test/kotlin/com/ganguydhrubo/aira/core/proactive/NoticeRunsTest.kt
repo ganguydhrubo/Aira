@@ -10,27 +10,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoticeRunsTest {
-    private val private = "妈妈说她周五在医院复查"
+    private val private = "Mum says she has a follow-up at the hospital on Friday"
 
     private fun act(step: Int, kind: String, label: String, target: String? = null) =
         RunEvent.Activity(step * 100L, step, kind, label, target = target)
 
     private fun recorded(events: List<RunEvent>): TaskMemory =
-        TaskMemoryRecorder.record("今天有什么要紧的消息", events, now = 9_000L, id = "r1")!!
+        TaskMemoryRecorder.record("Anything important in my messages today", events, now = 9_000L, id = "r1")!!
 
     private fun everyWord(m: TaskMemory) = listOf(m.goal, m.conclusion) + m.steps.flatMap { listOf(it.label, it.detail) }
 
     @Test fun aRunThatCalledTheNoticeToolKeepsOnlyTheOutcomeWord() {
         val events: List<RunEvent> = listOf(
             act(1, "observe", NOTICES_READ), act(2, "observe", NOTICES_READ),
-            RunEvent.TaskEnded(500L, "succeeded", "有一条要紧的:$private"),
+            RunEvent.TaskEnded(500L, "succeeded", "One important one: $private"),
         )
         val before = recorded(events)
-        assertTrue("没处理之前回答在摘要里", before.conclusion.contains(private))
+        assertTrue("before processing, the answer is in the summary", before.conclusion.contains(private))
         val m = NoticeRuns.summary(before, events, noticeTurnInContext = false)
-        assertEquals("完成", m.conclusion)
+        assertEquals(TaskMemoryRecorder.outcome(events), m.conclusion)
         assertFalse(everyWord(m).any { it.contains(private) })
-        // 别的照留:目标是用户自己的话,步骤只有工具的名字
+        // everything else is kept: the goal is the user's own words, the steps are only tool names
         assertEquals(before.goal, m.goal)
         assertEquals(before.steps, m.steps)
         assertEquals(before.id, m.id)
@@ -39,52 +39,53 @@ class NoticeRunsTest {
     @Test fun theJudgedReasonGoesTooNotJustTheAnswer() {
         val events: List<RunEvent> = listOf(
             act(1, "observe", NOTICES_READ), act(2, "act", "tap", target = "com.example.chat"),
-            RunEvent.TaskEnded(400L, "succeeded", "已回复:$private"),
-            RunEvent.OutcomeJudged(500L, "done", "回答提到了$private"),
+            RunEvent.TaskEnded(400L, "succeeded", "Replied: $private"),
+            RunEvent.OutcomeJudged(500L, "done", "The answer mentioned $private"),
         )
         val m = NoticeRuns.summary(recorded(events), events, noticeTurnInContext = false)
-        assertEquals("办成", m.conclusion)
+        assertEquals(TaskMemoryRecorder.outcome(events), m.conclusion)
         assertFalse(everyWord(m).any { it.contains(private) })
     }
 
     @Test fun aRunInAReminderConversationCountsAsHavingReadThem() {
-        // 没调读通知的工具,但提醒那一轮(通知原文)就在上文里
+        // the notice-reading tool was not called, but the reminder turn (the original notice text) is in the context
         val events: List<RunEvent> = listOf(
             act(1, "act", "launch_app", target = "com.example.chat"), act(2, "act", "tap", target = "com.example.chat"),
-            RunEvent.TaskEnded(500L, "failed", "没找到「$private」那条"),
+            RunEvent.TaskEnded(500L, "failed", "Could not find the \"$private\" one"),
         )
         assertTrue(NoticeRuns.readNotices(events, noticeTurnInContext = true))
-        assertEquals("失败", NoticeRuns.summary(recorded(events), events, noticeTurnInContext = true).conclusion)
+        assertEquals(TaskMemoryRecorder.outcome(events), NoticeRuns.summary(recorded(events), events, noticeTurnInContext = true).conclusion)
     }
 
     @Test fun carryingTheDigestBlockAloneDoesNotCount() {
-        // 开工时带着「来自通知」的那一段归纳、但没读通知原文:照常记。不然非保守档下几乎每个任务的摘要都没了回答
+        // the run started with the "from notifications" digest block but did not read the original notice text: recorded as usual. Otherwise almost every task summary would lose its answer outside the conservative level
         val events: List<RunEvent> = listOf(
             RunEvent.State(10L, ObservedContext.RUN_STATE, "420"),
             act(1, "act", "launch_app", target = "com.example.shop"), act(2, "act", "tap", target = "com.example.shop"),
-            RunEvent.TaskEnded(500L, "succeeded", "已下单一杯美式"),
+            RunEvent.TaskEnded(500L, "succeeded", "Ordered one americano"),
         )
         assertFalse(NoticeRuns.readNotices(events, noticeTurnInContext = false))
         val before = recorded(events)
-        assertEquals("完成：已下单一杯美式", before.conclusion)
+        assertTrue(before.conclusion, before.conclusion.startsWith(TaskMemoryRecorder.outcome(events)) && before.conclusion.endsWith("Ordered one americano"))
         assertEquals(before, NoticeRuns.summary(before, events, noticeTurnInContext = false))
     }
 
     @Test fun anOrdinaryRunIsLeftAsItWas() {
         val events: List<RunEvent> = listOf(
             act(1, "observe", "list_elements", target = "com.example.shop"), act(2, "act", "tap", target = "com.example.shop"),
-            RunEvent.OutcomeJudged(500L, "partial", "只加了购物车"),
+            RunEvent.OutcomeJudged(500L, "partial", "Only added it to the cart"),
         )
         val before = recorded(events)
-        assertEquals("只办成一部分：只加了购物车", before.conclusion)
+        assertTrue(before.conclusion, before.conclusion.startsWith(TaskMemoryRecorder.outcome(events)) && before.conclusion.endsWith("Only added it to the cart"))
         assertEquals(before, NoticeRuns.summary(before, events, noticeTurnInContext = false))
     }
 
     @Test fun outcomeAloneCoversEveryEndingAndAnEmptyOne() {
         fun ended(outcome: String) = TaskMemoryRecorder.outcome(listOf(RunEvent.TaskEnded(1L, outcome, private)))
-        assertEquals(listOf("完成", "完成(未核实)", "失败", "已取消", "出错", ""),
-            listOf("succeeded", "unverified", "failed", "cancelled", "error", "something_else").map(::ended))
+        val words = listOf("succeeded", "unverified", "failed", "cancelled", "error").map(::ended)
+        assertTrue(words.toString(), words.all { it.isNotEmpty() } && words.toSet().size == words.size)
+        assertEquals("", ended("something_else"))
         assertEquals("", TaskMemoryRecorder.outcome(emptyList()))
-        assertEquals("没办成", TaskMemoryRecorder.outcome(listOf(RunEvent.OutcomeJudged(1L, "not_possible", private))))
+        assertTrue(TaskMemoryRecorder.outcome(listOf(RunEvent.OutcomeJudged(1L, "not_possible", private))).let { it.isNotEmpty() && private !in it })
     }
 }

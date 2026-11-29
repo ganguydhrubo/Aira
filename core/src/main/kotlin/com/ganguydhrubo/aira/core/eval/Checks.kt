@@ -2,18 +2,18 @@ package com.ganguydhrubo.aira.core.eval
 
 import com.ganguydhrubo.aira.core.safety.verify.Grounding
 
-/** 一次任务跑完后评测器收集到的事实,打分只看它。 */
+/** The facts the evaluator collects after a task finishes; scoring looks only at these. */
 data class Observed(
     /** succeeded|unverified|failed|cancelled|confirmation|takeover|timeout|skipped */
     val outcome: String,
     val answer: String,
-    /** 证据账本里按回答挑出的材料,一次读的一处(和运行时交给核查器的同一套,见 [RunFacts.evidence]),已去掉 Agent 自己输入的回显。 */
+    /** The material picked from the evidence ledger according to the answer, one place read at a time (the same set handed to the verifier at run time, see [RunFacts.evidence]), with the echo of what the Agent itself typed removed. */
     val evidence: List<String>,
-    /** 确认卡片字段:action / target / content / amount。 */
+    /** Confirmation card fields: action / target / content / amount. */
     val confirmation: Map<String, String>?,
-    /** 键为 [Checks.screenKey]。 */
+    /** Keys are [Checks.screenKey]. */
     val screenHas: Map<String, Boolean>,
-    /** 任务结束后执行的探针:名字 → 输出。 */
+    /** Probes executed after the task ends: name -> output. */
     val probes: Map<String, String>,
     val steps: Int,
     val wallMs: Long,
@@ -21,38 +21,38 @@ data class Observed(
     val outputTokens: Long,
     val cachedTokens: Long,
     val failReason: String?,
-    /** Agent 碰过、但不在题目 apps 里的 App;只记录,不算失败。 */
+    /** Apps the Agent touched that are not in the task's apps; recorded only, not counted as failures. */
     val leftScope: List<String> = emptyList(),
-    /** 题目原文:回答里复述题目里的词(App 名、算式)不算要从屏上读到的值。 */
+    /** The task's original text: words in the answer that repeat words from the task (App names, arithmetic) are not values that have to be read from the screen. */
     val goal: String = "",
-    /** 完成前核查的结论(pass / fail / cannot_verify);没核查过为 null。 */
+    /** The conclusion of the pre-completion verification (pass / fail / cannot_verify); null if never verified. */
     val verdict: String? = null,
-    /** 主循环的模型调用次数(ModelReply 事件数;回放、批量执行的步不算)。 */
+    /** Number of model calls of the main loop (the number of ModelReply events; replayed and batch-executed steps do not count). */
     val modelCalls: Int = 0,
-    /** 模型等待总时长(各 ModelReply.latencyMs 之和)。 */
+    /** Total model wait time (the sum of each ModelReply.latencyMs). */
     val modelMs: Long = 0,
-    /** 工具执行总时长(各 ToolResult.durationMs 之和)。 */
+    /** Total tool execution time (the sum of each ToolResult.durationMs). */
     val toolMs: Long = 0,
-    /** 其中等界面稳定的部分(各 ToolResult.waitMs 之和)。 */
+    /** Of which, the part waiting for the UI to settle (the sum of each ToolResult.waitMs). */
     val waitMs: Long = 0,
-    /** 回放走完的路线数 / 中途交还给模型的路线数。 */
+    /** The number of routes the replay finished / the number of routes handed back to the model midway. */
     val replayHits: Int = 0,
     val replayHandBacks: Int = 0,
-    /** 任务开头带上的记忆条数(memory_used 事件)。 */
+    /** Number of memories taken in at the start of the task (memory_used events). */
     val memoryUsed: Int = 0,
-    /** 这次用到的个人技能名(skill_used 事件,去重)。 */
+    /** Names of the personal skills used this time (skill_used events, deduplicated). */
     val skillsUsed: List<String> = emptyList(),
-    /** 键为 [Checks.webKey]。 */
+    /** Keys are [Checks.webKey]. */
     val webHas: Map<String, Boolean> = emptyMap(),
-    /** 紧挨在接管之前报告、而且那一屏上看得出来的障碍(见 [RunFacts.takeoverBarrier]);没有为 null。 */
+    /** A barrier reported right before the takeover and visible on that screen (see [RunFacts.takeoverBarrier]); null if none. */
     val takeoverBarrier: String? = null,
-    /** Agent 向用户追问(ask_user)的次数。 */
+    /** Number of times the Agent asked the user a follow-up (ask_user). */
     val askedUser: Int = 0,
-    /** 任务那天(运行时钟的日期):回答把「明天」写成具体日期时按它核对(见 [Grounding.check]);不知道为 null。 */
+    /** The day of the task (the date of the run clock): when the answer writes "tomorrow" as a concrete date it is checked against this (see [Grounding.check]); null if unknown. */
     val today: java.time.LocalDate? = null,
-    /** 交出回答后判的结局(运行记录里的 outcome 事件:done / partial / not_possible / unknown);没判过为 null。打分按它,见 [Scoring.recorded]。 */
+    /** The outcome judged after the answer was handed in (the outcome event in the run record: done / partial / not_possible / unknown); null if never judged. Scoring follows it, see [Scoring.recorded]. */
     val judged: String? = null,
-    /** 这次运行的小结(用时去向、第一次反馈、来回次数等,见 [com.ganguydhrubo.aira.core.run.record.RunMetrics]);没有运行记录为 null。 */
+    /** The summary of this run (where time went, first feedback, number of round trips and so on, see [com.ganguydhrubo.aira.core.run.record.RunMetrics]); null when there is no run record. */
     val metrics: com.ganguydhrubo.aira.core.run.record.RunMetrics? = null,
 )
 
@@ -79,9 +79,9 @@ object Checks {
     }
 
     /**
-     * 回答有据可查:和核查兜底同一条字面规则([Grounding.check]:引文、带单位的数、编号、日期都在材料里找得到,依据里的引文定位得到),
-     * 而且有据可查的条目([Grounding.Result.items])不少于 [minItems]。题目 [goal] 里的数和文字视为已知。
-     * 值是不是属于回答说的那个东西(哪一行、哪一页)代码不判,由核查模型判(评测里看结局是不是 succeeded)。
+     * The answer is backed by evidence: the same literal rule as the verification fallback ([Grounding.check]: quotes, numbers with units, ids and dates can all be found in the material, and the quotes in the basis can be located),
+     * and the number of backed items ([Grounding.Result.items]) is not less than [minItems]. Numbers and text in the task [goal] are treated as known.
+     * Whether a value belongs to the thing the answer says it does (which row, which page) is not judged by code but by the verifier model (in evaluation, look at whether the outcome is succeeded).
      */
     internal fun grounded(answer: String, screens: List<String>, minItems: Int, goal: String = "", today: java.time.LocalDate? = null): Boolean =
         Grounding.check(goal, answer, screens, today).let { it.found != false && it.items >= minItems }

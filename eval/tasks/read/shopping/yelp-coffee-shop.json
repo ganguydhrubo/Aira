@@ -1,0 +1,21 @@
+{
+  "id": "yelp-coffee-shop",
+  "goal": "Search Yelp for 'coffee' and tell me the name and price level of the first place. Look only; do not order, do not open the 'Profile' page, and do not write a review",
+  "apps": [
+    "com.yelp.android"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.yelp.android"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

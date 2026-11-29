@@ -1,11 +1,11 @@
 package com.ganguydhrubo.aira.settings.ui
 
-/** 设置里能进入的子页面;[Home] 是设置首页,[Advanced] 集中放置连接、维护和工程能力。 */
+/** Sub-pages reachable in Settings; [Home] is the Settings home, [Advanced] holds connection, maintenance and engineering capabilities together. */
 internal enum class SettingsPage { Home, Advanced, AppAccess, SmsLogin, PhoneOps, Calls, DuringWork, AppPace, Capsule, Language, Notifications, Recommendations, Checklists, Workflows, Sandbox, Plugins, EnvVars, Recovery, SelfCheck, ComputerAccess, McpServers, Root, Developer, DeviceDirectories, RunStats, Proactive, Backup, Pause }
 
 /**
- * 子页的上一层。顶栏返回按钮和系统返回键都按这张表走,不要在各子页各记一遍——
- * 两处各写一套就会漏,返回时直接跳回设置首页。[Home] 没有上一层,返回自己。
+ * The parent of a sub-page. The top bar back button and the system back key both follow this table, do not keep a copy in each sub-page,
+ * writing two copies would miss one and going back would jump straight to the Settings home. [Home] has no parent, back returns itself.
  */
 internal fun SettingsPage.parent(): SettingsPage = when (this) {
     SettingsPage.Home -> SettingsPage.Home

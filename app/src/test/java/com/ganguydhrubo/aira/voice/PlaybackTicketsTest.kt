@@ -7,7 +7,7 @@ import org.junit.Test
 class PlaybackTicketsTest {
 
     @Test
-    fun `新请求使旧请求失效`() {
+    fun `a new request voids the old one`() {
         val tickets = PlaybackTickets()
         val first = tickets.begin()
         assertTrue(tickets.owns(first))
@@ -17,31 +17,31 @@ class PlaybackTicketsTest {
     }
 
     @Test
-    fun `写文件完成时旧请求的回调被丢弃`() {
+    fun `the old request's callback is dropped when file writing completes`() {
         val tickets = PlaybackTickets()
-        // 第一条请求开始写文件(挂起中),第二条请求紧跟着进来
+        // The first request starts writing a file (suspended), and the second request comes in right behind it
         val staleWrite = tickets.begin()
         val freshWrite = tickets.begin()
-        // 旧写文件先完成:它的代次已经作废,不允许落地成播放器
+        // The old file write finishes first: its generation is already void and it is not allowed to land as a player
         assertFalse(tickets.owns(staleWrite))
-        // 新写文件完成:只有它能继续建 MediaPlayer
+        // The new file write finishes: only it can go on to build a MediaPlayer
         assertTrue(tickets.owns(freshWrite))
     }
 
     @Test
-    fun `主动停下后旧播放器的回调被丢弃`() {
+    fun `the old player's callback is dropped after a deliberate stop`() {
         val tickets = PlaybackTickets()
         val playing = tickets.begin()
-        // 用户点了停止;prepare 还在路上的 MediaPlayer 之后才回调 onPrepared
+        // The user tapped stop; the MediaPlayer whose prepare was still on the way calls back onPrepared only afterwards
         tickets.invalidate()
         assertFalse(tickets.owns(playing))
-        // 之后的下一次播放拿到全新代次,不受这次作废影响
+        // The next playback afterwards gets a brand-new generation and is not affected by this voiding
         val next = tickets.begin()
         assertTrue(tickets.owns(next))
     }
 
     @Test
-    fun `同一代次内多次回调都算数`() {
+    fun `several callbacks within the same generation all count`() {
         val tickets = PlaybackTickets()
         val ticket = tickets.begin()
         assertTrue(tickets.owns(ticket))

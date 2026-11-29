@@ -37,12 +37,12 @@ import com.ganguydhrubo.aira.ui.awaitOne
 
 @RunWith(AndroidJUnit4::class)
 class AboutScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
     private val r020 = ReleaseInfo(
-        "0.2.0", "Aira 0.2.0", "### 新增\n- 附件面板", "2026-11-05",
+        "0.2.0", "Aira 0.2.0", "### Added\n- Attachment panel", "2026-11-05",
         "https://github.com/ganguydhrubo/Aira/releases/tag/v0.2.0", "https://github.com/x/aira-0.2.0.apk",
     )
 
@@ -53,7 +53,7 @@ class AboutScreenTest {
         var licenses = 0
     }
 
-    private val sampleDiagnostics = "Aira 诊断信息 / Aira diagnostics\n\n[App]\nversion: 0.1.0 (build abc1234)\n"
+    private val sampleDiagnostics = "Aira diagnostics\n\n[App]\nversion: 0.1.0 (build abc1234)\n"
 
     private fun about(update: UpdateState = UpdateState()): Calls {
         val calls = Calls()
@@ -80,21 +80,21 @@ class AboutScreenTest {
         about()
         compose.onNodeWithText("Aira").assertIsDisplayed()
         compose.onNodeWithText(AboutCopy.TAGLINE).assertIsDisplayed()
-        compose.onNodeWithText("版本 0.1.0").assertIsDisplayed()
+        compose.onNodeWithText("Version 0.1.0").assertIsDisplayed()
         compose.onNodeWithText("Beta").assertIsDisplayed()
-        compose.onNodeWithText("· 构建 abc1234").assertIsDisplayed()
-        for (t in listOf("检查更新", "更新记录", "联系作者", "反馈问题", "开源仓库", "使用说明与参与方式", AboutCopy.DATA_NOTE, AboutCopy.AUTHOR)) {
+        compose.onNodeWithText("· Build abc1234").assertIsDisplayed()
+        for (t in listOf("Check for updates", "Release notes", "Contact the author", "Send feedback", "Source code", "Guide & how to contribute", AboutCopy.DATA_NOTE, AboutCopy.AUTHOR)) {
             scrollTo(t)
             compose.onNodeWithText(t).assertIsDisplayed()
         }
-        // 许可证只在页脚,不再单独一行
-        compose.onAllNodesWithText("开源许可").assertCountEquals(0)
+        // The license is only in the footer, no longer a separate row
+        compose.onAllNodesWithText("Apache-2.0 license").assertCountEquals(0)
     }
 
     @Test
     fun externalRowsOpenLinks() {
         val calls = about()
-        for (t in listOf("开源仓库", "使用说明与参与方式")) {
+        for (t in listOf("Source code", "Guide & how to contribute")) {
             scrollTo(t)
             compose.onNodeWithText(t).performClick()
         }
@@ -111,22 +111,22 @@ class AboutScreenTest {
     @Test
     fun feedbackSheetHasGitHubAndDiagnostics() {
         val calls = about()
-        compose.onNodeWithText("反馈问题").performClick()
+        compose.onNodeWithText("Send feedback").performClick()
         compose.awaitOne(AboutCopy.FEEDBACK_SHEET_SUB)
         compose.onAllNodesWithTag("feedback-option").assertCountEquals(2)
-        compose.onNodeWithText("复制诊断信息").assertIsDisplayed()
+        compose.onNodeWithText("Copy diagnostics").assertIsDisplayed()
         compose.onNodeWithText(AboutCopy.FEEDBACK_GITHUB).performClick()
         compose.waitForIdle()
         assertEquals(listOf("issue://prefilled"), calls.urls)
     }
 
-    /** 「复制诊断信息」先打开预览:整段文字看得见,点「复制」才进剪贴板。 */
+    /** "Copy diagnostics" first opens a preview: the whole text is visible, and only tapping "Copy" puts it on the clipboard. */
     @Test
     fun feedbackDiagnosticsPreviewsThenCopies() {
         about()
-        compose.onNodeWithText("反馈问题").performClick()
-        compose.awaitOne("复制诊断信息").performClick()
-        compose.awaitOne("不包含 API Key、聊天内容和屏幕内容")
+        compose.onNodeWithText("Send feedback").performClick()
+        compose.awaitOne("Copy diagnostics").performClick()
+        compose.awaitOne("Contains no API keys, chat content or screen content")
         compose.waitUntil(5_000) { compose.onAllNodesWithText(sampleDiagnostics).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("diagnostics-text").assertIsDisplayed()
         compose.onNodeWithTag("diagnostics-share").assertExists()
@@ -140,12 +140,12 @@ class AboutScreenTest {
         assertEquals(sampleDiagnostics, clip)
     }
 
-    /** 联系作者面板:作者微信码、提示和保存按钮都在,点保存走一次回调。 */
+    /** Contact-author sheet: the author's QR code, the hint and the save button are all there, and tapping save triggers the callback once. */
     @Test
     fun groupRowOpensGroupSheet() {
         val calls = about()
-        scrollTo("联系作者")
-        compose.onNodeWithText("联系作者").performClick()
+        scrollTo("Contact the author")
+        compose.onNodeWithText("Contact the author").performClick()
         compose.awaitOne(AboutCopy.GROUP_SHEET_SUB).assertIsDisplayed()
         compose.onNodeWithTag("repo-qr").assertExists()
         compose.onNodeWithText(AboutCopy.GROUP_HINT).assertExists()
@@ -158,7 +158,7 @@ class AboutScreenTest {
     fun checkRowStartsCheckWhenNoUpdate() {
         val calls = about(UpdateState(latest = r020.copy(version = "0.1.0")))
         compose.onNodeWithText(AboutCopy.UP_TO_DATE).assertIsDisplayed()
-        compose.onNodeWithText("检查更新").performClick()
+        compose.onNodeWithText("Check for updates").performClick()
         assertEquals(1, calls.checks)
         compose.onAllNodesWithTag("update-dot", useUnmergedTree = true).assertCountEquals(0)
     }
@@ -178,13 +178,13 @@ class AboutScreenTest {
     @Test
     fun updateRowOpensUpdateSheet() {
         val calls = about(UpdateState(latest = r020, update = r020, status = CheckStatus.Done))
-        compose.onNodeWithText("0.2.0 可更新").assertIsDisplayed()
+        compose.onNodeWithText("0.2.0 available").assertIsDisplayed()
         compose.onNodeWithTag("update-dot", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("检查更新").performClick()
-        compose.awaitOne("发现新版本 0.2.0")
-        compose.onNodeWithText("当前 0.1.0 Beta · 2026-11-05 发布").assertExists()
-        compose.onNodeWithText("以后再说").assertExists()
-        compose.onNodeWithText("下载更新").assertExists()
+        compose.onNodeWithText("Check for updates").performClick()
+        compose.awaitOne("New version 0.2.0")
+        compose.onNodeWithText("Current 0.1.0 Beta · released 2026-11-05").assertExists()
+        compose.onNodeWithText("Later").assertExists()
+        compose.onNodeWithText("Download update").assertExists()
         compose.waitForIdle()
         assertEquals(0, calls.checks)
         assertTrue(calls.urls.isEmpty())
@@ -194,8 +194,8 @@ class AboutScreenTest {
     fun updateWithoutApkStillOpensReleasePage() {
         val r = r020.copy(apkUrl = null)
         val calls = about(UpdateState(latest = r, update = r))
-        compose.onNodeWithText("检查更新").performClick()
-        compose.awaitOne("从 GitHub 下载").performClick()
+        compose.onNodeWithText("Check for updates").performClick()
+        compose.awaitOne("Download from GitHub").performClick()
         assertEquals(listOf(r.pageUrl), calls.urls)
     }
 
@@ -211,8 +211,8 @@ class AboutScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("安装更新").performClick()
-        compose.onNodeWithText("删除下载").performClick()
+        compose.onNodeWithText("Install update").performClick()
+        compose.onNodeWithText("Delete download").performClick()
         assertEquals(1, installs)
         assertEquals(1, deletes)
     }
@@ -228,8 +228,8 @@ class AboutScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("正在下载 50%").assertIsNotEnabled()
-        compose.onNodeWithText("删除下载").performClick()
+        compose.onNodeWithText("Downloading 50%").assertIsNotEnabled()
+        compose.onNodeWithText("Delete download").performClick()
         assertEquals(1, deletes)
     }
 
@@ -244,14 +244,14 @@ class AboutScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("重新下载").performClick()
+        compose.onNodeWithText("Download again").performClick()
         assertEquals(1, retries)
     }
 
     @Test
     fun changelogSheetShowsLatestNotes() {
         val calls = about(UpdateState(latest = r020))
-        compose.onNodeWithText("更新记录").performClick()
+        compose.onNodeWithText("Release notes").performClick()
         compose.awaitOne(AboutCopy.CHANGELOG_ALL)
         compose.onNodeWithText("0.2.0 · 2026-11-05").assertExists()
         compose.onNodeWithText(AboutCopy.CHANGELOG_ALL).performClick()
@@ -259,7 +259,7 @@ class AboutScreenTest {
         assertEquals(listOf(AiraLinks.RELEASES), calls.urls)
     }
 
-    /** 侧栏最底下一行:设置靠左;有新版时右边才出现「更新」带红点(红点在最右边),点它进「关于 Aira」。 */
+    /** The bottom row of the side bar: Settings on the left; only when there is a new version does "Update" appear on the right with a red dot (the dot at the far right), and tapping it goes to "About Aira". */
     @Test
     fun drawerFooterShowsUpdateOnlyWhenAvailable() {
         val calls = mutableListOf<String>()
@@ -273,21 +273,21 @@ class AboutScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("设置").assertIsDisplayed()
-        compose.onNodeWithText("更新").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.onNodeWithText("Update").assertIsDisplayed()
         compose.onNodeWithTag("update-dot", useUnmergedTree = true).assertExists()
         val footer = compose.onNodeWithTag("drawer-footer").getUnclippedBoundsInRoot()
-        // 量文字本身(未合并的树):合并后的可点行节点比文字宽,量它判断不了左右半边
-        val settings = compose.onNodeWithText("设置", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val update = compose.onNodeWithText("更新", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        // Measure the text itself (the unmerged tree): the merged clickable row node is wider than the text, so measuring it cannot tell the left half from the right
+        val settings = compose.onNodeWithText("Settings", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val update = compose.onNodeWithText("Update", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val dot = compose.onNodeWithTag("update-dot", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val mid = (footer.left + footer.right) / 2
         assertTrue(settings.right < mid)
         assertTrue(update.left > mid)
-        // 更新那一项贴着右边:红点离行的右边只隔两层内边距(行 12dp + 项 12dp)
+        // The Update item hugs the right edge: the red dot is separated from the row's right edge by only two layers of padding (row 12dp + item 12dp)
         assertTrue(footer.right - dot.right <= 25.dp)
-        compose.onNodeWithText("设置").performClick()
-        compose.onNodeWithText("更新").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Update").performClick()
         assertEquals(listOf("settings", "about"), calls)
     }
 
@@ -301,12 +301,12 @@ class AboutScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("设置").assertIsDisplayed()
-        compose.onNodeWithText("更新").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.onNodeWithText("Update").assertDoesNotExist()
         compose.onAllNodesWithTag("update-dot", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    /** 设置首页「关于 Aira」一行:有新版写「x 可更新」带红点。 */
+    /** The "About Aira" row on the settings home: when there is a new version it shows "x available" with a red dot. */
     @Test
     fun settingsAboutRowShowsUpdate() {
         compose.setContent {
@@ -318,8 +318,8 @@ class AboutScreenTest {
                 )
             }
         }
-        scrollTo("0.2.0 可更新")
-        compose.onNodeWithText("0.2.0 可更新").assertIsDisplayed()
+        scrollTo("0.2.0 available")
+        compose.onNodeWithText("0.2.0 available").assertIsDisplayed()
         compose.onNodeWithTag("update-dot", useUnmergedTree = true).assertExists()
     }
 }

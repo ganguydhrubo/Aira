@@ -20,7 +20,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FrontDeskTest {
-    /** 只给状态和排队位置的假端口;派单、补充这些前台在这里用不到。 */
+    /** A fake port that gives only state and queue position; the front desk does not use dispatch, add and the like here. */
     private class FakePort : DeskTaskPort {
         val states = HashMap<String, MutableStateFlow<TaskState>>()
         val positions = HashMap<String, Int>()
@@ -35,7 +35,7 @@ class FrontDeskTest {
         override fun cancel(taskId: String) = false
     }
 
-    /** 记下收到的汇报;[online] 为 false 时表示不在线;[gate] 非空时每次投递都挂起等它放行(模拟正在说话)。 */
+    /** Records the reports received; [online] false means offline; when [gate] is not null every delivery suspends until it lets go (simulating speaking). */
     private class FakeSurface(var online: Boolean = true) : DeskSurface {
         val delivered = mutableListOf<DeskReport>()
         val gates = ArrayDeque<CompletableDeferred<Unit>>()
@@ -70,13 +70,13 @@ class FrontDeskTest {
         val desk = desk()
         val surface = FakeSurface()
         desk.attach(surface)
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
         runCurrent()
 
-        state.value = TaskState.WaitingInput("订几点的?", listOf("十点", "十一点"))
+        state.value = TaskState.WaitingInput("What time should I book?", listOf("10 am", "11 am"))
         runCurrent()
 
-        assertEquals(listOf(DeskReport(DeskEvent.NeedsAnswer("t1", "订几点的?", listOf("十点", "十一点")), "订会议室")), surface.delivered)
+        assertEquals(listOf(DeskReport(DeskEvent.NeedsAnswer("t1", "What time should I book?", listOf("10 am", "11 am")), "Book meeting room")), surface.delivered)
         assertTrue(sink.recorded.isEmpty())
         assertEquals(DeskTaskPhase.NeedsYou, desk.active.value.single().state)
     }
@@ -85,20 +85,20 @@ class FrontDeskTest {
     fun reportsFallBackToSinkWhenNoSurface() = runTest {
         val state = port.add("t1")
         val desk = desk()
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
         runCurrent()
-        state.value = TaskState.WaitingInput("订几点的?")
+        state.value = TaskState.WaitingInput("What time should I book?")
         runCurrent()
 
         val offline = FakeSurface(online = false)
         desk.attach(offline)
-        state.value = TaskState.Failed("会议室都满了", FailKind.GaveUp)
+        state.value = TaskState.Failed("All meeting rooms are full", FailKind.GaveUp)
         runCurrent()
 
         assertEquals(
             listOf(
-                "c1" to DeskReport(DeskEvent.NeedsAnswer("t1", "订几点的?", null), "订会议室"),
-                "c1" to DeskReport(DeskEvent.Failed("t1", "会议室都满了"), "订会议室"),
+                "c1" to DeskReport(DeskEvent.NeedsAnswer("t1", "What time should I book?", null), "Book meeting room"),
+                "c1" to DeskReport(DeskEvent.Failed("t1", "All meeting rooms are full"), "Book meeting room"),
             ),
             sink.recorded,
         )
@@ -111,16 +111,16 @@ class FrontDeskTest {
         val desk = desk()
         val first = FakeSurface().apply { hold = true }
         desk.attach(first)
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
         runCurrent()
 
         state.value = running()
         runCurrent()
-        state.value = TaskState.WaitingInput("订几点的?")
+        state.value = TaskState.WaitingInput("What time should I book?")
         runCurrent()
         state.value = TaskState.WaitingConfirmation(confirmation())
         runCurrent()
-        // 第一条正在说,后两条排着,一条都还没送达。
+        // The first is being said, the other two are queued, and none has been delivered yet.
         assertEquals(1, first.gates.size)
         assertTrue(first.delivered.isEmpty())
 
@@ -129,31 +129,31 @@ class FrontDeskTest {
         first.gates.removeFirst().complete(Unit)
         runCurrent()
         assertEquals(
-            listOf(DeskEvent.Started("t1"), DeskEvent.NeedsAnswer("t1", "订几点的?", null)),
+            listOf(DeskEvent.Started("t1"), DeskEvent.NeedsAnswer("t1", "What time should I book?", null)),
             first.delivered.map { it.event },
         )
 
-        // 第三条说到一半被打断:换上来的入口重新收到它,原入口和 sink 都不会再收到。
+        // The third is interrupted partway: the entry point that takes over receives it again, and neither the original entry point nor the sink receives it any more.
         val second = FakeSurface()
         desk.attach(second)
-        first.gates.removeFirst().completeExceptionally(CancellationException("用户开口了"))
+        first.gates.removeFirst().completeExceptionally(CancellationException("the user started speaking"))
         runCurrent()
         assertEquals(listOf(DeskEvent.NeedsAction("t1", ActionKind.Confirm)), second.delivered.map { it.event })
         assertEquals(2, first.delivered.size)
         assertTrue(sink.recorded.isEmpty())
 
-        // 被打断时没有新入口接上,就交给 sink,同样只一次。
+        // When interrupted with no new entry point attached, it goes to the sink, likewise only once.
         second.hold = true
-        state.value = TaskState.Succeeded("订好了十点的会议室")
+        state.value = TaskState.Succeeded("Booked the 10 am meeting room")
         runCurrent()
         desk.attach(FakeSurface(online = false)).close()
-        second.gates.removeFirst().completeExceptionally(CancellationException("用户开口了"))
+        second.gates.removeFirst().completeExceptionally(CancellationException("the user started speaking"))
         runCurrent()
-        assertEquals(listOf(DeskEvent.Succeeded("t1", "订好了十点的会议室")), sink.recorded.map { it.second.event })
+        assertEquals(listOf(DeskEvent.Succeeded("t1", "Booked the 10 am meeting room")), sink.recorded.map { it.second.event })
         assertEquals(1, second.delivered.size)
     }
 
-    // 看得到此刻接着谁:换上的入口顶掉前一个;前一个再关自己的句柄不影响新的,新的一关就空出来。
+    // Can see who is attached right now: a newly attached entry point displaces the previous one; the previous one closing its own handle does not affect the new one, and the new one closing frees it up.
     @Test
     fun attachedShowsWhoHoldsTheDesk() = runTest {
         val desk = desk()
@@ -171,78 +171,78 @@ class FrontDeskTest {
 
     @Test
     fun terminalStopsSubscriptionAndActiveDropsAfterDone() = runTest {
-        val state = port.add("t1", running("打开日历"))
+        val state = port.add("t1", running("Open calendar"))
         val desk = desk()
         val surface = FakeSurface()
         desk.attach(surface)
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
         runCurrent()
-        assertEquals(DeskTaskView("t1", "订会议室", DeskTaskPhase.Running, "打开日历", null, listOf("打开日历"), startedAt = 0L, steps = listOf(DeskStep("打开日历", 0L))), desk.active.value.single())
+        assertEquals(DeskTaskView("t1", "Book meeting room", DeskTaskPhase.Running, "Open calendar", null, listOf("Open calendar"), startedAt = 0L, steps = listOf(DeskStep("Open calendar", 0L))), desk.active.value.single())
 
-        state.value = TaskState.Succeeded("订好了")
+        state.value = TaskState.Succeeded("Booked")
         runCurrent()
-        state.value = TaskState.Failed("不该再看到", FailKind.GaveUp)
+        state.value = TaskState.Failed("Should not be seen again", FailKind.GaveUp)
         runCurrent()
 
-        assertEquals(listOf(DeskEvent.Started("t1"), DeskEvent.Succeeded("t1", "订好了")), surface.delivered.map { it.event })
+        assertEquals(listOf(DeskEvent.Started("t1"), DeskEvent.Succeeded("t1", "Booked")), surface.delivered.map { it.event })
         assertEquals(DeskTaskPhase.Done, desk.active.value.single().state)
     }
 
     @Test
     fun activeKeepsLastThreeDistinctCleanedProgressLines() = runTest {
-        val state = port.add("t1", running("打开「日历」 [10,20]"))
+        val state = port.add("t1", running("Open \"Calendar\" [10,20]"))
         val desk = desk()
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
         runCurrent()
-        assertEquals(listOf("打开"), desk.active.value.single().recent)
+        assertEquals(listOf("Open"), desk.active.value.single().recent)
 
-        // 只差坐标、引号细节的不算新的一行;重复出现的挪到最后,不重复记。
-        for (narration in listOf("打开「日程」 [1,2]", "找日程", "选时间", "找日程", "填标题")) {
+        // A difference only in coordinates or quoted details is not a new line; a repeated one moves to the end and is not recorded twice.
+        for (narration in listOf("Open \"Schedule\" [1,2]", "Find schedule", "Pick a time", "Find schedule", "Fill in title")) {
             state.value = running(narration)
             runCurrent()
         }
         val view = desk.active.value.single()
-        assertEquals(listOf("选时间", "找日程", "填标题"), view.recent)
-        assertEquals("填标题", view.line)
+        assertEquals(listOf("Pick a time", "Find schedule", "Fill in title"), view.recent)
+        assertEquals("Fill in title", view.line)
 
-        state.value = TaskState.WaitingInput("要订哪一间?", null)
+        state.value = TaskState.WaitingInput("Which one should I book?", null)
         runCurrent()
-        assertEquals(listOf("找日程", "填标题", "要订哪一间?"), desk.active.value.single().recent)
+        assertEquals(listOf("Find schedule", "Fill in title", "Which one should I book?"), desk.active.value.single().recent)
     }
 
     @Test
     fun activeKeepsEveryStepWithItsTimeAndWhatItWaitsOn() = runTest {
-        ledger.add(DeskTaskEntry("t1", "订会议室", "帮我订明天十点的会议室", 0L))
+        ledger.add(DeskTaskEntry("t1", "Book meeting room", "Book the meeting room for 10 am tomorrow", 0L))
         now = 1_000L
-        val state = port.add("t1", running("打开「日历」 [10,20]"))
+        val state = port.add("t1", running("Open \"Calendar\" [10,20]"))
         val desk = desk()
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
         runCurrent()
-        for ((at, narration) in listOf(3_000L to "打开「日程」 [1,2]", 5_000L to "找日程", 9_000L to "选时间", 12_000L to "找日程")) {
+        for ((at, narration) in listOf(3_000L to "Open \"Schedule\" [1,2]", 5_000L to "Find schedule", 9_000L to "Pick a time", 12_000L to "Find schedule")) {
             now = at
             state.value = running(narration)
             runCurrent()
         }
         now = 15_000L
-        state.value = TaskState.WaitingInput("要订「三楼」还是「五楼」那间?", listOf("三楼", "五楼"))
+        state.value = TaskState.WaitingInput("Book the \"third floor\" or the \"fifth floor\" room?", listOf("Third floor", "Fifth floor"))
         runCurrent()
 
         val view = desk.active.value.single()
-        assertEquals("帮我订明天十点的会议室", view.goal)
+        assertEquals("Book the meeting room for 10 am tomorrow", view.goal)
         assertEquals(1_000L, view.startedAt)
-        // 只差细节的不算新的一步;隔开了又说回来的算新的一步
+        // A difference only in details is not a new step; one that comes back after something in between is a new step
         assertEquals(
-            listOf(DeskStep("打开", 1_000L), DeskStep("找日程", 5_000L), DeskStep("选时间", 9_000L), DeskStep("找日程", 12_000L),
-                DeskStep("要订还是那间?", 15_000L)),
+            listOf(DeskStep("Open", 1_000L), DeskStep("Find schedule", 5_000L), DeskStep("Pick a time", 9_000L), DeskStep("Find schedule", 12_000L),
+                DeskStep("Book the or the room?", 15_000L)),
             view.steps,
         )
-        assertEquals(DeskNeed("要订「三楼」还是「五楼」那间?", listOf("三楼", "五楼")), view.need)
+        assertEquals(DeskNeed("Book the \"third floor\" or the \"fifth floor\" room?", listOf("Third floor", "Fifth floor")), view.need)
         assertEquals(15_000L, view.updatedAt)
 
         now = 20_000L
-        state.value = TaskState.WaitingTakeover("pay", "要你本人确认付款")
+        state.value = TaskState.WaitingTakeover("pay", "Please confirm the payment yourself")
         runCurrent()
-        assertEquals(DeskNeed("要你本人确认付款", action = ActionKind.Takeover), desk.active.value.single().need)
+        assertEquals(DeskNeed("Please confirm the payment yourself", action = ActionKind.Takeover), desk.active.value.single().need)
 
         state.value = TaskState.Succeeded("x".repeat(DESK_RESULT_MAX_CHARS + 5))
         runCurrent()
@@ -253,71 +253,71 @@ class FrontDeskTest {
 
     @Test
     fun queuedTaskShowsPositionAndReportsStartWhenItsTurnComes() = runTest {
-        val state = port.add("t2", TaskState.Held(GateReason.queued("前面还有 1 个")))
+        val state = port.add("t2", TaskState.Held(GateReason.queued("1 ahead")))
         port.positions["t2"] = 1
         val desk = desk()
         val surface = FakeSurface()
         desk.attach(surface)
-        desk.track("t2", "查快递")
+        desk.track("t2", "Track parcel")
         runCurrent()
-        assertEquals(DeskTaskView("t2", "查快递", DeskTaskPhase.Queued, null, 1), desk.active.value.single().copy(line = null))
+        assertEquals(DeskTaskView("t2", "Track parcel", DeskTaskPhase.Queued, null, 1), desk.active.value.single().copy(line = null))
 
         port.positions.remove("t2")
         state.value = running()
         runCurrent()
         assertEquals(listOf(DeskEvent.Started("t2")), surface.delivered.map { it.event })
-        assertEquals(DeskTaskView("t2", "查快递", DeskTaskPhase.Running, null, null, startedAt = 0L), desk.active.value.single())
+        assertEquals(DeskTaskView("t2", "Track parcel", DeskTaskPhase.Running, null, null, startedAt = 0L), desk.active.value.single())
     }
 
     /**
-     * 刚派出、任务服务还没接手(状态还是 Idle)、也不在开始队列里的一件:是正在开始,不是排队。
-     * 记成排队时卡片会先闪一下「排队中」,前台看着任务板也会跟用户说「还在排队」。
+     * One just dispatched, not yet taken over by the task service (state still Idle) and not in the start queue: it is starting, not queued.
+     * If recorded as queued, the card would first flash "Queued", and the front desk looking at the task board would also tell the user "still queued".
      */
     @Test
     fun startingTaskIsNotShownAsQueued() = runTest {
         val state = port.add("t1")
         val desk = desk()
-        desk.track("t1", "看设置首页")
+        desk.track("t1", "View settings home")
         runCurrent()
-        assertEquals(DeskTaskView("t1", "看设置首页", DeskTaskPhase.Running, null, null, startedAt = 0L), desk.active.value.single())
+        assertEquals(DeskTaskView("t1", "View settings home", DeskTaskPhase.Running, null, null, startedAt = 0L), desk.active.value.single())
 
         state.value = running()
         runCurrent()
         assertEquals(DeskTaskPhase.Running, desk.active.value.single().state)
     }
 
-    /** 跟进里的任务(派出或接回过)[FrontDesk.tracks] 为 true;端口不认识、从没交给它的为 false。 */
+    /** For a task in the follow-up (dispatched or picked back up) [FrontDesk.tracks] is true; false for one the port does not recognise or that was never handed to it. */
     @Test
     fun tracksOnlyTasksItFollows() = runTest {
         port.add("t1")
         val desk = desk()
         assertFalse(desk.tracks("t1"))
-        desk.track("t1", "看设置首页")
-        desk.track("nope", "不认识")
+        desk.track("t1", "View settings home")
+        desk.track("nope", "Unknown")
         assertTrue(desk.tracks("t1"))
         assertFalse(desk.tracks("nope"))
     }
 
-    /** 刚派出就预判要排队的(端口给了排第几):Idle 时照样是排队,带位置。 */
+    /** One predicted to be queued right at dispatch (the port gave its position): while Idle it is still queued, with its position. */
     @Test
     fun idleTaskWithAQueuePositionIsQueued() = runTest {
         port.add("t2")
         port.positions["t2"] = 2
         val desk = desk()
-        desk.track("t2", "查快递")
+        desk.track("t2", "Track parcel")
         runCurrent()
-        assertEquals(DeskTaskView("t2", "查快递", DeskTaskPhase.Queued, null, 2), desk.active.value.single())
+        assertEquals(DeskTaskView("t2", "Track parcel", DeskTaskPhase.Queued, null, 2), desk.active.value.single())
     }
 
     @Test
     fun restoreResubscribesRunningTasks() = runTest {
-        val live = port.add("t1", running("打开日历"))
-        port.add("t2", TaskState.Succeeded("查到了"))
-        port.add("t3", TaskState.Failed("没网", FailKind.GaveUp))
+        val live = port.add("t1", running("Open calendar"))
+        port.add("t2", TaskState.Succeeded("Found it"))
+        port.add("t3", TaskState.Failed("No network", FailKind.GaveUp))
         val entries = listOf(
-            DeskTaskEntry("t1", "订会议室", "帮我订会议室", 1),
-            DeskTaskEntry("t2", "查快递", "查一下快递", 2),
-            DeskTaskEntry("t3", "看天气", "明天天气", 3),
+            DeskTaskEntry("t1", "Book meeting room", "Book me a meeting room", 1),
+            DeskTaskEntry("t2", "Track parcel", "Check my parcel", 2),
+            DeskTaskEntry("t3", "Check weather", "Tomorrow's weather", 3),
         )
         val desk = desk()
         val surface = FakeSurface()
@@ -334,21 +334,21 @@ class FrontDeskTest {
         assertTrue(sink.recorded.isEmpty())
         assertEquals(entries, ledger.all())
 
-        live.value = TaskState.WaitingInput("订几点的?")
+        live.value = TaskState.WaitingInput("What time should I book?")
         runCurrent()
-        assertEquals(listOf(DeskReport(DeskEvent.NeedsAnswer("t1", "订几点的?", null), "订会议室")), surface.delivered)
+        assertEquals(listOf(DeskReport(DeskEvent.NeedsAnswer("t1", "What time should I book?", null), "Book meeting room")), surface.delivered)
     }
 
     @Test
     fun trackingATaskThatAlreadyEndedStillReportsItsResult() = runTest {
-        port.add("t1", TaskState.Failed("没网", FailKind.GaveUp))
+        port.add("t1", TaskState.Failed("No network", FailKind.GaveUp))
         val desk = desk()
         val surface = FakeSurface()
         desk.attach(surface)
-        desk.track("t1", "看天气")
+        desk.track("t1", "Check weather")
         runCurrent()
 
-        assertEquals(listOf(DeskReport(DeskEvent.Failed("t1", "没网"), "看天气")), surface.delivered)
+        assertEquals(listOf(DeskReport(DeskEvent.Failed("t1", "No network"), "Check weather")), surface.delivered)
         assertEquals(DeskTaskPhase.Failed, desk.active.value.single().state)
     }
 
@@ -358,10 +358,10 @@ class FrontDeskTest {
         val desk = desk()
         val surface = FakeSurface()
         desk.attach(surface)
-        desk.track("t1", "订会议室")
-        desk.track("t1", "订会议室")
+        desk.track("t1", "Book meeting room")
+        desk.track("t1", "Book meeting room")
         runCurrent()
-        state.value = TaskState.WaitingInput("订几点的?")
+        state.value = TaskState.WaitingInput("What time should I book?")
         runCurrent()
 
         assertEquals(1, surface.delivered.size)
@@ -369,5 +369,5 @@ class FrontDeskTest {
         assertTrue(ledger.all().isEmpty())
     }
 
-    private fun confirmation() = ConfirmationRequest(IrrevAction.order, target = "会议室", content = "十点", amount = null, app = "calendar")
+    private fun confirmation() = ConfirmationRequest(IrrevAction.order, target = "meeting room", content = "10 am", amount = null, app = "chat")
 }

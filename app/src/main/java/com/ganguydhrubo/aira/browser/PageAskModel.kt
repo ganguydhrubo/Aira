@@ -4,15 +4,15 @@ import com.ganguydhrubo.aira.core.agent.TaskState
 import com.ganguydhrubo.aira.task.TaskGate
 import com.ganguydhrubo.aira.task.TaskService.Companion.isActive
 
-/** 浏览器页底部此刻是什么:平时的输入条、半屏对话面板、收起来的小卡片。 */
+/** What the bottom of the browser page is right now: the usual input bar, the half-screen conversation panel, or the folded small card. */
 enum class PageAskMode { Bar, Panel, Card }
 
 /**
- * 在浏览器页上问 Aira 那一块怎么显示(纯逻辑)。[state] 是这一页的对话里此刻那件事的状态(没有为 null),
- * [open] 是面板开着(用户问了、点开了小卡片、Aira 要你回话时打开;用户收起、你在页面上动手时收起)。
- * - 面板开着就是面板;
- * - 收着、那件事还没结束:底部一张小卡片(说它此刻在做什么);你在页面上动手而暂停时卡片写「已暂停」,顶上一条「你在操作，Aira 已暂停 · 继续」;
- * - 其余(没有任务、已经结束又收起来了):平时的输入条。
+ * How the block for asking Aira on the browser page is displayed (pure logic). [state] is the state of that job in this page's conversation right now (null if none),
+ * [open] is that the panel is open (opened when the user asks, taps the small card open, or Aira needs a reply from you; folded when the user folds it or you act on the page).
+ * - When the panel is open it is the panel;
+ * - When folded and that job has not ended: a small card at the bottom (saying what it is doing right now); when you act on the page and it pauses, the card says "Paused" and at the top a bar "You are operating, Aira paused · Continue";
+ * - Otherwise (no task, or it ended and was folded): the usual input bar.
  */
 object PageAskModel {
     fun mode(state: TaskState?, open: Boolean): PageAskMode = when {
@@ -21,14 +21,14 @@ object PageAskModel {
         else -> PageAskMode.Bar
     }
 
-    /** 你在页面上亲手操作,Aira 停着等你点「继续」。 */
+    /** You operate on the page by hand, and Aira stands by waiting for you to tap "Continue". */
     fun pausedForUser(state: TaskState?): Boolean =
         state is TaskState.Held && state.reason.code == "paused" && state.reason.why == TaskGate.USER_ON_PAGE
 
-    /** 页面四周亮一圈光边:Aira 正在干活(不是在等你、不是暂停)。 */
+    /** A ring of glow lights up around the page: Aira is working (not waiting for you and not paused). */
     fun glow(state: TaskState?): Boolean = state is TaskState.Running
 
-    /** Aira 要你回话(回答、同意、接手、动一下手):从别的状态进到这里时面板自己打开。 */
+    /** Aira needs a reply from you (an answer, agreement, taking over, doing something by hand): when entering this from another state the panel opens by itself. */
     fun needsYou(state: TaskState?): Boolean = when (state) {
         is TaskState.WaitingInput, is TaskState.WaitingConfirmation, is TaskState.WaitingTakeover -> true
         is TaskState.Held -> state.reason.needsYou
@@ -36,8 +36,8 @@ object PageAskModel {
     }
 
     /**
-     * 状态从 [before] 变成 [after] 时面板该怎么变:true 打开、false 收起、null 不动。
-     * 你在页面上动手而暂停时收起成小卡片(让开页面);Aira 新要你回话时打开。
+     * How the panel should change when the state goes from [before] to [after]: true opens, false folds, null leaves it alone.
+     * When you act on the page and it pauses it folds into a small card (to get out of the page's way); when Aira newly needs a reply from you it opens.
      */
     fun follow(before: TaskState?, after: TaskState?): Boolean? = when {
         pausedForUser(after) && !pausedForUser(before) -> false

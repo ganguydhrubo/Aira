@@ -50,28 +50,28 @@ import com.ganguydhrubo.aira.settings.ProviderStore.Companion.PROBE_MAX_TOKENS
 import com.ganguydhrubo.aira.settings.ProviderStore.Companion.adapterFor
 import com.ganguydhrubo.aira.settings.ProviderStore.Companion.get
 
-// 服务商存储:主动任务计量、搜索接地、语音与图像模型、探测与列模型
+// Provider storage: proactive task metering, search grounding, voice and image models, probing and listing models
 /**
- * 主动能力用的模型:轻量模型,没有时用主模型;用量记在 [UsagePurpose.Proactive] 名下。
- * 每次请求前只查主动能力自己的每日预算(见 [ProactiveBudget]),不查也不占服务商的每日预算。
+ * The model used by proactive features: the light model, or the main model if there is none; usage is recorded under [UsagePurpose.Proactive].
+ * Before each request only the proactive features' own daily budget is checked (see [ProactiveBudget]); the provider's daily budget is neither checked nor used up.
  */
 fun ProviderStore.proactiveModel(session: ModelSession = ModelSession.fresh(), call: ProactiveCall = ProactiveCall.Triage): ChatModel? =
     proactiveTargeted(call, session)?.model
 
-/** [proactiveModel] 实际会用的服务商和模型(同样先轻量、后主模型);不建模型、不读 Key。界面据此请用户确认。 */
+/** The provider and model [proactiveModel] will actually use (likewise light first, then main); no model is built and no key is read. The UI uses it to ask the user to confirm. */
 fun ProviderStore.proactiveTarget(): TriageTarget? = proactiveConfig()?.let { (_, cfg) -> targetOf(cfg) }
 
 /**
- * 主动能力的模型(同 [proactiveModel]),连同建它用的那条配置对应的服务商和模型:两样出自同一次读配置。
- * 发请求前对着这个目标查同意,中间换了模型也不会把通知文字发给没同意过的那个。
- * [call] 是这次要发哪一种请求:回复上限跟着它定(见 [ProactiveModelSetup])。没有默认值:漏了它,回复长的那几种就会悄悄用上短上限。
+ * The proactive features' model (same as [proactiveModel]), together with the provider and model of the configuration used to build it: both come from the same read of the configuration.
+ * Consent is checked against this target before sending the request, so even if the model changes in between, notification text is never sent to one that was not consented to.
+ * [call] is which kind of request this is: the reply limit follows it (see [ProactiveModelSetup]). There is no default value: if left out, the kinds with long replies would quietly get the short limit.
  */
 fun ProviderStore.proactiveTargeted(call: ProactiveCall, session: ModelSession = ModelSession.fresh()): TargetedModel? =
     proactiveConfig()?.let { (role, cfg) ->
         TargetedModel(targetOf(cfg), meteredWith(cfg, role, session, UsagePurpose.Proactive, ::checkProactiveBudget, call, ::checkProactiveRetry))
     }
 
-/** 主动能力用的那条配置和它的用途:轻量模型,没有时用主模型。只读一次配置。 */
+/** The configuration used by proactive features and its role: the light model, or the main model if there is none. The configuration is read only once. */
 internal fun ProviderStore.proactiveConfig(): Pair<ModelRole, ProviderConfig>? =
     configFor(ModelRole.Light)?.let { ModelRole.Light to it } ?: configFor(ModelRole.Main)?.let { ModelRole.Main to it }
 
@@ -81,7 +81,7 @@ internal fun ProviderStore.meteredFor(
     role: ModelRole, session: ModelSession, purpose: UsagePurpose, beforeCall: (UsageSource) -> Unit,
 ): ChatModel? = configFor(role)?.let { cfg -> meteredWith(cfg, role, session, purpose, beforeCall) }
 
-/** 用 [cfg](已按 [role] 取出的那条配置)建模型,套好计量。[effortOverride] 为组里成员各自的思考档位。 */
+/** Builds a model from [cfg] (the configuration already taken for [role]) with metering applied. [effortOverride] is each group member's own reasoning level. */
 internal fun ProviderStore.meteredWith(
     cfg: ProviderConfig, role: ModelRole, session: ModelSession, purpose: UsagePurpose, beforeCall: (UsageSource) -> Unit,
     call: ProactiveCall = ProactiveCall.Triage,
@@ -102,7 +102,7 @@ internal fun ProviderStore.meteredWith(
         compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS,
     ))
     val roleEffort = if (useRoleEffort) effortOverride ?: _roles.value.reasoningEffort(role) else effortOverride
-    // 主动能力:思考取服务商写明的最低档;回复短的那两种请求另设上限(见 ProactiveModelSetup)
+    // Proactive features: reasoning uses the lowest level the provider states; the two kinds of request with short replies get a separate limit (see ProactiveModelSetup)
     val (effort, cap) = if (purpose == UsagePurpose.Proactive) {
         ProactiveModelSetup.of(adapterFor(cfg, listed?.endpoint).first, ReasoningOptions.of(cfg, listed), roleEffort, call)
     } else roleEffort to null
@@ -114,15 +114,15 @@ internal fun ProviderStore.meteredWith(
 }
 
 /**
- * 主动能力的调用只查它自己的每日预算:整份的硬上限(Token 上限,和跟着它算的请求次数上限,见 [ProactiveBudget.check])。
- * 判定只用其中的一部分,那是 [com.ganguydhrubo.aira.proactive.TriageRunner] 自己先停,不在这里。
+ * A proactive features call checks only its own daily budget: the whole hard limit (the token limit, and the request-count limit that follows it, see [ProactiveBudget.check]).
+ * The decision uses only part of it, because [com.ganguydhrubo.aira.proactive.TriageRunner] stops itself first, not here.
  */
 @Suppress("UNUSED_PARAMETER")
 internal fun ProviderStore.checkProactiveBudget(source: UsageSource) = ProactiveBudget.check(proactiveUsage(), proactiveLimit(), proactiveCalls())
 
 /**
- * 同一次调用里再发一个请求之前:这次调用已经发出的 [started] 个还没记进账本,加上再查。
- * 不然只剩最后一次额度时,一次调用里的兼容重试会把次数上限顶过去。
+ * Before sending one more request within the same call: the [started] requests this call has already sent are not yet in the ledger, so they are added and checked again.
+ * Otherwise, with only the last allowance left, compatibility retries within one call would push past the count limit.
  */
 @Suppress("UNUSED_PARAMETER")
 internal fun ProviderStore.checkProactiveRetry(source: UsageSource, started: Int) =
@@ -190,8 +190,8 @@ fun ProviderStore.googleGroundingSearch(session: ModelSession = ModelSession.fre
     }
 
 /**
- * 声音模型:地址、Key、请求头取这家服务商;不套对话模型的计量(朗读用量由调用方另记)。
- * 服务商不存在或地址不合法时为 null。合成比一句话慢，读超时放到 120 秒。
+ * Voice model: the address, key and request headers come from this provider; the conversation model's metering is not applied (reading-aloud usage is recorded separately by the caller).
+ * Null if the provider does not exist or the address is invalid. Synthesis is slower than a single sentence, so the read timeout is raised to 120 seconds.
  */
 fun ProviderStore.ttsModel(choice: VoiceChoice, capabilities: TtsCapabilities): TtsModel? {
     val p = provider(choice.providerId) ?: return null
@@ -208,8 +208,8 @@ fun ProviderStore.ttsModel(choice: VoiceChoice, capabilities: TtsCapabilities): 
 }
 
 /**
- * 图片生成用的模型:地址、Key、请求头都取这家服务商;不套对话模型的计量(图片用量由调用方另记)。
- * 服务商、模型或协议缺失时为 null。图比一句话慢,读超时放到 180 秒。
+ * Model used for image generation: the address, key and request headers all come from this provider; the conversation model's metering is not applied (image usage is recorded separately by the caller).
+ * Null if the provider, model or protocol is missing. An image is slower than a single sentence, so the read timeout is raised to 180 seconds.
  */
 fun ProviderStore.imageModel(choice: ImageChoice, capabilities: ImageCapabilities): ImageModel? {
     val p = provider(choice.providerId) ?: return null
@@ -224,9 +224,9 @@ fun ProviderStore.imageModel(choice: ImageChoice, capabilities: ImageCapabilitie
 }
 
 /**
- * 视频生成用的模型:只有选择对得上一家能生成视频的服务商([VideoProviders.resolve] 为 Ready)才建;
- * 地址、Key、请求头取这家服务商,协议和模型能力由它的 [com.ganguydhrubo.aira.core.model.VideoBackend] 决定。
- * 不套对话模型的计量。没有 Key 或 Key 含有不能放进请求头的字符时为 null。提交和轮询都是短请求,结果另行下载。
+ * Model used for video generation: built only when the choice matches a provider that can generate video ([VideoProviders.resolve] is Ready);
+ * the address, key and request headers come from this provider, and the protocol and model capabilities are decided by its [com.ganguydhrubo.aira.core.model.VideoBackend].
+ * The conversation model's metering is not applied. Null if there is no key or the key contains characters that cannot go into a request header. Submitting and polling are short requests, and the result is downloaded separately.
  */
 fun ProviderStore.videoModel(choice: VideoChoice?): VideoModel? {
     val ready = VideoProviders.resolve(choice, providers.value) as? VideoSelection.Ready ?: return null
@@ -239,10 +239,10 @@ fun ProviderStore.videoModel(choice: VideoChoice?): VideoModel? {
 }
 
 /**
- * 用户确认测试指定模型后，按真实任务的适配器和请求头建出 [model]，
- * 带一个无参数的工具([PROBE_TOOL])、请它调用;回复限得很短(协议允许的话,见 [buildModel])。
- * 回了工具调用为 [ProbeResult.ToolCalled],只回了话为 [ProbeResult.NoToolCall],请求失败带着服务端的报错原样返回。
- * 不计量:这几个 token 不属于任何用途。会话号用新的,不属于任何对话。超时由调用方管。
+ * After the user confirms testing a specified model, builds [model] with the adapter and request headers of a real task,
+ * attaches a tool with no parameters ([PROBE_TOOL]) and asks it to call it; the reply is limited to be very short (if the protocol allows, see [buildModel]).
+ * A tool call in the reply gives [ProbeResult.ToolCalled], a text-only reply gives [ProbeResult.NoToolCall], and if the request fails the server's error is returned as is.
+ * Not metered: these few tokens belong to no role. A new session number is used, belonging to no conversation. The timeout is managed by the caller.
  */
 suspend fun ProviderStore.probe(
     kind: ProviderConfig.Kind, baseUrl: String, apiKey: String?, sessionHeader: String?,
@@ -264,17 +264,17 @@ suspend fun ProviderStore.probe(
     }
 }
 
-/** 服务商最近一次列出的这个模型(单独指定的接口、写明的思考方式等);每次建模型时现查,重新列过就用新的。 */
+/** The latest listing of this model by the provider (separately specified API, stated reasoning mode, etc.); looked up fresh each time a model is built, and a new listing is used once listed again. */
 internal fun ProviderStore.listedOf(cfg: ProviderConfig): ListedModel? =
     provider(cfg.providerId)?.models?.firstOrNull { it.id == cfg.model }
 
-/** 列出这个服务商的可用模型(见 [ModelCatalog]);不属于任何对话,声明了会话头的用新的会话号。 */
+/** Lists this provider's available models (see [ModelCatalog]); belongs to no conversation, and where a session header is declared a new session number is used. */
 suspend fun ProviderStore.listModels(kind: ProviderConfig.Kind, baseUrl: String, apiKey: String?, sessionHeader: String? = null): ModelListResult {
     val probeKey = apiKey?.let { KeyPoolManager.shared.parseKeys(it).firstOrNull() ?: it }
     return modelLister(kind, baseUrl, probeKey, headers(sessionHeader, ModelSession.fresh()))
 }
 
-/** 重新列一个已连接服务商的模型:用存着的 Key;订阅登录用访问令牌(快过期先换新的)。 */
+/** Lists the models of a connected provider again: uses the stored key; for subscription sign-in uses the access token (refreshed first if close to expiry). */
 suspend fun ProviderStore.listModels(p: Provider): ModelListResult {
     if (p.kind != ProviderConfig.Kind.ChatGpt && p.kind != ProviderConfig.Kind.Xai) {
         val key = activeApiKey(p.id) ?: providerKey(p.id)?.let { KeyPoolManager.shared.parseKeys(it).firstOrNull() }

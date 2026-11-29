@@ -41,14 +41,14 @@ class PhoneHistoryTest {
     }
 
     @Test fun deskRepliesAndReportsReachTheRemoteHistoryAsDone() {
-        // 前台回的话、前台的汇报都是办完了的回话;汇报那一轮没有用户的话;前台没回出来的一轮报没办成,原因是记下的 note
+        // Replies given in the foreground and reports from the foreground are both completed replies; the report turn has no user words; a foreground turn with no reply counts as not done, and the reason is the recorded note
         val store = conversations()
-        store.append("chat", Turn("帮我查下天气", "好,我让后台去查", DeskTurn.STATUS, runId = "desk:1"))
-        store.append("chat", Turn("", "天气查好了", DeskTurn.REPORT_STATUS, runId = "desk:2"))
-        store.append("chat", Turn("看看这个文件", "", DeskTurn.STATUS, note = "files_not_ready", runId = "desk:3"))
+        store.append("chat", Turn("Check the weather for me", "OK, I will have the background look it up", DeskTurn.STATUS, runId = "desk:1"))
+        store.append("chat", Turn("", "The weather is ready", DeskTurn.REPORT_STATUS, runId = "desk:2"))
+        store.append("chat", Turn("Look at this file", "", DeskTurn.STATUS, note = "files_not_ready", runId = "desk:3"))
         val turns = history().turns("chat", 0, 20)!!.getValue("turns").jsonArray.map { it.jsonObject }
         assertEquals(listOf("done", "done", "failed"), turns.map { it.getValue("status").jsonPrimitive.content })
-        assertEquals(listOf("帮我查下天气", "", "看看这个文件"), turns.map { it.getValue("goal").jsonPrimitive.content })
+        assertEquals(listOf("Check the weather for me", "", "Look at this file"), turns.map { it.getValue("goal").jsonPrimitive.content })
         assertEquals(listOf(null, null, "files_not_ready"), turns.map { it["reason"]?.jsonPrimitive?.content })
     }
 
@@ -222,14 +222,14 @@ class PhoneHistoryTest {
         assertFalse(record.getValue("trace_available").jsonPrimitive.boolean)
     }
 
-    // 通知提醒那一轮列的是别的 App 的通知:经电脑端读历史时不给出这些字
+    // The notice-reminder turn lists the notifications of other apps: these words are not given out when history is read through the computer
     @Test fun noticeTurnTextIsNotExported() {
         val store = conversations()
-        store.append("talk", Turn("", "1. 微信 张三:明天来吗", "succeeded", runId = "notice:n1"))
-        store.append("talk", Turn("帮我回个好的", "已回复", "succeeded"))
+        store.append("talk", Turn("", "1. ChatApp Alex: coming tomorrow?", "succeeded", runId = "notice:n1"))
+        store.append("talk", Turn("Reply OK for me", "Replied", "succeeded"))
         val turns = history().turns("talk", 0, 20)!!.getValue("turns").jsonArray.map { it.jsonObject }
-        assertEquals(listOf("", "已回复"), turns.map { it.getValue("answer").jsonPrimitive.content })
-        assertEquals(listOf("", "帮我回个好的"), turns.map { it.getValue("goal").jsonPrimitive.content })
-        assertFalse(turns.toString().contains("张三"))
+        assertEquals(listOf("", "Replied"), turns.map { it.getValue("answer").jsonPrimitive.content })
+        assertEquals(listOf("", "Reply OK for me"), turns.map { it.getValue("goal").jsonPrimitive.content })
+        assertFalse(turns.toString().contains("Alex"))
     }
 }

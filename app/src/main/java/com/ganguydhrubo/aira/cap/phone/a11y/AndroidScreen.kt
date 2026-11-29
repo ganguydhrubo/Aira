@@ -92,70 +92,70 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * [ScreenPort] 的安卓实现:读 Agent 虚拟屏的无障碍窗口,在这块屏上操作。
- * 每个动作之后等界面安静下来,用控件树指纹(辅以画面)核实有没有生效,并检查前台是否被别的 App 切走。
- * 虚拟屏用到时才建(第一次 launch_app,或系统命令、事件工具):没建之前读屏是一块空屏,其余动作失败 [NO_APP_OPEN],这些动作自己不会去建屏。
- * 屏建好不等于打开过 App:只跑系统命令的任务屏上是空的。
+ * Android implementation of [ScreenPort]: reads the accessibility windows of the agent's virtual display and acts on it.
+ * After every action it waits for the UI to settle, checks it took effect using the control-tree fingerprint (plus the picture), and checks that another app did not take the foreground.
+ * The virtual display is only built on first use (first launch_app, or a system command or event tool): until then reading gives an empty screen and other actions fail with [NO_APP_OPEN]; they never build the display themselves.
+ * A built display does not mean an app was opened: for a task that only ran system commands the display is empty.
  */
 class AndroidScreen(
     internal val a11y: ScreenAccessibility,
     internal val shell: IAiraShell,
     internal val display: LazyAgentDisplay,
-    /** 剪贴板暂时换成 Aira 的文字时为 true,还原后为 false;任务服务据此记下,进程意外结束后下次启动还原。 */
+    /** True while the clipboard is temporarily replaced with Aira's text, false after restore; the task service records it so the next start can restore after an unexpected process death. */
     internal val clipHeld: (Boolean) -> Unit = {},
-    /** 剪贴板是全局的:几个任务同时跑时粘贴兜底共用一把锁。 */
+    /** The clipboard is global: when several tasks run at once, the paste fallback shares one lock. */
     internal val clipLock: Lock = ReentrantLock(),
-    /** 并行任务时为 true:打开 App 前先查它是不是正在 Aira 的另一块屏上给别的任务用。 */
+    /** True for parallel tasks: before opening an app, check whether it is being used by another task on another Aira display. */
     internal val checkOtherTasks: Boolean = false,
-    /** 并行任务时替本任务占下这个包;别的任务已占着(且还在用)时返回 false。 */
+    /** For parallel tasks, claims this package for this task; returns false if another task already holds it (and is still using it). */
     internal val reserve: (String) -> Boolean = { true },
-    /** 同 [reserve],占的是装在另一份用户(用户编号)里的那份:和本来那份分开占,两个任务能各用一份。 */
+    /** Same as [reserve], but for the copy installed in another user (user id): claimed separately from the original copy so two tasks can each use one copy. */
     internal val reserveCopy: (String, Int) -> Boolean = { _, _ -> true },
-    /** 换剪贴板成功后交出用户原来的文字和 Aira 放进去的文字,供加密留底(进程被杀后据此还原)。 */
+    /** After a successful clipboard swap, hands over the user's original text and the text Aira put in, for encrypted backup (restored from it after a process kill). */
     internal val clipSaved: (original: String, ours: String) -> Unit = { _, _ -> },
-    /** App 此刻在用户手上(接管中):这时主屏上开出什么都是用户的事,不去挪。 */
+    /** The app is currently in the user's hands (handover): whatever opens on the main screen then is the user's business, do not move it. */
     internal val handedOver: () -> Boolean = { false },
-    /** 手势的节奏:落指前的停顿、按住时长、落点偏差、滑动的弧线和快慢(见 [GesturePacing])。 */
+    /** Gesture pacing: pause before touch-down, hold time, landing offset, swipe arc and speed (see [GesturePacing]). */
     internal val pacing: GesturePacing = GesturePacing.human(),
-    /** 在这个包名的 App 里打字的节奏(见 [TypingPacing]);默认一次写入全文。 */
+    /** Typing pacing inside the app with this package name (see [TypingPacing]); by default the whole text is written at once. */
     internal val typing: (String?) -> TypingPacing = { TypingPacing.Instant },
-    /** 发出启动之前:要开的是 [packageName](装在 [user] 那份用户里的;null 为本来那份)。任务服务据此先静上,开头就没声。 */
+    /** Before the launch is sent: [packageName] is about to open (the copy in user [user]; null for the original copy). The task service mutes first so there is no sound at the start. */
     internal val beforeOpen: (packageName: String, user: Int?) -> Unit = { _, _ -> },
-    /** 启动被拒、没开出来:撤回 [beforeOpen] 提前做的。 */
+    /** Launch was refused or nothing opened: undo what [beforeOpen] did in advance. */
     internal val notOpened: (packageName: String, user: Int?) -> Unit = { _, _ -> },
     override val appAccess: com.ganguydhrubo.aira.core.device.access.AppAccessPolicy = com.ganguydhrubo.aira.core.device.access.AppAccessPolicy.ALLOW,
-    /** 把工作区里的音频变成可分享的 content URI;为空时这个屏不支持音频分享。 */
+    /** Turns an audio file in the workspace into a shareable content URI; when empty, this display does not support audio sharing. */
     internal val shareAudioFile: (suspend (path: String) -> ShareableFile?)? = null,
-    /** 把工作区里的图片变成可分享的 content URI;为空时这个屏不支持图片分享。 */
+    /** Turns an image file in the workspace into a shareable content URI; when empty, this display does not support image sharing. */
     internal val shareImageFile: (suspend (path: String) -> ShareableFile?)? = null,
-    /** 把工作区里的视频变成可分享的 content URI;为空时这个屏不支持视频分享。 */
+    /** Turns a video file in the workspace into a shareable content URI; when empty, this display does not support video sharing. */
     internal val shareVideoFile: (suspend (path: String) -> ShareableFile?)? = null,
-    /** 并行任务时:按占用登记,本任务此刻能不能占这个包([user] 那份;null 为本来那份)。只查不占。 */
+    /** For parallel tasks: by claim registry, whether this task can claim this package now ([user] copy; null for the original copy). Only checks, does not claim. */
     internal val appFree: (packageName: String, user: Int?) -> Boolean = { _, _ -> true },
     /**
-     * 并行任务时:等别的任务放开这个包,最多那么久;[free] 是完整的判断(别的屏上没有它、登记里也没人占)。
-     * 任务服务据此登记「谁在等谁」、认出互相等,等的时候界面写「等另一个任务用完某 App」。
+     * For parallel tasks: waits for other tasks to release this package, at most that long; [free] is the full check (not on another display, and nobody holds it in the registry).
+     * The task service uses this to register "who waits for whom" and detect mutual waits; while waiting the UI says "waiting for another task to finish with an app".
      */
     internal val awaitApp: suspend (packageName: String, user: Int?, timeoutMs: Long, free: suspend () -> Boolean) -> AppWait =
         { _, _, _, _ -> AppWait.Unsupported },
 ) : ScreenPort {
-    /** 屏还没建时为 -1;只在确认屏已建好之后用。 */
+    /** -1 while the display is not built; only use after confirming the display is built. */
     internal val displayId get() = display.current?.displayId ?: -1
-    /** 屏已经建好(不等于打开过 App)。 */
+    /** The display is built (does not mean an app was opened). */
     internal val hasDisplay get() = display.current != null
     internal val screenWidth get() = display.current?.width ?: display.width
     internal val screenHeight get() = display.current?.height ?: display.height
     internal val ids = NodeIds()
 
-    /** 最近一次 launch_app 成功打开的包,用于判断是否被切走。 */
+    /** Package of the last successful launch_app, used to tell whether we were switched away. */
     @Volatile internal var targetPackage: String? = null
 
-    /** 最近一次打开 App 时系统问「打开哪一个」的那个窗口所在的包:它在前台不算被切走。 */
+    /** Package whose window asked "which one to open" at the last app open: it being in the foreground does not count as switched away. */
     @Volatile internal var chooserPackage: String? = null
 
     /**
-     * Agent 正在用的 App 及其任务编号(打开时不在最上面则为 -1);任务服务据此静音、监视是否被挪走。
-     * [userId] 是那个任务所属的用户(装了两份时分得出是哪一份);读不到为 -1。
+     * The app the agent is using and its task id (-1 if it is not on top when opened); the task service uses it to mute and watch whether it gets moved away.
+     * [userId] is the user the task belongs to (tells which copy when two are installed); -1 if unreadable.
      */
     data class TargetApp(val packageName: String, val taskId: Int, val userId: Int = -1)
 
@@ -164,12 +164,12 @@ class AndroidScreen(
 
     internal val systemPickers: Set<String> by lazy { SystemPickers.resolve(a11y.packageManager) }
 
-    /** 系统设置所在的包(按 Settings.ACTION_SETTINGS 解析):目标 App 在自己任务里打开的设置页不算被切走。 */
+    /** Package of system settings (resolved from Settings.ACTION_SETTINGS): a settings page opened in the target app's own task does not count as switched away. */
     internal val settingsPackage: String? by lazy { SystemPickers.settingsPackage(a11y.packageManager) }
 
-    // ---------- 读屏 / 截图 / 事件 ----------
+    // ---------- Reading / screenshots / events ----------
 
-    /** 读屏 / 截图 / 事件的子对象,见 [ScreenCapture]。 */
+    /** Sub-object for reading / screenshots / events, see [ScreenCapture]. */
     internal val capture = ScreenCapture(this)
 
     internal fun windows() = capture.windows()
@@ -198,13 +198,13 @@ class AndroidScreen(
     override suspend fun watchEvents(kind: String, packageName: String?, durationMs: Long, maxEvents: Int): List<ScreenEvent> = capture.watchEvents(kind, packageName, durationMs, maxEvents)
 
 
-    /** 最近一次启动开始的单调时钟时刻（纳秒），与虚拟屏生产者的帧时间戳比较。 */
+    /** Monotonic clock time (nanoseconds) when the latest launch started, compared with the virtual display producer's frame timestamps. */
     @Volatile internal var frameGuardSince: Long? = null
 
 
-    // ---------- 动作 ----------
+    // ---------- Actions ----------
 
-    /** 点 / 滑 / 滚 / 返回等动作,见 [ScreenActions]。 */
+    /** Actions such as tap / swipe / scroll / back, see [ScreenActions]. */
     internal val actions = ScreenActions(this)
 
     override suspend fun systemCommand(command: String): SystemCommandResult? = actions.systemCommand(command)
@@ -220,7 +220,7 @@ class AndroidScreen(
     override suspend fun pressKey(keyCode: Int): ActionResult = actions.pressKey(keyCode)
 
 
-    /** 打字 / 粘贴 / 清空,见 [TextInput]。 */
+    /** Type / paste / clear, see [TextInput]. */
     internal val textInput = TextInput(this)
 
     override suspend fun typeText(ref: String?, snapshotId: String?, text: String): ActionResult = textInput.typeText(ref, snapshotId, text)
@@ -234,7 +234,7 @@ class AndroidScreen(
     fun keyboardUp(): Boolean = textInput.keyboardUp()
 
 
-    /** 短信登录,见 [SmsLogin]。 */
+    /** SMS login, see [SmsLogin]. */
     internal val smsLogin = SmsLogin(this)
 
     suspend fun prepareSmsLogin(p: com.ganguydhrubo.aira.core.cap.phone.sms.SmsLoginProfile, authorize: (() -> Boolean) -> Boolean): Boolean = smsLogin.prepareSmsLogin(p, authorize)
@@ -245,12 +245,12 @@ class AndroidScreen(
 
 
     /**
-     * 启动到虚拟屏;[cold] 时先结束进程,回到 App 的初始页面。用户正在主屏用这个 App 时不启动也不结束它,
-     * 稍等后重试,仍不行就交给 Agent 去暂停或请用户接管。虚拟屏在这里第一次用到时才建。
+     * Launches onto the virtual display; with [cold], first ends the process to return to the app's initial page. If the user is using this app on the main screen it neither launches nor ends it,
+     * retries after a short wait, and if still blocked leaves it to the agent to pause or ask the user to take over. The virtual display is built here on first use.
      */
-    // ---------- 打开 / 分享 / 链接 ----------
+    // ---------- Open / share / links ----------
 
-    /** 打开 App / 分享 / 链接,见 [AppOpening]。 */
+    /** Open app / share / link, see [AppOpening]. */
     internal val opening = AppOpening(this)
 
     override suspend fun openApp(packageName: String, cold: Boolean): ActionResult = opening.openApp(packageName, cold)
@@ -266,11 +266,11 @@ class AndroidScreen(
     suspend fun openOwnPage(intent: Intent): ActionResult = opening.openOwnPage(intent)
 
     /**
-     * 打开链接或设置页。和 [openApp] 一样第一次用时才建屏;用户在主屏用着那个 App 时不打开。
-     * 设置页预期落在系统设置所在的包,指定了 App 的落在那个 App;落到别处(系统选择器、跳转页)照样成功,带提示。
+     * Opens a link or settings page. Like [openApp], builds the display on first use; does not open if the user is using that app on the main screen.
+     * A settings page is expected to land in the system settings package, or in the given app if one is specified; landing elsewhere (system chooser, redirect page) still succeeds, with a note.
      */
     override suspend fun openLink(action: String?, uri: String?, packageName: String?): ActionResult = withContext(Dispatchers.IO) {
-        // 指定了 App 的由应用访问边界看过;没指定的,名单非空时在这里挑一个没被禁用的接手
+        // If an app is specified, the app access boundary has already checked it; if not, with a non-empty list pick one that is not disabled here to take over
         val pinned = packageName ?: allowedLinkHandler(action, uri)
         val id = display.get().displayId
         val expected = pinned ?: settingsPackage.takeIf { action != null }
@@ -278,7 +278,7 @@ class AndroidScreen(
         val before = ScreenReader.topPackage(windows())
         val beforeTree = treeHash()
         val startedAt = System.nanoTime()
-        // 事先知道由谁打开的(指定了 App、设置页、只有一个 App 接的链接):启动前先静上
+        // Known in advance who opens it (app specified, settings page, link handled by only one app): mute before launch
         val early = expected ?: linkHandler(action, uri)
         early?.let { beforeOpen(it, null) }
         val code = shell.startView(id, action, uri, pinned)
@@ -291,7 +291,7 @@ class AndroidScreen(
             ShellService.START_INVALID_LINK -> return@withContext ActionResult.Failed("invalid_link")
             else -> return@withContext ActionResult.Failed("launch_failed")
         }
-        // 链接可能落到另一个 App、系统选择器或同 App 的新页面,同样不能把启动前的帧交出去。
+        // The link may land in another app, the system chooser or a new page of the same app; still the pre-launch frame must not be handed out.
         frameGuardSince = startedAt
         fun landed(): Boolean {
             val top = ScreenReader.topPackage(windows())
@@ -303,10 +303,10 @@ class AndroidScreen(
         val top = ScreenReader.topPackage(windows())
         val changed = top != before || treeHash() != beforeTree
         if (changed) awaitFrameAfter(startedAt) else frameGuardSince = null
-        // 只认真正打开链接的 App:落在系统选择器或别处时不把它当成目标
+        // Only count the app that really opened the link: landing in the system chooser or elsewhere is not treated as the target
         val opened = top?.takeIf { if (expected != null) it == expected else it !in systemPickers }
         if (opened != null) {
-            // 事先不知道由谁打开的链接,落地后再占;占不到也不撤回(外壳那边已查过别的屏)
+            // For a link whose opener is not known in advance, claim after it lands; if the claim fails do not undo (the shell side already checked other displays)
             if (checkOtherTasks) reserve(opened)
             targetPackage = opened
             requestedUser = null
@@ -317,8 +317,8 @@ class AndroidScreen(
     }
 
     /**
-     * 禁用名单非空、链接没指定 App 时由谁打开:系统默认的那个没被禁用就用它,不然用第一个没被禁用的;能接的全被禁用就拒绝。
-     * 名单为空、或没有 App 能接时为 null(照常交给系统,不多查一次)。
+     * Who opens a link with no app specified when the disabled list is non-empty: the system default if not disabled, otherwise the first non-disabled one; if all that can handle it are disabled, refuse.
+     * Null when the list is empty or no app can handle it (hand to the system as usual, no extra check).
      */
     internal fun allowedLinkHandler(action: String?, uri: String?): String? {
         val access = appAccess.current()
@@ -337,7 +337,7 @@ class AndroidScreen(
         return default?.takeIf { it in allowed } ?: allowed.first()
     }
 
-    /** 没指定 App 的链接由谁打开:系统直接定下的那一个;要问用户选(落在系统选择器)或读不到为 null。 */
+    /** Who opens a link with no app specified: the one the system decides directly; null if the user must choose (lands in the system chooser) or it cannot be read. */
     internal fun linkHandler(action: String?, uri: String?): String? = runCatching {
         if (action != null || uri == null) return null
         val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).addCategory(Intent.CATEGORY_BROWSABLE)
@@ -348,8 +348,8 @@ class AndroidScreen(
         "The link opened, but the screen shows ${top ?: "no app yet"} instead of $expected: a system chooser or a redirect page may have taken it. Observe before acting."
 
     /**
-     * 有任务被挪回这块屏后,等它的窗口出现在无障碍窗口列表里再让 Agent 读屏;
-     * 否则紧接着的 observe 可能读到一块空屏。等不到也返回,由 Agent 自己读屏判断。
+     * After a task is moved back onto this display, waits for its window to appear in the accessibility window list before the agent reads the screen;
+     * otherwise the observe that follows may read an empty screen. Returns even if it never shows; the agent reads the screen and judges.
      */
     suspend fun awaitContent(): Boolean = withContext(Dispatchers.IO) {
         if (!hasDisplay) return@withContext false
@@ -361,12 +361,12 @@ class AndroidScreen(
 
     override suspend fun listApps(): List<Pair<String, String>> = withContext(Dispatchers.IO) { launchableApps(a11y.packageManager, a11y.packageName) }
 
-    // ---------- 系统动作 ----------
+    // ---------- System actions ----------
 
     /**
-     * 经安卓标准 intent 做系统动作(见 [SystemIntents])。先在 Aira 这边查谁接(能力检测,不用建屏):没有就 not_supported;
-     * 有几个时按 [SystemIntents.choose] 直接指定一个。再交给内置助手启动到 Aira 的屏(第一次用时建屏),动作前后照常盯着主屏。
-     * 闹钟、计时器本该悄悄设好:之后读系统的下一个闹钟核对;App 却开了界面时照实报。闹钟列表、新日程要等那个 App 到最上面。
+     * Performs system actions through standard Android intents (see [SystemIntents]). First checks on the Aira side who can handle it (capability detection, no display needed): none gives not_supported;
+     * if several, [SystemIntents.choose] picks one directly. Then hands it to the built-in helper to launch onto Aira's display (built on first use), watching the main screen before and after as usual.
+     * Alarms and timers should be set quietly: afterwards read the system's next alarm to verify; if the app opened its UI, report that truthfully. Alarm lists and new events wait for that app to be on top.
      */
     override suspend fun systemAction(action: SystemAction): SystemActionResult = withContext(Dispatchers.IO) {
         val intent = SystemIntents.toIntent(SystemIntents.spec(action))
@@ -377,7 +377,7 @@ class AndroidScreen(
             }
         }.getOrDefault(emptyList())
         val default = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
-        // 由谁接只有这里知道:跳过被禁用的;能接的全被禁用就拒绝
+        // Only this place knows who handles it: skip disabled ones; refuse if all that can handle it are disabled
         val access = appAccess.current()
         val allowedHandlers = if (access.blocked.isEmpty()) handlers else handlers.filter { access.denial(it.packageName) == null }
         if (handlers.isNotEmpty() && allowedHandlers.isEmpty()) access.denial(handlers.first().packageName)?.let { throw it }
@@ -393,9 +393,9 @@ class AndroidScreen(
         val beforeTree = treeHash()
         val startedAt = System.nanoTime()
         val w = spill.armSpillWatch()
-        // 接手的页面要求的权限(设闹钟)shell 可能没有:备一个以 Aira 身份启动的
+        // The page that takes over may need a permission (setting an alarm) that shell may lack: prepare one that launches as Aira
         val asAira = PendingIntent.getActivity(a11y, SYSTEM_ACTION_REQUEST, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        // 悄悄设好的(闹钟、计时器)不开界面,不去静它:时钟到点要响
+        // Quietly set ones (alarms, timers) do not open UI and are not muted: the clock must ring when due
         if (!action.silent) beforeOpen(pkg, null)
         val code = runCatching { shell.startSystemAction(id, intent, asAira) }.getOrDefault(ShellService.START_ERROR)
         if (code != ShellService.START_OK && !action.silent) notOpened(pkg, null)
@@ -410,7 +410,7 @@ class AndroidScreen(
         fun top() = ScreenReader.topPackage(windows())
         var alarmAfter = alarmBefore.getOrNull()
         if (action is SystemAction.SetAlarm && alarmBefore.isSuccess) {
-            // 时钟 App 多半在后台写好再登记:等系统的下一个闹钟变了,最多等一会儿
+            // The clock app usually writes in the background and registers later: wait for the system's next alarm to change, for a short while at most
             val deadline = SystemClock.uptimeMillis() + ALARM_WAIT_MS
             while (SystemClock.uptimeMillis() < deadline) {
                 alarmAfter = runCatching { alarms?.nextAlarmClock?.triggerTime }.getOrNull()
@@ -423,7 +423,7 @@ class AndroidScreen(
         }
         waitStable(SETTLE_CAP_MS)
         val landed = top() == pkg
-        // 本该悄悄设好的,屏上却多了那个 App 的界面
+        // It should have been set quietly, but the app's UI showed up on screen
         val showing = action.silent && landed && topBefore != pkg
         if (!action.silent || showing) {
             val changed = top() != topBefore || treeHash() != beforeTree
@@ -448,7 +448,7 @@ class AndroidScreen(
     internal fun hintNotInFront(top: String?, expected: String) =
         "$expected took the action, but the screen shows ${top ?: "no app yet"}. Observe before acting."
 
-    // ---------- 滚轮 ----------
+    // ---------- Scroll wheel ----------
 
     override suspend fun setWheel(ref: String, snapshotId: String, value: String): WheelOutcome = withContext(Dispatchers.IO) {
         if (!hasDisplay) return@withContext WheelOutcome(false, null, null, 0, "none", error = "no_app_open")
@@ -456,7 +456,7 @@ class AndroidScreen(
         val driver = WheelDriver(
             screenWidth, screenHeight,
             quiet = { q, cap -> withEventClock { it.awaitQuiet(q, cap) } },
-            // 慢拖:按节奏走时末尾减速到停、松手不甩,免得转过头;慢拖拖不动时换成快快划一下
+            // Slow drag: when paced, slow down to a stop at the end and do not fling on release to avoid overshooting; when a slow drag cannot move it, switch to a quick swipe
             drag = { points, slow -> drag(points, if (slow) WHEEL_DRAG_MS else WHEEL_SWIPE_MS, bow = false) },
             ocr = { readVisibleText() },
             imeShown = { textInput.imeBox() != null },
@@ -465,15 +465,15 @@ class AndroidScreen(
         driver.set(node, value)
     }
 
-    // ---------- 打开哪一个 ----------
+    // ---------- Which one to open ----------
 
-    /** 最上面一个读得到的窗口(不论类型:系统的选择框有的是应用窗口,有的是系统窗口)所在的包。 */
+    /** Package of the topmost readable window (any type: some system choosers are application windows, some are system windows). */
     internal fun topWindowPackage(): String? =
         ScreenReader.contentWindows(windows()).firstNotNullOfOrNull { it.root?.packageName?.toString() }
 
     /**
-     * 打开 [packageName] 后系统在问打开哪一个:最上面换成了别的系统包的窗口([before] 是打开前最上面的),窗口里的选项提到这个 App 的名字。
-     * 不是为 null。只认系统包:别的 App 的窗口提到这个名字不算。
+     * After opening [packageName] the system asks which one to open: the top became a window of another system package ([before] is the top before opening), and an option in the window mentions this app's name.
+     * Null if not. Only system packages count: another app's window mentioning the name does not.
      */
     internal fun chooserOf(packageName: String, before: String?): LaunchChoice? {
         val w = ScreenReader.contentWindows(windows()).firstOrNull { it.root != null } ?: return null
@@ -485,7 +485,7 @@ class AndroidScreen(
         return LaunchChoice(pkg, options)
     }
 
-    /** 最上面一个读得到的窗口换成了系统包的(不是 [packageName]、也不是启动前的 [before]):那个包;不是为 null。 */
+    /** The topmost readable window became a system package's (not [packageName], not the pre-launch [before]): that package; null if not. */
     internal fun systemPickerOf(packageName: String, before: String?): String? {
         val pkg = topWindowPackage() ?: return null
         return pkg.takeIf { it != packageName && it != before && isSystemPackage(it) }
@@ -493,7 +493,7 @@ class AndroidScreen(
 
     internal val systemPackages = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
-    /** 系统自带的包;Aira 自己看不到的包(安卓 11 起的包可见性)问内置助手。 */
+    /** The system's built-in packages; for packages Aira cannot see itself (package visibility from Android 11) ask the built-in helper. */
     internal fun isSystemPackage(pkg: String): Boolean = pkg in systemPickers || systemPackages.getOrPut(pkg) {
         val flags = runCatching { a11y.packageManager.getApplicationInfo(pkg, 0).flags }.getOrNull()
         if (flags != null) flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
@@ -505,7 +505,7 @@ class AndroidScreen(
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    /** 也装在别的用户里的 App(包名 → 那几份用户的名字);第一次问内置助手,之后用这份。问不到时不记,下次再问。 */
+    /** Apps also installed in other users (package name -> names of those users); the first time ask the built-in helper, then use this. Not remembered when the answer cannot be obtained, so ask again next time. */
     @Volatile internal var profiles: Map<String, List<String>>? = null
 
     override suspend fun otherProfiles(): Map<String, List<String>> = withContext(Dispatchers.IO) {
@@ -520,23 +520,23 @@ class AndroidScreen(
         })
     }
 
-    /** 能打开的另一份 App(规则见 [AppCopies],内置助手判哪几份用户能用);每次现问,问不到为空。 */
+    /** Another copy of the app that can be opened (rules in [AppCopies], the built-in helper decides which users' copies are usable); asked fresh each time, empty if it cannot be obtained. */
     override suspend fun appCopies(): List<AppCopy> = withContext(Dispatchers.IO) {
         runCatching { AppCopyReader.read(shell, listApps()) }.getOrNull().orEmpty()
             .also { copies -> copiedPackages = copiedPackages + copies.map { it.packageName } }
     }
 
-    /** 列出过另一份的包:换没换成另一份([switchedTo])只对它们问。 */
+    /** Packages that have had another copy listed: whether it switched to another copy ([switchedTo]) is only asked for these. */
     @Volatile internal var copiedPackages: Set<String> = emptySet()
 
-    /** 任务所属的用户;任务不存在或问不到为 -1。 */
+    /** The user a task belongs to; -1 if the task does not exist or cannot be obtained. */
     internal fun userOf(task: Int): Int = if (task < 0) -1 else runCatching { shell.userOfTask(task) }.getOrDefault(-1)
 
-    // ---------- 核实 ----------
+    // ---------- Verification ----------
 
     /**
-     * 执行动作,等界面安静后比对前后指纹;再看前台有没有被切走。动作前后盯着主屏:动作让 App 开到了用户主屏上就挪回来,
-     * 结果里报 opened(见 [takeSpill])。上一个动作过了一会儿才开到主屏上的,这一个动作不做,先说屏幕变了。
+     * Performs the action, waits for the UI to settle and compares fingerprints before and after; then checks whether the foreground was switched away. The main screen is watched before and after the action: if the action opened an app on the user's main screen it is moved back,
+     * and the result reports opened (see [takeSpill]). If the previous action opened something on the main screen only after a while, this action is not performed and the screen change is reported first.
      */
     internal suspend fun verified(
         relocatedTo: String? = null,
@@ -547,7 +547,7 @@ class AndroidScreen(
         spill.lateSpill()?.let { return ActionResult.Failed("opened_elsewhere", spill.hintLateSpill(it.opened)) }
         val beforeTree = treeHash()
         val beforeFrame = frameSignature()
-        // 只有可能补点的动作才需要在动作前记住前台包名和输入法边界,其余动作不白读两次窗口
+        // Only actions that may be tapped again need the foreground package name and input method bounds recorded before the action; other actions do not read windows twice for nothing
         val backup = fallback?.takeIf { retryWhenUnchanged }
         val beforePkg = backup?.let { ScreenReader.topPackage(windows()) }
         val beforeIme = if (backup != null) textInput.imeBounds() else null
@@ -569,44 +569,44 @@ class AndroidScreen(
                 null
             }
         } ?: return ActionResult.Failed("action_failed")
-        // 从挪回来的任务里又打开了一个的,一并算进来
+        // If another was opened from within a moved-back task, count it too
         val profile = spill.adoptFromAdopted(w)
         val spilled = spill.takeSpill(w)
         return ok(changed = changed || spilled?.opened?.pulledBack == true, relocatedTo = relocatedTo, spill = spilled, inProfile = profile)
     }
 
-    // ---------- 开到用户主屏上的 ----------
+    // ---------- Opened on the user's main screen ----------
 
     /**
-     * 系统在用户主屏上问打开哪一个、等用户选的那一次:[taskId] 问的那个窗口的任务,[packageName] 它的包,[app] 问的是哪个 App,
-     * [topBefore] 它出来前主屏最上面的任务,[agentTop] 那时 Aira 屏上最上面的任务,[since] 它出来的时刻。
-     * 选择框从不挪:挪了屏它要按新屏重建,有的重建时自己关掉;Aira 也不替别的 App 重新打开它(打开的一方得是原来那个 App)。
+     * The one time the system asked on the user's main screen which one to open and waited for the user: [taskId] the task of the window that asked, [packageName] its package, [app] which app it asked about,
+     * [topBefore] the top task on the main screen before it appeared, [agentTop] the top task on Aira's display then, [since] when it appeared.
+     * The chooser is never moved: after a move it would rebuild for the new display and some close themselves on rebuild; Aira also does not reopen it for another app (the opener must be the original app).
      */
     class UserPick(val taskId: Int, val packageName: String, val app: String?, val topBefore: Int, val agentTop: Int, val since: Long)
 
-    /** 用户选完之后:选出来的 App 要用户亲手处理([NeedsUser],留在主屏),其余的已经办好(结果在下一次读屏或动作里报)。 */
+    /** After the user chose: the chosen app needs the user's own handling ([NeedsUser], stays on the main screen); the rest are dealt with (the result is reported at the next read or action). */
     sealed interface PickResult {
         data object Settled : PickResult
         class NeedsUser(val taskId: Int, val packageName: String, val app: String?, val userId: Int) : PickResult
     }
 
-    /** 「App 被开到用户主屏上」的子对象:挪回 / 等用户选,见 [ScreenSpill]。 */
+    /** Sub-object for "app opened on the user's main screen": move back / wait for the user to choose, see [ScreenSpill]. */
     internal val spill = ScreenSpill(this)
 
-    /** 正等着用户在主屏上选;任务据此停住,胶囊上请用户选一下。 */
+    /** Currently waiting for the user to choose on the main screen; the task stops accordingly and the capsule asks the user to choose. */
     val userPick: StateFlow<UserPick?> get() = spill.userPick
 
     /**
-     * 任务在下一个改动屏幕的动作前调:等用户在主屏上选完(选之前一直盯着主屏)。选完后,开到主屏上的普通页面挪回 Aira 的屏
-     * (只挪,打开它的仍是原来那个 App);要用户亲手处理的(要输密码、窗口读不到,像付款、指纹)留在主屏,返回 [PickResult.NeedsUser];
-     * 开在了 Aira 屏上的一并算进来;用户把问题关了就照实说。没在等时为 null。
+     * Called before the next screen-changing action of a task: waits for the user to finish choosing on the main screen (watching the main screen until then). After the choice, ordinary pages opened on the main screen are moved back to Aira's display
+     * (moved only; the opener is still the original app); ones needing the user's own handling (password needed, window unreadable, like payment or fingerprint) stay on the main screen and return [PickResult.NeedsUser];
+     * ones opened on Aira's display are counted too; if the user dismissed the question, say so truthfully. Null when not waiting.
      */
     suspend fun awaitUserPick(): PickResult? = spill.awaitUserPick()
 
-    /** 用户处理完([PickResult.NeedsUser])点了继续:它还在主屏上就挪回 Aira 的屏接着做,已经关了就照实说。 */
+    /** After the user finished ([PickResult.NeedsUser]) and tapped continue: if it is still on the main screen move it back to Aira's display and carry on; if it has closed, say so truthfully. */
     suspend fun afterUserStep(r: PickResult.NeedsUser) = spill.afterUserStep(r)
 
-    /** 等界面稳定后比对指纹(规则见 [ChangeWait]);确认变了立即返回 true。 */
+    /** After the UI is stable compares fingerprints (rules in [ChangeWait]); returns true immediately once a change is confirmed. */
     internal suspend fun awaitChange(
         clock: EventClock,
         beforeTree: Long,
@@ -623,21 +623,21 @@ class AndroidScreen(
             fallback = fallback,
         )
 
-    /** 前台不是目标 App、也不是它调起的系统页面或系统选择器时,返回当前前台包名及是否由目标 App 打开。 */
+    /** When the foreground is not the target app, nor a system page or system chooser it launched, returns the current foreground package and whether the target app opened it. */
     internal fun switchedTo(): AppSwitch.Switch? {
         val target = _target.value
         return AppSwitch.switchedTo(
             targetPackage,
             ScreenReader.topPackage(windows()),
-            // 从用户主屏挪回来的(及从它们里面打开的)也是目标 App 这一路打开的
+            // Ones moved back from the user's main screen (and opened from within them) also count as opened by the target app
             sameTask = {
                 val top = runCatching { shell.topTaskId(displayId) }.getOrDefault(-1)
                 top >= 0 && (target != null && target.taskId == top || top in spill.adopted)
             },
             partOfTask = chooserPackage?.let { systemPickers + it } ?: systemPickers,
             settingsPage = { it == settingsPackage },
-            // 同一个 App 装了两份:最上面换成了另一份用户里的那份(不是目标任务、也不是挪回来的)也算被切走
-            // 只在目标是另一份、或这个 App 列出过另一份时才问任务(只装一份的 App 每个动作不多问两次)
+            // The same app installed twice: the top becoming the copy in another user (not the target task, not a moved-back one) also counts as switched away
+            // Only ask about tasks when the target is another copy, or this app has had another copy listed (an app with one copy does not ask two extra times per action)
             otherCopy = {
                 target != null && target.userId >= 0 && (target.userId != myUser || target.packageName in copiedPackages) && run {
                     val top = runCatching { shell.topTaskId(displayId) }.getOrDefault(-1)
@@ -648,8 +648,8 @@ class AndroidScreen(
     }
 
     /**
-     * 打开时目标 App 还没到前台(系统先问打开哪一个、启动慢),之后它到了最上面:记下它的任务编号,
-     * 任务服务才能据此静音、盯着它有没有被挪走。
+     * When opening, the target app had not reached the foreground yet (the system asked which one to open first, or slow launch), and it later reached the top: record its task id
+     * so the task service can mute and watch whether it gets moved away.
      */
     internal suspend fun adoptTargetTask(): String? {
         val t = _target.value ?: return null
@@ -658,11 +658,11 @@ class AndroidScreen(
         if (task < 0) return null
         val user = userOf(task)
         _target.value = TargetApp(t.packageName, task, user)
-        // 系统问过打开哪一个(装了两份):报开的是哪一份
+        // The system asked which one to open (two copies installed): report which copy was opened
         return spill.inProfileOf(t.packageName, user)
     }
 
-    /** 带上「是否被切走」的动作结果;[spill] 是这个动作开到用户主屏上的 App,[inProfile] 见 [ActionResult.Ok.inProfile]。 */
+    /** Action result carrying "switched away or not"; [spill] is the app this action opened on the user's main screen, [inProfile] see [ActionResult.Ok.inProfile]. */
     internal suspend fun ok(
         changed: Boolean? = null, relocatedTo: String? = null, verification: Verification? = null,
         hint: String? = null, secret: Boolean = false, spill: ScreenSpill.Spill? = null, inProfile: String? = null,
@@ -679,12 +679,12 @@ class AndroidScreen(
         )
     }
 
-    /** 打开 App 时要的那份用户(另一份);要的是本来那份、或这次不是打开 App 为 null。 */
+    /** The user copy wanted when opening an app (the other copy); null if the original copy is wanted or this is not an app open. */
     @Volatile internal var requestedUser: Int? = null
 
     /**
-     * 目标 App 装了两份(列出过另一份、要的就是另一份,或打开的就是另一份)时,此刻 Aira 屏上是哪一份:(inProfile, 所属用户)。
-     * 只装一份、最上面不是它或读不到为 null;只装一份的 App 不多问。
+     * When the target app has two copies installed (another copy listed and wanted, or what is opened is the other copy), which copy is on Aira's display now: (inProfile, owning user).
+     * Null if only one copy is installed, the top is not it, or it cannot be read; apps with one copy are not asked extra.
      */
     internal fun shownCopy(): Pair<String, Int>? {
         val t = _target.value ?: return null
@@ -694,11 +694,11 @@ class AndroidScreen(
         return (if (user == myUser) OpenedElsewhere.MAIN_PROFILE else OpenedElsewhere.OTHER_PROFILE) to user
     }
 
-    // ---------- 编号解析 ----------
+    // ---------- Resolving indexes ----------
 
     /**
-     * 把编号解析成可操作的节点;经过重定位时第二个值是找回的元素现在的名字,否则为 null。
-     * 最新快照里的节点还在且没变就直接用;快照过期或节点变了,按原元素特征在当前界面里找唯一对应者。
+     * Resolves an index into an actionable node; when re-located, the second value is the found element's current name, otherwise null.
+     * If the node in the latest snapshot is still there and unchanged it is used directly; if the snapshot is stale or the node changed, find the unique match in the current UI by the original element's features.
      */
     internal fun resolve(ref: String, snapshotId: String): Pair<AccessibilityNodeInfo, String?>? {
         val (entry, snapshot) = when (val l = ids.lookup(ref, snapshotId)) {
@@ -716,7 +716,7 @@ class AndroidScreen(
         }
     }
 
-    /** 节点还在,且类型、名字、资源 ID、位置都和快照时一样(列表复用后同一个节点可能换了内容)。 */
+    /** The node is still there, and its type, name, resource ID and position are all the same as at snapshot time (after list recycling the same node may hold different content). */
     internal fun unchanged(entry: NodeEntry): Boolean {
         val n = entry.node
         if (!n.refresh()) return false
@@ -725,15 +725,15 @@ class AndroidScreen(
     }
 
     internal sealed interface Field {
-        /** [tapped]:给的元素本身不是输入框,点了它之后才出现(或聚焦了)真正的输入框。 */
+        /** [tapped]: the given element is not an input field itself; the real input field appeared (or got focus) after tapping it. */
         class Found(val node: AccessibilityNodeInfo, val tapped: Boolean = false, val relocatedTo: String? = null) : Field
         class Missing(val reason: String) : Field
     }
 
     /**
-     * 找要输入的框。给了编号:元素本身或它里面的输入框;都不是、而它看上去是输入入口(首页那条「假搜索框」:
-     * 可点、不是按钮、带提示语或名字像搜索)时先点它,点成功且出现了一个点之前没有的、拿着焦点的输入框,才用那个框。
-     * 没给编号:当前拿着输入焦点的框。
+     * Finds the field to type into. With an index: the element itself or an input field inside it; if neither, and it looks like an input entry (the "fake search box" on a home page:
+     * clickable, not a button, with a hint or a search-like name), tap it first, and only if the tap succeeds and a focused input field that was not there before appears, use that field.
+     * With no index: the field that currently has input focus.
      */
     internal suspend fun findField(ref: String?, snapshotId: String?, tapToFocus: Boolean = true): Field {
         if (ref != null && snapshotId != null) {
@@ -761,7 +761,7 @@ class AndroidScreen(
         return focusedField()
     }
 
-    /** 认「同一个输入框」用的特征:类型、资源 ID、位置大小。 */
+    /** Features used to recognise "the same input field": type, resource ID, position and size. */
     internal data class FieldShape(
         val pkg: String?, val windowId: Int, val cls: String?, val rid: String?, val rect: Rect,
     ) {
@@ -775,7 +775,7 @@ class AndroidScreen(
     internal fun sameField(a: FieldShape, n: AccessibilityNodeInfo): Boolean {
         val b = FieldShape.of(n)
         if (a.pkg != b.pkg || a.windowId != b.windowId || a.cls != b.cls || a.rid != b.rid) return false
-        // 大小要几乎一样;位置允许整页挪动一点(输入时页面常会上移),和编号找回用同一个上限
+        // Size must be almost the same; position may shift a little across the page (the page often moves up while typing), with the same upper limit as index re-location
         val short = min(screenWidth, screenHeight)
         val sizeTol = short * SAME_FIELD_SIZE
         val moveTol = short * RELOCATE_MAX_SHIFT
@@ -783,7 +783,7 @@ class AndroidScreen(
             kotlin.math.hypot((a.rect.centerX() - b.rect.centerX()).toDouble(), (a.rect.centerY() - b.rect.centerY()).toDouble()) <= moveTol
     }
 
-    /** 像输入入口:可点,不是按钮类,且带提示语或名字像搜索。 */
+    /** Looks like an input entry: clickable, not a button class, with a hint or a search-like name. */
     internal fun looksLikeInputEntry(n: AccessibilityNodeInfo): Boolean {
         val target = ancestorOrSelf(n) { it.isClickable } ?: return false
         val cls = target.className?.toString().orEmpty()
@@ -794,8 +794,8 @@ class AndroidScreen(
     }
 
     /**
-     * 这块屏上有东西拿着输入焦点(哪怕不是树里的输入框,比如 App 自己画的界面整块拿着焦点),或弹着输入法。
-     * 都没有时按键没有框可去:树里看不到的输入框也只有拿着焦点才收得到粘贴。
+     * Something on this display has input focus (even if not an input field in the tree, e.g. an app that draws its own UI and holds focus as a whole), or the input method is showing.
+     * If neither, a key press has no field to go to: an input field not visible in the tree can only receive paste when it has focus.
      */
     internal fun somethingHoldsInputFocus(): Boolean =
         textInput.imeBounds() != null || focusedInput() != null
@@ -822,12 +822,12 @@ class AndroidScreen(
 
     internal fun blockedFocusedEditor(): Boolean = (focusedField() as? Field.Missing)?.reason == EDITOR_NOT_VISIBLE
 
-    // ---------- 底层操作 ----------
+    // ---------- Low-level operations ----------
 
     internal fun isClickableTarget(node: AccessibilityNodeInfo): Boolean =
         node.isEnabled && (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK })
 
-    /** 坐标点击无反应时,反查该点处最小的可点控件改走无障碍点击;命中对外/不可逆按钮或大容器时不补点。 */
+    /** When a coordinate tap has no effect, look up the smallest clickable control at that point and use an accessibility click instead; do not retry when it hits an external/irreversible button or a large container. */
     internal fun clickNodeAt(x: Int, y: Int, clock: EventClock): Boolean {
         if (!hasDisplay || handedOver() || textInput.imeBounds()?.contains(x, y) == true) return false
         val window = ScreenReader.contentWindows(windows()).firstOrNull {
@@ -862,7 +862,7 @@ class AndroidScreen(
         return picked.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
-    /** 优先对节点(或最近的可点祖先)发点击;不行再在其中心做手势,最后注入触摸。 */
+    /** Prefer clicking the node (or the nearest clickable ancestor); if that fails, do a gesture at its center, finally inject touch. */
     internal suspend fun click(node: AccessibilityNodeInfo): Boolean {
         val target = ancestorOrSelf(node) { isClickableTarget(it) }
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
@@ -872,7 +872,7 @@ class AndroidScreen(
 
     internal suspend fun tapAt(x: Int, y: Int): Boolean = touch(pacing.near(x, y))
 
-    /** 在这一点上点一下:先停一会儿再落指,按住随机的一小会儿。无障碍手势不行时由内置助手注入触摸。 */
+    /** Tap at this point: pause first before touch-down, hold for a short random time. When the accessibility gesture fails, the built-in helper injects touch. */
     internal suspend fun touch(at: Pair<Int, Int>): Boolean {
         val (x, y) = at
         delay(pacing.approach())
@@ -883,8 +883,8 @@ class AndroidScreen(
     }
 
     /**
-     * 一根手指沿 [points] 滑动。有节奏时按 [GesturePacing.stroke] 排好每个点的时刻,由内置助手逐点注入(App 看到先快后慢的真实速度);
-     * 助手注不了时退回无障碍手势沿同一条弧线走(系统按路径匀速走,只少了快慢)。不加节奏时和以前一样:无障碍手势按给定时长匀速走折线。
+     * One finger swipes along [points]. With pacing, [GesturePacing.stroke] schedules each point's time and the built-in helper injects point by point (the app sees a real fast-then-slow speed);
+     * when the helper cannot inject, falls back to an accessibility gesture along the same arc (the system moves at uniform speed along the path, just without the fast/slow). Without pacing it is as before: the accessibility gesture moves along the polyline at uniform speed for the given duration.
      */
     internal suspend fun drag(points: List<Pair<Int, Int>>, durationMs: Long, bow: Boolean): Boolean {
         if (!pacing.paced) return a11y.gesture(displayId, pathOf(points), durationMs)
@@ -909,14 +909,14 @@ class AndroidScreen(
     }
 
     /**
-     * 网页里的编辑区(contenteditable)只认真实输入:SET_TEXT 只改了网页上的字,编辑器收不到 input 事件,
-     * App 会当作没输入(「完成」不亮、退出不保存)。这类输入框改用选中原内容再粘贴或按删除键。
+     * Editing areas in web pages (contenteditable) only accept real input: SET_TEXT only changes the text on the page, the editor gets no input event,
+     * and the app treats it as nothing typed ("Done" does not light up, leaving does not save). For such fields select the original content then paste or press delete.
      */
     internal fun inWebView(node: AccessibilityNodeInfo) = ancestorOrSelf(node) { it.className == WEB_VIEW } != null
 
     /**
-     * 选中原内容后粘贴(或按删除键清空)。返回 null 表示剪贴板不能安全使用,没有改动任何文字;
-     * 其余结果用 [AsciiTextKeys] 三态表示。选择失败时不发删除或粘贴,避免只删一个字符或在光标处插入。
+     * Selects the original content then pastes (or presses delete to clear). Returns null when the clipboard cannot be used safely, with no text changed;
+     * other results use the three states of [AsciiTextKeys]. If selection fails no delete or paste is sent, to avoid deleting only one character or inserting at the cursor.
      */
     internal fun inputText(node: AccessibilityNodeInfo, text: String): Int? {
         if (!node.refresh() || !visibleInputTarget(node)) return AsciiTextKeys.NOT_SENT
@@ -939,9 +939,9 @@ class AndroidScreen(
         return withClipboardText(text) {
             if (!selectAll()) return@withClipboardText AsciiTextKeys.NOT_SENT
             if (!node.refresh() || !visibleInputTarget(node)) return@withClipboardText AsciiTextKeys.NOT_SENT
-            // 标准动作返回 false 时也可能已经产生效果;按不确定处理,不补发快捷键。
+            // A standard action returning false may still have had an effect; treat as uncertain, do not send the shortcut again.
             if (!node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) return@withClipboardText AsciiTextKeys.UNCONFIRMED
-            // App 是异步去读剪贴板的:等字变了再还原,最多等一会儿
+            // The app reads the clipboard asynchronously: wait for the text to change before restoring, for a short while at most
             val deadline = SystemClock.uptimeMillis() + PASTE_WAIT_MS
             while (SystemClock.uptimeMillis() < deadline) {
                 if (node.refresh() && node.text?.toString().orEmpty() != before) break
@@ -951,7 +951,7 @@ class AndroidScreen(
         }
     }
 
-    /** 持有全局剪贴板锁同步执行;设置后不论结果都尽量留底,只有确认恢复完成才清除持有标记和加密留底。 */
+    /** Runs synchronously holding the global clipboard lock; after setting, a backup is kept whatever the result, and the held flag and encrypted backup are cleared only when restore is confirmed complete. */
     internal fun withClipboardText(text: String, action: () -> Int): Int? {
         clipLock.lock()
         try {
@@ -998,29 +998,29 @@ class AndroidScreen(
         return null
     }
 
-    // ---------- 画面 ----------
+    // ---------- Picture ----------
 
-    /** 预览帧的粗粒度亮度格子;没有画面时为 null。 */
+    /** Coarse brightness grid of the preview frame; null when there is no picture. */
     internal fun frameSignature(): IntArray? {
         val bmp = display.current?.frames?.value ?: return null
         return runCatching { FrameMath.lumaGrid(bmp.width, bmp.height, bmp::getPixel) }.getOrNull()
     }
 
-    /** 画面是否全黑;安全窗口和虚拟屏合成失败都可能产生这种帧,不能单靠它判原因。 */
+    /** Whether the picture is entirely black; secure windows and virtual display composition failures can both produce such a frame, so it cannot alone tell the cause. */
     internal fun frameBlack(): Boolean? {
         val bmp = display.current?.frames?.value ?: return null
         return runCatching { FrameMath.isBlack(bmp.width, bmp.height, bmp::getPixel) }.getOrNull()
     }
 
-    // ---------- 事件时钟 ----------
+    // ---------- Event clock ----------
 
-    /** 记录这块屏上最近一次界面事件的时间。 */
+    /** Records the time of the latest UI event on this display. */
     internal class EventClock {
         internal val last = AtomicLong(SystemClock.uptimeMillis())
         fun mark() = last.set(SystemClock.uptimeMillis())
         fun quietForMs() = SystemClock.uptimeMillis() - last.get()
 
-        /** 等到连续 [quietMs] 没有界面事件;[capMs] 内等到返回 true。 */
+        /** Waits until [quietMs] passes with no UI event; returns true if reached within [capMs]. */
         suspend fun awaitQuiet(quietMs: Long, capMs: Long): Boolean {
             val deadline = SystemClock.uptimeMillis() + capMs.coerceAtLeast(0)
             while (true) {
@@ -1033,7 +1033,7 @@ class AndroidScreen(
         }
     }
 
-    /** 在订阅该屏无障碍事件期间执行 [block];订阅先于 block 建立,不会漏掉动作引起的第一批事件。 */
+    /** Runs [block] while subscribed to this display's accessibility events; the subscription is set up before block, so the first events caused by the action are not missed. */
     internal suspend fun <T> withEventClock(block: suspend (EventClock) -> T): T = coroutineScope {
         val clock = EventClock()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1048,28 +1048,28 @@ class AndroidScreen(
 
     internal companion object {
         const val TAG = "AiraScreen"
-        /** 动作开始后多久之内主屏冒出来的任务算这个动作开出来的。 */
+        /** Tasks that appear on the main screen within this time after the action starts count as opened by this action. */
         const val SPILL_WINDOW_MS = 6_000L
         /**
-         * 窗口的宽、高都至少有主屏的这么多才算整屏的页面;比这小的是对话框、底部弹层一类。
-         * 留得宽一些:状态栏、导航栏、挖孔会让整屏 App 的窗口也比屏小一截,横屏时导航栏还在侧边。
+         * A window counts as a full-screen page only if its width and height are both at least this fraction of the main screen; smaller ones are dialogs, bottom sheets and the like.
+         * Left generous: status bar, navigation bar and cutout make even a full-screen app window slightly smaller than the screen, and in landscape the navigation bar is at the side.
          */
         const val FULL_SCREEN_SHARE = 0.8f
-        /** 刚冒出来的窗口可能还在开场动画里:等这么久再看一次,确认它是不是一直不是整屏。 */
+        /** A newly appeared window may still be in its opening animation: wait this long and look again to confirm it is never full-screen. */
         const val POPUP_SETTLE_MS = 300L
         const val MAX_USER_TAPS = 32
-        /** 用户在主屏的选择框里选了之后,等选中的 App 上来最多多久;等着用户选时多久看一次。 */
+        /** After the user picks on the main screen chooser, at most how long to wait for the chosen app to come up; how often to check while waiting for the user to choose. */
         const val PICK_WAIT_MS = 3_000L
         const val PICK_POLL_MS = 300L
-        /** 选择框关掉之前多久冒出来的也算选出来的(看选择框关没关是隔一会儿看一次的)。 */
+        /** One that appeared up to this long before the chooser closed also counts as chosen (checking whether the chooser closed is done at intervals). */
         const val PICK_SLACK_MS = 1_000L
-        /** 选出来的 App 上来后,至多等这么久读它的窗口,看要不要用户亲手处理。 */
+        /** After the chosen app comes up, wait at most this long to read its window and see whether the user must handle it. */
         const val PICK_READ_MS = 2_000L
         val NO_APP_OPEN = ActionResult.Failed("no_app_open")
         const val NO_FOCUS = "no_focus"
         const val EDITOR_NOT_VISIBLE = "editor_not_visible"
         const val PER_USER_RANGE = 100_000
-        /** Aira 所在的用户:本来那份 App 在这里。 */
+        /** The user Aira runs in: the original copy of the app is here. */
         val myUser: Int get() = AppCopyReader.myUser
         const val COPY_NOT_FOUND = "copy_not_found"
         const val COPY_NOT_OPENED = "copy_not_opened"
@@ -1081,13 +1081,13 @@ class AndroidScreen(
 
         const val QUIET_MS = 500L
 
-        /** 停留里轻轻滚的那块可滚动内容至少占屏幕这么大。 */
+        /** The scrollable content scrolled gently during a dwell must take at least this much of the screen. */
         const val IDLE_MIN_AREA = 0.5
 
-        /** 停留里轻轻滚一下至少这么多像素(再少看不出)。 */
+        /** A gentle scroll during a dwell is at least this many pixels (less is not visible). */
         const val IDLE_MIN_PX = 8
 
-        /** 停留里轻轻滚一下的时长:够慢,当慢拖,停稳再抬手。 */
+        /** Duration of the gentle scroll during a dwell: slow enough to count as a slow drag, settling before the finger lifts. */
         const val IDLE_SCROLL_MS = 900L
         const val CHECK_CAP_MS = 1_500L
         const val SECOND_LOOK_QUIET_MS = 300L
@@ -1099,13 +1099,13 @@ class AndroidScreen(
         const val IN_USE_RETRY_MS = 3_000L
         const val IN_USE_POLL_MS = 500L
         const val POLL_MS = 100L
-        /** 设闹钟后等系统的下一个闹钟变,最多这么久、这么久看一次。 */
+        /** After setting an alarm, wait for the system's next alarm to change, at most this long, checking this often. */
         const val ALARM_WAIT_MS = 3_000L
         const val ALARM_POLL_MS = 150L
         const val SYSTEM_ACTION_REQUEST = 0x5A
-        /** 拖滚轮的时长:不短于节奏里的慢拖时长,松手时已经停住。 */
+        /** Duration of the scroll wheel drag: not shorter than the slow-drag duration in the pacing, already stopped on release. */
         const val WHEEL_DRAG_MS = 1_000L
-        /** 慢拖拖不动时快划一下的时长(像人手划滚轮)。 */
+        /** Duration of the quick swipe when a slow drag cannot move it (like a human hand flicking a wheel). */
         const val WHEEL_SWIPE_MS = 400L
         const val TYPE_ATTEMPTS = 2
         const val WEB_VIEW = "android.webkit.WebView"
@@ -1120,7 +1120,7 @@ class AndroidScreen(
         const val HINT_FOCUS_UNCONFIRMED = "The field did not confirm input focus after both focus and tap, so the text was written directly. Trust the readback verification, not the focus state."
         const val FOCUS_WAIT_MS = 2_000L
         const val SAME_FIELD_SIZE = 0.03
-        val SEARCH_WORDS = listOf("搜索", "搜一搜", "查找", "search")
+        val SEARCH_WORDS = listOf("search", "find")
         const val HINT_READBACK_FROZEN = "The field keeps reporting the same text, so what was typed could not be read back; " +
             "but new text containing it appeared on the screen after typing (e.g. suggestions), so the app seems to have received it. Observe to check before submitting."
         const val HINT_SHARE_PICKER = "The system is asking which of the app's share screens to use (the screen lists them). " +
@@ -1128,7 +1128,7 @@ class AndroidScreen(
         const val HINT_COLD_IGNORED = "coldIgnored: app has a task outside Aira's screen, so it was not restarted (that would wipe the user's state there). It was opened as-is; navigate back to its start screen yourself if needed."
         const val MAX_ANCESTORS = 8
 
-        // 悬停、触摸探索、手势识别、无障碍焦点这些不是界面内容的变化
+        // Hover, touch exploration, gesture recognition and accessibility focus are not changes to the UI content
         const val IGNORED_EVENTS = AccessibilityEvent.TYPE_VIEW_HOVER_ENTER or AccessibilityEvent.TYPE_VIEW_HOVER_EXIT or
             AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START or AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_END or
             AccessibilityEvent.TYPE_GESTURE_DETECTION_START or AccessibilityEvent.TYPE_GESTURE_DETECTION_END or
@@ -1137,7 +1137,7 @@ class AndroidScreen(
     }
 }
 
-/** 桌面上能打开的 App(包名, 显示名),不含 Aira 自己;只用包管理器,不要内置助手和无障碍。 */
+/** Apps that can be opened on the desktop (package name, display name), not including Aira itself; uses only the package manager, no built-in helper or accessibility. */
 fun launchableApps(pm: android.content.pm.PackageManager, ownPackage: String): List<Pair<String, String>> {
     val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(launcher, 0)

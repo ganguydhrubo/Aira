@@ -16,28 +16,28 @@ class PersonalMemoryTextTest {
         source = MemorySource(type, atMs = 0L), status = status, pinned = pinned, createdAt = 0L, updatedAt = i.toLong(),
     )
 
-    // 置顶在前、新的在前;没批准的不带;Aira 自己归纳的那条,标记在最前面
+    // Pinned first, newer first; unapproved ones are left out; for the item Aira inferred itself, the mark is at the front
     @Test fun ordersItemsAndMarksInferredOnesUpFront() {
         val text = personalMemoryText(listOf(
-            item(1, "用户喜欢喝茶"),
-            item(2, "用户常在张江一带活动", type = MemoryContext.INFERRED),
-            item(3, "置顶的事", pinned = true),
-            item(4, "还没批准的做法", status = MemoryStatus.pending),
+            item(1, "User likes drinking tea"),
+            item(2, "User is often around the city centre", type = MemoryContext.INFERRED),
+            item(3, "Pinned matter", pinned = true),
+            item(4, "Practice not yet approved", status = MemoryStatus.pending),
         ))
-        assertEquals(listOf("置顶的事", PERSONAL_INFERRED_MARK + "用户常在张江一带活动", "用户喜欢喝茶"), text.lines())
+        assertEquals(listOf("Pinned matter", PERSONAL_INFERRED_MARK + "User is often around the city centre", "User likes drinking tea"), text.lines())
     }
 
-    // 装到上限为止按整条算:每一条要么完整带着(归纳的连同标记),要么不带,不会只剩半条、丢了「不是用户说的」
+    // Packing up to the limit counts whole items: each item is either carried whole (an inferred one together with its mark) or not at all, never left as half an item that has lost "not stated by the user"
     @Test fun neverCutsAnItemOrItsMarkAtTheLimit() {
-        val body = "字".repeat(200)
-        // 32 条各 200 字之后,正好轮到一条归纳的:旧写法整段截到 6500 字,这一条只剩前 68 个字、标记在后面被截掉
-        val items = (1..32).map { item(100 - it, body) } + item(1, "归".repeat(200), type = MemoryContext.INFERRED) + (1..7).map { item(-it, body) }
+        val body = "x".repeat(200)
+        // After 32 items of 200 characters each, an inferred one comes next: the old way cut the whole text at 6500 characters, leaving this one with only its first 68 characters and the mark cut off at the back
+        val items = (1..32).map { item(100 - it, body) } + item(1, "z".repeat(200), type = MemoryContext.INFERRED) + (1..7).map { item(-it, body) }
         val text = personalMemoryText(items)
         assertTrue(text.length <= 6500)
         val lines = text.lines()
-        assertTrue(lines.all { it == body || it == PERSONAL_INFERRED_MARK + "归".repeat(200) })
-        assertFalse("归纳的那条装不下就整条不带", lines.any { it.startsWith("归") })
-        // 上限放宽一点就整条带上,标记在前
-        assertTrue(personalMemoryText(items, max = 7000).lines().any { it == PERSONAL_INFERRED_MARK + "归".repeat(200) })
+        assertTrue(lines.all { it == body || it == PERSONAL_INFERRED_MARK + "z".repeat(200) })
+        assertFalse("An inferred item that does not fit is left out whole", lines.any { it.startsWith("z") })
+        // With the limit relaxed a little the whole item is carried, mark in front
+        assertTrue(personalMemoryText(items, max = 7000).lines().any { it == PERSONAL_INFERRED_MARK + "z".repeat(200) })
     }
 }

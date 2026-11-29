@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">API 시크릿</string>
     <string name="voice_field_region">리전</string>
-    <string name="voice_region_cn">중국 본토</string>
+    <string name="voice_region_cn">본토 엔드포인트</string>
     <string name="voice_region_intl">국제</string>
     <string name="calls_voice_phone_lead">전화에서 쓰는 인식, 합성, 통화 방식입니다.</string>
     <string name="calls_voice_follow_settings">음성 설정 따르기</string>

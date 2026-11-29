@@ -77,9 +77,9 @@ class VendorModelListsTest {
     }
 
     @Test fun `minimax voices span system cloned and generated`() {
-        val voices = VendorModelLists.miniMaxVoices(j("""{"system_voice":[{"voice_id":"male-qn-qingse","voice_name":"青涩青年"}],
+        val voices = VendorModelLists.miniMaxVoices(j("""{"system_voice":[{"voice_id":"male-qn-qingse","voice_name":"Gentle Youth"}],
             "voice_cloning":[{"voice_id":"my-clone"}],"voice_generation":null}"""))
-        assertEquals(listOf("male-qn-qingse" to "青涩青年", "my-clone" to "my-clone"), voices)
+        assertEquals(listOf("male-qn-qingse" to "Gentle Youth", "my-clone" to "my-clone"), voices)
         assertEquals("https://api.minimax.io", VendorModelLists.hostOf("https://api.minimax.io/v1/t2a_v2"))
         assertEquals(TTS, VendorModelLists.miniMaxCaps("speech-2.8-hd"))
     }
@@ -95,8 +95,8 @@ class VendorModelListsTest {
 
     @Test fun `azure voices put the phone language first`() {
         val voices = VendorModelLists.azureVoices(j("""[{"ShortName":"en-US-JennyNeural","LocalName":"Jenny","Locale":"en-US"},
-            {"ShortName":"zh-CN-XiaoxiaoNeural","LocalName":"晓晓","Locale":"zh-CN"}]"""), Locale.SIMPLIFIED_CHINESE)
-        assertEquals("zh-CN-XiaoxiaoNeural", voices.first().first)
-        assertTrue(voices.first().second.startsWith("晓晓"))
+            {"ShortName":"de-DE-KatjaNeural","LocalName":"Katja","Locale":"de-DE"}]"""), Locale.GERMANY)
+        assertEquals("de-DE-KatjaNeural", voices.first().first)
+        assertTrue(voices.first().second.startsWith("Katja"))
     }
 }

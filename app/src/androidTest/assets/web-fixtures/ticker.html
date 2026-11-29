@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>计时页</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Timer page</title></head>
 <body>
-<h1>计时页</h1>
-<p>这一页每 100 毫秒数一下,每一帧画面也数一下;页面停了数字就不再涨。</p>
-<p>计时 <span id="ticks">0</span> · 画面 <span id="frames">0</span></p>
+<h1>Timer page</h1>
+<p>This page counts every 100 milliseconds and also counts every frame; when the page stops, the numbers stop growing.</p>
+<p>Ticks <span id="ticks">0</span> · Frames <span id="frames">0</span></p>
 <script>
   window.ticks = 0;
   window.frames = 0;

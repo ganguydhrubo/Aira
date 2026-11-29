@@ -157,7 +157,7 @@ Phone app control needs wireless debugging paired once in the "Set up phone cont
 
 An empty conversation shows a few examples you can tap, edit and send. Or try something like:
 
-- "Summarize what my WeChat group talked about today"
+- "Summarize what my WhatsApp group talked about today"
 - "Open Xiaohongshu and summarize what this creator posted recently"
 - "Set alarms for 9:40, 9:50 and 10:00 tomorrow morning"
 - "Check the weather at 8 every morning and tell me only if it will rain"
@@ -174,6 +174,6 @@ Before enabling auto-answer, manually answer a test call with Aira and check tha
 
 ## Follow up after an AI call
 
-Enable call summaries, tasks and message drafts in AI calling settings. After an AI call, the selected main model summarizes the available transcript and drafts a short WeChat follow-up in the same request. Calls without a transcript do not trigger generation; small talk, a refusal to be contacted or no useful follow-up may produce no draft.
+Enable call summaries, tasks and message drafts in AI calling settings. After an AI call, the selected main model summarizes the available transcript and drafts a short follow-up message in the same request. Calls without a transcript do not trigger generation; small talk, a refusal to be contacted or no useful follow-up may produce no draft.
 
-Open the call record to review, edit, save and copy the draft. It stays encrypted with the call history. This does not find contacts, open WeChat or send messages. Failed summaries can be retried from the call record; existing summaries without a draft offer “Write follow-up message” to compose one locally, without another model request. Review facts and commitments before using a draft.
+Open the call record to review, edit, save and copy the draft. It stays encrypted with the call history. This does not find contacts, open a messaging app or send messages. Failed summaries can be retried from the call record; existing summaries without a draft offer “Write follow-up message” to compose one locally, without another model request. Review facts and commitments before using a draft.

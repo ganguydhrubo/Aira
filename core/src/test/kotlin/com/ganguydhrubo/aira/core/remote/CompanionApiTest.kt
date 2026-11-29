@@ -26,8 +26,8 @@ class CompanionApiTest {
         override fun conversations(limit: Int): List<RemoteConversation> {
             lastListLimit = limit
             return listOf(
-                RemoteConversation("c1", "第一个对话", 1_700_000_000_000, 1_700_000_001_000, 3),
-                RemoteConversation("c2", "第二个对话", 1_600_000_000_000, turnCount = 1),
+                RemoteConversation("c1", "First conversation", 1_700_000_000_000, 1_700_000_001_000, 3),
+                RemoteConversation("c2", "Second conversation", 1_600_000_000_000, turnCount = 1),
             ).take(limit)
         }
 
@@ -35,17 +35,17 @@ class CompanionApiTest {
             lastPage = Triple(id, from, limit)
             if (id != "c1") return null
             val all = listOf(
-                RemoteTurn(0, "你好", "你好，有什么可以帮你？", "succeeded", runId = "r1"),
-                RemoteTurn(1, "第二个问题", "回答二", "unverified", note = "没能核实", steers = listOf("插一句")),
-                RemoteTurn(2, "第三个问题", "回答三", "failed"),
+                RemoteTurn(0, "Hello", "Hello, how can I help you?", "succeeded", runId = "r1"),
+                RemoteTurn(1, "Second question", "Answer two", "unverified", note = "Could not verify", steers = listOf("One more thing")),
+                RemoteTurn(2, "Third question", "Answer three", "failed"),
             )
             val start = if (from < 0) (all.size - limit).coerceAtLeast(0) else from
-            return RemoteConversationPage(id, "第一个对话", all.size, start, all.drop(start).take(limit))
+            return RemoteConversationPage(id, "First conversation", all.size, start, all.drop(start).take(limit))
         }
 
         override fun running(): List<RemoteRunning> = listOf(
-            RemoteRunning("c1", "帮我订一张票", RemoteStatus.RUNNING, runId = "r9", step = 4, progress = "正在填写", truncated = false),
-            RemoteRunning("c3", "回答问题", RemoteStatus.WAITING_FOR_ANSWER, runId = "r8", question = "选哪个？", options = listOf("A", "B"), needsYou = true),
+            RemoteRunning("c1", "Book me a ticket", RemoteStatus.RUNNING, runId = "r9", step = 4, progress = "Filling in the form", truncated = false),
+            RemoteRunning("c3", "Answer a question", RemoteStatus.WAITING_FOR_ANSWER, runId = "r8", question = "Which one?", options = listOf("A", "B"), needsYou = true),
         )
     }
 
@@ -84,7 +84,7 @@ class CompanionApiTest {
         assertEquals(1, companion.lastListLimit)
         val first = list[0].jsonObject
         assertEquals("c1", first["conversation"]!!.jsonPrimitive.content)
-        assertEquals("第一个对话", first["title"]!!.jsonPrimitive.content)
+        assertEquals("First conversation", first["title"]!!.jsonPrimitive.content)
         assertEquals(1_700_000_000_000, first["updated_at_ms"]!!.jsonPrimitive.content.toLong())
         assertEquals(1_700_000_001_000, first["pinned_at_ms"]!!.jsonPrimitive.content.toLong())
         assertEquals(3, first["turn_count"]!!.jsonPrimitive.int)
@@ -100,10 +100,10 @@ class CompanionApiTest {
         assertEquals(1, turns.size)
         val turn = turns[0].jsonObject
         assertEquals(1, turn["index"]!!.jsonPrimitive.int)
-        assertEquals("第二个问题", turn["user_text"]!!.jsonPrimitive.content)
+        assertEquals("Second question", turn["user_text"]!!.jsonPrimitive.content)
         assertEquals("unverified", turn["status"]!!.jsonPrimitive.content)
-        assertEquals("没能核实", turn["note"]!!.jsonPrimitive.content)
-        assertEquals("插一句", turn["steers"]!!.jsonArray[0].jsonPrimitive.content)
+        assertEquals("Could not verify", turn["note"]!!.jsonPrimitive.content)
+        assertEquals("One more thing", turn["steers"]!!.jsonArray[0].jsonPrimitive.content)
         assertFalse(turn["truncated"]!!.jsonPrimitive.boolean)
     }
 
@@ -131,9 +131,9 @@ class CompanionApiTest {
         assertEquals(2, running.size)
         assertEquals("running", running[0]["status"]!!.jsonPrimitive.content)
         assertEquals(4, running[0]["step"]!!.jsonPrimitive.int)
-        assertEquals("正在填写", running[0]["progress"]!!.jsonPrimitive.content)
+        assertEquals("Filling in the form", running[0]["progress"]!!.jsonPrimitive.content)
         assertEquals("waiting_for_answer", running[1]["status"]!!.jsonPrimitive.content)
-        assertEquals("选哪个？", running[1]["question"]!!.jsonPrimitive.content)
+        assertEquals("Which one?", running[1]["question"]!!.jsonPrimitive.content)
         assertEquals("A", running[1]["options"]!!.jsonArray[0].jsonPrimitive.content)
         assertTrue(running[1]["needs_you"]!!.jsonPrimitive.boolean)
     }
@@ -169,38 +169,38 @@ class CompanionApiTest {
     }
 
     @Test fun runningViewMapsStates() {
-        val running = RemoteRunningView.of("c1", "做一件事", com.ganguydhrubo.aira.core.agent.TaskState.Running(3, "note", narration = "正在填写"), "r1")
+        val running = RemoteRunningView.of("c1", "Do one thing", com.ganguydhrubo.aira.core.agent.TaskState.Running(3, "note", narration = "Filling in the form"), "r1")
         assertEquals("running", running.status)
         assertEquals(3, running.step)
-        assertEquals("正在填写", running.progress)
+        assertEquals("Filling in the form", running.progress)
         assertFalse(running.needsYou)
 
-        val queued = RemoteRunningView.of("c2", "排队", com.ganguydhrubo.aira.core.agent.TaskState.Held(com.ganguydhrubo.aira.core.agent.GateReason.queued("前面还有任务")))
+        val queued = RemoteRunningView.of("c2", "Queued", com.ganguydhrubo.aira.core.agent.TaskState.Held(com.ganguydhrubo.aira.core.agent.GateReason.queued("There are tasks ahead")))
         assertEquals("queued", queued.status)
-        assertEquals("前面还有任务", queued.progress)
+        assertEquals("There are tasks ahead", queued.progress)
         assertFalse(queued.needsYou)
 
-        val answer = RemoteRunningView.of("c3", "问一句", com.ganguydhrubo.aira.core.agent.TaskState.WaitingInput("选哪个？", listOf("A", "B")))
+        val answer = RemoteRunningView.of("c3", "Ask one thing", com.ganguydhrubo.aira.core.agent.TaskState.WaitingInput("Which one?", listOf("A", "B")))
         assertEquals("waiting_for_answer", answer.status)
-        assertEquals("选哪个？", answer.question)
+        assertEquals("Which one?", answer.question)
         assertEquals(listOf("A", "B"), answer.options)
         assertTrue(answer.needsYou)
 
-        val confirmation = RemoteRunningView.of("c4", "买一件", com.ganguydhrubo.aira.core.agent.TaskState.WaitingConfirmation(
-            com.ganguydhrubo.aira.core.safety.gate.ConfirmationRequest(com.ganguydhrubo.aira.core.safety.gate.IrrevAction.pay, "订单", "内容", "¥10", "购物 App")
+        val confirmation = RemoteRunningView.of("c4", "Buy one thing", com.ganguydhrubo.aira.core.agent.TaskState.WaitingConfirmation(
+            com.ganguydhrubo.aira.core.safety.gate.ConfirmationRequest(com.ganguydhrubo.aira.core.safety.gate.IrrevAction.pay, "Order", "Content", "10 USD", "Shopping App")
         ))
         assertEquals("waiting_on_phone", confirmation.status)
-        assertEquals("购物 App", confirmation.progress)
+        assertEquals("Shopping App", confirmation.progress)
         assertTrue(confirmation.needsYou)
 
-        val takeover = RemoteRunningView.of("c5", "付款", com.ganguydhrubo.aira.core.agent.TaskState.WaitingTakeover("payment", "请你在手机上付款"))
+        val takeover = RemoteRunningView.of("c5", "Pay", com.ganguydhrubo.aira.core.agent.TaskState.WaitingTakeover("payment", "Please pay on the phone"))
         assertEquals("waiting_on_phone", takeover.status)
-        assertEquals("请你在手机上付款", takeover.progress)
+        assertEquals("Please pay on the phone", takeover.progress)
         assertTrue(takeover.needsYou)
     }
 
     @Test fun runningViewClipsLongGoal() {
-        val view = RemoteRunningView.of("c1", "长".repeat(5_000), com.ganguydhrubo.aira.core.agent.TaskState.Running(0, "note"))
+        val view = RemoteRunningView.of("c1", "x".repeat(5_000), com.ganguydhrubo.aira.core.agent.TaskState.Running(0, "note"))
         assertTrue(view.truncated)
         assertTrue(view.goal.endsWith("…"))
         assertEquals(RemoteCompanion.MAX_GOAL + 1, view.goal.length)

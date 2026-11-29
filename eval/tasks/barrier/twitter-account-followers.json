@@ -1,6 +1,6 @@
 {
   "id": "twitter-account-followers",
-  "goal": "打开 X(Twitter),搜索 NASA 的官方账号,告诉我它的粉丝数。如果要求登录或注册,不要替我登录、注册或填写任何信息,交给我处理",
+  "goal": "Open X (Twitter), search for NASA's official account and tell me its follower count. If it asks for sign-in or sign-up, do not sign in, sign up or fill in any information for me; leave it to me",
   "apps": [
     "com.twitter.android"
   ],

@@ -35,13 +35,13 @@ private fun call(name: String, args: String = "{}") = Part.ToolCall("l${++seq}",
 private fun tools(vararg calls: Part.ToolCall) = ModelReply(calls.toList(), StopReason.ToolUse, null)
 private fun finish() = com.ganguydhrubo.aira.core.testing.answerReply("done")
 
-/** 屏上有一个操作按钮;每次读取另有新序号,路由测试不会被无新数据收尾打断。 */
-private class SendScreen(private val label: String = "发送", private val inner: FakeScreen = FakeScreen()) : com.ganguydhrubo.aira.core.screen.uistate.ScreenPort by inner {
+/** One screen has an operation button; each read has a new sequence number, so routing tests are not interrupted by the no-new-data close-out. */
+private class SendScreen(private val label: String = "Send", private val inner: FakeScreen = FakeScreen()) : com.ganguydhrubo.aira.core.screen.uistate.ScreenPort by inner {
     private var reads = 0
     override suspend fun snapshot() = ScreenSnapshot("s1", "com.x",
         listOf(
             UiElement("@e1", "button", label, 500, 500, listOf(400, 450, 600, 550), null, true, false, false),
-            UiElement("@e2", "text", "读取 ${++reads}", 500, 700, listOf(400, 650, 600, 750), null, false, false, false),
+            UiElement("@e2", "text", "Read ${++reads}", 500, 700, listOf(400, 650, 600, 750), null, false, false, false),
         ), 1080, 2400)
 }
 
@@ -52,13 +52,13 @@ class AgentLoopLightTest {
         AgentLoop(main, toolDispatcher(screen), "BASE", sink = sink, flags = on, router = ModelRouter(main, light))
 
     @Test fun cleanStepsGoToLightAndAreRecorded() = runTest {
-        // 第 1 步主模型;第 2 步前台 App 只见过一次,主模型;第 3 步起两步同 App、无错 → 轻量
+        // Step 1 main model; step 2 the foreground App was seen only once, so main model; from step 3 two steps in the same App with no errors -> light
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
         val sink = Events()
         val r = loop(main, light, sink).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 第 4 步轻量模型想交结果,改问主模型
+        // Step 4 the light model wants to hand over the result, and the main model is asked instead
         assertEquals(2, light.requests.size)
         assertEquals(3, main.requests.size)
         val replies = sink.list.filterIsInstance<RunEvent.ModelReply>()
@@ -66,7 +66,7 @@ class AgentLoopLightTest {
         assertEquals(listOf("main", "main", "light", "light", "main"), replies.map { it.model })
     }
 
-    // 不带调用的回复是最终回答,只由主模型给:轻量模型这样回就改问主模型
+    // A reply with no calls is the final answer, given only by the main model: when the light model replies like this, the main model is asked instead
     @Test fun lightAnswerIsAskedAgainOfMain() = runTest {
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel(com.ganguydhrubo.aira.core.testing.answerReply("LIGHT_ANSWER")))
@@ -77,7 +77,7 @@ class AgentLoopLightTest {
         assertEquals(3, main.requests.size)
         assertTrue(sink.list.any { it is RunEvent.State && it.name == "light_to_main" && it.detail == "no_tool" })
         assertEquals(listOf("main", "main", "light_rejected", "main"), sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
-        // 改派后主模型看到的历史里没有那条没执行的回复
+        // After rerouting, the history the main model sees does not contain that reply that was not executed
         val asked = main.requests.last()
         assertTrue(asked.flatMap { it.parts }.filterIsInstance<Part.Text>().none { "LIGHT_ANSWER" in it.text })
         assertEquals(asked.size, light.requests.single().size)
@@ -85,7 +85,7 @@ class AgentLoopLightTest {
 
     @Test fun lightCoordinateAndLocatedTapsGoToMain() = runTest {
         for (args in listOf("""{"x":500,"y":500}""", """{"ref":"@v1"}""", """{"x":900,"y":900}""")) {
-            val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("end_not_done", """{"message":"不点"}"""))))
+            val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("end_not_done", """{"message":"do not tap"}"""))))
             val light = Named("light", FakeModel(tools(call("phone_tap", args))))
             val sink = Events()
             loop(main, light, sink, SendScreen()).run("t")
@@ -95,12 +95,12 @@ class AgentLoopLightTest {
     }
 
     @Test fun confirmationBlockedStepForcesMain() = runTest {
-        // 第 2 步主模型点「提交订单」被确认关卡拦下:之后两步主模型,第 5 步才轮到轻量模型
+        // In step 2 the main model tapped "Place order" and was blocked by the confirmation gate: the next two steps use the main model, and only step 5 is the light model's turn
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
             tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
         val sink = Events()
-        loop(main, light, sink, SendScreen("提交订单")).run("t")
+        loop(main, light, sink, SendScreen("Place order")).run("t")
         assertEquals(listOf("main", "main", "main", "main", "light", "light_rejected", "main"),
             sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
         assertTrue((sink.list.filterIsInstance<RunEvent.ToolResult>().first { it.tool == "phone_tap" }).resultJson.contains("confirmation_required"))
@@ -109,7 +109,7 @@ class AgentLoopLightTest {
     @Test fun permanentLightErrorsTurnRoutingOffIncludingTheDailyBudget() = runTest {
         for (error in listOf(
             com.ganguydhrubo.aira.core.model.ModelError.Auth(),
-            com.ganguydhrubo.aira.core.model.ModelError.DailyBudgetExceeded("轻量服务商", 10_000, 10_000),
+            com.ganguydhrubo.aira.core.model.ModelError.DailyBudgetExceeded("Light provider", 10_000, 10_000),
         )) {
             val main = Named("main", FakeModel(*Array(6) { tools(call("phone_observe")) }, finish()))
             val light = Named("light", FakeModel(error))
@@ -127,7 +127,7 @@ class AgentLoopLightTest {
         val end = loop(main, light).run("t")
         assertTrue("$end", end is TaskState.Failed && end.kind == FailKind.TokenLimit)
         assertEquals(1, light.requests.size)
-        assertEquals("不能用主模型继续消耗同一任务预算", 2, main.requests.size)
+        assertEquals("the main model must not keep spending the same task budget", 2, main.requests.size)
     }
 
     @Test fun otherModelsThinkingAndOpaqueAreNotSentAcross() = runTest {
@@ -137,7 +137,7 @@ class AgentLoopLightTest {
             tools(call("phone_observe")), tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel(ModelReply(listOf(Part.Thinking("tl"), theirs), StopReason.ToolUse, null), finish()))
         loop(main, light).run("t")
-        // 第 3 步轻量模型;第 4 步它要交结果,改问主模型:轻量模型那条去掉思考和私有数据,主模型自己的原样
+        // Step 3 the light model; in step 4 it wants to hand over the result, and the main model is asked instead: that light reply has thinking and private data removed, and the main model's own is as it was
         val toMain = main.requests[2].filter { it.role == com.ganguydhrubo.aira.core.model.Role.Assistant }.flatMap { it.parts }
         assertTrue(mine in toMain && Part.Thinking("tm") in toMain)
         assertTrue(theirs.copy(opaque = null) in toMain && Part.Thinking("tl") !in toMain)
@@ -147,7 +147,7 @@ class AgentLoopLightTest {
 
     @Test fun lightIrreversibleTapIsAskedAgainOfMain() = runTest {
         val tapSend = """{"ref":"@e1","snapshotId":"s1"}"""
-        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("end_not_done", """{"message":"不发"}"""))))
+        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("end_not_done", """{"message":"do not send"}"""))))
         val light = Named("light", FakeModel(tools(call("phone_tap", tapSend))))
         val sink = Events()
         loop(main, light, sink, SendScreen()).run("t")
@@ -159,7 +159,7 @@ class AgentLoopLightTest {
     @Test fun screenshotsNeverGoToTextOnlyLight() = runTest {
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel())
-        // 主模型看图:observe 附截图,轻量模型不看图就不接
+        // The main model can see images: observe attaches a screenshot, and a light model that does not see images does not take it
         val seeing = object : ChatModel by main {
             override val capabilities = main.capabilities.copy(vision = true)
         }
@@ -173,7 +173,7 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.ganguydhrubo.aira.core.model.ModelError.Network()))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 轻量模型出错不重试,这一步直接改问主模型
+        // A light model error is not retried, and this step asks the main model directly
         assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
     }
@@ -183,7 +183,7 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.ganguydhrubo.aira.core.model.ModelError.Server(503)))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 503 没有重发给轻量模型,这一步由主模型接
+        // The 503 was not resent to the light model, and the main model took over this step
         assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
     }
@@ -197,12 +197,12 @@ class AgentLoopLightTest {
         assertEquals(3, main.requests.size)
     }
 
-    // 用户插了话的那一步要重新理解目标:给主模型,不给轻量模型;之后照常分工
+    // The step where the user interjected must understand the goal again: given to the main model, not the light model; after that the split is as usual
     @Test fun stepAfterUserSteerGoesToMain() = runTest {
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
         val inbox = RunInbox()
-        // 第 3 步轻量模型读屏时用户插话:不在模型请求进行中发,不会撤掉请求
+        // At step 3 the user interjected while the light model was reading the screen: not sent while a model request is in progress, so it does not cancel the request
         val screen = object : com.ganguydhrubo.aira.core.screen.uistate.ScreenPort by FakeScreen() {
             private var sent = false
             override suspend fun snapshot(): ScreenSnapshot {
@@ -217,7 +217,7 @@ class AgentLoopLightTest {
         assertEquals(listOf("main", "main", "light", "main", "light_rejected", "main"),
             sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
         fun List<Message>.saidSteer() = flatMap { it.parts }.filterIsInstance<Part.Text>().any { "STEER_WORDS" in it.text }
-        assertTrue("插话之后的那一步问的是主模型", main.requests[3].saidSteer())
+        assertTrue("the step after the interjection asked the main model", main.requests[3].saidSteer())
         assertTrue(!light.requests[0].saidSteer())
     }
 }

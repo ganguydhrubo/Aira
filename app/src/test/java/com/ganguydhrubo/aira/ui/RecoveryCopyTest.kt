@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.ui
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.device.shell.AutoOnBlock
 import com.ganguydhrubo.aira.core.device.shell.HelperRestart
 import com.ganguydhrubo.aira.core.device.shell.RecoveryCapability
@@ -13,37 +13,37 @@ import org.junit.Test
 import com.ganguydhrubo.aira.settings.ui.RecoveryCopy
 
 class RecoveryCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @Test
     fun pendingNoteOnlyForDefaultOnesNotYetApplied() {
         val a11y = RecoveryCapability.Accessibility
         val fresh = RecoveryConsent()
-        // 还没配好手机操作:开关显示打开,下面说要先完成设置
+        // Phone control is not set up yet: the switch shows on, and below it says setup must be finished first
         assertNotNull(RecoveryCopy.pending(a11y, fresh, paired = false, autoFailed = emptySet()))
-        // 配好了、正在补上:不多说;补上没成功:照实说
+        // Set up and being filled in: say nothing more; if filling in did not succeed: say so honestly
         assertNull(RecoveryCopy.pending(a11y, fresh, paired = true, autoFailed = emptySet()))
         assertNotNull(RecoveryCopy.pending(a11y, fresh, paired = true, autoFailed = setOf(a11y)))
-        // 已经生效,或用户亲手关掉:什么都不说
+        // Already in effect, or the user turned it off by hand: say nothing
         assertNull(RecoveryCopy.pending(a11y, RecoveryConsent(applied = setOf(a11y)), paired = false, autoFailed = setOf(a11y)))
         assertNull(RecoveryCopy.pending(a11y, RecoveryConsent(declined = setOf(a11y)), paired = false, autoFailed = emptySet()))
     }
 
-    /** 助手只用 USB 命令起过:靠无线调试重起助手的两项说清用不上;别的几项照旧。 */
+    /** The helper was only started with a USB command: the two items that restart the helper via wireless debugging say they cannot be used; the others stay as they are. */
     @Test
     fun wirelessOnlyCapabilitiesSayTheyNeedPairingWhenStartedOverUsb() {
         val usb = HelperRestart.UsbCommand
         listOf(RecoveryCapability.RestoreAfterReboot, RecoveryCapability.AutoWirelessDebugging).forEach { c ->
             val note = RecoveryCopy.pending(c, RecoveryConsent(applied = setOf(c)), paired = true, autoFailed = emptySet(), restart = usb)
             assertNotNull(c.name, note)
-            // 用户关掉的不多说;配对过的照旧
+            // Ones the user turned off say nothing more; paired ones stay as they are
             assertNull(RecoveryCopy.pending(c, RecoveryConsent(declined = setOf(c)), paired = true, autoFailed = emptySet(), restart = usb))
             assertNull(RecoveryCopy.pending(c, RecoveryConsent(applied = setOf(c)), paired = true, autoFailed = emptySet(), restart = HelperRestart.Wireless))
         }
         assertNull(RecoveryCopy.pending(RecoveryCapability.Accessibility, RecoveryConsent(), paired = true, autoFailed = emptySet(), restart = usb))
     }
 
-    /** 用 Shizuku 启动过:靠无线调试重启的两项说明无需无线调试配对;无障碍和电池白名单照旧。 */
+    /** Started with Shizuku: the two items that restart via wireless debugging say no wireless debugging pairing is needed; accessibility and the battery allowlist stay as they are. */
     @Test
     fun shizukuRestartExplainsNoWirelessPairingNeeded() {
         val shizuku = HelperRestart.Shizuku

@@ -1,15 +1,15 @@
 package com.ganguydhrubo.aira.core.device.shell
 
-/** 从系统配对窗口上读到的配对码和端口;没读到或有歧义时为 null。 */
+/** The pairing code and port read from the system pairing window; null when not read or ambiguous. */
 data class PairingScreenReading(val code: String?, val port: Int?)
 
-/** 用读到的码去配对;[port] 为空时用找到的配对端口。 */
+/** Pairs with the code read; when [port] is empty the pairing port found is used. */
 data class PairingAttempt(val code: String, val port: Int?)
 
 /**
- * 从一个窗口的全部文字里认出配对码和「IP:端口」。只看文字的样子,不靠控件 id、界面语言或某种布局:
- * 配对码是整段文字恰好 6 位数字(中间可以有空格);端口取「IPv4:端口」或「[IPv6]:端口」里冒号后的数字。
- * 同一窗口里出现两个不同的码或端口就当没读到,宁可退回让用户手动填。
+ * Recognises the pairing code and "IP:port" from all the text of a window. It looks only at the shape of the text, not at control ids, the interface language or any layout:
+ * the pairing code is a whole piece of text that is exactly 6 digits (spaces allowed inside); the port is the digits after the colon in "IPv4:port" or "[IPv6]:port".
+ * If two different codes or ports appear in the same window it counts as not read, and it is better to fall back and let the user fill it in by hand.
  */
 object PairingScreen {
     private val CODE = Regex("""\d{6}""")
@@ -31,8 +31,8 @@ object PairingScreen {
     }
 
     /**
-     * 该不该拿读到的码去配对:有码、有端口(屏上读到,或已找到配对窗口)、这个码没试过,
-     * 而且助手正等着配对(不在配对中、没有已经好了)。码不对时同一个码不会再试,等配对窗口换新码。
+     * Whether to pair with the code read: there is a code, there is a port (read on the screen, or the pairing window was already found), this code has not been tried,
+     * and the helper is waiting for pairing (not pairing, not already done). A wrong code is not tried again, and it waits for the pairing window to show a new code.
      */
     fun attempt(
         reading: PairingScreenReading,
@@ -48,7 +48,7 @@ object PairingScreen {
         val waiting = when (status) {
             BuiltinShellStatus.NotPaired, BuiltinShellStatus.WirelessDebuggingOff -> true
             is BuiltinShellStatus.Failed -> status.reason.duringPairing || status.fix == BuiltinShellFix.RePair
-            // 用户暂停了 Aira:不拿屏上读到的码去配对。
+            // The user paused Aira: do not pair with a code read from the screen.
             BuiltinShellStatus.Connecting, BuiltinShellStatus.Running, BuiltinShellStatus.Paused -> false
         }
         return if (waiting) PairingAttempt(code, reading.port) else null

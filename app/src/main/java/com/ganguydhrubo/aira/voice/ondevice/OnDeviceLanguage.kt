@@ -3,34 +3,34 @@ package com.ganguydhrubo.aira.voice.ondevice
 import com.ganguydhrubo.aira.i18n.AppLanguage
 import java.util.Locale
 
-/** 语音识别语言标签和离线模型语言代码之间的对应,以及按界面语言推荐语音包。 */
+/** The mapping between speech recognition language tags and offline model language codes, and the recommendation of voice packs by UI language. */
 object OnDeviceLanguage {
 
-    /** 一些模型(Whisper)还用旧代码:希伯来语 iw、爪哇语 jw。 */
+    /** Some models (Whisper) still use old codes: Hebrew iw, Javanese jw. */
     private val modelAliases = mapOf("he" to "iw", "jv" to "jw")
 
-    /** 语言标签里的语言部分(去掉文字体系、地区),旧代码换成现行代码:`zh-Hans-CN` → `zh`,`in-ID` → `id`。 */
+    /** The language part of a language tag (script and region removed), with old codes changed to current ones: `ja-JP` -> `ja`, `in-ID` -> `id`. */
     fun languagePart(speechTag: String?): String? {
         if (speechTag.isNullOrBlank()) return null
         return Locale.forLanguageTag(speechTag).language.takeIf { it.isNotEmpty() }?.let(AppLanguage::modernCode)
     }
 
-    /** 给模型用的语言代码;模型不支持这种语言或没给语言时返回 null,表示让模型自己判断。 */
+    /** The language code for the model; null when the model does not support this language or no language was given, meaning the model judges for itself. */
     fun pick(speechTag: String?, languages: List<String>): String? {
         val code = languagePart(speechTag) ?: return null
         if (code in languages) return code
         return modelAliases[code]?.takeIf { it in languages }
     }
 
-    /** 按界面语言推荐的语音包;跟随系统时按 [system] 换算成支持的某种界面语言(不支持的落英文)。 */
+    /** The voice pack recommended by UI language; when following the system, [system] is converted to a supported UI language (an unsupported one falls to English). */
     fun recommended(catalog: VoicePackCatalog, app: AppLanguage, system: Locale = Locale.getDefault()): VoicePackEntry? {
         val tag = (if (app == AppLanguage.System) appLanguageFor(system) else app).tag ?: return null
         return catalog.packs.firstOrNull { tag in it.recommendedFor }
     }
 
     /**
-     * [system] 对应的界面语言,和 [AppLanguage.resolved] 跟随系统时的结果一致,但不需要 Context、不依赖 ICU:
-     * 中文没写文字体系时,台湾、香港、澳门按繁体,其余按简体。
+     * The UI language for [system], consistent with the result of [AppLanguage.resolved] when following the system, but needing no Context and not depending on ICU:
+     * for a language that needs a script and has none written, TW, HK and MO use Traditional, and the rest use Simplified.
      */
     internal fun appLanguageFor(system: Locale): AppLanguage =
         AppLanguage.fromTag(system.toLanguageTag()) { tag ->

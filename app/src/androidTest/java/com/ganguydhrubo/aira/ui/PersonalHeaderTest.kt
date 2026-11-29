@@ -35,8 +35,8 @@ class PersonalHeaderTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun phonePreviewAndProgressOpenDifferentViewsForTheSameTask() {
-        val first = PersonalTask("one", "first", "查网页", "查网页", "source", 0)
-        val second = PersonalTask("two", "second", "查日程", "查日程", "source", 1, detail = "正在查看日程")
+        val first = PersonalTask("one", "first", "Search the web", "Search the web", "source", 0)
+        val second = PersonalTask("two", "second", "Check the calendar", "Check the calendar", "source", 1, detail = "Checking the calendar")
         val preview = MutableStateFlow<PersonalPhonePreview?>(null)
         val frame = Bitmap.createBitmap(120, 240, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
         var openedTask: String? = null
@@ -66,7 +66,7 @@ class PersonalHeaderTest {
         compose.runOnIdle { preview.value = PersonalPhonePreview("unrelated", frame) }
         compose.onNodeWithTag("personal-phone-preview").assertDoesNotExist()
         compose.runOnIdle { preview.value = PersonalPhonePreview(second.conversationId, frame) }
-        compose.onNodeWithText("正在查看日程").assertExists()
+        compose.onNodeWithText("Checking the calendar").assertExists()
         val avatar = compose.onNodeWithTag("personal-profile").fetchSemanticsNode().boundsInRoot
         val name = compose.onNodeWithText("Aira").fetchSemanticsNode().boundsInRoot
         val thumbnail = compose.onNodeWithTag("personal-phone-preview").fetchSemanticsNode().boundsInRoot
@@ -82,7 +82,7 @@ class PersonalHeaderTest {
         val pane = compose.onNodeWithTag("personal-preview-image")
         val timeline = compose.onNodeWithTag("personal-preview-timeline")
         compose.onNodeWithText(liveLabel).assertExists()
-        compose.onNodeWithText("从头看").assertDoesNotExist()
+        compose.onNodeWithText("Watch from the start").assertDoesNotExist()
         assertTrue(pane.fetchSemanticsNode().boundsInRoot.bottom <= timeline.fetchSemanticsNode().boundsInRoot.top)
         val portrait = pane.captureToImage().toPixelMap()
         val paintedHeight = (0 until portrait.height).count { y ->

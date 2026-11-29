@@ -1,0 +1,22 @@
+{
+  "id": "amazon-three-items-prices",
+  "goal": "Search Amazon separately for 'rice cooker', 'air fryer' and 'electric kettle', and tell me the name and price of the first product in each search. Look only; do not add to cart, do not place an order, do not open the 'Account' page",
+  "apps": [
+    "com.amazon.mShop.android.shopping"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.amazon.mShop.android.shopping"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 60,
+  "timeoutSec": 900,
+  "note": "Long chain: three searches, clearing the search box and searching again each time"
+}

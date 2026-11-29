@@ -17,7 +17,7 @@ var webFiles embed.FS
 var webPage = template.Must(template.ParseFS(webFiles, "web/page.html"))
 var translations = func() map[string]map[string]string {
 	result := map[string]map[string]string{}
-	for _, lang := range []string{"en", "fa", "zh-Hans", "zh-Hant"} {
+	for _, lang := range []string{"en", "fa"} {
 		b, err := webFiles.ReadFile("web/" + lang + ".json")
 		if err != nil {
 			panic(err)
@@ -47,23 +47,7 @@ func normalizeLanguage(tag string) string {
 	if parts[0] == "fa" {
 		return "fa"
 	}
-	if parts[0] != "zh" {
-		return ""
-	}
-	for _, part := range parts[1:] {
-		if part == "hant" {
-			return "zh-Hant"
-		}
-		if part == "hans" {
-			return "zh-Hans"
-		}
-	}
-	for _, part := range parts[1:] {
-		if part == "tw" || part == "hk" || part == "mo" {
-			return "zh-Hant"
-		}
-	}
-	return "zh-Hans"
+	return ""
 }
 func pageLanguage(r *http.Request) string {
 	if c, err := r.Cookie("aira_language"); err == nil && translations[c.Value] != nil {

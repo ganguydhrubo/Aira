@@ -131,7 +131,7 @@ class ChannelOutboxTest {
         gateway.start(channel)
 
         channel.receive(ChannelInput.Text(peer, "m1", "order lunch"))
-        // 确认收到:渠道不会把这条留着重交,恢复后也就不会自动开任务
+        // Acknowledged: the channel will not keep this one for redelivery, so no task starts automatically after resume
         assertEquals(listOf("m1"), channel.acknowledged)
         assertEquals(listOf<Delivery>(Delivery.Notice("paused:m1", "thread", "Aira is paused")), channel.sent)
 
@@ -152,7 +152,7 @@ class ChannelOutboxTest {
         }, paused = PauseFlag { true })
         gateway.start(channel)
 
-        // 回复只是尽力而为:发不出去也照样确认收到,渠道不重交,恢复后也不会自己跑起来
+        // The reply is best effort: even if it cannot be sent it is still acknowledged, the channel does not redeliver, and nothing runs by itself after resume
         channel.receive(ChannelInput.Text(peer, "m1", "order lunch"))
         assertEquals(listOf("m1"), channel.acknowledged)
     }

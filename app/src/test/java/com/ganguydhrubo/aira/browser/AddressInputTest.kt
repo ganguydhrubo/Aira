@@ -18,7 +18,7 @@ class AddressInputTest {
         assertEquals("https://example.com/a?b=1", AddressInput.resolve("  https://example.com/a?b=1 "))
         assertEquals("http://example.com", AddressInput.resolve("http://example.com"))
         assertEquals("HTTPS://Example.com", AddressInput.resolve("HTTPS://Example.com"))
-        // 别的协议也原样交出去,由网址规则拦下
+        // Other schemes are also handed out as they are, to be blocked by the URL rules
         assertEquals("ftp://example.com", AddressInput.resolve("ftp://example.com"))
     }
 
@@ -44,10 +44,10 @@ class AddressInputTest {
         assertEquals(bing("hello+world"), AddressInput.resolve("hello world"))
         assertEquals(bing("example.com+login"), AddressInput.resolve("example.com login"))
         assertEquals(bing("kotlin"), AddressInput.resolve("kotlin"))
-        assertEquals(bing("%E5%A4%A9%E6%B0%94"), AddressInput.resolve("天气"))
-        assertEquals(bing("%E4%B8%AD%E6%96%87.%E7%BD%91%E7%AB%99"), AddressInput.resolve("中文.网站"))
+        assertEquals(bing("m%C3%A9t%C3%A9o"), AddressInput.resolve("météo"))
+        assertEquals(bing("caf%C3%A9.b%C3%BCcher"), AddressInput.resolve("café.bücher"))
         assertEquals(bing("user%40example.com"), AddressInput.resolve("user@example.com"))
-        // 像版本号、小数、越界的 IP、不完整的域名、越界的端口
+        // Things like version numbers, decimals, an out-of-range IP, an incomplete domain name, an out-of-range port
         assertEquals(bing("1.5"), AddressInput.resolve("1.5"))
         assertEquals(bing("999.1.1.1"), AddressInput.resolve("999.1.1.1"))
         assertEquals(bing("example.c"), AddressInput.resolve("example.c"))
@@ -58,11 +58,11 @@ class AddressInputTest {
     @Test
     fun eachEngineSearchesAndReadsBack() {
         for (e in SearchEngine.entries) {
-            val url = e.searchUrl("天气 预报")
-            assertEquals("天气 预报", e.queryOf(url))
-            assertEquals(url, AddressInput.search("天气 预报", e))
-            assertEquals(url, AddressInput.resolve("天气 预报", e))
-            assertEquals("天气 预报", AddressInput.searchQuery(url))
+            val url = e.searchUrl("météo prévisions")
+            assertEquals("météo prévisions", e.queryOf(url))
+            assertEquals(url, AddressInput.search("météo prévisions", e))
+            assertEquals(url, AddressInput.resolve("météo prévisions", e))
+            assertEquals("météo prévisions", AddressInput.searchQuery(url))
             assertEquals(e, SearchEngineSpec.of(url, SearchEngine.entries))
         }
     }
@@ -70,22 +70,22 @@ class AddressInputTest {
     @Test
     fun customEngineSearchesAndReadsBack() {
         val custom = CustomSearchEngine.create("Example", "https://search.example.com/find?q=%s")!!
-        val url = custom.searchUrl("天气 预报")
+        val url = custom.searchUrl("météo prévisions")
         assertEquals("https://search.example.com/find?q=%E5%A4%A9%E6%B0%94+%E9%A2%84%E6%8A%A5", url)
-        assertEquals("天气 预报", custom.queryOf(url))
-        assertEquals(url, AddressInput.resolve("天气 预报", custom))
+        assertEquals("météo prévisions", custom.queryOf(url))
+        assertEquals(url, AddressInput.resolve("météo prévisions", custom))
         val engines = SearchEngine.entries + custom
         assertEquals(custom, SearchEngineSpec.of(url, engines))
-        assertEquals("天气 预报", AddressInput.searchQuery(url, engines))
+        assertEquals("météo prévisions", AddressInput.searchQuery(url, engines))
         assertEquals(null, AddressInput.searchQuery(url))
     }
 
     @Test
     fun customEngineWithSuffixReadsBackWords() {
         val custom = CustomSearchEngine.create("Example", "https://search.example.com/?q=%s&lang=zh")!!
-        assertEquals("天气", custom.queryOf(custom.searchUrl("天气")))
-        // 网站后面又加了参数也认得
-        assertEquals("天气", custom.queryOf(custom.searchUrl("天气") + "&source=nav"))
+        assertEquals("météo", custom.queryOf(custom.searchUrl("météo")))
+        // It is also recognised when the site adds more parameters after it
+        assertEquals("météo", custom.queryOf(custom.searchUrl("météo") + "&source=nav"))
     }
 
     @Test
@@ -103,7 +103,7 @@ class AddressInputTest {
 
     @Test
     fun searchQueryReadsBackTheWords() {
-        assertEquals("天气 预报", AddressInput.searchQuery(AddressInput.search("天气 预报")))
+        assertEquals("météo prévisions", AddressInput.searchQuery(AddressInput.search("météo prévisions")))
         assertEquals("a&b", AddressInput.searchQuery(AddressInput.search("a&b") + "&form=x"))
         assertEquals(null, AddressInput.searchQuery("https://www.example.com/a/b"))
         assertEquals(null, AddressInput.searchQuery(SearchEngine.Bing.searchUrl("")))

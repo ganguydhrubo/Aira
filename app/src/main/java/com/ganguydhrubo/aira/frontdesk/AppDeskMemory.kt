@@ -6,18 +6,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** 放进前台上下文的相关记忆总共最多这么多字。 */
+/** At most this many characters of related memory in total go into the front desk's context. */
 const val DESK_MEMORY_MAX_CHARS = 1_500
 
-/** 每句话最多取这么多条相关记忆。 */
+/** At most this many related memories are taken for each utterance. */
 private const val DESK_MEMORY_ITEMS = 5
 
-/** 查一次记忆最多等这么久;读记忆文件卡住时只少这一段,前台照常说话。 */
+/** One memory lookup waits at most this long; if reading the memory file hangs, only this part is missing and the front desk keeps talking as usual. */
 const val DESK_MEMORY_TIMEOUT_MS = 3_000L
 
 /**
- * 前台每句用户原话的相关记忆:记忆总开关([enabled])开着时按这句话检索,一条一行,总长不超过 [DESK_MEMORY_MAX_CHARS];
- * 开关关着、没检索到、或超过 [timeoutMs] 还没读出来时为 null。只读本机记忆,不联网。
+ * Related memory for each of the user's utterances at the front desk: when the master memory switch ([enabled]) is on, it is retrieved by this utterance, one entry per line, total length at most [DESK_MEMORY_MAX_CHARS];
+ * null when the switch is off, nothing was found, or it was not read within [timeoutMs]. Reads only this device's memory and does not use the network.
  */
 class AppDeskMemory(
     private val enabled: () -> Boolean,
@@ -37,7 +37,7 @@ class AppDeskMemory(
             val line = "- " + item.content
             val next = if (out.isEmpty()) line else "\n$line"
             if (out.length + next.length > DESK_MEMORY_MAX_CHARS) {
-                // 第一条就超长时截短放进去,别的放不下就不放了。
+                // If the first one is already too long it is shortened and put in; the others are left out if they do not fit.
                 if (out.isEmpty()) out.append(line.takeWhole(DESK_MEMORY_MAX_CHARS))
                 break
             }

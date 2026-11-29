@@ -17,12 +17,12 @@ import com.ganguydhrubo.aira.ui.components.RadioRow
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import java.text.NumberFormat
 
-/** 设置与运行记录里都显示完整数字，避免紧凑格式把预算四舍五入成另一个值。 */
+/** Settings and run records both show the full number, so a compact format does not round the budget to another value. */
 internal fun tokenBudgetNumber(value: Long): String = NumberFormat.getIntegerInstance().format(value)
 
 /**
- * 每任务和每服务商共用的预算选择：不限、预设，或范围内的自定义整数。
- * 主动能力的每日预算没有「不限」([unlimited] 为 false),预设档位另给([presets])。
+ * Budget choice shared by each task and each provider: unlimited, presets, or a custom integer within the range.
+ * The daily budget of proactive capabilities has no "Unlimited" ([unlimited] is false), the preset levels are given separately ([presets]).
  */
 @Composable
 internal fun TokenBudgetDialog(

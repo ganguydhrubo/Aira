@@ -6,7 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 页内定位请求状态机的分配、去重消费与重置。 */
+/** The state machine for in-page position requests: assignment, de-duplicated consumption and reset. */
 class SettingsFocusTest {
     @Test
     fun requestAssignsIncreasingNoncesEvenForSameId() {

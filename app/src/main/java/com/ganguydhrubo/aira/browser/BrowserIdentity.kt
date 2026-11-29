@@ -7,25 +7,25 @@ import kotlinx.serialization.json.contentOrNull
 import java.io.File
 
 /**
- * 浏览器页用手机版还是电脑版网页:
- * - 用户自己浏览默认手机版;在「更多」里换成电脑版的网站记在 [UserSiteModes],下次也用电脑版;
- * - 「给 Aira 登录」(从常用网站打开还没登录的网站)时整个标签照 Aira 办事时的身份走([agentMobile]),
- *   登录留下的 Cookie 和 Aira 办事时看到的网站是同一版,Aira 那边也是登录的。
- * Agent 自己的标签不看这里,按站点记住的那份照旧(默认电脑版)。
+ * Whether the browser page uses the mobile or the desktop version of a web page:
+ * - The user's own browsing defaults to the mobile version; a site switched to the desktop version under "More" is recorded in [UserSiteModes] and uses the desktop version next time too;
+ * - In "Sign in for Aira" (opening a site from Favorites that is not yet signed in) the whole tab follows the identity Aira uses when working ([agentMobile]),
+ *   so the cookies left by signing in and the site Aira sees when working are the same version, and Aira is signed in on its side too.
+ * The Agent's own tabs do not look here and keep what was remembered per site (desktop version by default).
  */
 object BrowserIdentity {
-    /** 返回 true 用手机版。 */
+    /** Returns true to use the mobile version. */
     fun mobile(loginForAira: Boolean, agentMobile: Boolean, userDesktop: Boolean): Boolean =
         if (loginForAira) agentMobile else !userDesktop
 
-    /** 从常用网站打开:还没登录的走「给 Aira 登录」。 */
+    /** Opening from Favorites: one not yet signed in goes through "Sign in for Aira". */
     fun loginFlow(site: FavoriteSite): Boolean = !site.loggedIn
 }
 
 /**
- * 用户在浏览器页里换成电脑版的网站(默认手机版)。按主机名记,去掉开头的 www.;子域名跟着上级走
- * (记了 example.com,m.example.com 也用电脑版)。和 Agent 的那份分开存,互不影响。
- * 存在 App 私有目录的一个 JSON 文件里,坏了就从空表开始。
+ * Sites the user switched to the desktop version in the browser page (mobile version by default). Recorded by host name with a leading www. removed; subdomains follow their parent
+ * (if example.com is recorded, m.example.com also uses the desktop version). Stored apart from the Agent's, with no effect on each other.
+ * Kept in a JSON file in the App's private directory; if broken it starts from an empty table.
  */
 class UserSiteModes(dir: File) {
     private val file = File(dir, FILE)
@@ -52,7 +52,7 @@ class UserSiteModes(dir: File) {
         }
     }
 
-    /** 记下这个网站用哪一版;换回手机版时连上级域名的记录一起去掉,否则还会跟着上级走。 */
+    /** Record which version this site uses; when switching back to the mobile version the record on the parent domain is removed too, otherwise it would still follow the parent. */
     @Synchronized
     fun set(host: String, desktop: Boolean) {
         val k = key(host) ?: return

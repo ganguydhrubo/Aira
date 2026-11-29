@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * 设备状态:主屏是否不可操作(熄屏或锁屏),以及 Agent 的 App 任务是否被用户挪到了主屏。
- * 熄屏后系统会丢弃注入的触摸,所以熄屏也按「锁屏」处理。
+ * Device state: whether the home screen cannot be operated (screen off or locked), and whether the Agent's app task has been moved to the home screen by the user.
+ * After the screen turns off the system discards injected touches, so screen off is also treated as "locked".
  */
 class DeviceStateWatcher(
     context: Context,
@@ -39,7 +39,7 @@ class DeviceStateWatcher(
     private val lock = LockState({ LockState.Reading(power.isInteractive, keyguard.isKeyguardLocked, keyguard.isDeviceLocked) }, scope)
     val locked: StateFlow<Boolean> = lock.locked
 
-    // 只用广播当作「该重新看一眼」的信号,状态本身每次都从系统读,不靠广播顺序推断
+    // Broadcasts are only a signal to "look again"; the state itself is read from the system every time, not inferred from broadcast order
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             lock.refresh()
@@ -57,12 +57,12 @@ class DeviceStateWatcher(
         } else {
             appContext.registerReceiver(receiver, filter)
         }
-        lock.refresh() // 注册前后之间的变化
+        lock.refresh() // changes between before and after registration
     }
 
     /**
-     * 轮询两块屏最上面的任务:[taskId] 不在虚拟屏最上面、却在主屏最上面,就是被用户挪走了。
-     * 每次「挪走」只发一次,挪回来后再被挪走会再发。查询失败(shell 断开)时跳过这一轮。
+     * Poll the top task of both screens: if [taskId] is not on top of the virtual screen but is on top of the home screen, the user moved it away.
+     * Each "moved away" is reported only once; if it is moved back and then moved away again, it is reported again. If the query fails (shell disconnected), skip this round.
      */
     fun taskMovedAway(displayId: Int, taskId: Int): Flow<Unit> = flow {
         var away = false
@@ -78,7 +78,7 @@ class DeviceStateWatcher(
         }
     }
 
-    /** 本进程刚完成唤醒/解锁后立刻重读，不等下一条系统广播。 */
+    /** Re-read right after this process finishes waking/unlocking, without waiting for the next system broadcast. */
     fun refresh() = lock.refresh()
 
     fun close() {
@@ -95,22 +95,22 @@ class DeviceStateWatcher(
 }
 
 /**
- * 主屏是否不可操作(熄屏或锁屏)。广播来了重读一次;但解锁时系统先发 USER_PRESENT,
- * [android.app.KeyguardManager.isKeyguardLocked] 要等锁屏界面真的退下去才变,这一刻读到的还是「锁着」,
- * 之后不会再有广播。所以只要有人在看这份状态、且上一次读到的还是「锁着」(熄屏也是锁着的一种),
- * 就每 [DeviceStateWatcher.POLL_MS] 重读一次,直到读到解锁。熄屏期间同样重读:SCREEN_ON / USER_PRESENT
- * 在部分 ROM 上会漏发,若只等广播,亮屏解锁后没有任何事件触发重读,任务就永远停在「等你解锁手机」(#638)。
- * 轮询的判据用 [Reading.locked](= 熄屏或 deviceLocked),而不是 keyguardLocked:部分 ROM 上锁屏界面
- * 先于设备解锁状态退下去(keyguardLocked 已变 false、deviceLocked 仍 true),若只看 keyguardLocked 会提前停轮询,
- * 任务就卡在「等你解锁手机」(#590 / #627)。
+ * Whether the home screen cannot be operated (screen off or locked). Re-read once when a broadcast arrives; but on unlock the system first sends USER_PRESENT,
+ * and [android.app.KeyguardManager.isKeyguardLocked] only changes after the lock screen has really gone away, so what is read at that moment is still "locked",
+ * and no broadcast follows. So whenever someone is watching this state and the last reading was still "locked" (screen off is also a kind of locked),
+ * it is re-read every [DeviceStateWatcher.POLL_MS] until unlocked is read. It is also re-read while the screen is off: SCREEN_ON / USER_PRESENT
+ * are sometimes not sent on some ROMs, and if it only waited for broadcasts, no event would trigger a re-read after the screen turns on and unlocks, and the task would stay at "waiting for you to unlock the phone" forever (#638).
+ * The polling criterion uses [Reading.locked] (= screen off or deviceLocked), not keyguardLocked: on some ROMs the lock screen
+ * goes away before the device unlock state does (keyguardLocked is already false while deviceLocked is still true), and looking only at keyguardLocked would stop polling too early,
+ * leaving the task stuck at "waiting for you to unlock the phone" (#590 / #627).
  */
 internal class LockState(private val read: () -> Reading, scope: CoroutineScope) {
     data class Reading(val interactive: Boolean, val keyguardLocked: Boolean, val deviceLocked: Boolean) {
         /**
-         * 锁屏判定用 [android.app.KeyguardManager.isDeviceLocked](设备是否真被 PIN/图案/密码锁着),
-         * 而不是 [android.app.KeyguardManager.isKeyguardLocked]。后者在部分 ROM(如 HyperOS)解锁后仍会报 true,
-         * 导致任务一直停在「等你解锁手机」(#590)。滑动解锁(无凭据)不算「锁着」,任务可以自己滑开。
-         * [keyguardLocked] 仍保留,只用于判断锁屏界面是否还在退下去(要不要继续轮询重读)。
+         * The lock decision uses [android.app.KeyguardManager.isDeviceLocked] (whether the device is really locked by a PIN/pattern/password),
+         * not [android.app.KeyguardManager.isKeyguardLocked]. The latter still reports true on some ROMs (such as HyperOS) after unlock,
+         * which left the task stuck at "waiting for you to unlock the phone" (#590). Swipe unlock (no credential) does not count as "locked", and the task can swipe it away itself.
+         * [keyguardLocked] is still kept, only to judge whether the lock screen is still going away (whether to keep polling and re-reading).
          */
         val locked get() = !interactive || deviceLocked
     }
@@ -128,7 +128,7 @@ internal class LockState(private val read: () -> Reading, scope: CoroutineScope)
         scope.launch {
             _locked.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { watched ->
                 if (watched) {
-                    refresh() // 订阅刚开始就重读一次,别让停更的旧值(漏掉的亮屏/解锁)多活一个轮询周期
+                    refresh() // re-read once as soon as the subscription starts, so a stale value that stopped updating (a missed screen-on/unlock) does not live one more polling period
                     while (watched) {
                         delay(DeviceStateWatcher.POLL_MS)
                         if (last.locked) refresh()

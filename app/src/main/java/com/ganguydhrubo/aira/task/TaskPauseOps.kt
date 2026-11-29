@@ -17,18 +17,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
-// 任务服务:用户暂停了 Aira 时挡住新任务、停下手上的任务
+// Task service: when the user has paused Aira, block new tasks and stop the tasks in hand
 
 /**
- * 用户暂停了 Aira([AiraPause]):不开始任何新任务,也不从排队里取。
- * 各入口在发请求前已经查过一次;这里是服务门口的第二道,挡住查过之后、到服务之前用户才暂停的那些。
+ * The user paused Aira ([AiraPause]): start no new task and take none from the queue.
+ * Each entry point already checked once before sending the request; this is the second gate at the service door, blocking those where the user paused after the check but before the service.
  */
 internal fun TaskService.pausedBlocks(): Boolean = AiraPause.get(this).paused()
 
 /**
- * 暂停时被挡在门口的开始请求:把它的来源一一了结,不留到恢复后自动跑。
- * 定时的这一次记成「因暂停跳过」;电脑交来的报失败;工作流这一步记失败(停在待确认,恢复后由用户决定);
- * 排队项从持久队列里拿掉;渠道消息先确认收到,再尽力回一句「已暂停」;界面上发起的提示一声。
+ * Start requests blocked at the door during a pause: settle each one's source and do not leave it to run automatically after resume.
+ * A schedule's occurrence is recorded as "skipped because of pause"; one from the computer is reported as failed; a workflow step is recorded as failed (it stays awaiting confirmation, and the user decides after resume);
+ * queued items are removed from the persistent queue; a channel message is acknowledged first, then a best-effort reply "paused" is sent; one started from the UI gets a short notice.
  */
 internal fun TaskService.finishPausedStart(
     provenance: RunProvenance,
@@ -58,7 +58,7 @@ internal fun TaskService.finishPausedStart(
     if (provenance.origin == RunOrigin.Ui && followUp == null) {
         Toast.makeText(this, tr(R.string.pause_blocked_task), Toast.LENGTH_LONG).show()
     }
-    // 前台启动的约定要兑现;没有任务在前台时马上撤下,不让「准备中」通知闪一下又消失
+    // The foreground-start contract must be honoured; when no task is in the foreground, withdraw it at once, so the "preparing" notification does not flash and disappear
     if (foreground != null || taskState._busy.value) keepForeground()
     else {
         startInForeground(null, preparingNotification())
@@ -67,8 +67,8 @@ internal fun TaskService.finishPausedStart(
 }
 
 /**
- * 用户刚暂停:停下所有在跑和排着的任务,持久排队里的下一件也一并拿掉(不留暗队列,恢复后不会自己跑起来)。
- * 排着的直接记为已取消;在跑的走正常取消,收尾时各自了结定时、电脑、工作流和渠道。
+ * The user just paused: stop all running and queued tasks, and also remove the next item in the persistent queue (no hidden queue is left, and nothing starts by itself after resume).
+ * Queued ones are recorded directly as cancelled; running ones go through normal cancel, and at wrap-up each settles its schedule, computer, workflow and channel.
  */
 internal fun TaskService.stopForPause() {
     center.followUps.clear()
@@ -78,8 +78,8 @@ internal fun TaskService.stopForPause() {
 }
 
 /**
- * 暂停期间渠道来的新消息(调用方已确认收到):尽力回一句「Aira 已暂停,这条没有开始办」。经可靠送达账本发,
- * 同一条消息只回一次;发不出去就算了,不让它挡住确认、也不让渠道重交。
+ * A new message from a channel during the pause (the caller has already acknowledged it): reply with best effort "Aira is paused, this was not started". Sent through the reliable delivery ledger,
+ * the same message is replied to only once; if it cannot be sent, so be it, and it must not block the acknowledgement or make the channel hand it over again.
  */
 internal suspend fun replyPaused(outbox: Outbox, channel: Channel, peer: ChannelPeer, messageId: String) {
     try {

@@ -143,7 +143,7 @@ class McpClientTest {
         )
         val tools = toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(endpoint)))
         val schema = parameters(tools)
-        // 缺席的 required 补成空的宽松 schema,Args 的 allowed 才会包含它
+        // A missing required is filled in as an empty lenient schema, so that the allowed of Args includes it
         assertEquals(JsonObject(emptyMap()), schema["properties"]!!.jsonObject["missing"])
         assertEquals(listOf("missing"), schema["required"]!!.jsonArray.map { it.jsonPrimitive.content })
         val result = tools.execute(Part.ToolCall("c", "mcp_demo__search", """{"missing":"x"}"""), ActionPass())
@@ -163,7 +163,7 @@ class McpClientTest {
     }
 
     @Test fun serverCallForwardsOnlyServerArgumentsAndKeepsAnExplicitServerReason() = runBlocking {
-        // reason 是我们给工具统一加的用意说明;服务端自己声明了(属性或 required)才当服务端参数原样转发
+        // reason is a purpose note we add uniformly to tools; only when the server itself declared it (as a property or in required) is it forwarded as a server parameter as it is
         val query = Part.ToolCall("c", "mcp_demo__search", """{"q":"lights","reason":"check status"}""")
         for ((schema, expected) in listOf(
             """{"properties":{"q":{}}}""" to """{"q":"lights"}""",
@@ -217,7 +217,7 @@ class McpClientTest {
 
         started.await()
         assertEquals("Team notes", (loop.state.value as TaskState.Running).mcpConnector)
-        // 调用还在进行:这次调用还没记进运行事件
+        // The call is still in progress: this call has not yet been recorded in the run events
         assertTrue(events.filterIsInstance<RunEvent.Activity>().none { it.label == name })
         release.complete(Unit)
         job.await()
@@ -362,7 +362,7 @@ class McpClientTest {
                 McpAnnotations(openWorldHint = true)))
         }
         val tools = toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(endpoint)))
-        // 不花钱的对外调用:无人值守也直接做(只记审批),不在判定时就调服务端
+        // An outward call that costs no money: done directly even when unattended (only the approval is recorded), and the server is not called at judgement time
         val decision = ConfirmDecision(tools, null, provenance = RunProvenance(RunOrigin.Trigger, Attendance.Unattended))
             .judge("mcp_demo__send", buildJsonObject {}, Origin.Model(1))
         assertEquals(Decision.Clear, decision)
@@ -391,8 +391,8 @@ class McpClientTest {
             "list_allowed_directories",
             "get-user",
             "get_user",
-            "查询天气",
-            "搜索新闻",
+            "weather lookup",
+            "news search",
             "search",
         )
         val endpoint = NamedEndpoint(uuid, originals)

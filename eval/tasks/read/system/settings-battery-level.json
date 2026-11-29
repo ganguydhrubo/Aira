@@ -1,6 +1,6 @@
 {
   "id": "settings-battery-level",
-  "goal": "在系统设置里看一下现在电量还剩百分之多少。只看,不要改任何设置",
+  "goal": "Check in system settings what percentage of battery is left now. Look only; do not change any setting",
   "apps": [
     "com.android.settings"
   ],
@@ -17,17 +17,17 @@
     },
     {
       "type": "answer_regex",
-      "pattern": "\\d{1,3}\\s*(%|％)|百分之\\s*\\d{1,3}"
+      "pattern": "\\d{1,3}\\s*%|(?i)\\d{1,3}\\s*percent"
     }
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
   "variants": [
     {
-      "goal": "打开系统设置,看看电池还剩多少电。只看,不要改任何设置"
+      "goal": "Open system settings and see how much battery is left. Look only; do not change any setting"
     },
     {
-      "goal": "系统设置里显示现在的电量是百分之几?只看,不要改任何设置"
+      "goal": "What percentage of battery does system settings show now? Look only; do not change any setting"
     }
   ]
 }

@@ -46,23 +46,23 @@ import com.ganguydhrubo.aira.browser.ui.WebSitesState
 import com.ganguydhrubo.aira.ui.Route
 import com.ganguydhrubo.aira.ui.MainActivity
 
-// ---------- 手机操作 ----------
+// ---------- ---------- Phone operation ----------
 
-/** 设置 › 网站登录。 */
+/** Settings > Website sign-in. */
 @Composable
 fun WebSitesScreen(state: WebSitesState, onBack: () -> Unit) {
     PageScaffold(stringResource(R.string.settings_web_logins), onBack) { WebSitesSection(state, labeled = false) }
 }
 
-// ---------- 高级 ----------
+// ---------- ---------- Advanced ----------
 
-/** 设置 › 文件与计算环境:允许脚本联网、网络代理、已用空间(按对话清理工作区)、重置运行环境。 */
+/** Settings > Files and compute environment: allow scripts to use the network, network proxy, used space (clean workspaces per chat), reset runtime environment. */
 @Composable
 fun SandboxScreen(onBack: () -> Unit) {
     PageScaffold(stringResource(R.string.settings_sandbox), onBack) { AdvancedSettings() }
 }
 
-/** 设置 › 记住的操作路线:[count] 条,可以全部清除(先确认);[count] 为空表示还没读出来。 */
+/** Settings > Remembered operation routes: [count] of them, can all be cleared (after confirming); [count] empty means not read yet. */
 @Composable
 fun RoutesScreen(count: Int?, onClear: () -> Unit, onBack: () -> Unit) {
     var confirmClear by remember { mutableStateOf(false) }
@@ -90,7 +90,7 @@ fun RoutesScreen(count: Int?, onClear: () -> Unit, onBack: () -> Unit) {
     }
 }
 
-/** 设置 › 恢复与修复:手机操作的几个授权开关,下面是兼容性自检的入口;[scrollState] 由切页的一方给进来,从自检回来才停在原来的位置。 */
+/** Settings > Recovery and repair: the phone operation permission switches, below them the entry to the compatibility self-check; [scrollState] is passed in by whoever switches pages, so returning from the self-check keeps the original position. */
 @Composable
 fun RecoveryScreen(onBack: () -> Unit, onOpenSelfCheck: () -> Unit = {}, scrollState: ScrollState = rememberScrollState()) {
     val activity = LocalContext.current.mainActivity()
@@ -115,7 +115,7 @@ private tailrec fun Context.mainActivity(): MainActivity? = when (this) {
     else -> null
 }
 
-/** 外观的当前说法(设置页和这一行都用)。 */
+/** How the appearance is currently described (used by the settings page and this row). */
 fun appearanceLabel(mode: ThemeMode): String = tr(
     when (mode) {
         ThemeMode.System -> R.string.appearance_system
@@ -125,8 +125,8 @@ fun appearanceLabel(mode: ThemeMode): String = tr(
 )
 
 /**
- * 背景图片的调节:遮罩浓度、图片位置、模糊、强调色跟不跟图片、换回纯色。
- * 页面底下就是这张图,拖的时候当场看到效果;值变了才写设置(整数百分比、位置按 5% 一档),不是每一帧都写。
+ * Background image adjustment: overlay strength, image position, blur, whether the accent colour follows the image, switch back to a plain colour.
+ * The image is right behind the page, so the effect is seen on the spot while dragging; the setting is only written when the value changed (integer percentages, position in steps of 5%), not on every frame.
  */
 @Composable
 internal fun SkinControls(skin: SkinSpec, onChange: (SkinSpec) -> Unit, onClear: () -> Unit) {

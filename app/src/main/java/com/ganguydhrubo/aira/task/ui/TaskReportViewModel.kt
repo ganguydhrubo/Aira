@@ -16,7 +16,7 @@ data class PlaybackStep(
     val mark: PlaybackMark? = null, val succeeded: Boolean = true, val legacy: Boolean = false,
     val callId: String? = null, val failure: String? = null, val elementClick: Boolean = false,
 ) {
-    /** 没有采集的帧不是丢失文件，也不生成空白播放项。 */
+    /** A frame that was not captured is not a lost file, and no blank playback item is generated. */
     val frames: List<PlaybackFrame> get() = if (legacy) listOfNotNull(beforeId?.let { PlaybackFrame(it, null) })
         else listOfNotNull(beforeId?.let { PlaybackFrame(it, false) }, afterId?.let { PlaybackFrame(it, true) })
 }
@@ -33,7 +33,7 @@ data class TaskReport(
     val stages: List<PlaybackStage> = emptyList(), val missingFrames: Int = 0,
 )
 
-/** 只读运行记录，不持有工具分发器、设备端口或任务执行入口。 */
+/** Reads only the run record, and holds no tool dispatcher, device port or task execution entry. */
 class TaskReportViewModel(private val store: RunStore, val runId: String) {
     fun load(): TaskReport? {
         val timeline = RunTimelineViewModel(store, runId).load() as? TimelineUi.Ready ?: return null
@@ -69,7 +69,7 @@ class TaskReportViewModel(private val store: RunStore, val runId: String) {
                 PlaybackStep(e.step, e.tool, e.beforeId, e.afterId,
                     e.mark?.takeIf { e.succeeded && it.valid() && e.beforeId != null }?.let { if (elementClick) it.copy(approximate = true) else it }, e.succeeded, callId = e.callId, failure = failure, elementClick = elementClick)
             }
-            // 旧记录没有实际动作坐标，不从模型计划推测。
+            // An old record has no actual action coordinates, and they are not guessed from the model plan.
             return events.filterIsInstance<RunEvent.Media>().distinctBy { it.mediaId }
                 .map { PlaybackStep(it.step, null, it.mediaId, null, legacy = true) }
         }
@@ -80,7 +80,7 @@ class TaskReportViewModel(private val store: RunStore, val runId: String) {
             return ref?.let { !Regex("^@v[1-9]\\d*$").matches(it) } ?: ("element" in o)
         }
 
-        /** 关键页和阶段按证据截图定位，不能用打开它之前的动作画面代替。 */
+        /** Key pages and stages are located by the evidence screenshot, and cannot be replaced by the action picture from before it was opened. */
         internal fun framePosition(frames: List<ReplayFrame>, screenshotId: Int?, stepIndex: Int = 0): Int {
             val exact = frames.indexOfFirst { it.frame.screenshotId == screenshotId }
             return if (exact >= 0) exact else frames.indexOfFirst { it.stepIndex >= stepIndex }.coerceAtLeast(0)
@@ -89,7 +89,7 @@ class TaskReportViewModel(private val store: RunStore, val runId: String) {
         internal fun frameDuration(frame: ReplayFrame): Long =
             if (frame.frame.after == false) 1_200L else FRAME_DURATION_MS
 
-        /** 只选正文引用过的页面文字，并通过观测编号→实际调用关联截图，不能按轮次猜批次子动作。 */
+        /** Select only page text quoted in the body, and link screenshots through observation ID -> actual call, and do not guess batch sub-actions by round. */
         internal fun keyPages(events: List<RunEvent>, answer: String, steps: List<PlaybackStep>, frames: List<ReplayFrame>): List<ReportPage> {
             val normalizedAnswer = normalize(answer)
             val activities = events.filterIsInstance<RunEvent.Activity>()
@@ -99,13 +99,13 @@ class TaskReportViewModel(private val store: RunStore, val runId: String) {
                 if (index < 0) return@mapNotNull null
                 val frame = frames.lastOrNull { it.stepIndex == index && it.frame.after == true } ?: return@mapNotNull null
                 val title = (listOfNotNull(obs.title) + obs.text.lineSequence().toList()).map(String::trim)
-                    .filter { it.length in 8..90 && '\t' !in it && !it.startsWith("当前 App:") }
+                    .filter { it.length in 8..90 && '\t' !in it && !it.startsWith(com.ganguydhrubo.aira.core.safety.verify.Grounding.APP_HEADER) }
                     .filter { normalize(it).length >= 8 && normalize(it) in normalizedAnswer }
                     .maxByOrNull { normalize(it).length } ?: return@mapNotNull null
                 ReportPage(title, index, frame.frame.screenshotId)
             }.distinctBy { normalize(it.title) }.takeLast(4)
             if (pages.isNotEmpty()) return pages
-            // 没有可确认的引用页面，只承诺这是记录结束时的画面。
+            // With no confirmable quoted page, it only promises that this is the picture when the record ended.
             return frames.lastOrNull()?.let { listOf(ReportPage(tr(R.string.report_final_page), it.stepIndex, it.frame.screenshotId)) }.orEmpty()
         }
 
@@ -116,7 +116,7 @@ class TaskReportViewModel(private val store: RunStore, val runId: String) {
             available.firstOrNull { steps[it].tool in setOf("phone_type_text", "phone_clear_text", "web_type") }
                 ?.let { result += PlaybackStage(it, tr(R.string.playback_stage_input)) }
             result += pages.map { PlaybackStage(it.stepIndex, it.title, it.screenshotId) }
-            // 同一步既是开始/输入阶段又有证据页时，保留能直达证据的入口。
+            // When the same step is both a start/input stage and has an evidence page, keep the entry that goes straight to the evidence.
             return result.asReversed().distinctBy { it.stepIndex }.sortedBy { it.stepIndex }
         }
 

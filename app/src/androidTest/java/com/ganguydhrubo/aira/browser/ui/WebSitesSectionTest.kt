@@ -15,10 +15,10 @@ import org.junit.runner.RunWith
 import com.ganguydhrubo.aira.ui.awaitOne
 import com.ganguydhrubo.aira.ui.clickInDialog
 
-/** 设置页「网站登录」:列表、单站退出(带「可能仍在」提示)、全部退出要二次确认。 */
+/** Settings page "Website sign-in": the list, signing out of a single site (with the "may remain" hint), and signing out of all needs a second confirmation. */
 @RunWith(AndroidJUnit4::class)
 class WebSitesSectionTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -51,25 +51,25 @@ class WebSitesSectionTest {
     fun logoutOneSiteWarnsItMayPersist() {
         show()
         compose.awaitOne("shop.example.com").performClick()
-        compose.clickInDialog("退出这个网站")
+        compose.clickInDialog("Sign out of this site")
         assertEquals(listOf("logout shop.example.com"), calls)
-        compose.onNodeWithText("已退出 shop.example.com。$WEB_LOGOUT_PARTIAL").assertIsDisplayed()
+        compose.onNodeWithText("Signed out of shop.example.com. $WEB_LOGOUT_PARTIAL").assertIsDisplayed()
     }
 
     @Test
     fun openLoginFromTheSiteDialog() {
         show()
         compose.awaitOne("news.example.org").performClick()
-        compose.clickInDialog("打开登录")
+        compose.clickInDialog("Open sign-in")
         assertEquals(listOf("open news.example.org"), calls)
     }
 
     @Test
     fun logoutAllNeedsConfirmation() {
         show()
-        compose.awaitOne("全部退出并清除网页数据").performClick()
+        compose.awaitOne("Sign out of all and clear web data").performClick()
         assertEquals(emptyList<String>(), calls)
-        compose.clickInDialog("全部退出")
+        compose.clickInDialog("Sign out of all")
         assertEquals(listOf("all"), calls)
     }
 }

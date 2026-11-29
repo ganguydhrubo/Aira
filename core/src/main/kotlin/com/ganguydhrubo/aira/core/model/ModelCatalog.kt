@@ -15,12 +15,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * 服务商列出的一个模型。能力字段为 null 表示接口没给,由调用方沿用自己的初值,这里不猜。
+ * A model listed by the provider. A null capability field means the interface did not say, and the caller keeps its own initial value; no guessing here.
  *
- * 有的服务商一个 Key 下的模型走不同的接口协议,列表里给每个模型写明协议和地址(`api` 表)。
- * [endpoint] 是其中 Aira 会说的那一种,调用这个模型时按它选适配器和地址;为 null 时按服务商的接口类型。
- * [unsupportedApis] 是写明了、但 Aira 一种也不会说的协议名:这样的模型调用必然失败,不给选(见 [usable])。
- * [chat] 是接口说没说它是对话模型(`type` 是 chat / embedding / rerank…,或输出模态里有没有文字);没说为 null。
+ * For some providers the models under one key use different interface protocols, so the list states the protocol and address of each model (the `api` table).
+ * [endpoint] is the one of those that Aira can speak; when calling this model, the adapter and address are chosen by it; when null, the provider's interface type is used.
+ * [unsupportedApis] are protocol names that are stated but that Aira cannot speak at all: calling such a model must fail, so it is not offered (see [usable]).
+ * [chat] is whether the interface says it is a chat model (`type` is chat / embedding / rerank..., or whether the output modalities include text); null when not said.
  */
 data class ListedModel(
     val id: String,
@@ -32,42 +32,42 @@ data class ListedModel(
     val endpoint: ModelEndpoint? = null,
     val unsupportedApis: List<String> = emptyList(),
     val chat: Boolean? = null,
-    /** 服务商明确给出的思考档位;null 表示未知,空列表表示没有可选档位。保留服务商的顺序。 */
+    /** The thinking levels the provider explicitly gives; null means unknown, an empty list means there are no selectable levels. Keeps the provider's order. */
     val reasoningEfforts: List<String>? = null,
     /**
-     * 服务商写明这个模型接受的思考方式(Anthropic 列表 `capabilities.thinking.types` 里支持的那几种,
-     * 如 `adaptive`、`enabled`、`disabled`);null 表示没说。
+     * The thinking modes the provider says this model accepts (those supported in the Anthropic list `capabilities.thinking.types`,
+     * such as `adaptive`, `enabled`, `disabled`); null means not said.
      */
     val thinkingTypes: List<String>? = null,
     /**
-     * 接口写明了这个模型能走哪几种协议(有的聚合服务用 `supported_endpoints` 给出,如 `/chat/completions`、
-     * `/messages`);null 表示没说。用不在其中的接口类型调用必然失败,见 [ModelProtocol.ofPath]。
+     * The interface states which protocols this model can use (some aggregation services give it with `supported_endpoints`, such as `/chat/completions`,
+     * `/messages`); null means not said. Calling with an interface type not among them must fail, see [ModelProtocol.ofPath].
      */
     val protocols: List<ModelProtocol>? = null,
 ) {
     val usable: Boolean get() = endpoint != null || unsupportedApis.isEmpty()
 }
 
-/** 模型列表里 `api` 表认得的接口协议;[wire] 是表里的键名。 */
+/** The interface protocols the `api` table of the model list recognises; [wire] is the key name in the table. */
 enum class ModelProtocol(val wire: String) {
-    /** OpenAI Chat Completions,由 [OpenAiCompatModel] 调用。 */
+    /** OpenAI Chat Completions, called by [OpenAiCompatModel]. */
     ChatCompletions("chat-completions"),
-    /** Anthropic Messages,由 [AnthropicModel] 调用。 */
+    /** Anthropic Messages, called by [AnthropicModel]. */
     Messages("messages"),
-    /** Gemini generateContent,由 [GeminiModel] 调用。 */
+    /** Gemini generateContent, called by [GeminiModel]. */
     GenerateContent("generate-content"),
-    /** OpenAI Responses,由 [ResponsesModel] 调用。排在最后:同一个模型也写了前几种的,照旧用前几种。 */
+    /** OpenAI Responses, called by [ResponsesModel]. Last in order: a model that also lists one of the earlier ones still uses the earlier one. */
     Responses("responses");
 
     companion object {
         fun of(wire: String?): ModelProtocol? = entries.firstOrNull { it.wire == wire }
 
         /**
-         * 按端点路径认协议:有的聚合服务用 `supported_endpoints` 给每个模型能走哪些端点(`/chat/completions`、
-         * `/messages`、`/responses`、`/v1beta/models/{模型}:generateContent`),只写路径不写协议名。认不出为 null。
+         * Recognise the protocol from the endpoint path: some aggregation services use `supported_endpoints` to give which endpoints each model can use (`/chat/completions`,
+         * `/messages`, `/responses`, `/v1beta/models/{model}:generateContent`), writing only paths and not protocol names. null when it cannot be recognised.
          *
-         * 只认 `…:generateContent` 这一种 Gemini 生成端点:裸的 `/models`(或 `/v1/models`、`/provider/v1/models`)
-         * 是列模型的端点,列得出来不等于调得动,按它认定「能生成」会让不该试的模型被试一次,所以宁可认不出。
+         * Only the `...:generateContent` Gemini generation endpoint is recognised: a bare `/models` (or `/v1/models`, `/provider/v1/models`)
+         * is the endpoint that lists models, and being listed does not mean being callable; treating it as "can generate" would make models that should not be tried get tried once, so it is better not to recognise it.
          */
         fun ofPath(path: String?): ModelProtocol? {
             val p = path?.trim()?.trimEnd('/')?.lowercase() ?: return null
@@ -83,14 +83,14 @@ enum class ModelProtocol(val wire: String) {
 }
 
 /**
- * 一个模型单独指定的接口:协议、列表里给的地址([baseUrl],是这个协议的根,如 `…/anthropic/v1`),
- * 以及兼容接口把思考内容放在哪个字段([reasoningField],如 `reasoning_content`;没说为 null)。
+ * The interface specified for one model alone: the protocol, the address given in the list ([baseUrl], the root of that protocol, such as `.../anthropic/v1`),
+ * and the field where the compatible interface puts the thinking content ([reasoningField], such as `reasoning_content`; null if not said).
  */
 data class ModelEndpoint(val protocol: ModelProtocol, val baseUrl: String, val reasoningField: String? = null) {
     /**
-     * 交给适配器的 Base URL。适配器自己接版本路径:[AnthropicModel] 接 `/v1/messages`、[GeminiModel] 接
-     * `/v1beta/models/…`,所以列表地址末尾已带的这一段去掉,免得重复;Chat Completions 只接 `/chat/completions`、
-     * Responses 只接 `/responses`,原样用。
+     * The Base URL handed to the adapter. The adapter adds the version path itself: [AnthropicModel] adds `/v1/messages`, [GeminiModel] adds
+     * `/v1beta/models/...`, so that part already at the end of the listed address is removed to avoid repeating it; Chat Completions only adds `/chat/completions`,
+     * and Responses only adds `/responses`, and they are used as they are.
      */
     val adapterBaseUrl: String
         get() {
@@ -103,24 +103,24 @@ data class ModelEndpoint(val protocol: ModelProtocol, val baseUrl: String, val r
         }
 }
 
-/** 列模型为什么失败;[text] 是给人看的原因。 */
+/** Why listing the models failed; [text] is the reason shown to people. */
 enum class ListFailure(val text: String) {
-    BadUrl("接口地址不对,要以 http:// 或 https:// 开头"),
-    Auth("API Key 无效或没有权限"),
-    /** 粘贴进来的 Key 含有放不进 HTTP 头的字符。请求没有发出。 */
-    IllegalKey("API Key 含有无法使用的字符，请只粘贴密钥本身"),
-    Quota("账户额度已用完"),
-    RateLimited("请求太频繁,请稍后再试"),
-    Network("连不上这个地址,请检查网络和接口地址"),
-    ProxyUnreachable("连不上网络代理,或代理没有转发这个请求;请检查设置 › 网络代理"),
-    ProxyAuth("网络代理拒绝了账号或密码,请检查设置 › 网络代理"),
-    NotSupported("这个服务不提供模型列表"),
-    Server("服务暂时出错,请稍后再试"),
-    BadResponse("返回的内容看不懂,请检查接口地址和接口类型"),
+    BadUrl("The address is wrong, it must start with http:// or https://"),
+    Auth("The API key is invalid or has no permission"),
+    /** The pasted key contains characters that cannot go into an HTTP header. The request was not sent. */
+    IllegalKey("The API key contains characters that cannot be used, please paste only the key itself"),
+    Quota("The account quota is used up"),
+    RateLimited("Too many requests, please try again later"),
+    Network("Cannot reach this address, please check the network and the address"),
+    ProxyUnreachable("Cannot reach the network proxy, or the proxy did not forward this request; please check Settings > Network proxy"),
+    ProxyAuth("The network proxy rejected the username or password, please check Settings > Network proxy"),
+    NotSupported("This service does not offer a model list"),
+    Server("The service had a temporary error, please try again later"),
+    BadResponse("The returned content cannot be understood, please check the address and the interface type"),
     ;
 
     companion object {
-        /** 请求没发成:代理那一段的问题照实说,别的算连不上。 */
+        /** The request could not be sent: a problem in the proxy part is stated as it is, anything else counts as unreachable. */
         fun of(e: Throwable): ListFailure = when ((e as? ModelError.Proxy)?.failure) {
             ProxyFailure.Unreachable -> ProxyUnreachable
             ProxyFailure.AuthFailed -> ProxyAuth
@@ -137,21 +137,21 @@ sealed interface ModelListResult {
 }
 
 /**
- * 用各家公开的「列出模型」接口取可用模型:
- * - OpenAI 兼容:`GET {base}/models`(Bearer)。只给 id 的照实返回;带 `context_length`、
- *   `architecture.input_modalities`、`supported_parameters` 等字段的(部分聚合服务会给)才填能力。
- *   也认另一种写法:`capabilities.tools.supported`、`capabilities.reasoning.supported`、`limit.context`、
- *   `modalities.input`(有 `image/…` 即能看图),以及按协议给地址的 `api` 表(见 [ListedModel.endpoint])。
- *   用 ChatGPT 账号列出的是 `models` 表:名字在 `slug`、显示名在 `display_name`,只留 `visibility` 为 `list` 的、保持服务端的次序;
- *   给了 `input_modalities`、`context_window`、`supported_reasoning_levels` 的照填。
- * - Anthropic:`GET {base}/v1/models`,按 `after_id` 翻页;`max_input_tokens` 是上下文,
- *   `capabilities.image_input` / `capabilities.thinking` 是看图和推理。不给工具调用信息。
- *   思考档位按 `capabilities.effort` 和 `capabilities.thinking.types` 逐项照填(见 [anthropicEfforts])。
- * - Gemini:`GET {base}/v1beta/models`,按 `pageToken` 翻页;只留能 `generateContent` 的,
- *   `inputTokenLimit` 是上下文,`thinking` 是推理。不给工具调用和看图信息,也不给思考档位。
+ * Uses each provider's public "list models" interface to get the available models:
+ * - OpenAI compatible: `GET {base}/models` (Bearer). Entries with only an id are returned as they are; capabilities are filled only for those with fields such as `context_length`,
+ *   `architecture.input_modalities`, `supported_parameters` (some aggregation services give them).
+ *   Another form is also recognised: `capabilities.tools.supported`, `capabilities.reasoning.supported`, `limit.context`,
+ *   `modalities.input` (having `image/...` means it can see images), and the `api` table that gives addresses per protocol (see [ListedModel.endpoint]).
+ *   Listing with a ChatGPT account returns a `models` table: the name is in `slug`, the display name in `display_name`, only those whose `visibility` is `list` are kept, in the server's order;
+ *   `input_modalities`, `context_window`, `supported_reasoning_levels`, when given, are filled in as they are.
+ * - Anthropic: `GET {base}/v1/models`, paged by `after_id`; `max_input_tokens` is the context,
+ *   `capabilities.image_input` / `capabilities.thinking` are image input and reasoning. No tool-call information is given.
+ *   The thinking levels are filled in item by item from `capabilities.effort` and `capabilities.thinking.types` (see [anthropicEfforts]).
+ * - Gemini: `GET {base}/v1beta/models`, paged by `pageToken`; only those that can `generateContent` are kept,
+ *   `inputTokenLimit` is the context, `thinking` is reasoning. No tool-call or image information is given, and no thinking levels either.
  */
 class ModelCatalog(private val http: OkHttpClient) {
-    // 各方法的 headers:每个请求都带的头(见 [ClientHeaders]);Key 的头由这里自己加
+    // The headers of each method: the headers every request carries (see [ClientHeaders]); the key's header is added here itself
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun openAiCompat(baseUrl: String, apiKey: String?, headers: Map<String, String> = emptyMap()): ModelListResult = run {
@@ -211,7 +211,7 @@ class ModelCatalog(private val http: OkHttpClient) {
     }
 
     private fun openAiModel(o: JsonObject): ListedModel? {
-        // 用 ChatGPT 账号列模型时(`models` 表)名字在 `slug`、显示名在 `display_name`,只留 `visibility` 为 list 的
+        // When listing models with a ChatGPT account (the `models` table) the name is in `slug` and the display name in `display_name`; only those whose `visibility` is list are kept
         o.str("visibility")?.let { if (it != "list") return null }
         val id = (o.str("id") ?: o.str("slug"))?.takeIf { it.isNotBlank() } ?: return null
         val arch = o["architecture"] as? JsonObject
@@ -224,7 +224,7 @@ class ModelCatalog(private val http: OkHttpClient) {
         val caps = o["capabilities"] as? JsonObject
         val modalIn = ((o.obj("modalities")?.get("input") ?: o["input_modalities"]) as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-        // DeepSeek 的列表写在 `effort.supported_levels`(另有 `default_level`,这里不用)
+        // DeepSeek's list is written in `effort.supported_levels` (there is also `default_level`, not used here)
         val reasoningLevels = (o["supported_reasoning_levels"] ?: caps?.obj("reasoning")?.get("effort")
             ?: o.obj("effort")?.get("supported_levels")) as? JsonArray
         val efforts = reasoningLevels?.mapNotNull { level ->
@@ -232,12 +232,12 @@ class ModelCatalog(private val http: OkHttpClient) {
                 ?.trim()?.takeIf { it.isNotEmpty() }
         }?.distinct()
         val api = o.obj("api")
-        // 有的聚合服务不给 `api` 表,改用 `supported_endpoints` 写这个模型能走哪几个端点
+        // Some aggregation services give no `api` table and use `supported_endpoints` to say which endpoints this model can use
         val protocols = (o["supported_endpoints"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.let(ModelProtocol::ofPath) }
             ?.distinct()
             ?.takeIf { it.isNotEmpty() }
-        // 一个模型可能写了几种协议:按 Chat Completions、Messages、generateContent、Responses 的次序取第一种会说的
+        // A model may list several protocols: take the first one that can be spoken, in the order Chat Completions, Messages, generateContent, Responses
         val endpoint = api?.let { a ->
             ModelProtocol.entries.firstNotNullOfOrNull { p ->
                 val e = a.obj(p.wire) ?: return@firstNotNullOfOrNull null
@@ -263,7 +263,7 @@ class ModelCatalog(private val http: OkHttpClient) {
             chat = when (o.str("type")?.lowercase()) {
                 in CHAT_TYPES -> true
                 in NON_CHAT_TYPES -> false
-                // 只出图、出声音的不是对话模型;出文字的不另记
+                // Models that only output images or sound are not chat models; those that output text are not recorded separately
                 else -> outputs?.takeIf { "text" !in it }?.let { false }
             },
         )
@@ -286,9 +286,9 @@ class ModelCatalog(private val http: OkHttpClient) {
     }
 
     /**
-     * Anthropic 模型可选的思考档位:只在它接受自适应思考(`adaptive`,档位放 `output_config.effort`)时给,
-     * 档位是 `capabilities.effort` 里标了支持的那几级;也接受关掉思考(`disabled`)的,前面加一档 `none`。
-     * 只接受按预算思考(`enabled` + `budget_tokens`)或不分档位的,没有可选档位。
+     * The thinking levels an Anthropic model can offer: given only when it accepts adaptive thinking (`adaptive`, with the level in `output_config.effort`);
+     * the levels are those marked as supported in `capabilities.effort`; if it also accepts turning thinking off (`disabled`), a `none` level is added in front.
+     * A model that accepts only budget-based thinking (`enabled` + `budget_tokens`) or has no levels has no selectable levels.
      */
     private fun anthropicEfforts(effort: JsonObject?, types: List<String>): List<String> {
         val levels = effort?.takeIf { it.bool("supported") == true }?.supportedKeys().orEmpty()
@@ -297,7 +297,7 @@ class ModelCatalog(private val http: OkHttpClient) {
         return listOfNotNull("none".takeIf { "disabled" in types }) + levels
     }
 
-    /** `{"a":{"supported":true},"b":{"supported":false},"supported":true}` 里标了支持的子项:`[a]`。 */
+    /** The sub-items marked as supported in `{"a":{"supported":true},"b":{"supported":false},"supported":true}`: `[a]`. */
     private fun JsonObject.supportedKeys(): List<String> = keys.filter { (this[it] as? JsonObject)?.bool("supported") == true }
 
     private fun geminiModel(o: JsonObject): ListedModel? {
@@ -389,9 +389,9 @@ class ModelCatalog(private val http: OkHttpClient) {
 
     private fun failureFor(status: Int, body: String): ModelListResult.Failed = when {
         status == 401 -> ModelListResult.Failed(ListFailure.Auth)
-        // 403 带 insufficient_quota 是额度用尽,不是 Key 无效;和 [ModelHttp.openAiError] 保持同一顺序(额度先于 403)。
+        // A 403 with insufficient_quota means the quota is used up, not an invalid key; keeps the same order as [ModelHttp.openAiError] (quota before 403).
         status == 402 || body.contains("insufficient_quota") -> ModelListResult.Failed(ListFailure.Quota)
-        // Gemini 对无效 Key 回 400 INVALID_ARGUMENT,原因写在内容里
+        // Gemini replies 400 INVALID_ARGUMENT for an invalid key, with the reason written in the content
         status == 400 && (body.contains("API_KEY_INVALID") || body.contains("API key not valid")) -> ModelListResult.Failed(ListFailure.Auth)
         status == 429 -> ModelListResult.Failed(ListFailure.RateLimited)
         status == 404 || status == 405 || status == 501 -> ModelListResult.Failed(ListFailure.NotSupported)
@@ -405,8 +405,8 @@ class ModelCatalog(private val http: OkHttpClient) {
     private fun illegalKey() = ModelListResult.Failed(ListFailure.IllegalKey)
 
     /**
-     * 构造请求。头值放不进 OkHttp 时返回 null,不让 [IllegalArgumentException] 逃出去
-     * (那条异常的消息里带着头的原文)。
+     * Builds the request. Returns null when a header value cannot go into OkHttp, so [IllegalArgumentException] does not escape
+     * (the message of that exception carries the header's original text).
      */
     private fun buildRequest(build: () -> Request): Request? = try {
         build()
@@ -424,11 +424,11 @@ class ModelCatalog(private val http: OkHttpClient) {
     private fun JsonObject.int(k: String): Int? = (this[k] as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 }
 
     private companion object {
-        /** 翻页上限:防止服务端一直给下一页。 */
+        /** Paging limit: prevents the server from giving a next page forever. */
         const val MAX_PAGES = 10
-        /** Anthropic 的 `capabilities.effort` 按字母排;界面按由浅到深排,不认得的排最后。 */
+        /** Anthropic's `capabilities.effort` is sorted alphabetically; the UI sorts from light to deep, and unknown ones go last. */
         val EFFORT_ORDER = listOf("low", "medium", "high", "xhigh", "max")
-        /** 列表里 `type` 一项的写法:是对话模型的,和不是的(向量、重排、画图、语音、审核)。 */
+        /** How the `type` entry in the list is written: those that are chat models, and those that are not (embedding, rerank, image, speech, moderation). */
         val CHAT_TYPES = setOf("chat", "llm", "language", "text", "vlm", "code")
         val NON_CHAT_TYPES = setOf(
             "embedding", "embeddings", "rerank", "reranker", "image", "images", "video", "audio", "tts", "stt", "asr",

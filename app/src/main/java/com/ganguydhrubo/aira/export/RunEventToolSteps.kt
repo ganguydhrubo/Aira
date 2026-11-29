@@ -3,7 +3,7 @@ package com.ganguydhrubo.aira.export
 import com.ganguydhrubo.aira.core.export.ToolStep
 import com.ganguydhrubo.aira.core.run.record.RunEvent
 
-/** 把运行事件里实际做过的事聚成导出用的工具步骤;最终回答(tool=null)不算一步。 */
+/** Aggregate what was actually done in the run events into tool steps for export; the final answer (tool=null) does not count as a step. */
 object RunEventToolSteps {
     fun of(events: List<RunEvent>): List<ToolStep> {
         val replies = events.filterIsInstance<RunEvent.ModelReply>()

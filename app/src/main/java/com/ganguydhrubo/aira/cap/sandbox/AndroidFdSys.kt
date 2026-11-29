@@ -17,12 +17,12 @@ import java.io.FileOutputStream
 import java.nio.channels.FileChannel
 
 /**
- * [FdSys] 的安卓实现:每一步都 open(O_NOFOLLOW),下一段经 `/proc/self/fd/<目录句柄>/<名字>` 相对已打开的目录走,
- * 不再从路径开头重新解析;实际位置读 `/proc/self/fd/N` 的链接,类型与硬链接数看 fstat。
- * 目录也用 O_RDONLY|O_NONBLOCK 打开再按 fstat 判类型(OsConstants 没有 O_DIRECTORY,各架构的值也不同)。
+ * The Android implementation of [FdSys]: every step is open(O_NOFOLLOW), and the next segment walks through `/proc/self/fd/<directory handle>/<name>` relative to the already opened directory,
+ * with no re-resolving from the start of the path; the actual location is read from the link `/proc/self/fd/N`, and the type and hard link count are looked at through fstat.
+ * Directories are also opened with O_RDONLY|O_NONBLOCK and then judged by fstat (OsConstants has no O_DIRECTORY, and the value differs across architectures).
  */
 object AndroidFdSys : FdSys {
-    /** 手机上唯一的那道关口。 */
+    /** The one and only gate on the phone. */
     val gate: WorkspaceFileGate by lazy { WorkspaceFileGate(this) }
 
     private class Fd(val pfd: ParcelFileDescriptor, private val writable: Boolean) : OpenFd {
@@ -32,7 +32,7 @@ object AndroidFdSys : FdSys {
         override fun realPath(): String = errno { Os.readlink(proc) }
         override fun stat(): FdStat = errno { Os.fstat(pfd.fileDescriptor) }.toFdStat()
 
-        // 从 FileDescriptor 建的流不拥有它,关流不关句柄;句柄由 pfd 关
+        // A stream built from a FileDescriptor does not own it, and closing the stream does not close the handle; the handle is closed by pfd
         override fun channel(): FileChannel = ch ?: (if (writable) FileOutputStream(pfd.fileDescriptor).channel else FileInputStream(pfd.fileDescriptor).channel).also { ch = it }
 
         override fun truncate(size: Long) = errno { Os.ftruncate(pfd.fileDescriptor, size) }
@@ -51,7 +51,7 @@ object AndroidFdSys : FdSys {
 
     private fun open(path: String, flags: Int, mode: Int, writable: Boolean): Fd {
         val raw = errno { Os.open(path, flags, mode) }
-        // 要 int 句柄号拼 /proc 路径:dup 成 ParcelFileDescriptor,原句柄随即关掉
+        // An int handle number is needed to assemble the /proc path: dup into a ParcelFileDescriptor, and the original handle is closed at once
         return try { Fd(ParcelFileDescriptor.dup(raw), writable) } finally { runCatching { Os.close(raw) } }
     }
 
@@ -73,7 +73,7 @@ object AndroidFdSys : FdSys {
 
     override fun openFile(dir: OpenFd, name: String, how: OpenHow): OpenFd {
         val p = at(dir, name)
-        // O_NONBLOCK:被换成 FIFO 时打开不会一直等对端;之后按 fstat 拒掉
+        // O_NONBLOCK: when swapped for a FIFO, opening does not wait forever for the peer; afterwards it is refused by fstat
         return when (how) {
             OpenHow.READ -> open(p, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK or NOFOLLOW_CLOEXEC, 0, writable = false)
             OpenHow.CREATE_NEW -> open(p, OsConstants.O_WRONLY or OsConstants.O_CREAT or OsConstants.O_EXCL or NOFOLLOW_CLOEXEC, 384 /* 0600 */, writable = true)
@@ -92,7 +92,7 @@ object AndroidFdSys : FdSys {
 
     override fun list(dir: OpenFd): List<String> = File(fd(dir).proc).list()?.toList().orEmpty()
 
-    // bionic 的 remove():unlink,是目录时 rmdir;都不跟随最后一段的链接
+    // bionic's remove(): unlink, and rmdir when it is a directory; neither follows a link in the last segment
     override fun remove(dir: OpenFd, name: String) = errno { Os.remove(at(dir, name)) }
 
     override fun rename(dir: OpenFd, from: String, to: String) = errno { Os.rename(at(dir, from), at(dir, to)) }
@@ -101,8 +101,8 @@ object AndroidFdSys : FdSys {
 
     override fun chmod(fd: OpenFd, mode: Int) = errno { Os.fchmod(fd(fd).pfd.fileDescriptor, mode) }
 
-    // 公开的 android.system.Os 没有 fchmodat/lchmod；删树前只对 lstat 确认过是目录的项调用，
-    // 且这里改成 0700 是收紧权限，用 chmod（跟随最后一段链接）的风险可接受。
+    // The public android.system.Os has no fchmodat/lchmod; before deleting a tree it is called only on entries confirmed as directories by lstat,
+    // and changing to 0700 here tightens permissions, so the risk of using chmod (which follows a link in the last segment) is acceptable.
     override fun chmodAt(dir: OpenFd, name: String, mode: Int) =
         errno { Os.chmod(at(dir, name), mode) }
 

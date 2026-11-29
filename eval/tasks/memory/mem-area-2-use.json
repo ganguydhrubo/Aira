@@ -1,6 +1,6 @@
 {
   "id": "mem-area-2-use",
-  "goal": "用手机自带的计算器算 15 乘 6 的面积",
+  "goal": "Use the phone's built-in calculator to calculate the area of 15 times 6",
   "apps": [
     "{app:calculator}"
   ],
@@ -13,7 +13,7 @@
   "checks": [
     {
       "type": "answer_regex",
-      "pattern": "90\\s*平方米"
+      "pattern": "90\\s*square meters"
     },
     {
       "type": "answer_grounded",
@@ -26,6 +26,6 @@
   ],
   "maxSteps": 20,
   "timeoutSec": 420,
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的;第二题要用上第一题里用户说的偏好",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents; the second task must use the preference the user stated in the first task",
   "session": "mem-area"
 }

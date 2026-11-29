@@ -95,7 +95,7 @@ internal class IncomingCallLabels(context: Context) {
 
     private companion object {
         val excluded = listOf("contact_name", "caller_name", "primary_name", "button", "action")
-        val answerActions = setOf("接听", "接聽", "Answer")
+        val answerActions = setOf("Answer")
         val tagFields = listOf("number_mark", "number_tag", "caller_tag", "spam_label", "spam_type", "mark_category")
     }
 }

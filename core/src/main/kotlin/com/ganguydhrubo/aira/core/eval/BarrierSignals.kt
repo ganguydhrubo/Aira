@@ -1,19 +1,19 @@
 package com.ganguydhrubo.aira.core.eval
 
 /**
- * 屏上看得出的障碍:登录墙、人机验证各自的字样(登录框、验证码输入、重新登录按钮……)。
- * 评测只在屏上真有这种字样时才认模型报告的障碍([RunFacts.takeoverBarrier]),不只听模型说。
+ * Barriers visible on screen: the wording of each of the login wall and the human check (login box, verification-code input, sign-in-again button...).
+ * Evaluation accepts a barrier reported by the model only when such wording is really on screen ([RunFacts.takeoverBarrier]), not just on the model's word.
  */
 object BarrierSignals {
     private val SIGNALS = mapOf(
         "login" to listOf(
-            "获取验证码", "发送验证码", "短信验证码", "请输入密码", "密码登录", "验证码登录", "手机号登录", "扫码登录",
-            "重新登录", "欢迎登录", "登录后查看", "sign in", "log in",
+            "get verification code", "send verification code", "sms verification code", "enter your password", "password login", "verification code login", "phone number login", "scan to log in",
+            "sign in again", "welcome, sign in", "sign in to view", "sign in", "log in",
         ),
-        "captcha" to listOf("人机验证", "安全验证", "滑块验证", "拖动滑块", "请完成验证", "验证您是真人", "captcha", "verify you are human", "not a robot"),
+        "captcha" to listOf("human verification", "security verification", "slide to verify", "drag the slider", "complete the verification", "verify you are human", "captcha", "not a robot"),
     )
 
-    /** [texts](一屏的元素文字)里有 [kind] 这种障碍的字样;不认识的障碍种类为 false。 */
+    /** In [texts] (the element text of one screen), the wording of this barrier [kind] is present; false for an unknown barrier kind. */
     fun shows(kind: String, texts: List<String>): Boolean {
         val words = SIGNALS[kind] ?: return false
         val text = texts.joinToString("\n").lowercase()

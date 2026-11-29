@@ -7,28 +7,28 @@ import org.junit.Test
 
 class ScreenMapRenderTest {
     private fun graph(): ScreenGraph {
-        val a = ScreenNode(id = "A", app = "x", anchors = mapOf("主页" to 1, "设置" to 1),
-            transitions = mapOf("a-b" to Transition("tap", "设置", TransitionEffect.NAVIGATED, "B", 1)))
-        val b = ScreenNode(id = "B", app = "x", anchors = mapOf("关于本机" to 1))
+        val a = ScreenNode(id = "A", app = "x", anchors = mapOf("Home" to 1, "Settings" to 1),
+            transitions = mapOf("a-b" to Transition("tap", "Settings", TransitionEffect.NAVIGATED, "B", 1)))
+        val b = ScreenNode(id = "B", app = "x", anchors = mapOf("About phone" to 1))
         return ScreenGraph("x", mapOf("A" to a, "B" to b))
     }
 
     @Test fun renderPositionShowsCurrentScreen() {
-        assertEquals("你现在在「主页、设置」屏", ScreenMapRender.renderPosition(graph(), "A"))
+        assertEquals("You are now on the 'Home, Settings' screen", ScreenMapRender.renderPosition(graph(), "A"))
     }
 
     @Test fun renderPositionUnknownIsEmpty() {
         assertEquals("", ScreenMapRender.renderPosition(graph(), null))
-        assertEquals("", ScreenMapRender.renderPosition(graph(), "不存在的屏"))
+        assertEquals("", ScreenMapRender.renderPosition(graph(), "Missing screen"))
     }
 
     @Test fun renderMapListsScreensAndOutgoingEdges() {
         val s = ScreenMapRender.renderMap(graph(), "A")
-        assertTrue(s.contains("屏（2）"))
-        assertTrue(s.contains("主页、设置"))
-        assertTrue(s.contains("关于本机"))
-        assertTrue(s.contains("现在在「主页、设置」屏"))
-        assertTrue(s.contains("点「设置」→ 关于本机"))
+        assertTrue(s.contains("Screens (2)"))
+        assertTrue(s.contains("Home, Settings"))
+        assertTrue(s.contains("About phone"))
+        assertTrue(s.contains("Now on the 'Home, Settings' screen"))
+        assertTrue(s.contains("tap 'Settings' -> About phone"))
     }
 
     @Test fun renderMapTruncatesToMaxChars() {
@@ -38,12 +38,12 @@ class ScreenMapRenderTest {
     @Test fun renderMapTruncatesScreenListToMaxScreens() {
         val nodes = (1..15).associate { i ->
             val id = "s$i"
-            id to ScreenNode(id = id, app = "x", anchors = mapOf("页${i.toString().padStart(2, '0')}" to 1))
+            id to ScreenNode(id = id, app = "x", anchors = mapOf("Page${i.toString().padStart(2, '0')}" to 1))
         }
         val g = ScreenGraph("x", nodes)
         val s = ScreenMapRender.renderMap(g, "s1", maxScreens = 12)
-        assertTrue(s.contains("屏（15）")) // 总数仍报 15
-        assertFalse(s.contains("页15")) // 但清单截到 12，第 15 个不在
+        assertTrue(s.contains("Screens (15)")) // the total is still reported as 15
+        assertFalse(s.contains("Page15")) // but the list is cut at 12, so the 15th is not there
     }
 
     @Test fun renderMapEmptyGraphIsEmpty() {
@@ -51,20 +51,20 @@ class ScreenMapRenderTest {
     }
 
     @Test fun renderMapForRecognizesCurrentScreen() {
-        val s = ScreenMapRender.renderMapFor(graph(), setOf("主页", "设置"))
-        assertTrue(s!!.contains("现在在「主页、设置」屏"))
-        assertTrue(s.contains("点「设置」→ 关于本机"))
+        val s = ScreenMapRender.renderMapFor(graph(), setOf("Home", "Settings"))
+        assertTrue(s!!.contains("Now on the 'Home, Settings' screen"))
+        assertTrue(s.contains("tap 'Settings' -> About phone"))
     }
 
     @Test fun renderMapForUnrecognizedGivesListOnly() {
-        val s = ScreenMapRender.renderMapFor(graph(), setOf("别的字"))
-        assertTrue(s!!.contains("屏（2）"))
-        assertFalse(s.contains("现在在"))
+        val s = ScreenMapRender.renderMapFor(graph(), setOf("Other text"))
+        assertTrue(s!!.contains("Screens (2)"))
+        assertFalse(s.contains("Now on"))
     }
 
     @Test fun renderMapForNullGraphIsNull() {
-        assertEquals(null, ScreenMapRender.renderMapFor(null, setOf("主页")))
-        assertEquals(null, ScreenMapRender.renderMapFor(ScreenGraph("x", emptyMap()), setOf("主页")))
+        assertEquals(null, ScreenMapRender.renderMapFor(null, setOf("Home")))
+        assertEquals(null, ScreenMapRender.renderMapFor(ScreenGraph("x", emptyMap()), setOf("Home")))
     }
 
     @Test fun renderMapForUnreadScreenIsNull() {

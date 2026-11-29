@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">Segredo da API</string>
     <string name="voice_field_region">Região</string>
-    <string name="voice_region_cn">China continental</string>
+    <string name="voice_region_cn">Endpoint continental</string>
     <string name="voice_region_intl">Internacional</string>
     <string name="calls_voice_phone_lead">Reconhecimento, voz e modo de chamada para o telefone.</string>
     <string name="calls_voice_follow_settings">Seguir as configurações de voz</string>

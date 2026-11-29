@@ -103,7 +103,7 @@ class VoiceCatalogStore(
         }
     }
 
-    /** 装好一个语音包:本机服务(第一次时)和这个包的模型一次写进快照。已有的同名模型按新版本覆盖。 */
+    /** Installs a voice pack: the local service (the first time) and this pack's model are written into the snapshot at once. An existing model with the same name is overwritten by the new version. */
     @Synchronized
     fun installVoicePack(entry: VoicePackEntry) {
         val model = OnDeviceCatalog.model(entry)
@@ -121,8 +121,8 @@ class VoiceCatalogStore(
     }
 
     /**
-     * 启动时补登记:文件装着、快照里却没有模型的语音包(上次进程在提交和登记之间被杀)。
-     * 只加缺的模型(第一次时连同本机服务),选择、备援链一概不动;什么都不缺,或快照读不出来时不写。
+     * Registers what is missing at startup: a voice pack whose files are installed but has no model in the snapshot (the last process was killed between commit and registration).
+     * Only the missing models are added (together with the local service the first time), and the choices and fallback chains are never touched; nothing is written when nothing is missing or the snapshot cannot be read.
      */
     @Synchronized
     fun restoreVoicePacks(entries: List<VoicePackEntry>) {
@@ -138,9 +138,9 @@ class VoiceCatalogStore(
     }
 
     /**
-     * 用户删掉一个语音包:删它的模型,备援链里有它的照 [deleteModel] 去掉。
-     * 和 [deleteModel] 有一处故意不同:语音输入选中的是它时回到「自动」,不是「关闭」。
-     * 删模型设成关闭,是为了不悄悄换成要花钱的服务商;「自动」只用手机自带识别或别的本机语音包,不花钱、不出手机。
+     * The user deletes a voice pack: its model is deleted, and if it is in a fallback chain it is removed as [deleteModel] does.
+     * One place is deliberately different from [deleteModel]: when voice input had chosen it, it goes back to "Automatic", not "Off".
+     * Deleting a model sets it to off so as not to quietly switch to a provider that costs money; "Automatic" uses only the phone's built-in recognition or other local voice packs, which cost nothing and do not leave the phone.
      */
     @Synchronized
     fun removeVoicePack(packId: String) {
@@ -200,8 +200,8 @@ class VoiceCatalogStore(
     }
 
     /**
-     * 改 [capability](STT / TTS)备援链的第 [slot] 位,规则见 [VoiceFallbacks.set];[ref] 为 null 是撤掉这一位。
-     * 越界、链满、或 [ref] 进不了这条链(能力不对、流式识别、就是链头本身)时不改,返回 false。
+     * Changes the [slot]th place of the [capability] (STT / TTS) fallback chain, rules in [VoiceFallbacks.set]; a null [ref] withdraws that place.
+     * Out of range, a full chain, or a [ref] that cannot enter this chain (wrong capability, streaming recognition, or the chain head itself): nothing is changed and false is returned.
      */
     @Synchronized
     fun setFallback(capability: VoiceCapability, slot: Int, ref: VoiceModelRef?): Boolean {
@@ -213,7 +213,7 @@ class VoiceCatalogStore(
         return true
     }
 
-    /** 备援链里第 [from] 位挪到第 [to] 位;越界不改,返回 false。 */
+    /** Moves the [from]th place of the fallback chain to the [to]th; out of range changes nothing and returns false. */
     @Synchronized
     fun moveFallback(capability: VoiceCapability, from: Int, to: Int): Boolean {
         val chain = fallbacksOf(mutable.value.selections, capability) ?: return false
@@ -418,7 +418,7 @@ class VoiceCatalogStore(
         ref.capability == capability &&
             models.any { it.sameIdentity(ref.serviceId, ref.modelId) && VoiceFallbacks.eligible(it, capability) }
 
-    /** 备援链去重、去掉链头自己和已删/不能进链的模型。链头换成流式识别时链照存,用不上而已(见 SttSelectionController.backupsFor)。 */
+    /** Fallback chain de-duplication, removing the chain head itself and deleted models or ones that cannot enter the chain. When the head is changed to streaming recognition the chain is still stored, it just cannot be used (see SttSelectionController.backupsFor). */
     private fun tidyFallbacks(selections: VoiceSelections, models: List<VoiceModel>): VoiceSelections = selections.copy(
         sttFallbacks = VoiceFallbacks.normalized(selections.sttFallbacks, primaryOf(selections, VoiceCapability.STT), VoiceCapability.STT) {
             fallbackUsable(it, VoiceCapability.STT, models)

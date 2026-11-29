@@ -14,11 +14,11 @@ class UiTreeJsonTest {
         clickable = true, checkable = true, checked = false,
     )
 
-    private fun screen(second: String = "查看", extra: Boolean = false): ScreenSnapshot {
-        val children = listOf(leaf("@e1", "午餐"), leaf("@e2", second)) +
-            if (extra) listOf(leaf("@e3", "新增")) else emptyList()
+    private fun screen(second: String = "View", extra: Boolean = false): ScreenSnapshot {
+        val children = listOf(leaf("@e1", "Lunch"), leaf("@e2", second)) +
+            if (extra) listOf(leaf("@e3", "Added")) else emptyList()
         val root = UiTreeNode("RecyclerView", listOf(0, 0, 999, 999), scrollable = true, children = children)
-        val window = UiWindowTree(7, "application", 2, "订单", "com.example", true, true, listOf(root))
+        val window = UiWindowTree(7, "application", 2, "Order", "com.example", true, true, listOf(root))
         val elements = children.mapIndexed { i, n ->
             UiElement(n.ref!!, "Button", n.text!!, 100, 100 + i * 100, n.bounds, null, true, false, false)
         }
@@ -27,7 +27,7 @@ class UiTreeJsonTest {
 
     @Test fun completeHierarchyAndStatesAreVisible() {
         val out = UiTreeJson.windows(screen()).single().jsonObject
-        assertEquals("订单", out["title"]!!.jsonPrimitive.content)
+        assertEquals("Order", out["title"]!!.jsonPrimitive.content)
         val root = out["nodes"]!!.jsonArray.single().jsonObject
         assertEquals("true", root["scrollable"]!!.jsonPrimitive.content)
         val children = root["children"]!!.jsonArray
@@ -38,10 +38,10 @@ class UiTreeJsonTest {
 
     @Test fun changedChildDoesNotRepeatUnchangedSibling() {
         val before = screen()
-        val after = screen(second = "已查看", extra = true)
+        val after = screen(second = "Viewed", extra = true)
         val change = UiTreeJson.changes(before, after)
         val updated = change["updated"]!!.jsonArray
-        // 树只报结构变化:新增节点 @e3 在;@e2 只改了文字(结构没变),由 elements 差异报,这里不再重复
+        // The tree reports only structural changes: the added node @e3 is there; @e2 only changed its text (structure unchanged), which the elements diff reports, so it is not repeated here
         assertEquals(listOf("w7/0/2"), updated.map { it.jsonObject["path"]!!.jsonPrimitive.content })
         assertEquals("@e3", updated[0].jsonObject["node"]!!.jsonObject["ref"]!!.jsonPrimitive.content)
         assertTrue(change["removed"]!!.jsonArray.isEmpty())

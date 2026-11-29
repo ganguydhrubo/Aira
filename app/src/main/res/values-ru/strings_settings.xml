@@ -320,7 +320,7 @@
         <item quantity="other">%1$d минуты</item>
     </plurals>
     <string name="settings_attachment_file_limit">Лимит на один загружаемый файл</string>
-    <string name="settings_attachment_file_limit_sub">Максимальный размер одного файла из вложений чата и импорта файлов с устройства; изображения WeChat и файлы с компьютера остаются с фиксированными лимитами. По умолчанию 200 МБ.</string>
+    <string name="settings_attachment_file_limit_sub">Максимальный размер одного файла из вложений чата и импорта файлов с устройства; изображения из чат-каналов и файлы с компьютера остаются с фиксированными лимитами. По умолчанию 200 МБ.</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="one">%1$d МБ</item>
         <item quantity="few">%1$d МБ</item>

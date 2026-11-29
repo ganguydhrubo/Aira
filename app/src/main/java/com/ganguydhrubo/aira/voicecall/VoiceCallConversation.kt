@@ -1,10 +1,10 @@
 package com.ganguydhrubo.aira.voicecall
 
-/** 一通通话挂在哪条会话上:每次打开都要落到同一条,之前通话里说的才接得上。 */
+/** Which conversation a call hangs on: it must land on the same one every time it is opened, so what was said in earlier calls can be picked up. */
 object VoiceCallConversation {
     /**
-     * [showing] 是聊天页此刻开着的会话。前台派出的任务会话([parentOf] 给得出前台会话的)不接通话,接回它的前台会话;
-     * 聊天页是空白新对话时 [claim] 占下一条(聊天页也停到这条上),下次打开就还是它,不会每次都新开一条。
+     * [showing] is the conversation the chat page has open right now. A task session dispatched by the front desk (one whose front-desk session [parentOf] can give) does not take the call; it goes back to its front-desk session;
+     * when the chat page is a blank new conversation, [claim] takes the next one (the chat page also stays on it), so the next time it is opened it is still that one, and a new one is not opened every time.
      */
     fun pick(showing: String?, parentOf: (String) -> String?, claim: () -> String): String =
         showing?.let { parentOf(it) ?: it } ?: claim()

@@ -1,0 +1,21 @@
+{
+  "id": "spotify-top-songs",
+  "goal": "Open the charts in Spotify and tell me the names of the first three songs on the Top 50 Global chart. Look only; do not play, save or download",
+  "apps": [
+    "com.spotify.music"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.spotify.music"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

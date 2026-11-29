@@ -21,10 +21,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
-/** 设置子页的返回:回到进入时的那一层,而不是直接跳回设置首页。 */
+/** Back from a settings sub-page: goes back to the level it was entered from, not straight to the settings home. */
 @RunWith(AndroidJUnit4::class)
 class SettingsBackTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -39,7 +39,7 @@ class SettingsBackTest {
         }
     }
 
-    /** 点一行:同名的组标题没有点击动作,跳过它。 */
+    /** Tap a row: a group heading with the same name has no click action, so it is skipped. */
     private fun open(text: String) {
         compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
     }
@@ -47,27 +47,27 @@ class SettingsBackTest {
     @Test
     fun pluginBackReturnsToAdvanced() {
         settings()
-        open("高级")
-        open("插件")
-        compose.onNodeWithText("安装插件").assertIsDisplayed()
+        open("Advanced")
+        open("Plugins")
+        compose.onNodeWithText("Install plugin").assertIsDisplayed()
 
         Espresso.pressBack()
-        compose.onNodeWithText("安装插件").assertDoesNotExist()
-        compose.onNodeWithText("高级").assertIsDisplayed()
+        compose.onNodeWithText("Install plugin").assertDoesNotExist()
+        compose.onNodeWithText("Advanced").assertIsDisplayed()
     }
 
     @Test
     fun checklistsAndWorkflowsBackReturnToRecommendations() {
         settings()
-        open("常用任务")
+        open("Saved tasks")
 
-        open("已存清单")
+        open("Saved checklists")
         Espresso.pressBack()
-        compose.onNodeWithText("流程").assertIsDisplayed()
+        compose.onNodeWithText("Multi-step tasks").assertIsDisplayed()
 
-        open("流程")
+        open("Multi-step tasks")
         Espresso.pressBack()
-        compose.onNodeWithText("已存清单").assertIsDisplayed()
+        compose.onNodeWithText("Saved checklists").assertIsDisplayed()
     }
 
     private class TrivialCipher : KeyCipher {

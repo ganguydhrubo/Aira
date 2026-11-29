@@ -11,30 +11,30 @@ import androidx.compose.ui.unit.sp
 import com.ganguydhrubo.aira.ui.theme.AiraShapes
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 跳转目标行高亮停留多久(毫秒)。 */
+/** How long the jump-target row stays highlighted (milliseconds). */
 internal const val JUMP_HIGHLIGHT_MS = 1_800L
 
-/** 竖线的位置(从左边算起);步骤点、转圈的中心都在这条线上。 */
+/** Position of the vertical line (from the left); the centers of step dots and spinners are both on this line. */
 internal val StepRail = 8.dp
 
-/** 输入栏外壳的左右留白;空态的推荐卡片也按它和输入框左右对齐。 */
+/** Left and right padding of the input bar shell; the recommended cards in the empty state also align with the input box by it. */
 internal val ComposerInset = 12.dp
 
 internal val FileTileShape = AiraShapes.Tile
 internal val EmptyLead = AiraType.Value
-/** 空对话的问候:比大标题轻一档(中粗),字距略收。 */
+/** The greeting of an empty conversation: one level lighter than the big title (medium weight), with slightly tighter letter spacing. */
 internal val EmptyGreeting = AiraType.LargeTitle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = (-0.3).sp)
 internal val BubbleText = AiraType.Body.copy(fontSize = 15.sp)
-/** 回答:正文字号,两端对齐(中文整段行尾整齐,最后一行除外)。 */
-/** Aira 回答的正文:左对齐(两端对齐会把字撑开)、行高约 1.55 倍(段内紧凑,段与段靠段距拉开)、字距略松。 */
+/** Answer: body font size, justified (so whole CJK paragraphs have neat line ends, except the last line). */
+/** Aira answer body: left-aligned (justification would stretch the letters), line height about 1.55 times (compact within a paragraph, with paragraphs separated by paragraph spacing), slightly looser letter spacing. */
 internal val AnswerText = AiraType.Body.copy(fontSize = 15.sp, lineHeight = 23.5.sp, letterSpacing = 0.2.sp, textAlign = TextAlign.Start)
 internal val NowText = AiraType.Value
 internal val ClockText = AiraType.Hint.copy(fontFeatureSettings = "tnum")
 internal val StepText = AiraType.Caption
 internal val StepCurrentText = AiraType.Caption.copy(fontWeight = FontWeight.Medium)
-/** 插话收成的小字:14sp,比正文淡一点点。 */
+/** Small text for interjections: 14sp, slightly lighter than the body. */
 internal val SupplementText = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
-/** 干活中插话的右侧胶囊:比用户气泡小一圈,右下尾角。 */
+/** The capsule on the right for an interjection while working: a size smaller than the user bubble, with a tail corner at the bottom right. */
 internal val SteerPillShape = RoundedCornerShape(14.dp, 14.dp, 5.dp, 14.dp)
 internal val NoteText = AiraType.Hint
 internal val DoneText = AiraType.Caption
@@ -46,8 +46,8 @@ internal val FileName = AiraType.Body.copy(fontWeight = FontWeight.Medium)
 internal val FileMeta = AiraType.Hint
 
 /**
- * 聊天回答的 Markdown 排版:正文深灰、加粗纯黑,段距 14(比行距多出约半行),标题不放大,列表点淡,
- * 引用和行内代码是比回答气泡深一级的浅色底。
+ * Markdown layout of chat answers: body in dark gray, bold in pure black, paragraph spacing 14 (about half a line more than the line spacing), headings not enlarged, list bullets light,
+ * quotes and inline code on a light background one level darker than the answer bubble.
  */
 internal fun chatMarkdownLook(c: com.ganguydhrubo.aira.ui.theme.AiraColors): com.ganguydhrubo.aira.ui.MarkdownLook {
     val deeper = if (c.isDark) androidx.compose.ui.graphics.Color(0x14FFFFFF) else androidx.compose.ui.graphics.Color(0xFFE9EBEF)

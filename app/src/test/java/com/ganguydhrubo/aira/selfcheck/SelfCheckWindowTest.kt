@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 自检读屏按窗口归属认控件,不把合并节点和最上层窗口的包名混为一谈。 */
+/** The self-check screen read recognises controls by window ownership, and does not confuse the merged node with the package name of the top window. */
 class SelfCheckWindowTest {
     @Test
     fun systemWindowAboveCompleteAiraContentIsReady() {

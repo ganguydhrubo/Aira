@@ -4,26 +4,26 @@ import com.ganguydhrubo.aira.core.model.usage.DeepSeekCost
 import kotlinx.serialization.Serializable
 
 /**
- * 一次运行的小结,全部由运行记录里的事件算出(纯函数,见 [of]),落盘后不随事件清理而丢(见 [RunMetricsStore])。
- * 时间都从 [RunEvent.TaskStarted] 算起:之前的准备(载入知识、连手机)不计。
+ * Summary of one run, computed entirely from the events in the run record (pure function, see [of]); it is saved so it is not lost when events are cleaned up (see [RunMetricsStore]).
+ * All times are counted from [RunEvent.TaskStarted]: earlier preparation (loading knowledge, connecting the phone) is not counted.
  *
- * - [totalMs]:开始到 [RunEvent.TaskEnded];没结束的([ended] 为 false)到最后一个事件。
- * - [firstFeedbackMs]:开始到用户第一次看到这次运行的实际进展——最早一条真执行了的模型回复到手([RunEvent.ModelReply.repliedAtMs],
- *   旧记录用它的 [RunEvent.atMs]):这时界面显示它的进度说明、要做的事或回答;或最早一条活动(回放不经模型时,第一步做完)。
- *   改派掉的轻量模型回复不算(用户看不到);回答逐段显示时第一段字会更早,没记录,不算。两样都没有为 null。
- * - [modelCalls]:模型回复事件数,即主循环的请求次数(含改派掉的轻量模型回复,[lightCalls] 是其中轻量模型的);
- *   [callsWithoutUsage] 是其中服务商没报用量的。token 是这些回复的用量之和([inputTokens] 含 [cachedTokens])。
- * - [allCalls] 等:运行期间经计量的全部外层逻辑调用([RunEvent.ModelCalls],含旁路调用和外层重试);
- *   [allHttpCalls] 是实际 HTTP 请求数(另含适配器内部重发),旧记录没有这项时为 null。
- * - [modelMs]:各次回复的请求耗时之和(最后一次请求发出到收完);之前失败的请求和退避另记在 [retryWaitMs]。
- * - [observeMs] / [actMs]:顶层工具调用(模型直接调的、回放的)的执行耗时,按执行入口给活动定的种类分:风险为只读的是读
- *   (读屏、读网页、列元素、截图、查资料……),其余是操作(点、输入、滑、打开 App……)。一批动作、页面脚本的外层调用里,
- *   子步中的读计入读、其余计入操作,不重复计;没有活动的控制类调用(等待、问用户、请确认、交给用户、说做不成)不算读也不算操作。
- *   [uiWaitMs] 是等界面的时间:单个工具里端口等界面稳定的部分(端口能报时才有,仍算在那次读或操作里),
- *   加上一批动作里各步做完后按条件等界面的时间——后者和单独调等待工具一样不算操作,落在 [otherMs] 里。
- * - [otherMs]:总时长减模型、读、操作,剩下的是等用户、重试退避、控制类调用、核查与其他开销。
- * - [steps]:主循环走到第几轮(真执行了的回复里最大的步号);[observeCalls] / [actCalls] 是读、操作各做了几次(含子步)。
- * - [outcome]:[RunEvent.TaskEnded.outcome],没结束为 unfinished;[failKind] 是失败的类别;[judged] 是交出回答后另判的结局。
+ * - [totalMs]: from start to [RunEvent.TaskEnded]; for unfinished runs ([ended] false) to the last event.
+ * - [firstFeedbackMs]: from start until the user first sees real progress of this run: the earliest model reply that was actually executed arrives ([RunEvent.ModelReply.repliedAtMs],
+ *   old records use its [RunEvent.atMs]), when the UI shows its progress note, planned actions or answer; or the earliest activity (the first step done, when replay skips the model).
+ *   Replies of a rerouted light model do not count (the user cannot see them); when the answer streams in pieces the first piece appears earlier but is not recorded, so it is not counted. null if neither exists.
+ * - [modelCalls]: number of model reply events, i.e. requests of the main loop (including rerouted light-model replies, of which [lightCalls] are light-model ones);
+ *   [callsWithoutUsage] are those where the provider reported no usage. Tokens are the sum of the usage of these replies ([inputTokens] includes [cachedTokens]).
+ * - [allCalls] etc.: all outer logical calls metered during the run ([RunEvent.ModelCalls], including side calls and outer retries);
+ *   [allHttpCalls] is the actual number of HTTP requests (also including resends inside adapters); null for old records that lack it.
+ * - [modelMs]: sum of the request time of each reply (from the last request sent to the full reply); earlier failed requests and backoff are recorded separately in [retryWaitMs].
+ * - [observeMs] / [actMs]: execution time of top-level tool calls (called directly by the model, or replayed), split by the kind the activity was given at the execution entry: those with read-only risk are reads
+ *   (reading the screen, reading web pages, listing elements, screenshots, looking things up...), the rest are actions (tap, type, swipe, open App...). For the outer call of a batch of actions or a page script,
+ *   reads among the sub-steps count as reads and the rest as actions, with no double counting; control calls with no activity (wait, ask the user, ask for confirmation, hand to the user, say it cannot be done) count as neither read nor action.
+ *   [uiWaitMs] is time waiting for the UI: the part where the port waits for the UI to settle inside one tool (only when the port can report it, still counted inside that read or action),
+ *   plus the time waiting on a condition for the UI after each step of a batch of actions finishes; the latter, like a separate wait tool call, is not counted as action and falls into [otherMs].
+ * - [otherMs]: total time minus model, reads and actions; what remains is waiting for the user, retry backoff, control calls, checking and other overhead.
+ * - [steps]: which round the main loop reached (the largest step number among replies actually executed); [observeCalls] / [actCalls] are how many reads and actions were done (including sub-steps).
+ * - [outcome]: [RunEvent.TaskEnded.outcome], unfinished if not ended; [failKind] is the failure category; [judged] is the outcome judged separately after the answer was delivered.
  */
 @Serializable
 data class RunMetrics(
@@ -58,15 +58,15 @@ data class RunMetrics(
 ) {
     val otherMs: Long get() = (totalMs - modelMs - observeMs - actMs).coerceAtLeast(0)
 
-    /** 输入加输出(缓存命中含在输入里)。 */
+    /** Input plus output (cache hits are included in the input). */
     val tokens: Long get() = inputTokens + outputTokens
 
-    /** 办成了:报了成功(含没能核实的),交出回答后也没判成只办了一部分或办不到。 */
+    /** Got it done: reported success (including ones that could not be verified), and after the answer was delivered was not judged as only partly done or impossible. */
     val succeeded: Boolean get() = outcome in SUCCESS && judged !in NOT_DONE
 
     /**
-     * 按事件顺序累计;[build] 随时可调。运行记录的写线程用它边写边算,不必在收尾时重读整份记录。
-     * 只留每个工具结果的几项数字,不留原文。
+     * Accumulates in event order; [build] can be called at any time. The run record's write thread uses it to compute while writing, without rereading the whole record at the end.
+     * Keeps only a few numbers of each tool result, not the original text.
      */
     class Builder(private val runId: String = "") {
         private class Tool(val step: Int, val source: String, val callId: String?, val durationMs: Long, val waitMs: Long)
@@ -88,7 +88,7 @@ data class RunMetrics(
         private var steps = 0
         private var judged: String? = null
         private val tools = mutableListOf<Tool>()
-        /** (来源, 步, 调用 id) → 活动种类(observe / act)。 */
+        /** (source, step, call id) -> activity kind (observe / act). */
         private val kinds = HashMap<Triple<String, Int, String?>, String>()
 
         fun add(e: RunEvent) {
@@ -125,7 +125,7 @@ data class RunMetrics(
             if (firstFeedback == null || at < firstFeedback!!) firstFeedback = at
         }
 
-        /** 没有开始事件(记录开了却没跑起来)时为 null。 */
+        /** null when there is no start event (the record was opened but the run never started). */
         fun build(): RunMetrics? {
             val start = started ?: return null
             val end = ended
@@ -136,13 +136,13 @@ data class RunMetrics(
             for (t in top) {
                 val kind = kindOf(t)
                 val inner = nested.filter { it.step == t.step }
-                // 外层调用的耗时已含子步:子步里的读计入读,余下的算操作
+                // The outer call's time already includes its sub-steps: reads among the sub-steps count as reads, the rest as actions
                 val innerObserve = inner.filter { kindOf(it) == OBSERVE }.sumOf { it.durationMs }.coerceAtMost(t.durationMs)
                 when {
                     kind == OBSERVE -> observe += t.durationMs
-                    // 外层调用记的 waitMs 是子步之后按条件等界面的时间,不在子步里,也不算操作
+                    // The waitMs recorded on the outer call is the conditional UI wait after the sub-steps; it is not inside the sub-steps and does not count as action
                     inner.isNotEmpty() -> { observe += innerObserve; act += (t.durationMs - innerObserve - t.waitMs).coerceAtLeast(0) }
-                    // 为节奏补的停留(waitMs)算等待,不算操作
+                    // The dwell added for pacing (waitMs) counts as waiting, not as action
                     kind != null -> act += (t.durationMs - t.waitMs).coerceAtLeast(0)
                     else -> Unit
                 }
@@ -187,19 +187,19 @@ data class RunMetrics(
         private const val OBSERVE = "observe"
         private const val ACT = "act"
         private const val ROLE_LIGHT = "light"
-        /** 包在外层调用里的子步:一批动作里的一步、页面脚本里的一个动作。 */
+        /** A sub-step wrapped in an outer call: one step of a batch of actions, or one action in a page script. */
         private val NESTED = setOf("batch", "script")
         private val SUCCESS = setOf("succeeded", "unverified")
         private val NOT_DONE = setOf("partial", "not_possible")
 
-        /** 一次运行的小结;没有开始事件时为 null。 */
+        /** Summary of one run; null when there is no start event. */
         fun of(events: List<RunEvent>, runId: String = ""): RunMetrics? = Builder(runId).apply { events.forEach(::add) }.build()
     }
 }
 
 /**
- * 多次运行的汇总([of]):办成率、用时与第一次反馈的中位数、平均来回次数与 token,以及时间的去向(各项之和占总时长之和)。
- * 第一次反馈只在有这一项的运行里取中位数;一次都没有为 null。
+ * Aggregate of several runs ([of]): success rate, median of time and first feedback, average round trips and tokens, and where the time went (each item's sum as a share of the total time sum).
+ * The median of first feedback is taken only over runs that have it; null if none do.
  */
 data class RunStats(
     val runs: Int,
@@ -231,7 +231,7 @@ data class RunStats(
             otherMs = runs.sumOf { it.otherMs },
         )
 
-        /** 中位数;偶数个取中间两个的平均(向下取整)。空表为 null。 */
+        /** Median; for an even count, the average of the middle two (rounded down). Null for an empty list. */
         fun median(xs: List<Long>): Long? {
             if (xs.isEmpty()) return null
             val s = xs.sorted()

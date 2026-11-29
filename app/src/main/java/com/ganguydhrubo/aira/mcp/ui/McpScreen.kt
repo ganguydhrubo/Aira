@@ -63,7 +63,7 @@ import com.ganguydhrubo.aira.device.ui.DeviceAccessSection
 import com.ganguydhrubo.aira.memory.ui.Link
 import com.ganguydhrubo.aira.settings.ui.RelaySection
 
-/** 展示现有连接状态,不把启用开关或监听端口当作电脑已连接。刷新仍只在本页,沿用两秒间隔。 */
+/** Shows the existing connection state, and does not take the enable switch or the listening port as the computer being connected. Refresh stays on this page only, keeping the two-second interval. */
 @Composable
 fun McpScreen(runtime: McpRuntime, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -117,7 +117,7 @@ fun McpScreen(runtime: McpRuntime, onBack: () -> Unit) {
     )
 }
 
-/** 一份只读页面快照。引导选择和折叠状态不写入连接设置。 */
+/** A read-only page snapshot. The guided choice and the fold state are not written into the connection settings. */
 internal data class ComputerAccessUi(
     val server: McpServerState,
     val networkEnabled: Boolean,
@@ -189,7 +189,7 @@ internal fun ComputerAccessPage(
                 }
                 ListRow(
                     AiraIcons.Link, stringResource(R.string.mcp_port_title), ui.port.toString(),
-                    // 端口被占时换一个;改动即重绑并按新端口重写电脑上的连接脚本
+                    // When the port is taken pick another; a change rebinds at once and rewrites the connection script on the computer by the new port
                     onClick = { editingPort = true },
                 )
             }
@@ -210,7 +210,7 @@ internal fun ComputerAccessPage(
     }
 }
 
-/** 监听端口的编辑:默认 8765 一个快捷项,别的口在输入框里填(1024–65535)。 */
+/** Editing the listening port: a default 8765 quick option, and other ports are typed in the input box (1024-65535). */
 @Composable
 private fun PortDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     var custom by remember { mutableStateOf(if (current != McpSettings.DEFAULT_PORT) current.toString() else "") }
@@ -335,7 +335,7 @@ private fun NetworkGuide(ui: ComputerAccessUi, mcp: Boolean, onNetworkEnabled: (
                 kind = ButtonKind.Text, size = ButtonSize.Small)
         }
         if (preview) {
-            // 预览只用占位符;真实令牌只在用户点击复制时进入剪贴板。
+            // The preview uses only a placeholder; the real token enters the clipboard only when the user taps copy.
             val config = McpRuntime.clientConfig(address?.let { McpRuntime.url(it, ui.port) } ?: "<address>", "<token>")
             CommandText(config, Modifier.testTag("computer-config-preview"))
         }

@@ -64,7 +64,7 @@ class McpServerTest {
             submitted = spec
             McpTaskLink(spec.id, bus)
         })
-        val link = server.submitTask("查资料", "remote")
+        val link = server.submitTask("Look up material", "remote")
         assertEquals(RunOrigin.Mcp, submitted?.provenance?.origin)
         assertEquals(Attendance.Unattended, submitted?.provenance?.attendance)
         val received = mutableListOf<RunEvent>()

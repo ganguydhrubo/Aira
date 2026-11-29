@@ -13,8 +13,8 @@ import com.ganguydhrubo.aira.core.screen.uistate.focus
 private const val SURFACE = "surface"
 
 /**
- * 说的是哪块屏的通用工具(确认、接管、报障碍):本任务有两块以上的屏时多一个 surface 参数,
- * 不给时是最近一次屏幕工具的那块。分发器在调用前按它记下在操作哪块屏,工具照常用此刻那块屏。
+ * Generic tools that refer to a screen (confirm, take over, report an obstacle): when the task has two or more screens there is an extra surface parameter;
+ * when it is not given it is the screen of the most recent screen tool. The dispatcher records which screen is being operated before the call, and the tool uses that screen as usual.
  */
 internal interface SurfaceAware : AgentTool {
     override fun def(ctx: ToolContext): ToolDef {
@@ -25,7 +25,7 @@ internal interface SurfaceAware : AgentTool {
 
     override fun aimAt(o: JsonObject): String? = o.argStr(SURFACE)
 
-    /** 给了 surface 时核对它是本任务的一块屏。 */
+    /** When surface is given, checks that it is one of this task's screens. */
     fun checkSurface(a: Args, ctx: ToolContext) {
         val id = a.str(SURFACE) ?: return
         if (ctx.focus[id] == null) throw ArgError(SURFACE, "must be one of ${ctx.focus.surfaces.joinToString("|") { it.id }}")

@@ -36,13 +36,13 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * 在一个标签的主框架里建隔离世界跑页面脚本(web_script)。
- * 发件箱只在这个隔离世界里,页面自己的脚本看不到;模型代码在里面拿不到任何页面对象(见 [PageScriptProtocol]),
- * 脚本的每个 `aira.*` 调用放进发件箱,由一直挂着的取件求值([PageScriptProtocol.TAKE])交回来,一次一个交给 [ScriptBridge](Aira 的动作路径),结果用 `Runtime.evaluate` 在同一个世界里回传。
- * 兜底:脚本发起的网络请求、没有 aira 动作在做时主框架的跳转(后者先 `Page.stopLoading`)都让脚本以错误结束。
- * 整页跳走会销毁隔离世界,脚本就停在那里(返回 [ScriptRun.Navigated])。
- * 时限只算脚本自己的时间:aira 动作在做(含等锁屏关卡)时不走表;到时限先等手上的动作做完再收尾。
- * [preflight] 每个 aira 调用之前查一次标签(接管中、崩溃),不为 null 就结束脚本。
+ * Builds isolated worlds in a tab's main frame to run page scripts (web_script).
+ * The outbox is only in this isolated world, and the page's own scripts cannot see it; model code cannot get any page object in it (see [PageScriptProtocol]),
+ * every `aira.*` call of the script goes into the outbox and is handed back by a permanently pending take evaluation ([PageScriptProtocol.TAKE]), handed one at a time to [ScriptBridge] (Aira's action path), and the result is passed back in the same world with `Runtime.evaluate`.
+ * Backstop: network requests the script initiates, and main frame navigation while no aira action is in progress (the latter first `Page.stopLoading`), both make the script end with an error.
+ * A whole-page navigation destroys the isolated world, and the script stops there (returns [ScriptRun.Navigated]).
+ * The time limit counts only the script's own time: while an aira action is in progress (including waiting at the screen-lock gate) the clock does not run; at the limit it first waits for the action in hand to finish and then wraps up.
+ * [preflight] checks the tab before each aira call (in handover, crashed), and a non-null result ends the script.
  */
 class PageScriptRunner(
     private val session: CdpSession,
@@ -54,14 +54,14 @@ class PageScriptRunner(
         val world = PageScriptProtocol.WORLD_PREFIX + UUID.randomUUID()
         val outcome = CompletableDeferred<ScriptRun>()
         val calls = Channel<ScriptCall>(Channel.UNLIMITED)
-        // 拿着它时有一个动作在做;收尾前要等它做完,动作不能做到一半被打断
+        // While it is held an action is in progress; before wrap-up it waits for it to finish, and an action must not be interrupted halfway
         val busy = Mutex()
         val context = AtomicInteger(-1)
         val gone = AtomicBoolean(false)
         val mainFrame = AtomicReference<String?>(null)
         val reader = AtomicInteger(-1)
 
-        // 先订阅再建世界:事件流不重放
+        // Subscribe first and then build the world: the event stream does not replay
         launch(start = CoroutineStart.UNDISPATCHED) {
             session.events.collect { e ->
                 if (e.sessionId != sessionId) return@collect
@@ -69,7 +69,7 @@ class PageScriptRunner(
                 when (e.method) {
                     "Runtime.executionContextDestroyed" -> if (p.int("executionContextId") == context.get()) gone.set(true)
                     "Runtime.executionContextsCleared" -> gone.set(true)
-                    // 不开 Runtime 时没有上下文销毁的事件:主框架换了文档,世界就没了
+                    // With Runtime not enabled there are no context-destroyed events: when the main frame changes document the world is gone
                     "Page.frameNavigated" -> if (mainFrameNavigated(p, mainFrame.get())) gone.set(true)
                     "Network.requestWillBeSent" -> if (context.get() >= 0 && PageScriptProtocol.requestFromScript(p)) {
                         outcome.complete(ScriptRun.Failed(BLOCKED_NETWORK, "the script sent a network request (${p.requestUrl()}); scripts may only read the page"))
@@ -94,7 +94,7 @@ class PageScriptRunner(
                 return@coroutineScope ScriptRun.Failed(DEVTOOLS_UNAVAILABLE, "the page did not answer in time")
             }
 
-            // 一直挂着一个取件:脚本的 aira 调用一条条交回来;收尾(__airaEnd)交回 null,世界没了求值失败,都就此停
+            // A take is always pending: the script's aira calls are handed back one by one; wrap-up (__airaEnd) hands back null, the world being gone makes the evaluation fail, and both stop here
             launch {
                 while (!outcome.isCompleted) {
                     val r = try {
@@ -115,7 +115,7 @@ class PageScriptRunner(
 
             launch {
                 outcome.complete(try {
-                    // 不设上限:时限由下面的表管(动作在做时不走表)
+                    // No limit: the time limit is managed by the clock below (it does not run while an action is in progress)
                     val r = session.send("Runtime.evaluate", buildJsonObject {
                         put("expression", PageScriptProtocol.run(code)); put("contextId", contextId)
                         put("awaitPromise", true); put("returnByValue", true)
@@ -127,7 +127,7 @@ class PageScriptRunner(
                         else -> ScriptRun.Done((r["result"] as? JsonObject)?.get("value")?.let { it as? JsonPrimitive }?.takeIf { it.isString }?.content)
                     }
                 } catch (e: CdpException) {
-                    // 世界随整页跳转没了,脚本的 Promise 也就没了
+                    // The world is gone with the whole-page navigation, and the script's Promise is gone with it
                     if (gone.get() || CONTEXT_GONE.containsMatchIn(e.errorMessage)) ScriptRun.Navigated else ScriptRun.Failed("script_error", e.errorMessage)
                 })
             }
@@ -161,7 +161,7 @@ class PageScriptRunner(
                 }
             }
 
-            // 只在没有动作在做时走表
+            // The clock runs only when no action is in progress
             launch {
                 var left = timeoutMs
                 while (left > 0) {
@@ -185,7 +185,7 @@ class PageScriptRunner(
                     } catch (e: Exception) {
                         true
                     }
-                    // 收尾都等不到回应:脚本在跑同步死循环,占着页面。只在这时打断(没在跑时打断会误伤页面下一段脚本)
+                    // Not even wrap-up gets a response: the script is in a synchronous infinite loop, holding up the page. Interrupt only then (interrupting when it is not running would hurt the page's next script)
                     if (!ended) runCatching { session.send("Runtime.terminateExecution", JsonObject(emptyMap()), sessionId, STEP_TIMEOUT_MS) }
                 }
             }
@@ -195,7 +195,7 @@ class PageScriptRunner(
 
     private class Worlds(val frameId: String, val script: Int, val reader: Int)
 
-    /** 在读取世界里照校验过的参数读 DOM,只拿回纯数据。 */
+    /** Reads the DOM by the validated parameters in the read world, and takes back only plain data. */
     private suspend fun readPage(ctx: Int, spec: JsonObject): JsonObject {
         val r = session.send("Runtime.evaluate", buildJsonObject {
             put("expression", PageScriptProtocol.read(spec)); put("contextId", ctx); put("returnByValue", true)
@@ -209,11 +209,11 @@ class PageScriptRunner(
     }
 
     /**
-     * 建两个隔离世界:脚本世界(发件箱、`aira`、跑模型代码,拿不到页面对象)和读取世界(只有 Aira 固定的读取器)。
+     * Builds two isolated worlds: the script world (outbox, `aira`, runs model code, cannot reach page objects) and the read world (only Aira's fixed reader).
      */
     private suspend fun setUp(world: String): Worlds {
-        // 不开 Runtime:开着它时页面能察觉到调试器(有的网站因此一直重载);隔离世界和求值都不需要它
-        // 兜底要看的事件:跳转请求、网络请求(已开着的再开一次无妨)
+        // Runtime is not enabled: with it on the page can notice the debugger (some sites keep reloading because of that); neither the isolated worlds nor evaluation need it
+        // Events to watch for the backstop: navigation requests, network requests (enabling an already enabled one does no harm)
         session.send("Page.enable", JsonObject(emptyMap()), sessionId, STEP_TIMEOUT_MS)
         session.send("Network.enable", JsonObject(emptyMap()), sessionId, STEP_TIMEOUT_MS)
         val frameId = session.send("Page.getFrameTree", JsonObject(emptyMap()), sessionId, STEP_TIMEOUT_MS)["frameTree"]
@@ -221,7 +221,7 @@ class PageScriptRunner(
             ?: throw CdpException(0, "no main frame", "Page.getFrameTree")
         val ctx = session.send("Page.createIsolatedWorld", buildJsonObject {
             put("frameId", frameId); put("worldName", world)
-            // 协议里的参数名就是这么拼的
+            // This is how the parameter names in the protocol are spelled
             put("grantUniveralAccess", false)
         }, sessionId, STEP_TIMEOUT_MS)["executionContextId"]?.jsonPrimitive?.intOrNull
             ?: throw CdpException(0, "no execution context", "Page.createIsolatedWorld")
@@ -235,7 +235,7 @@ class PageScriptRunner(
         return Worlds(frameId, ctx, readerCtx)
     }
 
-    /** 装不上就不跑模型代码。 */
+    /** If it cannot be installed the model code is not run. */
     private suspend fun install(ctx: Int, source: String) {
         val r = session.send("Runtime.evaluate", buildJsonObject {
             put("expression", source); put("contextId", ctx); put("returnByValue", true)

@@ -2,47 +2,47 @@ package com.ganguydhrubo.aira.voicecall
 
 import com.ganguydhrubo.aira.core.frontdesk.DeskWords
 
-/** 回声窗容量:只保留助手最近说过的这么多个字,更早的内容不再参与回声判定。 */
+/** The echo window capacity: only this many of the assistant's most recent characters are kept, and earlier content no longer takes part in echo judgement. */
 const val ECHO_WINDOW_CAPACITY_CHARS = 500
 
 /**
- * 语音请求执行安全闸:通话里模型调前台工具时带的用户原话(words),必须先过这五条规则才允许执行,
- * 宁可拒执行,不可误执行。
+ * Voice request execution safety gate: the user's original words (words) carried when the model calls a front-desk tool in a call must first pass these five rules before execution is allowed,
+ * and it is better to refuse to execute than to execute by mistake.
  *
- * ① 无当轮转写 → Reject;② callId 已见过(含跨轮重放)→ Reject;③ utterance 归一化后不是当轮转写
- * 的子串 → Reject——单向包含:模型可以只摘用户说的片段,不能往里添用户没说的话;
- * ④ 当轮整句转写大半是回声窗里助手刚说过的话(播音回流成了用户转写)→ Reject。按整句判,不按模型摘的片段判:
- * 用户从刚念的问题里挑一个选项回答(「七点还是八点?」→「七点吧」)不算回声;太短的一句(不到
- * [ECHO_MIN_CHARS] 个字)分不清是回声还是简短回答,也不算;
- * ⑤ 通过 → Accept(用户整句原文)。交给后台的永远是整句——模型摘片段只用来核对,摘掉否定词、条件改不了用户的意思。
- * 一句话可以办几件事:放行不消费转写,同一轮里各次调用都带整句,各件办哪部分由前台的标题、备注说明;
- * 用户下一轮开口([onUserTurnStart])或新转写登记时,上一轮转写作废。
+ * (1) no transcript for this turn -> Reject; (2) callId already seen (including cross-turn replay) -> Reject; (3) the normalised utterance is not a substring of this turn's transcript
+ * -> Reject - one-way containment: the model may quote only a fragment of what the user said, and must not add words the user did not say;
+ * (4) most of this turn's whole-sentence transcript is what the assistant just said in the echo window (playback came back as the user transcript) -> Reject. Judged by the whole sentence, not by the fragment the model quoted:
+ * the user picking one option from the question just read out to answer ("six or eight?" -> "six please") does not count as echo; a sentence that is too short (under
+ * [ECHO_MIN_CHARS] characters) cannot be told apart as echo or a short answer, and does not count either;
+ * (5) pass -> Accept (the user's whole original sentence). What is handed to the background is always the whole sentence - the model's fragment is only used for checking, and cutting out negations or conditions cannot change what the user meant.
+ * One sentence may ask for several things: accepting does not consume the transcript, every call in the same turn carries the whole sentence, and which part each does is explained by the desk's title and notes;
+ * when the user speaks in the next turn ([onUserTurnStart]) or a new transcript is registered, the previous turn's transcript is void.
  *
- * 它也是这通电话给前台执行器的原话核对([DeskWords]):过闸时 words 已换成整句,执行时再核对一遍是放行过的。
+ * It is also this call's check of the original words for the front-desk executor ([DeskWords]): at the gate the words have already been replaced by the whole sentence, and checking again at execution is of what was let through.
  *
- * @param echoWindow 助手已说内容的环形缓冲,容量 [ECHO_WINDOW_CAPACITY_CHARS] 字。
+ * @param echoWindow a ring buffer of what the assistant has said, with capacity [ECHO_WINDOW_CAPACITY_CHARS] characters.
  */
 class VoiceCallRequest(
     private val echoWindow: RingBuffer<String> = RingBuffer(ECHO_WINDOW_CAPACITY_CHARS),
 ) : DeskWords {
-    /** offer 过的 callId 即刻作废:即使当时被拒,之后用同一 callId 重放也一律 Reject。 */
+    /** An offered callId is void at once: even if it was rejected at the time, replaying it later with the same callId is always Reject. */
     private val seenCallIds = mutableSetOf<String>()
 
-    /** 当轮用户转写,只留最新一条;用户下一轮开口时作废。 */
+    /** The user transcript of this turn, keeping only the latest; void when the user speaks in the next turn. */
     private var currentTranscript: String? = null
 
-    /** 最近放行过的原话(过闸的转写、用户打的字),前台执行工具时据此核对;只留最近 [ACCEPTED_KEPT] 条。 */
+    /** The original words accepted recently (transcripts that passed the gate, what the user typed), checked against when the front desk executes a tool; only the most recent [ACCEPTED_KEPT] are kept. */
     private val accepted = ArrayDeque<String>()
 
-    /** 这句是最近放行过的用户原话时原样返回(过闸时已是整句)。 */
+    /** Returns the sentence as it is when it is an original user sentence accepted recently (it was already a whole sentence at the gate). */
     @Synchronized
     override fun said(fragment: String): String? = fragment.takeIf { it in accepted }
 
-    /** 取消只认最近放行的那一句:用户此刻说的,不是更早的。 */
+    /** Cancel accepts only the most recently accepted sentence: what the user says now, not something earlier. */
     @Synchronized
     override fun saidNow(fragment: String): String? = fragment.takeIf { it == accepted.lastOrNull() }
 
-    /** 用户打的字本就是亲述(闸防的是模型伪造),直接记成放行过的原话。 */
+    /** What the user typed is first-hand speech to begin with (the gate guards against the model forging), so it is recorded directly as accepted original words. */
     @Synchronized
     fun acceptTyped(text: String) {
         remember(text)
@@ -54,13 +54,13 @@ class VoiceCallRequest(
         while (accepted.size > ACCEPTED_KEPT) accepted.removeFirst()
     }
 
-    /** 用户又开口了:上一轮的转写不再能授权任何调用。 */
+    /** The user spoke again: the previous turn's transcript can no longer authorise any call. */
     @Synchronized
     fun onUserTurnStart() {
         currentTranscript = null
     }
 
-    /** 登记当轮 final+complete 的用户转写;新一轮覆盖旧转写。 */
+    /** Registers this turn's final+complete user transcript; a new turn overwrites the old transcript. */
     @Synchronized
     fun onUserTranscript(text: String) {
         currentTranscript = text
@@ -72,11 +72,11 @@ class VoiceCallRequest(
         val transcript = currentTranscript ?: return VoiceCallDecision.Reject
         val normalizedUtterance = normalizeForMatch(utterance)
         val normalizedTranscript = normalizeForMatch(transcript)
-        // 空串是任何串的子串,归一化后为空宁可拒执行
+        // An empty string is a substring of any string, so when it is empty after normalisation it is better to refuse to execute
         if (normalizedUtterance.isEmpty() || normalizedTranscript.isEmpty()) {
             return VoiceCallDecision.Reject
         }
-        // ③ 单向包含:模型给的 utterance 必须落在当轮转写里;比转写还长就是把用户没说的话塞进来了
+        // (3) one-way containment: the utterance the model gives must fall inside this turn's transcript; being longer than the transcript means words the user did not say were stuffed in
         if (normalizedUtterance !in normalizedTranscript) {
             return VoiceCallDecision.Reject
         }
@@ -92,30 +92,30 @@ class VoiceCallRequest(
 }
 
 sealed interface VoiceCallDecision {
-    /** 放行,携带原始(未归一化)的当轮用户整句转写。 */
+    /** Accept, carrying the original (unnormalised) whole-sentence user transcript of this turn. */
     data class Accept(val text: String) : VoiceCallDecision
 
     data object Reject : VoiceCallDecision
 }
 
-/** 归一化:去空白、去标点、统一小写,只留字母与数字(含 CJK 表意字符)。 */
+/** Normalisation: removes whitespace and punctuation, unifies lower case, and keeps only letters and digits (including CJK ideographs). */
 private fun normalizeForMatch(text: String): String =
     text.lowercase().filter(Char::isLetterOrDigit)
 
-/** 一句至少这么多个字(归一化后)才可能判成回声。 */
+/** A sentence must have at least this many characters (after normalisation) before it can be judged as echo. */
 private const val ECHO_MIN_CHARS = 4
 
-/** 回声盖住一句的比例到这个份上,就当这句是播音回流。 */
+/** When the echo covers this proportion of a sentence, the sentence is taken as playback coming back. */
 private const val ECHO_COVER_RATIO = 0.8
 
-/** 归一化后的整句 [turn] 里,和回声 [echo] 最长的一段公共连续内容盖住了这句的大半(且这段不太短)。 */
+/** In the normalised whole sentence [turn], the longest common continuous stretch with the echo [echo] covers most of the sentence (and the stretch is not too short). */
 private fun isMostlyEcho(turn: String, echo: String): Boolean {
     if (turn.length < ECHO_MIN_CHARS || echo.isEmpty()) return false
     val covered = longestCommonRun(turn, echo)
     return covered >= ECHO_MIN_CHARS && covered >= turn.length * ECHO_COVER_RATIO
 }
 
-/** 两串最长公共连续子串的长度(按行滚动的动态规划)。 */
+/** The length of the longest common substring of two strings (a dynamic programme rolled by row). */
 private fun longestCommonRun(a: String, b: String): Int {
     var best = 0
     var previous = IntArray(b.length + 1)
@@ -133,8 +133,8 @@ private fun longestCommonRun(a: String, b: String): Int {
 }
 
 /**
- * 按字符计容量的环形缓冲:逐条追加,总字符数超出 [capacityChars] 时从最旧整条丢弃;
- * 单条超过容量只保留尾部最近的内容。
+ * A ring buffer with capacity counted in characters: entries are appended one by one, and when the total characters exceed [capacityChars] the whole oldest entry is dropped;
+ * a single entry over capacity keeps only the most recent tail.
  */
 class RingBuffer<T : CharSequence>(private val capacityChars: Int) {
     init {

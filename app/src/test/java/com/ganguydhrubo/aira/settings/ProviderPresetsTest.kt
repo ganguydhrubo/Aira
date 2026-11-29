@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.settings
 
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.i18n.tr
 import com.ganguydhrubo.aira.settings.ui.models.AddForm
 import org.junit.Assert.assertEquals
@@ -12,11 +12,11 @@ import org.junit.Rule
 import org.junit.Test
 
 class ProviderPresetsTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private fun preset(label: String) = ProviderPresets.all.single { it.label == label }
 
-    /** 地址、名字不重复(按地址认预设);云端的都走 https,明文 http 只给自己机器上跑的。 */
+    /** Addresses and names are not duplicated (presets are recognised by address); cloud ones all use https, plain http is only for services running on your own machine. */
     @Test fun urlsAreUniqueAndOnlySelfHostedUsePlainHttp() {
         val withUrl = ProviderPresets.all.filter { it.baseUrl.isNotEmpty() }
         assertEquals(withUrl.size, withUrl.map { it.baseUrl }.distinct().size)
@@ -28,12 +28,12 @@ class ProviderPresetsTest {
         }
     }
 
-    /** 自己跑的服务:地址可改、Key 可不填,名字仍用预设名;云端预设地址不给改、Key 必填。 */
+    /** Self-run services: the address can be changed, the Key can be left empty, and the name still uses the preset name; cloud preset addresses cannot be changed and the Key is required. */
     @Test fun selfHostedPresetsHaveEditableUrlAndOptionalKey() {
         val ollama = AddForm.of(preset("Ollama")).copy(baseUrl = "http://192.168.1.20:11434/v1")
         assertTrue(ollama.urlEditable)
         assertFalse(ollama.keyRequired)
-        assertTrue("不填 Key 也能测试", ollama.canTest)
+        assertTrue("Can test without a Key", ollama.canTest)
         assertEquals("Ollama", ollama.providerName)
         val openAi = AddForm.of(preset("OpenAI"))
         assertFalse(openAi.urlEditable)
@@ -42,7 +42,7 @@ class ProviderPresetsTest {
         assertTrue(openAi.copy(apiKey = "sk").canTest)
     }
 
-    /** 主机名对得上就认出是哪家(路径不论);自己跑的服务、认不出的地址不算。 */
+    /** A matching host name identifies the provider (path ignored); self-run services and unrecognised addresses do not count. */
     @Test fun presetByHost() {
         assertEquals("Gemini", ProviderPresets.forHost("https://generativelanguage.googleapis.com")?.label)
         assertEquals("Gemini", ProviderPresets.forHost(" https://generativelanguage.googleapis.com/v1beta/openai/ ")?.label)
@@ -54,23 +54,23 @@ class ProviderPresetsTest {
         assertNull(ProviderPresets.forHost("https://models.example.com/v1"))
         assertNull(ProviderPresets.forHost("http://127.0.0.1:11434/v1"))
         assertNull(ProviderPresets.forHost("not a url"))
-        // 每个有地址、不是自己跑的预设都认得出自己
+        // Every preset that has an address and is not self-run recognises itself
         ProviderPresets.all.filter { it.baseUrl.isNotEmpty() && !it.selfHosted }.forEach {
             assertEquals(it.label, ProviderPresets.forHost(it.baseUrl)?.label)
         }
     }
 
-    /** DeepSeek 的 V4 两个模型上下文都是 1M:窗口按旧默认 64k 时压缩频繁改写前缀,前缀缓存整段失效。 */
+    /** Both DeepSeek V4 models have a 1M context: with the old default window of 64k, compression rewrote the prefix often and the whole prefix cache was invalidated. */
     @Test fun deepSeekPresetUsesTheFullWindow() {
         val deepseek = preset("DeepSeek")
         assertEquals(1_000_000, deepseek.capabilities.contextTokens)
         assertFalse(deepseek.capabilities.vision)
     }
 
-    /** 预置的思考档位只来自官方文档:DeepSeek 的 reasoning_effort 可能值是 none/low/high/max(none 关思考),别名不预置。 */
+    /** Preset thinking tiers come only from the official docs: the possible DeepSeek reasoning_effort values are none/low/high/max (none turns thinking off), and aliases are not preset. */
     @Test fun reasoningLevelsAreCuratedAndOfficialOnly() {
         assertEquals(listOf("none", "low", "high", "max"), preset("DeepSeek").reasoningLevels)
-        // 没核实的店家一律不预置,界面上照旧不出档位(见 ReasoningOptions)
+        // Vendors that are not verified are never preset, and the UI still shows no tiers (see ReasoningOptions)
         ProviderPresets.all.filter { it.label != "DeepSeek" }.forEach { p ->
             assertEquals(p.label, emptyList<String>(), p.reasoningLevels)
         }
@@ -88,7 +88,7 @@ class ProviderPresetsTest {
         assertTrue(form.copy(apiKey = "test-key").canTest)
     }
 
-    /** Coding Plan 的 Key 和标准 API 不通用;地址要落在官方分开的 OpenAI 兼容端点上。 */
+    /** The Coding Plan Key is not interchangeable with the standard API; the address must land on the officially separate OpenAI-compatible endpoint. */
     @Test fun codingPlanUsesItsOwnDocumentedEndpoint() {
         val standard = preset("Zhipu GLM")
         val coding = preset("Zhipu GLM Coding Plan")
@@ -97,7 +97,7 @@ class ProviderPresetsTest {
         assertNotEquals(standard.baseUrl, coding.baseUrl)
     }
 
-    /** Cloudflare Workers AI 预设要求用户替换 {account_id}，地址可编辑，且能按模板匹配实际端点。 */
+    /** The Cloudflare Workers AI preset requires the user to replace {account_id}, the address is editable, and it can match the actual endpoint by template. */
     @Test fun cloudflarePresetRequiresAccountIdAndHasEditableUrl() {
         val cf = preset("Cloudflare Workers AI")
         assertEquals(ProviderConfig.Kind.OpenAiCompat, cf.kind)
@@ -108,7 +108,7 @@ class ProviderPresetsTest {
         val form = AddForm.of(cf)
         assertTrue(cf.urlEditable)
         assertTrue(form.isCloudflare)
-        assertFalse("Cloudflare 单独展示 Account ID 输入项，隐藏原始 URL 输入框", form.urlEditable)
+        assertFalse("Cloudflare shows the Account ID input on its own and hides the raw URL input box", form.urlEditable)
         assertTrue(form.keyRequired)
         assertEquals(tr(com.ganguydhrubo.aira.R.string.model_url_account_id), form.urlProblem)
         assertFalse(form.canTest)

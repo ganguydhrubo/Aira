@@ -88,14 +88,14 @@ class WebUrlPolicyTest {
         assertEquals("the URL must start with http:// or https://", WebUrlPolicy.checkNavigable("example.com:8080/a"))
         assertEquals("the URL must start with http:// or https://", WebUrlPolicy.checkNavigable("localhost:3000"))
         assertNull(WebUrlPolicy.external("example.com:8080"))
-        assertNotNull(WebUrlPolicy.checkNavigable("ｈttp://example.com"))
+        assertNotNull(WebUrlPolicy.checkNavigable("${0xFF48.toChar()}ttp://example.com"))
         assertTrue(WebUrlPolicy.checkNavigable("weixin://dl/scan")!!.contains("open it on the phone"))
         assertTrue(WebUrlPolicy.checkNavigable("file:///a")!!.contains("http/https"))
     }
 
     @Test fun idnHostsAsAscii() {
-        assertEquals("xn--fsqu00a.xn--fiqs8s", WebUrlPolicy.host("https://例子.中国/路径"))
-        assertTrue(WebUrlPolicy.sameSite("https://www.例子.中国", "https://xn--fsqu00a.xn--fiqs8s"))
-        assertNull(WebUrlPolicy.checkNavigable("https://例子.中国/"))
+        assertEquals("xn--bcher-kva.example", WebUrlPolicy.host("https://bücher.example/pfad"))
+        assertTrue(WebUrlPolicy.sameSite("https://www.bücher.example", "https://xn--bcher-kva.example"))
+        assertNull(WebUrlPolicy.checkNavigable("https://bücher.example/"))
     }
 }

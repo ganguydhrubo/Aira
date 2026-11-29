@@ -17,9 +17,9 @@ class ApprovalStoreTest {
     }
 
     @Test fun olderFilesKeepTheirAutonomousSwitch() {
-        // 旧版本的文件里还有审批档位和长期授权:不认了,只读询问 / 自主
+        // The old file still has approval tiers and long-term grants: they are ignored, only Ask / Autonomous is read
         val f = tmp.root.resolve("a.json").apply {
-            writeText("""{"mode":"AUTO","autonomous":true,"grants":[{"action":"send","app":"com.chat","target":"张三","element":"发送"}]}""")
+            writeText("""{"mode":"AUTO","autonomous":true,"grants":[{"action":"send","app":"com.chat","target":"Alice","element":"Send"}]}""")
         }
         assertTrue(ApprovalStore(f).autonomous.value)
         ApprovalStore(f).setAutonomous(false)
@@ -55,7 +55,7 @@ class ApprovalStoreTest {
     @Test fun remoteRunsAlwaysAskAndIgnoreTheSwitch() {
         val c = control()
         c.setAutonomous(true)
-        // 电脑经 MCP 交来的任务:开关开着也按询问开工,中途换开关也不跟
+        // A task handed over by a computer through MCP: starts in ask mode even if the switch is on, and does not follow a mid-task switch change
         val remote = c.start(alwaysAsk = true)
         assertFalse(remote.startedAutonomous)
         assertFalse(remote.autonomous())
@@ -70,14 +70,14 @@ class ApprovalStoreTest {
         val a = c.start()
         val b = c.start()
         c.setAutonomous(true)
-        // 正在跑的任务从下一步起付款也不再问;它们开工时有关卡,这一点不变
+        // Running tasks stop asking before payments from the next step on; they had a gate when they started, and that does not change
         assertTrue(a.autonomous())
         assertTrue(b.autonomous())
         assertFalse(a.startedAutonomous)
         c.setAutonomous(false)
         assertFalse(a.autonomous())
         assertFalse(b.autonomous())
-        // 结束后再换,不再碰那个任务;下一个任务按新的开关开工
+        // Switching after it ends no longer touches that task; the next task starts with the new switch
         c.end(a)
         c.setAutonomous(true)
         assertFalse(a.autonomous())

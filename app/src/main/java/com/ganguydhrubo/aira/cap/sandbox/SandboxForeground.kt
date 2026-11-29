@@ -21,8 +21,8 @@ import com.ganguydhrubo.aira.sandbox.SandboxService
 import com.ganguydhrubo.aira.settings.FeatureFlags
 
 /**
- * 运行环境准备期间的前台服务(类型 dataSync,安卓要求长时间后台工作有前台服务)。
- * 只显示一条低优先级的「Aira 正在准备」,准备完就撤掉;不发结果通知。准备本身在 [RuntimePreparer] 里。
+ * The foreground service during runtime preparation (type dataSync; Android requires a foreground service for long background work).
+ * It shows only one low-priority "Aira is preparing" and is removed when preparation is done; it sends no result notification. The preparation itself is in [RuntimePreparer].
  */
 open class SandboxForeground : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -37,7 +37,7 @@ open class SandboxForeground : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // startForegroundService 之后必须尽快进入前台
+        // After startForegroundService it must enter the foreground as soon as possible
         startForeground(ID, notification(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         if (FeatureFlags.get(this).quitRequested()) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -77,7 +77,7 @@ open class SandboxForeground : Service() {
         private const val CHANNEL = "runtime_prepare"
         private const val ID = 20
 
-        /** 进入前台、等 [RuntimePreparer] 当前的准备结束。只由 [RuntimePreparer] 调用。 */
+        /** Enters the foreground and waits for the current preparation of [RuntimePreparer] to finish. Called only by [RuntimePreparer]. */
         internal fun start(context: Context) {
             context.startForegroundService(Intent(context, SandboxService::class.java))
         }

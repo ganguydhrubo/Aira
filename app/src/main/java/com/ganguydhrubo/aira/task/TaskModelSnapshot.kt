@@ -15,7 +15,7 @@ import com.ganguydhrubo.aira.settings.untestedMainProvider
 import com.ganguydhrubo.aira.settings.usableMainChoice
 import com.ganguydhrubo.aira.settings.visionFallbackChain
 
-/** 一次任务不可变的模型路由；任务开始后设置或对话覆盖再变也不会改这份实例。 */
+/** The immutable model routing of one task; even if settings or conversation overrides change after the task starts, this instance does not change. */
 data class TaskModelSnapshot(
     val main: ChatModel?,
     val light: ChatModel?,
@@ -29,7 +29,7 @@ data class TaskModelSnapshot(
     val conversationChoice: ModelChoice? = null,
 ) {
     companion object {
-        /** 在同一个 ProviderStore 锁内解析一次完整路由，避免设置写入拼出半新半旧的快照。 */
+        /** Resolve the complete routing once inside the same ProviderStore lock, so a settings write cannot produce a half-new, half-old snapshot. */
         fun capture(store: ProviderStore, session: ModelSession, mainOverride: ModelChoice? = null): TaskModelSnapshot =
             synchronized(store) {
                 val choices = store.effectiveRoles(mainOverride)

@@ -22,7 +22,7 @@ class AutoArchiveTest {
     private fun summary(id: String, updatedAt: Long, pinnedAt: Long? = null, archivedAt: Long? = null, restoredAt: Long? = null) =
         ConversationSummary(id, id, updatedAt, pinnedAt = pinnedAt, archivedAt = archivedAt, restoredAt = restoredAt)
 
-    /** 只挑没归档、没置顶、最后改动早于分界线的;在跑的和当前在看的留着。 */
+    /** Picks only those not archived, not pinned, and last changed before the cutoff; running ones and the one being viewed now are kept. */
     @Test fun candidatesOnlyTakeOldUnpinnedChats() {
         val now = 1_000_000_000_000L
         val cutoff = AutoArchive.cutoff(30, now)
@@ -38,7 +38,7 @@ class AutoArchiveTest {
         assertEquals(listOf("old"), AutoArchive.candidates(all, cutoff, setOf("running", "current")))
     }
 
-    /** 手动恢复的对话有 N 天宽限:刚恢复的不收,宽限期过了才可能再收走。 */
+    /** A conversation restored by hand gets N days of grace: one just restored is not taken, and only after the grace period can it be taken again. */
     @Test fun candidatesGiveRestoredChatsAGracePeriod() {
         val now = 1_000_000_000_000L
         val cutoff = AutoArchive.cutoff(30, now)
@@ -49,13 +49,13 @@ class AutoArchiveTest {
         assertEquals(listOf("restored-long-ago"), AutoArchive.candidates(all, cutoff))
     }
 
-    /** 按设置把老对话真的归档;新对话、置顶的、在跑的和当前在看的都不动。 */
+    /** Actually archives old conversations by the setting; new conversations, pinned ones, running ones and the one being viewed now are left alone. */
     @Test fun runArchivesOldChatsAndSkipsTheKeptOnes() {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir)
         val now = System.currentTimeMillis()
         listOf("old", "fresh", "running", "pinned", "current").forEach {
-            store.append(it, Turn("第 $it 个", "好", "succeeded", atMs = if (it == "fresh") now else now - 40 * day))
+            store.append(it, Turn("Number $it", "OK", "succeeded", atMs = if (it == "fresh") now else now - 40 * day))
         }
         store.setPinned("pinned", pinned = true)
         val old = now - 40 * day
@@ -70,16 +70,16 @@ class AutoArchiveTest {
         assertNull(store.archivedAt("running"))
         assertNull(store.archivedAt("pinned"))
         assertNull(store.archivedAt("current"))
-        // 已经归档的不会重复归档
+        // Ones already archived are not archived again
         assertEquals(0, AutoArchive.run(store, days = 30, running = listOf("running"), currentId = "current", now = now + day))
     }
 
-    /** 从归档里手动恢复的老对话,下次自动归档不会马上又收走。 */
+    /** An old conversation restored by hand from the archive is not taken away again right away by the next auto-archive. */
     @Test fun runLeavesAJustRestoredChatAlone() {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir)
         val now = System.currentTimeMillis()
-        store.append("a", Turn("旧对话", "好", "succeeded", atMs = now - 40 * day))
+        store.append("a", Turn("Old conversation", "OK", "succeeded", atMs = now - 40 * day))
         File(dir, "a.json").setLastModified(now - 40 * day)
         store.setArchived("a", true, at = now - 2 * day)
         assertTrue(store.setArchived("a", false, at = now))
@@ -93,7 +93,7 @@ class AutoArchiveTest {
         val store = ConversationStore(dir)
         val now = System.currentTimeMillis()
         listOf("restored", "updated", "backdated", "pinned", "current", "deleted", "old").forEach {
-            store.append(it, Turn("旧消息", "好", "succeeded", atMs = now - 40 * day))
+            store.append(it, Turn("Old message", "OK", "succeeded", atMs = now - 40 * day))
             assertTrue(File(dir, "$it.json").setLastModified(now - 40 * day))
         }
         val cutoff = AutoArchive.cutoff(30, now)
@@ -102,8 +102,8 @@ class AutoArchiveTest {
 
         store.setArchived("restored", true, at = now - day)
         store.setArchived("restored", false, at = now)
-        store.append("updated", Turn("新消息", "好", "succeeded"))
-        store.append("backdated", Turn("补存的消息", "好", "succeeded", atMs = now - 40 * day))
+        store.append("updated", Turn("New message", "OK", "succeeded"))
+        store.append("backdated", Turn("Backfilled message", "OK", "succeeded", atMs = now - 40 * day))
         store.setPinned("pinned", true)
         store.setCurrent(CurrentChat.Open("current"))
         store.delete("deleted")
@@ -118,15 +118,15 @@ class AutoArchiveTest {
         assertEquals(now, store.archivedAt("old"))
     }
 
-    /** 扫描已读取运行列表后旧对话才开始任务：逐条归档前重查，不能拿旧快照把它收走。 */
+    /** An old conversation starts a task only after the scan has read the run list: re-check before archiving each one, and do not use the old snapshot to take it away. */
     @Test fun taskStartingAfterRunningSnapshotIsRecheckedBeforeArchiving() {
         val dir = tmp.newFolder()
         val now = System.currentTimeMillis()
         val store = ConversationStore(dir)
-        store.append("old", Turn("旧消息", "好", "succeeded", atMs = now - 40 * day))
+        store.append("old", Turn("Old message", "OK", "succeeded", atMs = now - 40 * day))
         val active = mutableListOf<String>()
         val runningSnapshot = active.toList()
-        active.add("old") // 模拟任务在快照之后开始，并尚未追加结果。
+        active.add("old") // Simulates a task starting after the snapshot and not yet appending its result.
 
         assertEquals(0, AutoArchive.run(
             store, days = 30, running = runningSnapshot, now = now,
@@ -156,10 +156,10 @@ class AutoArchiveTest {
             }
             file.readText()
         })
-        store.append("old", Turn("旧消息", "好", "succeeded", atMs = now - 40 * day))
+        store.append("old", Turn("Old message", "OK", "succeeded", atMs = now - 40 * day))
         blockRead.set(true)
         val archive = Thread { runCatching { AutoArchive.run(store, 30, now = now) }.onFailure(failure::set) }
-        val append = Thread { runCatching { store.append("old", Turn("新消息", "好", "succeeded")) }.onFailure(failure::set) }
+        val append = Thread { runCatching { store.append("old", Turn("New message", "OK", "succeeded")) }.onFailure(failure::set) }
         archive.start()
         try {
             assertTrue(entered.await(10, TimeUnit.SECONDS))
@@ -182,7 +182,7 @@ class AutoArchiveTest {
         val now = System.currentTimeMillis()
         var reads = 0
         val store = ConversationStore(dir, readConversation = { file -> reads++; file.readText() })
-        store.append("fresh", Turn("新消息", "好", "succeeded", runId = "run", atMs = now))
+        store.append("fresh", Turn("New message", "OK", "succeeded", runId = "run", atMs = now))
 
         assertEquals(0, AutoArchive.run(store, 30, now = now))
         assertEquals(1, reads)
@@ -200,7 +200,7 @@ class AutoArchiveTest {
         val dir = tmp.newFolder()
         val now = System.currentTimeMillis()
         val store = ConversationStore(dir)
-        store.append("legacy", Turn("旧格式", "好", "succeeded", atMs = now))
+        store.append("legacy", Turn("Old format", "OK", "succeeded", atMs = now))
         val legacy = File(dir, "legacy.json")
         legacy.writeText(legacy.readText().replace(Regex(",\\\"atMs\\\":\\d+"), ""))
         assertTrue(legacy.setLastModified(now))
@@ -213,25 +213,25 @@ class AutoArchiveTest {
         val dir = tmp.newFolder()
         val now = System.currentTimeMillis()
         val store = ConversationStore(dir)
-        store.append("old", Turn("旧消息", "好", "succeeded", runId = "run", atMs = now - 40 * day))
-        store.updateTurn("old", "run") { it.copy(outcome = "后台补写") }
+        store.append("old", Turn("Old message", "OK", "succeeded", runId = "run", atMs = now - 40 * day))
+        store.updateTurn("old", "run") { it.copy(outcome = "Background backfill") }
         assertTrue(store.branch("old", "branch", 0))
-        store.append("legacy", Turn("旧格式", "好", "succeeded", atMs = now - 40 * day))
+        store.append("legacy", Turn("Old format", "OK", "succeeded", atMs = now - 40 * day))
         val legacy = File(dir, "legacy.json")
         legacy.writeText(legacy.readText().replace(Regex(",\\\"atMs\\\":\\d+"), ""))
         assertTrue(legacy.setLastModified(now - 40 * day))
-        store.append("fresh", Turn("新消息", "好", "succeeded", atMs = now))
+        store.append("fresh", Turn("New message", "OK", "succeeded", atMs = now))
 
         assertEquals(3, AutoArchive.run(store, days = 30, now = now))
         listOf("old", "branch", "legacy").forEach { assertEquals(now, store.archivedAt(it)) }
         assertNull(store.archivedAt("fresh"))
     }
 
-    /** 关着(0 天)时一次都不跑。 */
+    /** Does not run even once when it is off (0 days). */
     @Test fun runDoesNothingWhenOff() {
         val dir = tmp.newFolder()
         val store = ConversationStore(dir)
-        store.append("old", Turn("很久以前", "好", "succeeded"))
+        store.append("old", Turn("Long ago", "OK", "succeeded"))
         File(dir, "old.json").setLastModified(System.currentTimeMillis() - 400 * day)
 
         assertEquals(0, AutoArchive.run(store, days = 0))

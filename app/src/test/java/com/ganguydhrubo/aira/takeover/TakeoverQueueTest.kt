@@ -10,15 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TakeoverQueueTest {
-    // 主屏一次只交一个 App:第二个任务的接管排在第一个后面
+    // The main screen hands only one app at a time: the second task's takeover queues behind the first
     @Test fun secondWaitsForFirst() = runTest {
         val queue = TakeoverQueue()
         val portA = TakeoverControllerTest.FakePort()
         val portB = TakeoverControllerTest.FakePort()
         val a = Takeover(portA, backgroundScope, queue) { testScheduler.currentTime }
         val b = Takeover(portB, backgroundScope, queue) { testScheduler.currentTime }
-        a.onState(TaskState.WaitingTakeover("login", "请登录"))
-        b.onState(TaskState.WaitingTakeover("captcha", "请拖动滑块"))
+        a.onState(TaskState.WaitingTakeover("login", "Please sign in"))
+        b.onState(TaskState.WaitingTakeover("captcha", "Please drag the slider"))
         assertTrue(queue.isFirst(a))
         assertEquals(1, queue.behind(a))
 
@@ -34,7 +34,7 @@ class TakeoverQueueTest {
         assertEquals(listOf("toMain:1", "unmute:a.app"), portB.log)
     }
 
-    // 排在后面的接管不提醒；轮到最前后才开始计算提醒间隔，提醒不会把等待变成超时。
+    // A takeover behind does not remind; the reminder interval starts counting only when it reaches the front, and a reminder does not turn waiting into a timeout.
     @Test fun queuedTakeoverStartsRemindersAtTheFront() = runTest {
         val queue = TakeoverQueue()
         val portA = TakeoverControllerTest.FakePort()
@@ -42,8 +42,8 @@ class TakeoverQueueTest {
         var reminders = 0
         val a = Takeover(portA, backgroundScope, queue) { testScheduler.currentTime }
         val b = Takeover(portB, backgroundScope, queue, now = { testScheduler.currentTime }, remind = { reminders++ })
-        a.onState(TaskState.WaitingTakeover("login", "请登录"))
-        b.onState(TaskState.WaitingTakeover("captcha", "请拖动滑块"))
+        a.onState(TaskState.WaitingTakeover("login", "Please sign in"))
+        b.onState(TaskState.WaitingTakeover("captcha", "Please drag the slider"))
         assertTrue(a.handOver())
         advanceTimeBy(Takeover.TAKEOVER_WAIT_TIMEOUT_MS + 1_000)
         runCurrent()

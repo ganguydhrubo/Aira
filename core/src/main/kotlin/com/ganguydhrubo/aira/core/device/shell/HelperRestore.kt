@@ -1,28 +1,28 @@
 package com.ganguydhrubo.aira.core.device.shell
 
 /**
- * Aira 交给内置助手的心愿:自己的进程被杀后要不要把它拉起来([revive]),拉起来之前要不要把 Aira 的无障碍服务写回系统列表([accessibility])。
- * 助手读不到 Aira 的设置,只认 Aira 最后一次经 Binder 交来的这一份(见 [RestoreWishSender])。
+ * The wish Aira hands to the built-in helper: whether to bring Aira back up after its own process is killed ([revive]), and whether to write Aira's accessibility service back to the system list before bringing it up ([accessibility]).
+ * The helper cannot read Aira's settings and recognises only the copy Aira last handed over through the Binder (see [RestoreWishSender]).
  */
 data class RestoreWish(val revive: Boolean, val accessibility: Boolean) {
-    /** 经 AIDL 传的整数。 */
+    /** An integer passed through AIDL. */
     val flags: Int get() = (if (revive) REVIVE else 0) or (if (accessibility) ACCESSIBILITY else 0)
 
     companion object {
         const val REVIVE = 1
         const val ACCESSIBILITY = 2
 
-        /** 助手刚起来、Aira 还没交来心愿时:什么都不做。 */
+        /** When the helper has just started and Aira has not handed over a wish yet: do nothing. */
         val NONE = RestoreWish(revive = false, accessibility = false)
 
         fun fromFlags(flags: Int) = RestoreWish(flags and REVIVE != 0, flags and ACCESSIBILITY != 0)
 
         /**
-         * 异常死亡时恢复用户还在用的能力:胶囊一直显示、任务在跑、或无障碍服务已打开。
-         * 最后一种也把服务授权恢复回来,不能只在常驻胶囊或有任务时才修。
-         * 用户明确退出(包括清掉最近任务)后,[userExited] 让心愿为空,直到下次手动打开 Aira。
-         * 无障碍服务只在用户没在 Aira 里关掉「替我打开无障碍」([accessibilityWanted])、
-         * 而且此刻系统列表里确实有 Aira([accessibilityOn])时才写回:用户趁 Aira 活着在系统设置里关掉的,不替他打开。
+         * After an abnormal death, restore the capabilities the user is still using: the capsule always shown, a task running, or the accessibility service turned on.
+         * The last one also restores the service authorisation, and it must not be repaired only when the persistent capsule or a task exists.
+         * After the user explicitly exits (including clearing recent tasks), [userExited] makes the wish empty until Aira is next opened by hand.
+         * The accessibility service is written back only when the user has not turned off "turn on accessibility for me" in Aira ([accessibilityWanted]),
+         * and Aira is really in the system list right now ([accessibilityOn]): if the user turned it off in system settings while Aira was alive, it is not turned on for them.
          */
         fun of(
             capsuleAlways: Boolean,
@@ -39,8 +39,8 @@ data class RestoreWish(val revive: Boolean, val accessibility: Boolean) {
 }
 
 /**
- * Aira 一侧:把心愿交给手里的助手。换了助手(新的 Binder)或心愿变了才交;交失败不记,下次再交。
- * [send] 返回是否交到了。
+ * Aira's side: hands the wish to the helper in hand. Hand over only when the helper changed (a new Binder) or the wish changed; a failed handover is not recorded and is handed again next time.
+ * [send] returns whether it was delivered.
  */
 class RestoreWishSender<T : Any>(private val send: (T, RestoreWish) -> Boolean) {
     private var shell: T? = null
@@ -64,14 +64,14 @@ class RestoreWishSender<T : Any>(private val send: (T, RestoreWish) -> Boolean) 
     }
 }
 
-/** 助手在交接时告诉 Aira 的:上次把它拉起来的时间、最近窗口内拉了几次、上次因为拉得太勤而作罢的时间(墙上时钟毫秒,0 表示没有)。 */
+/** What the helper tells Aira at handoff: when it last brought it up, how many times it did so in the recent window, and when it last gave up for pulling too often (wall-clock milliseconds, 0 means none). */
 data class HelperRestoreReport(val lastRestoredAtMs: Long, val recent: Int, val gaveUpAtMs: Long) {
     val empty: Boolean get() = lastRestoredAtMs == 0L && gaveUpAtMs == 0L
 }
 
 /**
- * 助手一侧:Aira 的进程没了、过了 [GRACE_MS] 还没回来时,决定要不要把它拉起来。
- * 只看 Aira 最后交来的 [RestoreWish] 和系统是否把包标成强停;[windowMs] 里最多拉 [maxAttempts] 次,拉起来又马上死掉就停手,等窗口过去。
+ * The helper's side: when Aira's process is gone and [GRACE_MS] has passed without it coming back, decide whether to bring it up.
+ * It looks only at the [RestoreWish] Aira last handed over and whether the system marked the package as force-stopped; at most [maxAttempts] times in [windowMs], and if it dies again right after being brought up it stops and waits for the window to pass.
  */
 class HelperRestorePolicy(
     private val maxAttempts: Int = MAX_ATTEMPTS,
@@ -79,13 +79,13 @@ class HelperRestorePolicy(
 ) {
     enum class Decision {
         Restore,
-        /** Aira 没要(用户明确退出了,或没有还在用、需要恢复的能力)。 */
+        /** Aira does not want it (the user explicitly exited, or there is no capability still in use that needs restoring). */
         NotWanted,
-        /** 用户在系统里强行停止了 Aira;这次死亡不能像异常死亡一样自动拉回。 */
+        /** The user force-stopped Aira in the system; this death must not be automatically brought back like an abnormal death. */
         ForceStopped,
-        /** 等的这一会儿里 Aira 自己回来了(或正在交接)。 */
+        /** Aira came back by itself (or is handing over) during the wait. */
         AppBack,
-        /** 最近拉得太勤:Aira 一拉起来就又死,不再拉。 */
+        /** Pulled too often recently: Aira dies again as soon as it is brought up, so do not pull any more. */
         BackedOff,
     }
 
@@ -115,41 +115,41 @@ class HelperRestorePolicy(
     }
 
     private fun prune(now: Long) {
-        // 时钟倒退时也清掉:看不清就不算
+        // Also clear when the clock goes backwards: if it cannot be seen clearly, it does not count
         while (attempts.isNotEmpty() && (now - attempts.first() >= windowMs || now < attempts.first())) attempts.removeFirst()
     }
 
     companion object {
-        /** Aira 死后先等这么久:系统或用户可能马上把它重新打开,那就不用助手动手。 */
+        /** Wait this long after Aira dies: the system or the user may open it again at once, and then the helper need not act. */
         const val GRACE_MS = 8_000L
         const val MAX_ATTEMPTS = 3
         const val WINDOW_MS = 10 * 60_000L
     }
 }
 
-/** 助手把 Aira 拉起来之前,写回无障碍服务的命令(安卓原版 settings 的写法)。 */
+/** The commands to write the accessibility service back before the helper brings Aira up (the form of stock Android settings). */
 object RestoreCommands {
     const val ENABLE_ACCESSIBILITY = "settings put secure accessibility_enabled 1"
 
-    /** 列表里没有 Aira 就追加(别的服务一个不动),有就只把总开关打开;[current] 是 `settings get` 读到的原样输出。 */
+    /** If Aira is not in the list, append it (no other service is touched); if it is, only turn on the master switch; [current] is the output of `settings get` as read. */
     fun accessibility(current: String?, component: String): List<String> =
         if (AccessibilityList.contains(current, component)) listOf(ENABLE_ACCESSIBILITY)
         else PermissionCommands.writeAccessibility(AccessibilityList.with(current, component))
 }
 
-/** Aira 启动时看到的无障碍服务问题:被从系统列表里拿掉了,或在列表里却一直没绑定。 */
+/** The accessibility service problem seen when Aira starts: it was taken out of the system list, or it is in the list but was never bound. */
 enum class A11yLoss { Removed, Unbound }
 
-/** 上一次在 Aira 启动时看到的无障碍服务问题和时间(墙上时钟毫秒)。 */
+/** The accessibility service problem seen at the last Aira start and the time (wall-clock milliseconds). */
 data class A11yLossRecord(val loss: A11yLoss, val atMs: Long)
 
 object A11yStartCheck {
-    /** 等服务连上的时长:进程刚起来时系统通常几秒内就会绑定。 */
+    /** How long to wait for the service to connect: just after the process starts the system usually binds within a few seconds. */
     const val CONNECT_WAIT_MS = 5_000L
 
     /**
-     * [initial] 是 Aira 刚起来时的样子,[connectedSoon] 是 [CONNECT_WAIT_MS] 内连上了没有;
-     * [expected] 为 false(服务从没连上过,比如还没设置)时不算问题。
+     * [initial] is how it looked when Aira just started, and [connectedSoon] is whether it connected within [CONNECT_WAIT_MS];
+     * when [expected] is false (the service never connected, for example not set up yet) it is not a problem.
      */
     fun loss(initial: A11yObservation, connectedSoon: Boolean, expected: Boolean): A11yLoss? = when {
         !expected || initial.connected -> null

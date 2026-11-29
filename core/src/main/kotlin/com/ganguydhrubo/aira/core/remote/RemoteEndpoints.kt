@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.net.InetAddress
 
 /**
- * HTTP 与 MCP 每次请求都从同一个已认证归属构造任务服务,避免某条协议路径绕过任务、文件或导出权限。
- * 只读 Web 控制台([RemoteCompanion])与任务 API 并列,同样走这里的认证入口。
+ * For every HTTP and MCP request the task service is built from the same authenticated ownership, so that no protocol path can bypass task, file or export permissions.
+ * The read-only web console ([RemoteCompanion]) sits beside the task API and goes through the same authentication entry here.
  */
 class RemoteEndpoints(
     private val tasks: RemoteTasks,
@@ -20,7 +20,7 @@ class RemoteEndpoints(
     private val records: RunExportSource? = null,
     private val calls: com.ganguydhrubo.aira.core.calls.PhoneCallPort? = null,
     private val companion: RemoteCompanion? = null,
-    /** 用户暂停了 Aira:MCP 与 CLI 接口共用这一个标记([refuseRemote])。 */
+    /** The user paused Aira: MCP and the CLI interface share this one flag ([refuseRemote]). */
     private val paused: com.ganguydhrubo.aira.core.run.PauseFlag = com.ganguydhrubo.aira.core.run.PauseFlag.Never,
 ) {
     private val companionApi = companion?.let(::CompanionApi)

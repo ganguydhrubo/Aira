@@ -32,7 +32,7 @@ import java.io.File
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 import com.ganguydhrubo.aira.core.cap.web.WEB
 
-// 运行装配:工具分发器
+// Run assembly: tool dispatcher
 internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: RunPhone, mem: RunMemory, rec: RunRecord, pr: RunPrompt, web: LazyWebPort?): RunTools {
     var smsLogin by a::smsLogin
     var webStack by a::webStack
@@ -59,15 +59,15 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val basePrompt = pr.basePrompt
     val personaLabel = pr.personaLabel
     val runSpec = pr.runSpec
-    // 外部 MCP server 只在主任务接;子任务/条件检查/评测不接,避免绕过父任务审批、影响评测可复现
+    // External MCP servers are connected only for the main task; subtasks/condition checks/evaluation do not connect, to avoid bypassing the parent task's approval and to keep evaluation reproducible
     if (!conditionCheck) {
-        // 连上的当场归 resources:收尾(含取消、失败、连到一半被停)关作用域时一起关,stdio server 的进程和沙箱租约跟着放掉
+        // Owned by resources the moment it connects: at the end (including cancel, failure, or being stopped halfway through connecting) the scope closes everything together, and the stdio server's process and the sandbox lease are released with it
         mcpConnections = (service.application as AiraApp).mcpServers.connectionsFor(
             resources,
             com.ganguydhrubo.aira.mcp.ConversationMcpResultStore(SandboxDirs(service), workspaceKey),
             workspaceKey.wire,
         )
-        // 连接失败、超过总时限没连上的只在任务卡片上提示一句,不打断任务;详情在设置页的健康状态里
+        // A connection failure or not connecting within the total time limit is only noted on the task card, without interrupting the task; the details are in the health status on the settings page
         mcpConnections?.failures?.takeIf { it.isNotEmpty() }?.let { failures ->
             val store = (service.application as AiraApp).mcpServers
             val names = store.servers.value.associate { it.id to it.name }
@@ -76,16 +76,16 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
             }
         }
     }
-    // 对话里有通知提醒(第三方文字)时和电脑交来的任务一样:不管「自主模式」开没开,付款照样先问
+    // When the conversation has a notice reminder (third-party text), as with tasks from the computer: whether or not "autonomous mode" is on, payment is still asked first
     val runApproval = approvalControl.start(alwaysAsk = provenance.origin == RunOrigin.Mcp || noticeTainted).also { approval = it }
-    // 插件:环境变量、工具规格、提示词钩子共用同一个脚本入口
+    // Plugins: environment variables, tool specs and prompt hooks share the same script entry
     val pluginRunner = com.ganguydhrubo.aira.plugin.PluginScriptRunner(
         envProvider = { com.ganguydhrubo.aira.settings.EnvVarStore.get(service).all() })
     val pluginTools = (service.application as AiraApp).plugins.toolSpecs()
     val promptHook = com.ganguydhrubo.aira.plugin.PluginPromptHook(
         (service.application as AiraApp).plugins, pluginRunner, { model.name },
         { com.ganguydhrubo.aira.settings.EnvVarStore.get(service).all() })
-    // 一个任务里沙箱命令累计时长上限(设置 › 干活时,默认 30 分钟);主任务和它派的子任务同档,各自独立累计
+    // Upper limit on the total duration of sandbox commands in one task (Settings > While working, default 30 minutes); the main task and the subtasks it sends use the same tier, each counted independently
     val sandboxBudgetMs = FeatureFlags.get(service).sandboxBudgetMinutes() * 60_000L
     val childRunner = if (provenance.origin == RunOrigin.Ui && web != null) ChildAgentRunner(
         create = { childSpec, childResources ->
@@ -103,7 +103,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
                 adaptiveVision = speed.adaptiveVision)
             childTools.manualControl = manualControl
             AgentLoop(model, childTools, basePrompt, maxSteps = childSpec.stepBudget ?: AgentLoop.UNLIMITED_STEPS,
-                // 子任务跟着询问 / 自主;询问时它也过关卡,子任务里花钱的一步一律不做
+                // Subtasks follow ask / autonomous; when asking, it also goes through the gate, and a subtask never does a step that spends money
                 confirmations = runApproval.gate(), approvals = runApproval, autonomous = runApproval.startedAutonomous,
                 promptTransform = { promptHook.transform(it) },
                 reviewFinalAnswer = false, flags = speed, outwardPacing = OutwardPacing.human(), personaLabel = personaLabel)
@@ -111,8 +111,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         store = (service.application as AiraApp).childRuns,
         ownerAlive = { job?.isActive == true },
     ).also { children = it } else null
-    // 自身端口:只给手机上、有用户的 UI 主任务;子任务、条件检查、定时、渠道、MCP 都没有。
-    // 状态只读工具一直给;操作类工具等用户打开「允许 Aira 操作自己的界面」。
+    // Own port: only for the main UI task on the phone that has a user; subtasks, condition checks, schedules, channels and MCP have none.
+    // Read-only status tools are always given; action tools wait until the user turns on "Allow Aira to operate its own interface".
     val selfPort = if (provenance.origin == RunOrigin.Ui && !conditionCheck) {
         (service.application as? AiraApp)?.let { app -> com.ganguydhrubo.aira.self.AndroidSelfPort(app, conversationId, key) }
     } else null
@@ -120,7 +120,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         provenance.attendance != Attendance.Unattended && !runSpec.readOnly) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId },
-            limits = { FeatureFlags.get(service).attachmentLimits() }) // 每次导入现取档位,与聊天附件同一套
+            limits = { FeatureFlags.get(service).attachmentLimits() }) // take the tier fresh on each import, the same as chat attachments
     } else null
     val folders = sandbox.folderFiles as? GrantedFolderFiles
     val tools = toolDispatcher(privatePhone, model.capabilities.vision, catalog, recordFrames = true,
@@ -136,7 +136,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         phoneCalls = (service.application as AiraApp).callPort.takeIf {
             !conditionCheck && (service.application as AiraApp).calls.settings.state.value.enabled
         },
-        // 设置里允许 Aira 改自己时,才把 settings_list、settings_set 发给模型
+        // Only when settings allow Aira to change itself are settings_list and settings_set sent to the model
         selfConfig = if (FeatureFlags.get(service).selfConfig()) {
             com.ganguydhrubo.aira.settings.SelfConfigImpl(FeatureFlags.get(service))
         } else null,
@@ -146,19 +146,19 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         taskMemory = taskMemory,
         utterances = utterances, conversationId = conversationId,
         web = web,
-        // 同一个网站一页一页看:换页前补足停留,不连着秒开
+        // View the same website page by page: top up the dwell time before changing page, so pages do not open instantly one after another
         webPacing = { PagePacing.human() },
-        // 停留时像人一样把页面轻轻滚几下
+        // During the dwell, scroll the page gently a few times like a person
         webIdleScroll = { IdleScroll(Random.Default) },
-        // 在 App 里一步一步操作:动作之间停一会儿,限制浏览快慢的 App 停得更久、屏数有上限
-        // (全局档位 + 设置里的按应用覆盖)
+        // Operate step by step in an app: pause between actions; apps that limit browsing speed pause longer and have a cap on screens
+        // (global tier + per-app override in settings)
         appPacing = { pace.appPacing() },
         appTempo = { pace.of(it).tempo },
         appCapped = { pace.capped(it) },
         appIdleScroll = { IdleScroll(Random.Default) },
-        // 上传只认当前工作区里的普通文件(与沙箱同一套路径规则);技能目录、工作区外一律越界
+        // Uploads accept only ordinary files in the current workspace (same path rules as the sandbox); the skills directory and anything outside the workspace is out of bounds
         workspacePath = web?.let { { p: String -> sandbox.uploadCheck(workspaceKey, p) } },
-        // 同项目对话共用 p:<projectId>,其余按对话隔离
+        // Conversations in the same project share p:<projectId>; the others are isolated per conversation
         sandbox = sandbox, workspace = { workspaceKey.wire },
         sandboxBudgetMs = sandboxBudgetMs,
         deviceFiles = if (deviceImports != null && FeatureFlags.get(service).deviceFiles()) {
@@ -191,21 +191,21 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         scheduleTrigger = if (provenance.origin == RunOrigin.Ui) { trigger -> TriggerRuntime.schedule(service, trigger) } else null,
         scheduleAdmin = if (provenance.origin == RunOrigin.Ui) LocalScheduleAdmin(service) else null,
         childHost = childRunner,
-        // 用户要求时写下或改写个人技能(和自学收下的放在同一处,设置里立刻能看到)
+        // When the user asks, write or rewrite personal skills (kept in the same place as self-learned ones, visible at once in settings)
         personalSkills = memoryRuntime.skills(),
-        // 这个对话之前几轮的运行记录(只读;history_read 只认 runSpec 里这个对话的轮次)
+        // Run records of the previous turns of this conversation (read-only; history_read accepts only turns of this conversation in runSpec)
         runRecords = RunStore(service).reader(),
-        // 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的):只给用户在手机上发起的任务;主动能力没开时不去碰它
+        // The original notifications of these two days and the stored summaries by day, week and month (gathered by proactive ability): only for tasks the user started on the phone; not touched when proactive ability is off
         notices = if (provenance.origin == RunOrigin.Ui && !conditionCheck && FeatureFlags.get(service).proactive()) {
             (service.application as AiraApp).proactive.noticeSource()
         } else null,
         mcpServers = mcpEndpoints(),
-        // 仅用户明确配置并启用时提供通用搜索;否则继续用浏览器搜索。
+        // General search is provided only when the user has explicitly configured and enabled it; otherwise browser search keeps being used.
         webSearch = com.ganguydhrubo.aira.settings.WebSearchSettings.get(service).service(),
-        // 已 root 的手机上用户打开了「允许 Aira 执行 root 命令」才登记 root 工具(子任务、条件检查不给)
+        // The root tool is registered only on a rooted phone where the user turned on "Allow Aira to run root commands" (not given to subtasks or condition checks)
         root = phoneServices.shellManager.root.takeIf { !conditionCheck && it.commandsAllowed() }
             ?.let { r -> RootCommands(RootShell::su, r::commandsAllowed) { a -> if (a == null) r.suGone() else r.commandsDenied(a) } },
-        // 看/操作 Aira 自己;开关关着时只给只读状态
+        // View/operate Aira itself; when the switch is off only read-only status is given
         self = selfPort,
         selfOperate = selfPort?.takeIf { FeatureFlags.get(service).selfOperate() },
         pluginTools = pluginTools, pluginScriptRunner = pluginRunner,

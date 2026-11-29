@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 循环自己报的终态不经发布写出去:终态只由 TaskRun.end 在记好本次运行编号之后写,
- * 否则界面先收到结束,拿到的运行编号是空的,卡片上没有「查看过程」。
+ * A final state reported by the loop itself is not written out through publishing: the final state is written only by TaskRun.end after this run's id has been recorded,
+ * otherwise the UI receives the end first with an empty run id, and the card has no "View process".
  */
 class TaskPublishTest {
     @Test fun loopTerminalStatesAreNotPublished() {
@@ -16,7 +16,7 @@ class TaskPublishTest {
         assertFalse(TaskService.loopMayPublish(TaskState.Failed("x", FailKind.GaveUp)))
         assertFalse(TaskService.loopMayPublish(TaskState.Cancelled))
         assertFalse(TaskService.loopMayPublish(TaskState.Idle))
-        assertTrue(TaskService.loopMayPublish(TaskState.Running(1, "看屏幕", "phone_observe")))
-        assertTrue(TaskService.loopMayPublish(TaskState.WaitingInput("哪个?", null)))
+        assertTrue(TaskService.loopMayPublish(TaskState.Running(1, "Look at the screen", "phone_observe")))
+        assertTrue(TaskService.loopMayPublish(TaskState.WaitingInput("Which one?", null)))
     }
 }

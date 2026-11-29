@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.cap.sandbox
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.workspace.SandboxTree
 import com.ganguydhrubo.aira.core.cap.sandbox.SANDBOX_PACKAGES
 import com.ganguydhrubo.aira.core.cap.sandbox.SandboxStatus
@@ -18,9 +18,9 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.security.MessageDigest
 
-/** 仓库里的自带运行环境与生成的常量、软件包清单、构建脚本彼此一致,并且真能解开。单元测试的工作目录是 app/。 */
+/** The bundled runtime in the repository, the generated constants, the package manifest and the build script are consistent with each other, and it can really be unpacked. The working directory of unit tests is app/. */
 class BundledRuntimeTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val asset = File("src/main/assets/${BundledRuntime.ASSET}")
     private val manifest = Json.parseToJsonElement(File("src/main/assets/runtime/packages.json").readText()).jsonObject

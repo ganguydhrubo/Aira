@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">API secret</string>
     <string name="voice_field_region">Khu vực</string>
-    <string name="voice_region_cn">Trung Quốc đại lục</string>
+    <string name="voice_region_cn">Điểm truy cập đại lục</string>
     <string name="voice_region_intl">Quốc tế</string>
     <string name="calls_voice_phone_lead">Nhận dạng, giọng nói và chế độ gọi cho cuộc gọi điện thoại.</string>
     <string name="calls_voice_follow_settings">Theo cài đặt giọng nói</string>

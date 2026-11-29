@@ -14,7 +14,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 内存里的屏图仓库,可配置 save 抛错。 */
+/** In-memory screen-image store whose save can be configured to throw. */
 private class MemStore(private val graphs: MutableMap<String, ScreenGraph> = mutableMapOf()) : ScreenMapStore {
     var failSave = false
     override fun load(app: String) = graphs[app]
@@ -34,7 +34,7 @@ class RunLearningScreenMapTest {
     )
 
     private fun aftermath(events: () -> List<RunEvent>) = RunAftermath(
-        "conv-1", "run-1", "点外卖", TaskState.Succeeded("ok"), emptyList(), emptyList(), listOf("x"), emptySet(), knownTools(),
+        "conv-1", "run-1", "Order takeaway", TaskState.Succeeded("ok"), emptyList(), emptyList(), listOf("x"), emptySet(), knownTools(),
         events = events,
     )
 
@@ -45,12 +45,12 @@ class RunLearningScreenMapTest {
 
     @Test fun growsGraphFromRunEvents() {
         val store = MemStore()
-        learn(store, listOf(tapEvent(listOf("首页"), listOf("设置"))))
+        learn(store, listOf(tapEvent(listOf("Home"), listOf("Settings"))))
         val g = store.load("p.a")!!
         assertEquals(2, g.nodes.size)
-        // 认得出两屏各带骨架锚点
-        assertNotNull(g.nodes.values.firstOrNull { it.anchors.containsKey("首页") })
-        assertNotNull(g.nodes.values.firstOrNull { it.anchors.containsKey("设置") })
+        // Recognises that both screens carry skeleton anchors
+        assertNotNull(g.nodes.values.firstOrNull { it.anchors.containsKey("Home") })
+        assertNotNull(g.nodes.values.firstOrNull { it.anchors.containsKey("Settings") })
     }
 
     @Test fun emptyEventsNoGraphNoThrow() {
@@ -61,8 +61,8 @@ class RunLearningScreenMapTest {
 
     @Test fun writeFailureDoesNotThrow() {
         val store = MemStore().apply { failSave = true }
-        // 不抛、结局照旧(learn 返回 notes)
-        val notes = learn(store, listOf(tapEvent(listOf("首页"), listOf("设置"))))
+        // Does not throw, the outcome is unchanged (learn returns notes)
+        val notes = learn(store, listOf(tapEvent(listOf("Home"), listOf("Settings"))))
         assertEquals("run-1", notes.runId)
     }
 }

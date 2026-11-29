@@ -115,7 +115,7 @@ class CdpSessionTest {
         val s = session(server, maxMessageBytes = 50_000)
         val e = assertFails<CdpConnectionClosedException> { s.send("Big.call") }
         assertTrue(e.message, e.message!!.contains("larger than"))
-        // 异常交还调用方的那一刻状态就必须已经关闭,立即恢复也不能看到旧的连接状态。
+        // By the moment the exception is handed back to the caller the state must already be closed, and recovering at once must not see the old connection state.
         assertTrue(s.closed.value)
         assertFails<CdpConnectionClosedException> { s.send("Page.reload") }
     }
@@ -125,7 +125,7 @@ class CdpSessionTest {
         val server = FakeDevTools()
         val held = ArrayList<JsonObject>()
         server.onMessage = { c, m ->
-            // 攒够一批后倒序回复
+            // After collecting a batch, reply in reverse order
             synchronized(held) {
                 held += m
                 if (held.size == 50) {

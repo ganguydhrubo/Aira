@@ -9,11 +9,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 看设置是只读的一件,改设置是会写的另一件;用户没允许时两件都不出现。 */
+/** Viewing settings is one read-only thing and changing settings is another thing that writes; when the user has not allowed it neither appears. */
 class SettingsToolsTest {
     private val values = mutableMapOf("appearance" to "system")
     private val port = object : SelfConfig {
-        override fun options() = listOf(SelfConfig.Option("appearance", "外观", values.getValue("appearance"), listOf("system", "light", "dark")))
+        override fun options() = listOf(SelfConfig.Option("appearance", "Appearance", values.getValue("appearance"), listOf("system", "light", "dark")))
         override fun set(key: String, value: String): String? {
             if (key != "appearance" || value !in listOf("system", "light", "dark")) return "no"
             values[key] = value; return null

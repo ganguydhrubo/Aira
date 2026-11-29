@@ -1,10 +1,10 @@
 package com.ganguydhrubo.aira.core.cap.sandbox
 
 /**
- * 运行环境里装的包:Python 与 Node,外加技能脚本清单里 `apk:` 需要的
- * (py3-pypdf:PDF 取字;py3-pillow 现在没有内置技能用到,包本身先留着),以及跟随手机时区所需的 tzdata。
- * 都在 Alpine 3.22 的 main/community 里,构建时装进自带的运行环境
- * (tools/sandbox/build-runtime.py 的 WANT 与此一致,BundledRuntimeTest 核对)。
+ * The packages installed in the runtime: Python and Node, plus those the skill script manifest's `apk:` needs
+ * (py3-pypdf: PDF text extraction; py3-pillow is not used by any built-in skill now, and the package itself is kept for the time being), and the tzdata needed to follow the phone's time zone.
+ * All are in Alpine 3.22's main/community, and installed into the bundled runtime at build time
+ * (WANT in tools/sandbox/build-runtime.py is consistent with this, checked by BundledRuntimeTest).
  */
 val SANDBOX_PACKAGES: List<String> = listOf(
     "python3", "nodejs", "npm", "py3-pillow", "py3-pypdf", "tzdata",

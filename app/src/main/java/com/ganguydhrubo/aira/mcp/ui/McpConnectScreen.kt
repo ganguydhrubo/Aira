@@ -45,7 +45,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraIcons
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 设置 › MCP 服务器 › 引导式连接:只呈现预设声明的字段,连接/授权/确认包/成功/失败按 [McpConnectorState]。 */
+/** Settings > MCP servers > guided connection: shows only the fields the preset declares, with connect/authorise/confirm package/success/failure following [McpConnectorState]. */
 @Composable
 fun McpConnectScreen(
     connector: McpConnectorState,

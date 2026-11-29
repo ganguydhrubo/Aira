@@ -5,10 +5,10 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * 按键注入的路由：解析到虚拟屏顶部任务的 uid 时走定向注入(直接投给那个窗口，不受全局输入焦点影响，
- * 否则返回键会被投到主屏焦点、虚拟屏上的 App 收不到)；解析不到时退回非定向注入。
+ * Routing of key injection: when the uid of the virtual display's top task is resolved it goes through targeted injection (delivered directly to that window, unaffected by global input focus,
+ * otherwise the Back key would be delivered to the main screen's focus and the app on the virtual display would not receive it); when it cannot be resolved it falls back to untargeted injection.
  *
- * 修的是「back 在虚拟屏上不生效」：injectKey 之前从不解析目标 uid，一直走非定向注入。
+ * What was fixed is "back does not take effect on the virtual display": injectKey never resolved the target uid before, and always went through untargeted injection.
  */
 class KeyInjectionRouteTest {
     @Test fun resolvesUidOnAndroid13Plus() {

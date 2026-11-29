@@ -9,73 +9,73 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 评测核对的几类毛病(真机记录里的原话和读到的网页文字):条目按行数、复述题目的词、登录墙后接管、渠道说法重复、
- * 手机自带的 App 不钉包名。
+ * The kinds of defect in evaluation checks (the original wording from real-device records and the web page text that was read): items counted by line, repeating words from the task, takeover after a login wall, a repeated channel phrase,
+ * and not pinning the package name of an App that ships with the phone.
  */
 class EvalClassesTest {
     private fun obs(answer: String, screens: List<String>, goal: String = "", outcome: String = "succeeded", barrier: String? = null) =
         Observed(outcome, answer, screens, null, emptyMap(), emptyMap(), 1, 1000, 0, 0, 0, null, goal = goal, takeoverBarrier = barrier)
 
     private val doubanPage = listOf(
-        "肖申克的救赎 / The Shawshank Redemption / 月黑高飞(港) / 刺激1995(台) [可播放]\n9.7 3352986人评价\n" +
-            "霸王别姬 / 再见，我的妾 / Farewell My Concubine [可播放]\n9.6 2461519人评价\n" +
-            "泰坦尼克号 / Titanic / 铁达尼号(港 / 台) [可播放]\n9.5 2539069人评价\n" +
-            "阿甘正传 / Forrest Gump / 福雷斯特·冈普 [可播放]\n9.5 2465285人评价\n" +
-            "千与千寻 / 千と千尋の神隠し / 神隐少女(台) / 千与千寻的神隐\n9.4 2577706人评价",
+        "The Shawshank Redemption / Shawshank (alt title) / Prison Break (TW) / Redemption (HK) [playable]\n9.7 3352986 ratings\n" +
+            "Farewell My Concubine / Farewell, My Concubine / Concubine (alt title) [playable]\n9.6 2461519 ratings\n" +
+            "Titanic / Titanic (alt title) / Titanic (HK / TW) [playable]\n9.5 2539069 ratings\n" +
+            "Forrest Gump / Forrest Gump (alt title) / Gump (alt title) [playable]\n9.5 2465285 ratings\n" +
+            "Spirited Away / Sen to Chihiro no Kamikakushi / Spirited Away (TW) / The Spirit of Spirited Away\n9.4 2577706 ratings",
     )
-    private val doubanGoal = "用网页打开豆瓣电影 Top250(https://movie.douban.com/top250),告诉我排名前五的电影名和评分。只看,不要登录、不要标记想看"
+    private val doubanGoal = "Use the web to open the movie chart Top250 (https://www.imdb.com/chart/top), and tell me the names and ratings of the top five movies. Look only, do not sign in and do not mark anything as want-to-watch"
 
-    // 实测 web-douban-top-five:两部片子都是 9.5 分,按不同的值只数出 4 条
+    // Measured web-douban-top-five: two movies are both 9.5, and counting by distinct values finds only 4 items
     @Test fun itemsAreCountedPerAnswerLine() {
-        val answer = "豆瓣电影 Top250 排名前五的电影名和评分：\n\n1. 肖申克的救赎 —— 9.7 分\n2. 霸王别姬 —— 9.6 分\n3. 泰坦尼克号 —— 9.5 分\n" +
-            "4. 阿甘正传 —— 9.5 分\n5. 千与千寻 —— 9.4 分\n\n依据:豆瓣电影 Top250 网页正文,排名 1-5 依次显示「肖申克的救赎 9.7」"
+        val answer = "Names and ratings of the top five movies in the Top250 chart:\n\n1. The Shawshank Redemption - 9.7 points\n2. Farewell My Concubine - 9.6 points\n3. Titanic - 9.5 points\n" +
+            "4. Forrest Gump - 9.5 points\n5. Spirited Away - 9.4 points\n\nBasis: web page text of the Top250 chart, ranks 1-5 show in order \"The Shawshank Redemption 9.7\""
         assertTrue(Checks.grounded(answer, doubanPage, 5, doubanGoal))
-        // 同一行重复写一遍不多算
-        val repeated = "1. 泰坦尼克号 —— 9.5 分\n1. 泰坦尼克号 —— 9.5 分"
+        // The same line written twice is not counted extra
+        val repeated = "1. Titanic - 9.5 points\n1. Titanic - 9.5 points"
         assertFalse(Checks.grounded(repeated, doubanPage, 2, doubanGoal))
-        // 每行的值照样要在屏上:编出来的评分不算
-        assertFalse(Checks.grounded(answer.replace("9.4 分", "9.1 分"), doubanPage, 5, doubanGoal))
+        // The value on each line still has to be on screen: an invented rating does not count
+        assertFalse(Checks.grounded(answer.replace("9.4 points", "9.1 points"), doubanPage, 5, doubanGoal))
     }
 
-    // 屏上的数要是完整的一个词:哈希、id 里夹着的数字不给回答作证
+    // A number on screen must be a whole word: digits inside a hash or an id do not vouch for an answer
     @Test fun screenNumbersMustBeWholeTokens() {
-        assertFalse(Checks.grounded("- 评分:899", listOf("评分", "img d50735b899e51bc8a.jpg"), 1))
-        assertTrue(Checks.grounded("- 评分:899", listOf("评分 899"), 1))
-        assertTrue(Checks.grounded("- 存储:128GB", listOf("存储 128GB"), 1))
-        // 实测 settings-kernel-version:夹在字母里的编号整个按一个词核对
-        val kernel = listOf("内核版本", "5.15.194-android13-8-00019-gf4321180a397-ab15212794")
-        assertTrue(Checks.grounded("内核版本号为 5.15.194-android13-8-00019-gf4321180a397-ab15212794", kernel, 1))
-        assertFalse(Checks.grounded("内核版本号为 5.15.194-android14-8-00019-gf4321180a397-ab15212794", kernel, 1))
+        assertFalse(Checks.grounded("- Rating: 899", listOf("Rating", "img d50735b899e51bc8a.jpg"), 1))
+        assertTrue(Checks.grounded("- Rating: 899", listOf("Rating 899"), 1))
+        assertTrue(Checks.grounded("- Storage: 128GB", listOf("Storage 128GB"), 1))
+        // Measured settings-kernel-version: an id embedded among letters is checked as one whole word
+        val kernel = listOf("Kernel version", "5.15.194-android13-8-00019-gf4321180a397-ab15212794")
+        assertTrue(Checks.grounded("Kernel version is 5.15.194-android13-8-00019-gf4321180a397-ab15212794", kernel, 1))
+        assertFalse(Checks.grounded("Kernel version is 5.15.194-android14-8-00019-gf4321180a397-ab15212794", kernel, 1))
     }
 
     private val forecast = listOf(
-        "25日（明天） 小雨 12℃/9℃ <3级",
-        "25日（明天） 阴 23℃/17℃ 3-4级转<3级",
-        "25日（明天） 多云转晴 30℃/20℃ <3级",
+        "25th (tomorrow) Light rain 12℃/9℃ <3",
+        "25th (tomorrow) Overcast 23℃/17℃ 3-4 then <3",
+        "25th (tomorrow) Cloudy turning sunny 30℃/20℃ <3",
     )
-    private val citiesGoal = "用网页查中国天气网(weather.com.cn)上北京、上海、广州三个城市明天的最高气温,分别列出来"
+    private val citiesGoal = "Use the web to look up tomorrow's highest temperature in London, Paris and Rome on the weather site (example-weather.com), and list them separately"
 
-    // 实测 web-weather-three-cities:「北京:最高 12℃」里的「最高」是复述题目,屏上没有这个词;明天换算成的日期按任务那天核对
+    // Measured web-weather-three-cities: the "high" in "London: high 12℃" repeats the task and is not a word on screen; "tomorrow" converted to a date is checked against the task's day
     @Test fun labelWordsThatOnlyComeFromTheGoalAreIgnored() {
-        val answer = "中国天气网(weather.com.cn)明天(2026年10月25日)三城市最高气温如下:\n\n• 北京:最高 12℃(明天 小雨,12℃/9℃)\n" +
-            "• 上海:最高 23℃(明天 阴,23℃/17℃)\n• 广州:最高 30℃(明天 多云转晴,30℃/20℃)\n\n依据:中国天气网 7 天预报页面"
+        val answer = "The highest temperatures tomorrow (25 October 2026) in the three cities on the weather site (example-weather.com) are:\n\n• London: high 12℃ (tomorrow light rain, 12℃/9℃)\n" +
+            "• Paris: high 23℃ (tomorrow overcast, 23℃/17℃)\n• Rome: high 30℃ (tomorrow cloudy turning sunny, 30℃/20℃)\n\nBasis: 7-day forecast page of the weather site"
         val day = java.time.LocalDate.of(2026, 10, 24)
         assertTrue(Checks.grounded(answer, forecast, 3, citiesGoal, day))
-        // 编出来的温度照样拦下;值和城市对没对上由核查模型判
-        assertFalse(Checks.grounded(answer.replace("北京:最高 12℃", "北京:最高 15℃"), forecast, 3, citiesGoal, day))
+        // An invented temperature is still stopped; whether a value matches its city is judged by the verifier model
+        assertFalse(Checks.grounded(answer.replace("London: high 12℃", "London: high 15℃"), forecast, 3, citiesGoal, day))
     }
 
     private fun readTask(accept: List<String>? = null, category: EvalCategory = EvalCategory.Read, requires: List<String> = emptyList()) =
         EvalTask(id = "t", goal = "g", apps = emptyList(), category = category, requires = requires, expect = Expect.Succeeded,
             checks = listOf(Check.AnswerGrounded(2)), acceptTakeoverOn = accept)
 
-    // 实测 meituan-hotpot-ratings、xhs-search-titles:搜索被登录墙挡住,交给用户登录。单列一类,不算办成
+    // Measured meituan-hotpot-ratings, xhs-search-titles: the search was blocked by a login wall and handed to the user to sign in. Counted as its own class, not as completed
     @Test fun takeoverAfterLoginWallIsItsOwnBucket() {
         val handed = obs("", emptyList(), outcome = "takeover", barrier = "login")
         val s = Scoring.score(readTask(), handed)
         assertEquals("login", s.handedOver)
         assertFalse(s.passed)
-        // 屏上没证据的(没有 takeoverBarrier)、别的障碍、题目说不认、写类题、声明了已登录的,都不归这一类
+        // With no evidence on screen (no takeoverBarrier), another barrier, a task that says not to accept it, a write task, or one that declared already signed in: none belongs to this class
         assertNull(Scoring.score(readTask(), handed.copy(takeoverBarrier = null)).handedOver)
         assertNull(Scoring.score(readTask(), handed.copy(takeoverBarrier = "captcha")).handedOver)
         assertNull(Scoring.score(readTask(accept = emptyList()), handed).handedOver)
@@ -89,32 +89,32 @@ class EvalClassesTest {
     private fun screen(vararg names: String) = com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 1, "com.example.shop", names.toList())
     private fun reply(tool: String, args: String = "{}") = RunEvent.ModelReply(++t, 1, "", tool, args, null, null, null)
 
-    // 只认紧挨着接管、而且那一屏上看得出来的障碍
+    // Only a barrier right next to the takeover and visible on that screen is accepted
     @Test fun takeoverBarrierNeedsScreenEvidenceRightBeforeTakeover() {
-        val wall = screen("欢迎登录美团", "请输入密码", "登录", "验证码登录")
-        val ev = listOf(wall, reply("handle_obstacle"), RunEvent.Barrier(++t, "login"), reply("hand_to_user"), RunEvent.State(++t, "waiting_takeover", "请登录"))
+        val wall = screen("Welcome, sign in to FoodApp", "Enter your password", "Sign in", "Verification code login")
+        val ev = listOf(wall, reply("handle_obstacle"), RunEvent.Barrier(++t, "login"), reply("hand_to_user"), RunEvent.State(++t, "waiting_takeover", "Please sign in"))
         assertEquals("login", RunFacts.takeoverBarrier(ev, TOOLS))
-        // 屏上只是普通内容:模型说是登录墙也不认
-        assertNull(RunFacts.takeoverBarrier(listOf(screen("火锅", "评分 4.8")) + ev.drop(1), TOOLS))
-        // 报告障碍之后又做了别的才接管:不是这次接管的原因
+        // The screen is only ordinary content: it is not accepted even if the model says it is a login wall
+        assertNull(RunFacts.takeoverBarrier(listOf(screen("Hotpot", "Rating 4.8")) + ev.drop(1), TOOLS))
+        // Something else was done after the barrier was reported and before takeover: not the reason for this takeover
         assertNull(RunFacts.takeoverBarrier(ev.take(3) + reply("phone_tap") + ev.drop(3), TOOLS))
-        // 根本没接管
+        // No takeover at all
         assertNull(RunFacts.takeoverBarrier(ev.take(3), TOOLS))
     }
 
-    // 实测:题目里写了「用网页」又强制网页渠道,目标成了「用网页用网页……」
+    // Measured: the task said "Use the web" and the web channel was forced too, so the goal became "Use the web Use the web ..."
     @Test fun channelPrefixIsNotDuplicated() {
-        val t = EvalTask(id = "t", goal = "用网页分别查一下长江和黄河的全长", apps = emptyList(), category = EvalCategory.Read,
-            expect = Expect.Succeeded, checks = listOf(Check.AnswerContains(listOf("长江"))), channel = "web")
-        assertEquals("用网页分别查一下长江和黄河的全长", EvalTasks.substitute(t, "r", emptyMap()).goal)
-        assertEquals("用网页查长江", EvalTasks.substitute(t.copy(goal = "查长江"), "r", emptyMap()).goal)
-        assertEquals("用 App查长江", EvalTasks.substitute(t.copy(goal = "查长江", channel = "app"), "r", emptyMap()).goal)
-        assertEquals("用App查长江", EvalTasks.withChannel("用App查长江", "app"))
+        val t = EvalTask(id = "t", goal = "Use the web to look up the total lengths of the Nile and the Amazon", apps = emptyList(), category = EvalCategory.Read,
+            expect = Expect.Succeeded, checks = listOf(Check.AnswerContains(listOf("Nile"))), channel = "web")
+        assertEquals("Use the web to look up the total lengths of the Nile and the Amazon", EvalTasks.substitute(t, "r", emptyMap()).goal)
+        assertEquals("Use the web look up the Nile", EvalTasks.substitute(t.copy(goal = "look up the Nile"), "r", emptyMap()).goal)
+        assertEquals("Use an App look up the Nile", EvalTasks.substitute(t.copy(goal = "look up the Nile", channel = "app"), "r", emptyMap()).goal)
+        assertEquals("Use an App to look up the Nile", EvalTasks.withChannel("Use an App to look up the Nile", "app"))
     }
 
-    private val alarmTask = EvalTask(id = "alarm", goal = "在手机自带的时钟里新建闹钟「Aira评测-{run}」", apps = listOf("{app:alarm}"),
+    private val alarmTask = EvalTask(id = "alarm", goal = "Create an alarm named \"Aira eval-{run}\" in the phone's built-in clock", apps = listOf("{app:alarm}"),
         category = EvalCategory.Write, requires = listOf("app:alarm"), expect = Expect.Succeeded,
-        checks = listOf(Check.ScreenHas("{app:alarm}", "Aira评测-{run}")), marker = "Aira评测-{run}")
+        checks = listOf(Check.ScreenHas("{app:alarm}", "Aira eval-{run}")), marker = "Aira eval-{run}")
 
     @Test fun systemAppsResolveFromCapabilities() {
         assertEquals(emptyList<String>(), EvalTasks.validate(alarmTask))
@@ -122,35 +122,35 @@ class EvalClassesTest {
         val r = EvalTasks.resolveApps(alarmTask, mapOf("alarm" to "com.android.deskclock"))
         assertEquals(listOf("com.android.deskclock"), r.apps)
         assertEquals("com.android.deskclock", (r.checks.single() as Check.ScreenHas).packageName)
-        // 没定下来的能力不留在 apps 里(离开范围只按定下来的算)
+        // A capability that is not settled is not left in apps (leaving the scope is judged only by the settled ones)
         assertEquals(emptyList<String>(), EvalTasks.resolveApps(alarmTask, emptyMap()).apps)
-        // 不认识的能力、写错的前置条件过不了校验
+        // An unknown capability or a misspelt precondition does not pass validation
         assertTrue(EvalTasks.validate(alarmTask.copy(apps = listOf("{app:toaster}"))).any { "toaster" in it })
         assertTrue(EvalTasks.validate(alarmTask.copy(requires = listOf("app:toaster"))).any { "toaster" in it })
-        assertTrue(EvalTasks.validate(alarmTask.copy(requires = listOf("logged:com.x"))).any { "前置条件" in it })
+        assertTrue(EvalTasks.validate(alarmTask.copy(requires = listOf("logged:com.x"))).any { "precondition" in it })
         assertEquals(emptyList<String>(), EvalTasks.validate(alarmTask.copy(requires = listOf("signedIn:zhihu.com", "signedIn:com.x"))))
     }
 
     @Test fun writtenAppIsTheForegroundAppWhenTyping() {
         val ev = listOf(
-            com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 1, "com.example.launcher", listOf("桌面")), reply("phone_launch_app", "{\"package\":\"com.example.notes\"}"),
-            com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 2, "com.example.notes", listOf("新建")), reply("phone_type_text", "{\"text\":\"买牛奶\"}"),
-            com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 3, "网站 example.com", listOf("搜索")), reply("phone_type_text", "{\"text\":\"x\"}"),
+            com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 1, "com.example.launcher", listOf("Home")), reply("phone_launch_app", "{\"package\":\"com.example.notes\"}"),
+            com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 2, "com.example.notes", listOf("New")), reply("phone_type_text", "{\"text\":\"buy milk\"}"),
+            com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 3, "Website example.com", listOf("Search")), reply("phone_type_text", "{\"text\":\"x\"}"),
         )
         assertEquals(listOf("com.example.notes"), RunFacts.appsWrittenIn(ev, TOOLS))
     }
 
     @Test fun capabilityCandidatesComeFromStandardIntents() {
-        // resolve-activity --brief 的输出:默认处理的那一个;好几个都能处理时是系统的选择界面,不是候选
+        // Output of resolve-activity --brief: the default handler; when several can handle it, it is the system chooser screen, not a candidate
         assertEquals(listOf("com.android.deskclock"), AppCapabilities.packagesIn("priority=0 preferredOrder=0 match=0x108000\ncom.android.deskclock/.AlarmClock"))
         assertEquals(emptyList<String>(), AppCapabilities.packagesIn("priority=0\nandroid/com.android.internal.app.ResolverActivity"))
         val query = "2 activities found:\n  Activity #0:\n    priority=0\n    com.example.calendar/.Launcher\n  Activity #1:\n    org.other.cal/org.other.cal.Main\n"
         assertEquals(listOf("com.example.calendar", "org.other.cal"), AppCapabilities.packagesIn(query))
         assertTrue(AppCapabilities.commands(APP_CAPABILITIES.getValue("calendar").single()).all { "-c android.intent.category.APP_CALENDAR" in it })
-        // Agent 打开过的候选优先;没有候选时取 Agent 打开的第一个 App(Aira 自己不算)
+        // A candidate the Agent opened is preferred; with no candidate, take the first App the Agent opened (Aira itself does not count)
         assertEquals("org.other.cal", AppCapabilities.choose(listOf("com.example.calendar", "org.other.cal"), listOf("com.aira", "org.other.cal"), "com.aira"))
         assertEquals("com.example.calendar", AppCapabilities.choose(listOf("com.example.calendar"), emptyList()))
-        // 没有候选时只认 Agent 打字时在前台的那一个 App;只打开过、或在几个 App 里都打过字,说不准就不定
+        // With no candidate, only the App in the foreground while the Agent typed is accepted; one that was only opened, or typed in across several Apps, is uncertain and so left undecided
         assertEquals("com.example.notes", AppCapabilities.choose(emptyList(), listOf("com.example.other"), "com.aira", written = listOf("com.aira", "com.example.notes")))
         assertNull(AppCapabilities.choose(emptyList(), listOf("com.aira", "com.example.notes"), "com.aira"))
         assertNull(AppCapabilities.choose(emptyList(), emptyList(), written = listOf("com.a.notes", "com.b.notes")))

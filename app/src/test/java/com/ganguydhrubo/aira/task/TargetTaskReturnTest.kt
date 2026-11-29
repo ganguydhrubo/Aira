@@ -5,7 +5,7 @@ import com.ganguydhrubo.aira.cap.phone.a11y.AndroidScreen.TargetApp
 import com.ganguydhrubo.aira.core.agent.TaskState
 import com.ganguydhrubo.aira.core.safety.gate.TargetAppRestoreFailed
 import com.ganguydhrubo.aira.core.screen.uistate.ActionResult
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.shell.IAiraShell
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class TargetTaskReturnTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val target = MutableStateFlow<TargetApp?>(TargetApp("game.app", 10, 12))
     private val tasks = mutableMapOf<Int, Int>()

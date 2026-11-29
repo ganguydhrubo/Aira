@@ -44,9 +44,9 @@ import com.ganguydhrubo.aira.core.testing.WEB_SCRIPT_TOOL
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
 /**
- * 用假模型驱动真的 AgentLoop 跑典型场景:断言结局,并把每次发给模型的消息序列和金样比对,
- * 重构(执行入口、工具注册表、能力接口、主循环瘦身)前后模型所见不变。
- * 金样重新生成:./gradlew :core:test --tests '*LoopScenarioTest' -PupdateSnapshots
+ * Drive the real AgentLoop with a fake model through typical scenarios: assert the outcome, and compare the message sequence sent to the model each time with a golden,
+ * so what the model sees is unchanged before and after a refactor (execution entry, tool registry, capability interface, slimming down the main loop).
+ * Regenerate the golden: ./gradlew :core:test --tests '*LoopScenarioTest' -PupdateSnapshots
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoopScenarioTest {
@@ -65,43 +65,43 @@ class LoopScenarioTest {
     )
 
     private fun snapshot(name: String, end: TaskState, vararg models: Pair<String, FakeChatModel>) {
-        models.forEach { (role, m) -> assertEquals("$role 的剧本没有用完", 0, m.remaining) }
+        models.forEach { (role, m) -> assertEquals("the script of $role was not used up", 0, m.remaining) }
         LoopSnapshot.check(name, LoopSnapshot.render(end.toString(), models.toList()))
     }
 
-    /** 这次请求里最后一段运行时状态的全文。 */
+    /** The full text of the last runtime state in this request. */
     private fun List<com.ganguydhrubo.aira.core.model.Message>.runtimeState(): String =
         flatMap { it.parts }.filterIsInstance<Part.Text>().last { ContextBuilder.kindOf(it.text) == ContextKind.RuntimeState }.text
 
     private fun FakeChatModel.lastResult(i: Int): String =
         requests[i].messages.last { it.role == Role.Tool }.parts.filterIsInstance<Part.ToolResult>().first().content
 
-    // (a) 手机:看屏(带进度说明)→ 点 → 看屏 → 文字回答;回答里的引文读到过,不请核查模型;参考资料按前台 App 注入
+    // (a) Phone: look at the screen (with a progress note) -> tap -> look at the screen -> text answer; the quote in the answer was read, so no check model is asked; reference material is injected by the foreground App
     @Test fun simplePhoneTask() = runTest {
         val screen = ScriptedScreen(listOf(
-            Screen(SETTINGS, listOf(label("@e1", "设置", 80), button("@e2", "蓝牙", 300), button("@e3", "WLAN", 400))),
-            Screen(SETTINGS, listOf(label("@e1", "蓝牙", 80), label("@e2", "已开启", 300))),
+            Screen(SETTINGS, listOf(label("@e1", "Settings", 80), button("@e2", "Bluetooth", 300), button("@e3", "WLAN", 400))),
+            Screen(SETTINGS, listOf(label("@e1", "Bluetooth", 80), label("@e2", "On", 300))),
         ))
         val main = fakeModel("main") {
-            reply { thinking("先看屏"); text("看一下设置首页"); call("phone_observe") }
+            reply { thinking("Look at the screen first"); text("Look at the Settings home"); call("phone_observe") }
             call("phone_tap", "ref" to "@e2", "snapshotId" to "s1")
             call("phone_observe")
-            answer("蓝牙已开启:蓝牙页显示「已开启」。")
+            answer("Bluetooth is on: the Bluetooth page shows \"On\".")
         }
         val checker = fakeModel("checker") { }
         val end = loop(main, toolDispatcher(screen, skills = catalog), checker = checker,
-            knowledge = bundled, skills = catalog, installed = listOf(SETTINGS to "设置")).run("看看蓝牙开没开")
+            knowledge = bundled, skills = catalog, installed = listOf(SETTINGS to "Settings")).run("Check whether Bluetooth is on")
         end as TaskState.Succeeded
-        assertEquals("蓝牙已开启:蓝牙页显示「已开启」。", end.answer)
+        assertEquals("Bluetooth is on: the Bluetooth page shows \"On\".", end.answer)
         assertTrue(end.verified)
-        // 来源是读到「已开启」的那一屏(第 3 步)
+        // The source is the screen where "On" was read (step 3)
         assertEquals(listOf(3), end.sources.map { it.step })
         assertEquals(listOf("tap @e2 s1"), screen.calls)
         assertTrue(checker.requests.isEmpty())
         snapshot("a_simple_phone", end, "main" to main)
     }
 
-    // (b) 网页:打开站点后按域名注入站点知识;沙箱在
+    // (b) Web: after opening a site the site knowledge is injected by domain; the sandbox is there
     @Test fun webTaskWithSiteKnowledge() = runTest {
         val web = FakeWebPort().apply {
             title = "YouTube"
@@ -120,23 +120,23 @@ class LoopScenarioTest {
         snapshot("b_web_site_knowledge", end, "main" to main)
     }
 
-    // (c) 空回复:只提醒一次;最终回答分块到达,按顺序拼起来
+    // (c) Empty reply: reminded only once; the final answer arrives in chunks and is joined in order
     @Test fun emptyReplyIsNudged() = runTest {
         val main = fakeModel("main") {
-            reply { thinking("想想") }
+            reply { thinking("Let me think") }
             call("phone_observe")
-            reply { text("找到了,", "首页有「搜索」按钮") }
+            reply { text("Found it,", " the home page has a \"Search\" button") }
         }
-        val end = loop(main, toolDispatcher(FakeScreen())).run("找搜索按钮")
-        assertEquals("找到了,首页有「搜索」按钮", (end as TaskState.Succeeded).answer)
+        val end = loop(main, toolDispatcher(FakeScreen())).run("Find the search button")
+        assertEquals("Found it, the home page has a \"Search\" button", (end as TaskState.Succeeded).answer)
         assertEquals(ContextKind.Notice, ContextBuilder.kindOf(main.requests[1].messages.withoutRuntime().last()))
         snapshot("c_empty_reply_nudge", end, "main" to main)
     }
 
-    // (d) 编号过期:端口报 ref_expired,模型重新看屏再点
+    // (d) Id expired: the port reports ref_expired, and the model reads the screen again and taps
     @Test fun staleRefThenReobserve() = runTest {
         val screen = ScriptedScreen(
-            listOf(Screen(APP, listOf(button("@e1", "搜索", 100))), Screen(APP, listOf(label("@e1", "搜索结果", 100)))),
+            listOf(Screen(APP, listOf(button("@e1", "Search", 100))), Screen(APP, listOf(label("@e1", "Search results", 100)))),
             results = listOf(ActionResult.Failed("ref_expired")),
         )
         val main = fakeModel("main") {
@@ -144,68 +144,68 @@ class LoopScenarioTest {
             call("phone_tap", "ref" to "@e1", "snapshotId" to "s1")
             call("phone_observe")
             call("phone_tap", "ref" to "@e1", "snapshotId" to "s2")
-            answer("打开了搜索")
+            answer("Opened search")
         }
-        val end = loop(main, toolDispatcher(screen)).run("点搜索")
+        val end = loop(main, toolDispatcher(screen)).run("Tap search")
         assertTrue("$end", end is TaskState.Succeeded)
         assertTrue("ref_expired" in main.lastResult(2))
         assertTrue(main.lastResult(2), "\"cause\":\"element_lost\"" in main.lastResult(2))
         snapshot("d_ref_expired", end, "main" to main)
     }
 
-    // (e) 不可逆操作:被拦下 → 申请确认 → 用户不同意 → 如实放弃
+    // (e) Irreversible operation: blocked -> ask for confirmation -> the user does not consent -> honestly give up
     @Test fun irreversibleDeclined() = runTest {
-        // 询问时只有花钱的那一步先问:提交订单被拦下,申请同意,用户不同意
+        // When asking, only the step that costs money is asked first: placing the order is blocked, consent is requested, and the user does not consent
         val screen = ScriptedScreen(listOf(
-            Screen(APP, listOf(label("@e1", "耳机店", 40), label("@e2", "合计 ¥25", 800), button("@e3", "提交订单", 950))),
+            Screen(APP, listOf(label("@e1", "Headphone shop", 40), label("@e2", "Order total ¥25", 800), button("@e3", "Place order", 950))),
         ))
         val main = fakeModel("main") {
             call("phone_observe")
             call("phone_tap", "ref" to "@e3", "snapshotId" to "s1")
-            call("request_confirmation", "action" to "order", "target" to "耳机店", "content" to "一副耳机", "amount" to "¥25", "app" to APP)
-            reportFailure("用户没有同意下单")
+            call("request_confirmation", "action" to "order", "target" to "Headphone shop", "content" to "a pair of headphones", "amount" to "¥25", "app" to APP)
+            reportFailure("The user did not agree to the order")
         }
         val l = loop(main, toolDispatcher(screen))
-        val run = async { l.run("买一副耳机") }
+        val run = async { l.run("Buy a pair of headphones") }
         advanceUntilIdle()
         assertTrue("${l.state.value}", l.state.value is TaskState.WaitingConfirmation)
         l.answerConfirmation(false)
         val end = run.await()
-        assertEquals(TaskState.Failed("用户没有同意下单", FailKind.GaveUp), end)
+        assertEquals(TaskState.Failed("The user did not agree to the order", FailKind.GaveUp), end)
         assertFalse(screen.calls.any { it.startsWith("tap @e3") })
         assertTrue("confirmation_required" in main.lastResult(2))
         assertTrue("confirmation_declined" in main.lastResult(3))
         snapshot("e_irreversible_declined", end, "main" to main)
     }
 
-    // (f) 一次多步(do_steps):整批算一步,子步逐个执行
+    // (f) Multi-step (do_steps): the whole batch counts as one step, and sub-steps are executed one by one
     @Test fun batchSteps() = runTest {
         val screen = ScriptedScreen(listOf(
-            Screen(APP, listOf(field("@e1", "搜索商品", 100), button("@e2", "搜索", 200))),
-            Screen(APP, listOf(field("@e1", "咖啡", 100, hint = false), button("@e2", "搜索", 200))),
-            Screen(APP, listOf(label("@e1", "咖啡豆 ¥89", 300))),
+            Screen(APP, listOf(field("@e1", "Search products", 100), button("@e2", "Search", 200))),
+            Screen(APP, listOf(field("@e1", "coffee", 100, hint = false), button("@e2", "Search", 200))),
+            Screen(APP, listOf(label("@e1", "Coffee beans ¥89", 300))),
         ))
         val steps = listOf(
-            mapOf("tool" to "phone_type_text", "args" to mapOf("text" to "咖啡", "ref" to "@e1", "snapshotId" to "s1")),
+            mapOf("tool" to "phone_type_text", "args" to mapOf("text" to "coffee", "ref" to "@e1", "snapshotId" to "s1")),
             mapOf("tool" to "phone_tap", "args" to mapOf("ref" to "@e2", "snapshotId" to "s1")),
         )
         val main = fakeModel("main") {
             call("phone_observe")
             call(DO_STEPS_TOOL, "steps" to steps)
-            // 批做完不带回这一屏(不看图的模型):读过才能说价格
+            // After the batch is done this screen is not carried back (a model that does not see images): the price can be stated only after reading
             call("phone_observe")
-            answer("咖啡豆 ¥89")
+            answer("Coffee beans ¥89")
         }
-        val end = loop(main, toolDispatcher(screen), flags = SpeedFlags(batchSteps = true)).run("搜咖啡看价格")
+        val end = loop(main, toolDispatcher(screen), flags = SpeedFlags(batchSteps = true)).run("Search coffee and check the price")
         assertTrue("$end", end is TaskState.Succeeded)
-        assertEquals(listOf("type @e1 咖啡", "tap @e2 s1"), screen.calls)
+        assertEquals(listOf("type @e1 coffee", "tap @e2 s1"), screen.calls)
         snapshot("f_batch_steps", end, "main" to main)
     }
 
-    // (g) 页面脚本:普通子步执行,不可逆的子步被拦下不执行
+    // (g) Page script: ordinary sub-steps are executed, and an irreversible sub-step is blocked and not executed
     @Test fun browserScriptWithGatedSubAction() = runTest {
         val web = FakeWebPort().apply {
-            elements = listOf(button("@e1", "搜索", 100).copy(resourceId = "#go"), button("@e2", "提交订单", 300).copy(resourceId = "#order"))
+            elements = listOf(button("@e1", "Search", 100).copy(resourceId = "#go"), button("@e2", "Place order", 300).copy(resourceId = "#order"))
         }
         val port = ScriptWebPort(web) { b ->
             b.call("snapshot", JsonObject(emptyMap()))
@@ -217,120 +217,120 @@ class LoopScenarioTest {
         val main = fakeModel("main") {
             call("web_navigate", "url" to "https://shop.example.com/")
             call(WEB_SCRIPT_TOOL, "code" to "await aira.tap('@e1'); await aira.tap('@e2')")
-            reportFailure("下单需要用户确认,脚本没有执行")
+            reportFailure("Placing the order needs the user's confirmation, and the script did not run")
         }
-        val end = loop(main, toolDispatcher(FakeScreen(), web = port)).run("搜一下再下单")
+        val end = loop(main, toolDispatcher(FakeScreen(), web = port)).run("Search first and then order")
         assertTrue("$end", end is TaskState.Failed)
         assertEquals(1, web.calls.count { it.startsWith("tapRef") })
         assertTrue("confirmation_required" in main.lastResult(2))
         snapshot("g_browser_script_gated", end, "main" to main)
     }
 
-    // (h) 服务出错:限流、网络、5xx 都是一时的故障,重发同一个请求(模型看到的内容不变),接着做完
+    // (h) Service error: rate limit, network and 5xx are all transient faults, so the same request is resent (what the model sees is unchanged) and it carries on to finish
     @Test fun providerErrors() = runTest {
         val main = fakeModel("main") {
             rateLimited(retryAfterMs = 500)
             networkError()
             call("phone_observe")
             serverError(503)
-            answer("找到了")
+            answer("Found it")
         }
-        val end = loop(main, toolDispatcher(FakeScreen())).run("找搜索按钮")
-        com.ganguydhrubo.aira.core.testing.assertAnswered("找到了", end)
+        val end = loop(main, toolDispatcher(FakeScreen())).run("Find the search button")
+        com.ganguydhrubo.aira.core.testing.assertAnswered("Found it", end)
         assertEquals(5, main.requests.size)
-        // 重发的是同一个请求
+        // What is resent is the same request
         assertEquals(main.requests[3], main.requests[4])
         snapshot("h_provider_errors", end, "main" to main)
     }
 
-    // (i) 上下文超长:狠压缩后重发,同一步接着做
+    // (i) Context too long: resend after hard compression, and carry on at the same step
     @Test fun contextOverflowCompressesAndContinues() = runTest {
         val main = fakeModel("main") {
             for (i in 1..8) call("wait", "seconds" to 1 + i / 10.0)
             contextOverflow()
-            answer("等完了")
+            answer("Done waiting")
         }
-        val end = loop(main, toolDispatcher(FakeScreen())).run("等一会儿")
+        val end = loop(main, toolDispatcher(FakeScreen())).run("Wait a moment")
         assertTrue("$end", end is TaskState.Succeeded)
         assertTrue(main.requests[9].messages.size < main.requests[8].messages.size)
         snapshot("i_context_overflow", end, "main" to main)
     }
 
-    // (j) 步数用完:最后一轮只给 end_not_done,做完了就用文字回答
+    // (j) Steps used up: the last round gives only end_not_done, and if it is done it answers in text
     @Test fun stepBudgetExhausted() = runTest {
         val main = fakeModel("main") {
             for (i in 1..3) call("wait", "seconds" to 1 + i / 10.0)
-            reportFailure("查过首页和菜单,没找到")
+            reportFailure("Checked the home page and the menu, did not find it")
         }
-        val end = loop(main, toolDispatcher(FakeScreen()), maxSteps = 3).run("找夜间模式")
-        assertEquals(TaskState.Failed("查过首页和菜单,没找到", FailKind.GaveUp), end)
+        val end = loop(main, toolDispatcher(FakeScreen()), maxSteps = 3).run("Find night mode")
+        assertEquals(TaskState.Failed("Checked the home page and the menu, did not find it", FailKind.GaveUp), end)
         assertEquals(listOf("end_not_done"), main.requests.last().toolNames)
         snapshot("j_step_budget", end, "main" to main)
     }
 
-    // (k) 输出被截断(只有半截文字,不是回答,提醒一次)与参数不是合法 JSON 的调用
+    // (k) Output was cut off (only half a sentence, not an answer, reminded once) and a call whose arguments are not valid JSON
     @Test fun truncatedAndMalformed() = runTest {
         val main = fakeModel("main") {
-            truncated("我先打开")
+            truncated("Let me open")
             malformedCall("phone_tap")
-            answer("找到了")
+            answer("Found it")
         }
-        val end = loop(main, toolDispatcher(FakeScreen())).run("找搜索按钮")
+        val end = loop(main, toolDispatcher(FakeScreen())).run("Find the search button")
         assertTrue("$end", end is TaskState.Succeeded)
         assertTrue("invalid_arguments" in main.lastResult(2))
         snapshot("k_truncated_malformed", end, "main" to main)
     }
 
-    // (l) 回答里的价格没读到过:请核查模型 → 退回一次,点名那一处 → 仍没对上,照样交出并标成未确认
+    // (l) The price in the answer was never read: ask the check model -> sent back once, naming that place -> still does not match, handed over anyway and marked unconfirmed
     @Test fun ungroundedValueIsNudgedOnceThenLabelled() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(APP, listOf(label("@e1", "咖啡豆 ¥89", 300)))))
+        val screen = ScriptedScreen(listOf(Screen(APP, listOf(label("@e1", "Coffee beans ¥89", 300)))))
         val main = fakeModel("main") {
             call("phone_observe")
-            answer("咖啡豆 ¥79")
-            answer("咖啡豆 ¥79(页面上看到的)")
+            answer("Coffee beans ¥79")
+            answer("Coffee beans ¥79 (seen on the page)")
         }
         val checker = fakeModel("checker") {
-            verdict("fail", "屏上写的是 ¥89", "看咖啡豆的价格" to null)
-            verdict("fail", "屏上写的是 ¥89", "看咖啡豆的价格" to null)
+            verdict("fail", "The screen says ¥89", "Check the price of coffee beans" to null)
+            verdict("fail", "The screen says ¥89", "Check the price of coffee beans" to null)
         }
-        val end = loop(main, toolDispatcher(screen), checker = checker).run("看咖啡豆的价格")
+        val end = loop(main, toolDispatcher(screen), checker = checker).run("Check the price of coffee beans")
         end as TaskState.Succeeded
         assertFalse(end.verified)
-        assertEquals(listOf("79", "屏上写的是 ¥89"), end.unconfirmed)
+        assertEquals(listOf("79", "The screen says ¥89"), end.unconfirmed)
         assertEquals(ContextKind.Notice, ContextBuilder.kindOf(main.requests[2].messages.withoutRuntime().last()))
         snapshot("l_unconfirmed_labelled", end, "main" to main, "verifier" to checker)
     }
 
-    // (m) 不可逆操作:被拦下 → 申请确认 → 用户同意 → 发送 → 读到「已发送」→ 回答;做过对外的事,回答另请核查模型
-    // 发送不花钱:不先问,直接发,发完读一遍核实
+    // (m) Irreversible operation: blocked -> ask for confirmation -> the user consents -> send -> read "Sent" -> answer; something outward was done, so the answer is also sent to the check model
+    // Sending costs no money: it is sent directly without asking first, and read once after sending to verify
     @Test fun irreversibleDoneDirectlyIsVerified() = runTest {
         val screen = ScriptedScreen(listOf(
-            Screen(CHAT, listOf(label("@e1", "张三", 40), field("@e2", "发消息"), button("@e3", "+", 950))),
-            Screen(CHAT, listOf(label("@e1", "张三", 40), field("@e2", "明天见", hint = false), button("@e3", "发送", 950))),
-            Screen(CHAT, listOf(label("@e1", "张三", 40), label("@e4", "明天见", 600), label("@e5", "已发送", 640), field("@e2", "发消息"))),
+            Screen(CHAT, listOf(label("@e1", "Alex", 40), field("@e2", "Type a message"), button("@e3", "+", 950))),
+            Screen(CHAT, listOf(label("@e1", "Alex", 40), field("@e2", "see you tomorrow", hint = false), button("@e3", "Send", 950))),
+            Screen(CHAT, listOf(label("@e1", "Alex", 40), label("@e4", "see you tomorrow", 600), label("@e5", "Sent", 640), field("@e2", "Type a message"))),
         ))
         val main = fakeModel("main") {
             call("phone_observe")
-            call("phone_type_text", "text" to "明天见", "ref" to "@e2", "snapshotId" to "s1")
+            call("phone_type_text", "text" to "see you tomorrow", "ref" to "@e2", "snapshotId" to "s1")
             call("phone_tap", "ref" to "@e3", "snapshotId" to "s1")
             call("phone_observe")
-            answer("已给张三发了「明天见」,聊天里显示「已发送」。")
+            answer("Sent \"see you tomorrow\" to Alex; the chat shows \"Sent\".")
         }
-        val checker = fakeModel("checker") { verdict("pass", "聊天里显示已发送", "给张三发明天见" to "已发送") }
-        val end = loop(main, toolDispatcher(screen), checker = checker).run("给张三发明天见")
+        val checker = fakeModel("checker") { verdict("pass", "The chat shows sent", "Send see you tomorrow to Alex" to "Sent") }
+        val end = loop(main, toolDispatcher(screen), checker = checker).run("Send see you tomorrow to Alex")
         assertTrue("$end", end is TaskState.Succeeded && end.verified)
         assertTrue(screen.calls.any { it.startsWith("tap @e3") })
         snapshot("m_irreversible_verified", end, "main" to main, "verifier" to checker)
     }
 
-    // (n) 英文问、回答漂成中文:交出前退回一次,让模型整段改写成用户的语言;改写好的英文回答照常交出
+    // (n) An English question and an answer that drifted into another language: sent back once before handing over, so the model rewrites the whole thing in the user's language; the rewritten English answer is handed over as usual
     @Test fun answerInOtherLanguageIsNudgedOnce() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "关于手机", 80), label("@e2", "Android 版本 14", 300),
-            label("@e3", "已使用 250.53 GB / 512 GB", 400)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "휴대폰 정보", 80), label("@e2", "Android 버전 14", 300),
+            label("@e3", "사용 중 250.53 GB / 512 GB", 400)))))
         val main = fakeModel("main") {
             call("phone_observe")
-            answer(CHINESE_ANSWER)
-            answer("Android version: 14 (Android 版本). Storage: 250.53 GB of 512 GB is used (已使用), as shown on About phone (关于手机).")
+            answer(KOREAN_ANSWER)
+            answer("Android version: 14 (안드로이드 버전). Storage: 250.53 GB of 512 GB is used (사용 중), as shown on About phone (휴대폰 정보).")
         }
         val end = loop(main, toolDispatcher(screen)).run("What Android version is this phone on, and how much storage is used?")
         end as TaskState.Succeeded
@@ -341,114 +341,114 @@ class LoopScenarioTest {
         snapshot("n_answer_language_nudge", end, "main" to main)
     }
 
-    // 改写后还是别的语言:不再退回,照样交出
+    // After the rewrite it is still another language: not sent back again, and handed over anyway
     @Test fun answerLanguageIsNudgedOnlyOnce() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "关于手机", 80), label("@e2", "Android 版本 14", 300),
-            label("@e3", "已使用 250.53 GB / 512 GB", 400)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "휴대폰 정보", 80), label("@e2", "Android 버전 14", 300),
+            label("@e3", "사용 중 250.53 GB / 512 GB", 400)))))
         val main = fakeModel("main") {
             call("phone_observe")
-            answer(CHINESE_ANSWER)
-            answer(CHINESE_ANSWER)
+            answer(KOREAN_ANSWER)
+            answer(KOREAN_ANSWER)
         }
         val end = loop(main, toolDispatcher(screen)).run("What Android version is this phone on, and how much storage is used?")
-        assertEquals(CHINESE_ANSWER, (end as TaskState.Succeeded).answer)
+        assertEquals(KOREAN_ANSWER, (end as TaskState.Succeeded).answer)
         assertEquals(0, main.remaining)
         assertEquals(3, main.requests.size)
     }
 
-    // 浏览器页上问:那句话以页面说明(固定的英文)开头,语言提示和回答的语言检查只看用户打的字,中文回答不退回
+    // Asking on a browser page: that sentence starts with the page note (fixed English), the language hint and the answer's language check look only at the words the user typed, and an answer in another language is not sent back
     @Test fun browserPageAnswerFollowsTheUserWords() = runTest {
-        val attached = AttachedPage.Page("https://shop.example.com/s?k=降噪耳机", "降噪耳机 - 搜索结果")
+        val attached = AttachedPage.Page("https://shop.example.com/s?k=headphones", "노이즈 캔슬링 헤드폰 - 검색 결과")
         val web = FakeWebPort().apply {
             title = attached.title
-            page = pageText(attached.url, attached.title, "入耳式降噪耳机 B2 Pro 649 元\n头戴式降噪耳机 C3 Max 899 元")
+            page = pageText(attached.url, attached.title, "귀에 꽂는 노이즈 캔슬링 이어폰 B2 Pro 649,000원\n머리에 쓰는 헤드폰 C3 Max 899,000원")
         }
-        val answer = "这页里 700 元以内的只有入耳式降噪耳机 B2 Pro,价格 649 元;头戴式的 C3 Max 要 899 元,超出了预算,所以选 B2 Pro。"
+        val answer = "이 페이지에서 70만 원 이하는 귀에 꽂는 노이즈 캔슬링 이어폰 B2 Pro 하나뿐이고 가격은 64만 9천 원입니다. 머리에 쓰는 헤드폰 C3 Max는 89만 9천 원으로 예산을 넘기 때문에 B2 Pro를 고르겠습니다."
         val main = fakeModel("main") {
             call("web_read_page")
             answer(answer)
         }
-        val end = loop(main, toolDispatcher(FakeScreen(), web = web)).run(AttachedPage.compose(attached, "这页里 700 以内的挑一个"))
+        val end = loop(main, toolDispatcher(FakeScreen(), web = web)).run(AttachedPage.compose(attached, "이 페이지에서 70만 원 이하로 하나 골라줘"))
         assertEquals(answer, (end as TaskState.Succeeded).answer)
         assertEquals(2, main.requests.size)
         val hint = main.requests[0].messages.runtimeState()
-        assertTrue(hint, "latest message: \"这页里 700 以内的挑一个\"" in hint)
+        assertTrue(hint, "latest message: \"이 페이지에서 70만 원 이하로 하나 골라줘\"" in hint)
     }
 
-    // 浏览器页上插话带着新选中的字:语言提示引插话里打的字,中文回答不退回
+    // An interjection on a browser page carries newly selected text: the language hint quotes the words typed in the interjection, and an answer in another language is not sent back
     @Test fun browserPageSteerFollowsTheUserWords() = runTest {
-        browserPageSteer("就看选中的这个", quoted = "就看选中的这个")
+        browserPageSteer("선택한 이것만 봐줘", quoted = "선택한 이것만 봐줘")
     }
 
-    // 插话只选了字、没打字:语言提示沿用开局那句,中文回答不退回
+    // An interjection that only selected text and typed nothing: the language hint keeps the opening sentence, and an answer in another language is not sent back
     @Test fun selectionOnlySteerKeepsTheOpeningWords() = runTest {
-        browserPageSteer("", quoted = "这页里 700 以内的挑一个")
+        browserPageSteer("", quoted = "이 페이지에서 70만 원 이하로 하나 골라줘")
     }
 
-    /** 在英文标题的页面上用中文开局,插话带着新选中的字和 [words];模型直接给中文回答。 */
+    /** Start in another language on a page with an English title, with an interjection carrying newly selected text and [words]; the model answers directly in that language. */
     private suspend fun browserPageSteer(words: String, quoted: String) {
         val attached = AttachedPage.Page("https://shop.example.com/s?k=headphones", "Noise Cancelling Headphones - Search Results")
         val web = FakeWebPort().apply {
             title = attached.title
-            page = pageText(attached.url, attached.title, "入耳式降噪耳机 B2 Pro 649 元\n头戴式降噪耳机 C3 Max 899 元")
+            page = pageText(attached.url, attached.title, "귀에 꽂는 노이즈 캔슬링 이어폰 B2 Pro 649,000원\n머리에 쓰는 헤드폰 C3 Max 899,000원")
         }
-        val answer = "选中的是入耳式降噪耳机 B2 Pro,价格 649 元,在 700 元以内;头戴式的 C3 Max 要 899 元,超出了预算,所以选 B2 Pro。"
+        val answer = "선택하신 것은 귀에 꽂는 노이즈 캔슬링 이어폰 B2 Pro이고 가격은 64만 9천 원으로 70만 원 이하입니다. 머리에 쓰는 헤드폰 C3 Max는 89만 9천 원으로 예산을 넘기 때문에 B2 Pro를 추천합니다."
         val main = fakeModel("main") { answer(answer) }
         val inbox = RunInbox().apply { send(RunInput.Steer("m1", AttachedPage.compose(attached.copy(selection = "B2 Pro 649"), words))) }
         val end = loop(main, toolDispatcher(FakeScreen(), web = web))
-            .run(RunSpec(RunId("r1"), AttachedPage.compose(attached, "这页里 700 以内的挑一个"), "thread-1"), inbox)
+            .run(RunSpec(RunId("r1"), AttachedPage.compose(attached, "이 페이지에서 70만 원 이하로 하나 골라줘"), "thread-1"), inbox)
         assertEquals(answer, (end as TaskState.Succeeded).answer)
         assertEquals(1, main.requests.size)
         val hint = main.requests[0].messages.runtimeState()
         assertTrue(hint, "latest message: \"$quoted\"" in hint)
     }
 
-    // 引了 Aira 之前的一段英文回答、再打一句短中文:按整句算会判成换了语言;引的那段不算用户的话,语言提示引打的字,中文回答不退回
+    // Aira's earlier English answer was quoted and then a short sentence typed in another language: counting the whole sentence would judge it as a language switch; the quoted part is not the user's words, the language hint quotes the typed words, and an answer in that language is not sent back
     @Test fun quotedReplyFollowsTheUserWords() = runTest {
-        val goal = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, ENGLISH_REPLY), "那哪个更值")
+        val goal = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, ENGLISH_REPLY), "그럼 어느 쪽이 더 나아?")
         assertNotNull(ReplyLanguage.mismatch(goal, HEADPHONES_ANSWER))
         val main = fakeModel("main") { answer(HEADPHONES_ANSWER) }
         val end = loop(main, toolDispatcher(FakeScreen())).run(goal)
         assertEquals(HEADPHONES_ANSWER, (end as TaskState.Succeeded).answer)
         assertEquals(1, main.requests.size)
         val hint = main.requests[0].messages.runtimeState()
-        assertTrue(hint, "latest message: \"那哪个更值\"" in hint)
+        assertTrue(hint, "latest message: \"그럼 어느 쪽이 더 나아?\"" in hint)
     }
 
-    // 插话里引了那段英文回答:一样只看插话里打的字
+    // The English answer was quoted in an interjection: likewise only the words typed in the interjection are looked at
     @Test fun quotedSteerFollowsTheUserWords() = runTest {
-        val steer = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, ENGLISH_REPLY), "那哪个更值")
+        val steer = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, ENGLISH_REPLY), "그럼 어느 쪽이 더 나아?")
         assertNotNull(ReplyLanguage.mismatch(steer, HEADPHONES_ANSWER))
         val main = fakeModel("main") { answer(HEADPHONES_ANSWER) }
         val inbox = RunInbox().apply { send(RunInput.Steer("m1", steer)) }
-        val end = loop(main, toolDispatcher(FakeScreen())).run(RunSpec(RunId("r1"), "帮我比较一下这两款降噪耳机", "thread-1"), inbox)
+        val end = loop(main, toolDispatcher(FakeScreen())).run(RunSpec(RunId("r1"), "이 두 헤드폰을 비교해 줘", "thread-1"), inbox)
         assertEquals(HEADPHONES_ANSWER, (end as TaskState.Succeeded).answer)
         assertEquals(1, main.requests.size)
         val hint = main.requests[0].messages.runtimeState()
-        assertTrue(hint, "latest message: \"那哪个更值\"" in hint)
+        assertTrue(hint, "latest message: \"그럼 어느 쪽이 더 나아?\"" in hint)
     }
 
-    // 话很短、附件名是长英文:按整句算会判成换了语言;附件那几行不算用户的话,中文回答不退回
+    // The words are very short and the attachment name is long English: counting the whole sentence would judge it as a language switch; the attachment lines are not the user's words, and an answer in the user's language is not sent back
     @Test fun attachedFileFollowsTheUserWords() = runTest {
-        val goal = AttachmentLines.compose("总结一下", listOf("/workspace/inbox/Quarterly_Financial_Report_Final_v2.pdf" to "2 KB"))
+        val goal = AttachmentLines.compose("요약해 줘", listOf("/workspace/inbox/Quarterly_Financial_Report_Final_v2.pdf" to "2 KB"))
         assertNotNull(ReplyLanguage.mismatch(goal, REPORT_ANSWER))
         val main = fakeModel("main") { answer(REPORT_ANSWER) }
         val end = loop(main, toolDispatcher(FakeScreen())).run(goal)
         assertEquals(REPORT_ANSWER, (end as TaskState.Succeeded).answer)
         assertEquals(1, main.requests.size)
         val hint = main.requests[0].messages.runtimeState()
-        assertTrue(hint, "latest message: \"总结一下\"" in hint)
+        assertTrue(hint, "latest message: \"요약해 줘\"" in hint)
     }
 
-    // (o) 工具调用漏成了文字(服务端没解析成调用):不当回答,退回一次;模型经工具接口重新调用后照常做完
+    // (o) A tool call leaked into text (the server did not parse it into a call): it is not an answer, and is sent back once; after the model calls again through the tool interface it finishes as usual
     @Test fun toolCallLeakedAsTextIsNudgedOnce() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "关于手机", 80), label("@e2", "Android 版本 14", 300)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "About phone", 80), label("@e2", "Android version 14", 300)))))
         val main = fakeModel("main") {
             answer(LEAKED_OBSERVE)
             call("phone_observe")
             answer(ANDROID_14)
         }
-        val end = loop(main, toolDispatcher(screen)).run("这台手机是安卓几?")
+        val end = loop(main, toolDispatcher(screen)).run("Which Android version is this phone on?")
         assertEquals(ANDROID_14, (end as TaskState.Succeeded).answer)
         val notice = main.requests[1].messages.withoutRuntime().last()
         assertEquals(ContextKind.Notice, ContextBuilder.kindOf(notice))
@@ -456,80 +456,80 @@ class LoopScenarioTest {
         snapshot("o_tool_call_as_text_nudge", end, "main" to main)
     }
 
-    // 退回后又漏成文字:结束,不把原样的标记交给用户
+    // It leaked into text again after being sent back: it ends, and the raw markup is not handed to the user
     @Test fun toolCallLeakedTwiceEndsTheTask() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "关于手机", 80)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "About phone", 80)))))
         val main = fakeModel("main") {
             answer(LEAKED_OBSERVE)
             answer(LEAKED_OBSERVE)
         }
-        val end = loop(main, toolDispatcher(screen)).run("这台手机是安卓几?")
+        val end = loop(main, toolDispatcher(screen)).run("Which Android version is this phone on?")
         end as TaskState.Failed
         assertEquals(FailKind.Model, end.kind)
         assertFalse(end.reason, "<tool_call>" in end.reason)
         assertEquals(2, main.requests.size)
     }
 
-    // 正常调过工具之后又漏一次:每次都还能退回一次(偶发的服务端问题,长任务里不止出一次)
+    // After tools were called normally it leaks once more: each time it can still be sent back once (an occasional server problem, which in a long task happens more than once)
     @Test fun toolCallLeakAfterARealCallIsNudgedAgain() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "关于手机", 80), label("@e2", "Android 版本 14", 300)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "About phone", 80), label("@e2", "Android version 14", 300)))))
         val main = fakeModel("main") {
             answer(LEAKED_OBSERVE)
             call("phone_observe")
             answer(LEAKED_OBSERVE)
             answer(ANDROID_14)
         }
-        val end = loop(main, toolDispatcher(screen)).run("这台手机是安卓几?")
+        val end = loop(main, toolDispatcher(screen)).run("Which Android version is this phone on?")
         assertEquals(ANDROID_14, (end as TaskState.Succeeded).answer)
         assertEquals(0, main.remaining)
     }
 
-    // 回答里讲的就是这种格式,但没提到这次的任何工具:正常交出
+    // The answer talks about this very format but mentions none of this time's tools: handed over as usual
     @Test fun answerAboutToolCallMarkupIsDelivered() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "设置", 80)))))
-        val explanation = "有的模型写工具调用时用 <tool_call> 包起来,里面是 <function=工具名> 和若干 <parameter=参数名>。"
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "Settings", 80)))))
+        val explanation = "Some models wrap tool calls in <tool_call>, containing <function=tool name> and several <parameter=parameter name>."
         val main = fakeModel("main") { answer(explanation) }
-        val end = loop(main, toolDispatcher(screen)).run("模型的工具调用格式是什么样的?")
+        val end = loop(main, toolDispatcher(screen)).run("What does the model's tool call format look like?")
         assertEquals(explanation, (end as TaskState.Succeeded).answer)
         assertEquals(1, main.requests.size)
     }
 
-    // (p) 插话打断正在流式输出的回复:用户看到的那段字作为只有文字的回复记进历史,插话接在它后面,模型带着两者重问
+    // (p) An interjection interrupts a reply being streamed: the text the user saw is recorded into history as a reply with text only, the interjection follows it, and the model asks again with both
     @Test fun steerKeepsTheInterruptedReply() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "蓝牙", 80), label("@e2", "已开启", 300)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "Bluetooth", 80), label("@e2", "On", 300)))))
         val main = fakeModel("main") {
             call("phone_observe")
-            answer("蓝牙已开启:蓝牙页显示「已开启」。")
+            answer("Bluetooth is on: the Bluetooth page shows \"On\".")
         }
-        val model = InterruptibleStream(main, listOf("我先看看", "我先看看 WLAN 开没开"))
+        val model = InterruptibleStream(main, listOf("Let me look first", "Let me first look at whether Wi-Fi is on"))
         val inbox = RunInbox()
         val running = async {
             AgentLoop(model, toolDispatcher(screen), SystemPrompt.identity(), clock = { CLOCK }, zone = ZoneOffset.UTC, streamReplies = true)
-                .run(RunSpec(RunId("r1"), "看看 WLAN 开没开", "thread-1"), inbox)
+                .run(RunSpec(RunId("r1"), "Check whether Wi-Fi is on", "thread-1"), inbox)
         }
         model.entered.await()
-        inbox.send(RunInput.Steer("m1", "不是 WLAN,是蓝牙"))
+        inbox.send(RunInput.Steer("m1", "Not Wi-Fi, Bluetooth"))
         val end = running.await()
         assertTrue(model.cancelled)
-        assertEquals("蓝牙已开启:蓝牙页显示「已开启」。", (end as TaskState.Succeeded).answer)
+        assertEquals("Bluetooth is on: the Bluetooth page shows \"On\".", (end as TaskState.Succeeded).answer)
         val seen = main.requests[0].messages
         val kept = seen.indexOfFirst { it.role == Role.Assistant }
-        assertEquals(listOf(Part.Text("我先看看 WLAN 开没开")), seen[kept].parts)
+        assertEquals(listOf(Part.Text("Let me first look at whether Wi-Fi is on")), seen[kept].parts)
         assertTrue((seen[kept + 1].parts.first() as Part.Text).text.startsWith(AgentLoop.STEER_MARKER))
-        // 语言提示引的是插话里用户打的字,不带插话标记
+        // The language hint quotes the words the user typed in the interjection, without the interjection marker
         val hint = seen.runtimeState()
-        assertTrue(hint, "latest message: \"不是 WLAN,是蓝牙\"" in hint)
+        assertTrue(hint, "latest message: \"Not Wi-Fi, Bluetooth\"" in hint)
         snapshot("p_steer_keeps_interrupted_reply", end, "main" to main)
     }
 
     private companion object {
         const val LEAKED_OBSERVE = "<tool_call>\n<function=phone_observe>\n</function>\n</tool_call>"
-        const val ANDROID_14 = "这台手机的安卓版本是 14,是在关于手机页面上看到的。"
+        const val ANDROID_14 = "This phone's Android version is 14, as seen on the About phone page."
         const val ENGLISH_REPLY = "The first pair costs 399 dollars and has the best noise cancelling. " +
             "The second pair costs 429 dollars and is more comfortable on long flights."
-        const val HEADPHONES_ANSWER = "看你更在意什么:第一副便宜 30 美元,降噪更好;第二副戴久了更舒服,适合长途飞行。只看性价比的话选第一副。"
-        const val REPORT_ANSWER = "这份季度报告的要点有三条:收入比上个季度略有增长,成本控制得不错,下个季度的重点是扩大海外市场。"
-        const val CHINESE_ANSWER = "我打开了关于手机页面看过了：这台手机的安卓版本是 14，存储已使用 250.53 GB，总共 512 GB，两个数字都是页面上显示的。"
+        const val HEADPHONES_ANSWER = "무엇을 더 중요하게 보느냐에 따라 다릅니다. 첫 번째 제품은 30달러 더 저렴하고 소음 차단이 더 좋으며, 두 번째 제품은 오래 써도 더 편해서 장거리 비행에 어울립니다. 가성비만 본다면 첫 번째 제품을 고르세요."
+        const val REPORT_ANSWER = "이 분기 보고서의 핵심은 세 가지입니다. 매출은 지난 분기보다 소폭 늘었고, 비용 관리는 잘 이루어졌으며, 다음 분기의 중점은 해외 시장을 넓히는 것입니다."
+        const val KOREAN_ANSWER = "휴대폰 정보 페이지를 열어서 직접 확인해 보았습니다. 이 휴대폰에 설치된 안드로이드 버전은 14이고, 저장 공간은 전체 용량 중 일부를 이미 사용하고 있으며, 사용량과 전체 용량 두 숫자 모두 화면에 표시된 값을 그대로 옮긴 것입니다."
         const val CLOCK = 1_761_300_000_000L
         const val SETTINGS = "com.android.settings"
         const val CHAT = "com.chat"

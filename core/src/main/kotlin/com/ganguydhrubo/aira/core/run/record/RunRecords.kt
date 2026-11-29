@@ -1,8 +1,8 @@
 package com.ganguydhrubo.aira.core.run.record
 
 /**
- * 读已经存下的运行记录(只读):概要(run.json)和事件(events.jsonl)。记录落盘时已脱敏、截短,读出来原样给。
- * 记录已被清掉、编号不认识或读不出时返回 null / 空表,不抛异常。由 app 一侧按落盘的记录实现。
+ * Read saved run records (read only): summary (run.json) and events (events.jsonl). Records were redacted and shortened when saved, and are returned as they are.
+ * Returns null / an empty list when the record was cleaned up, the id is unknown or it cannot be read; throws no exception. Implemented on the app side over the saved records.
  */
 interface RunRecords {
     suspend fun summary(runId: String): RunSummary?

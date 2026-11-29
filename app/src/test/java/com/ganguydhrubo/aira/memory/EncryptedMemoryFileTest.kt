@@ -30,13 +30,13 @@ class EncryptedMemoryFileTest {
 
     private val items = listOf(
         MemoryItem(
-            id = "a", kind = MemoryKind.preference, content = "外卖不要香菜", keywords = listOf("外卖"),
-            source = MemorySource(type = "user_said", quote = "以后外卖都不要香菜", conversationId = "c1", atMs = 5L),
+            id = "a", kind = MemoryKind.preference, content = "No coriander in takeout", keywords = listOf("takeout"),
+            source = MemorySource(type = "user_said", quote = "From now on no coriander in takeout", conversationId = "c1", atMs = 5L),
             status = MemoryStatus.active, pinned = true, createdAt = 1L, updatedAt = 2L, lastUsedAt = 3L, useCount = 4,
-            replaces = "外卖少放香菜",
+            replaces = "Less coriander in takeout",
         ),
         MemoryItem(
-            id = "b", kind = MemoryKind.procedure, content = "点外卖先比价", keywords = emptyList(),
+            id = "b", kind = MemoryKind.procedure, content = "Compare prices before ordering takeout", keywords = emptyList(),
             source = MemorySource(type = "manual", atMs = 6L), status = MemoryStatus.pending, createdAt = 7L, updatedAt = 7L,
         ),
     )
@@ -44,7 +44,7 @@ class EncryptedMemoryFileTest {
     private fun brokenFiles() = memDir().listFiles { f -> f.name.startsWith("memory.bin.broken-") }.orEmpty().toList()
 
     @Test fun roundTrip() {
-        assertEquals(emptyList<MemoryItem>(), file().load()) // 没有文件 = 空,不算坏
+        assertEquals(emptyList<MemoryItem>(), file().load()) // No file = empty, not counted as broken
         file().save(items)
         val f = file()
         assertEquals(items, f.load())
@@ -54,7 +54,7 @@ class EncryptedMemoryFileTest {
     @Test fun fileHasNoPlaintext() {
         file().save(items)
         val bytes = bin.readBytes()
-        val needle = "香菜".toByteArray(Charsets.UTF_8)
+        val needle = "coriander".toByteArray(Charsets.UTF_8)
         assertFalse(bytes.indices.any { i -> i + needle.size <= bytes.size && needle.indices.all { bytes[i + it] == needle[it] } })
     }
 
@@ -70,7 +70,7 @@ class EncryptedMemoryFileTest {
         assertArrayEquals(original, broken.readBytes())
         assertFalse(bin.exists())
         assertEquals(broken.name, f.brokenNotice.value)
-        // 之后的写入不碰另存的文件
+        // Later writes do not touch the file kept aside
         f.save(items.take(1))
         assertArrayEquals(original, broken.readBytes())
         assertEquals(items.take(1), file(other).load())
@@ -111,7 +111,7 @@ class EncryptedMemoryFileTest {
 
     @Test fun wipeRemovesFile() {
         file().save(items)
-        file(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()).load() // 产生一份另存
+        file(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()).load() // Produces one kept aside
         file().save(items)
         val f = file()
         f.wipe()

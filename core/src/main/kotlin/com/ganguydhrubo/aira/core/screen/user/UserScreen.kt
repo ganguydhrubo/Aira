@@ -1,13 +1,13 @@
 package com.ganguydhrubo.aira.core.screen.user
 
-/** 屏上的一行字:[x]/[y] 是它的中心,和点按同一套 0–999 坐标(左上 0,0)。 */
+/** One line of text on the screen: [x]/[y] is its center, in the same 0-999 coordinates as tapping (top left 0,0). */
 data class ScreenLine(val text: String, val x: Int, val y: Int)
 
 /**
- * 用户发来的「此刻的屏幕」:双击胶囊或卡片里的截屏按钮时,用户主屏上正看着的那一屏。
- * 和从相册、文件里挑的图片不是一回事:它说的是「我现在在看这个」,带着前台 App、截下的时刻和屏上的字。
- * [packageName]/[appLabel] 是前台 App(读不到为 null);[blocked] 时页面不让截图(防截屏),没有画面,[lines] 也是空的;
- * [lines] 是屏上的字(无障碍树里的,树不够用时补上认出来的字),[fromOcr] 时其中有认出来的字。
+ * "The screen right now" sent by the user: when the screenshot button in the capsule or card is double-tapped, the screen the user was looking at on their home screen.
+ * It is not the same as an image picked from the gallery or files: it says "I am looking at this now", and carries the foreground app, the time of capture and the text on the screen.
+ * [packageName]/[appLabel] is the foreground app (null if unreadable); when [blocked] the page does not allow screenshots (screenshot protection), there is no picture, and [lines] is empty too;
+ * [lines] is the text on the screen (from the accessibility tree, plus recognised text when the tree is inadequate), and with [fromOcr] some of it is recognised text.
  */
 data class UserScreen(
     val id: String,
@@ -18,21 +18,21 @@ data class UserScreen(
     val lines: List<ScreenLine> = emptyList(),
     val fromOcr: Boolean = false,
 ) {
-    /** 怎么称呼那个 App:有名字用名字,没有用包名。 */
+    /** How to refer to that app: the name if it has one, otherwise the package name. */
     val app: String get() = appLabel?.takeIf(String::isNotBlank) ?: packageName ?: UNKNOWN_APP
 
     companion object {
-        const val UNKNOWN_APP = "某个 App"
+        const val UNKNOWN_APP = "an app"
     }
 }
 
-/** 按编号取这个对话里用户发来的屏幕:说明和截图都可能已经不在(读不到返回 null)。 */
+/** Fetch the screen the user sent in this conversation by number: the description and the screenshot may both be gone (null if unreadable). */
 interface UserScreenSource {
     suspend fun screen(id: String): UserScreen?
 
-    /** 截下的画面(JPEG 或 PNG);不让截图的页面、读不到时为 null。 */
+    /** The captured picture (JPEG or PNG); null for a page that does not allow screenshots, or when unreadable. */
     suspend fun image(id: String): ByteArray?
 }
 
-/** 截下来、还没发出去的一屏:画面([jpeg],不让截图时为 null)和说明([screen],编号在存进对话时才定)。 */
+/** A screen captured but not yet sent: the picture ([jpeg], null when screenshots are not allowed) and the description ([screen], its number is only fixed when it is stored in the conversation). */
 class CapturedScreen(val jpeg: ByteArray?, val screen: UserScreen, val sourcePackages: Set<String> = setOfNotNull(screen.packageName))

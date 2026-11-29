@@ -35,7 +35,7 @@ import com.ganguydhrubo.aira.task.TaskService
 import com.ganguydhrubo.aira.voice.SpeechChoice
 import com.ganguydhrubo.aira.voice.SystemSpeech
 
-/** 引导页的输入:由系统状态加上引导页自己记的几项(用户确认过的、跳过的、回头重做的)组成。引导页和诊断信息共用这一份。 */
+/** Setup page inputs: made of system state plus a few items the setup page remembers itself (confirmed by the user, skipped, redone). The setup page and the diagnostics share this one copy. */
 fun SystemStatus.setupInputs(
     discovery: PairingDiscovery,
     repair: Boolean,
@@ -56,8 +56,8 @@ fun SystemStatus.setupInputs(
 )
 
 /**
- * 从 App 里各处现成的状态收一份 [DiagnosticsSnapshot]:系统状态、内置助手、自动恢复、模型配置、运行记录、检查更新。
- * 要读盘(运行记录),在后台线程调。[setup] 是引导页此刻的输入;不在引导页时按系统状态现建一份(没有用户确认过的步骤)。
+ * Collects one [DiagnosticsSnapshot] from the existing state around the app: system state, built-in helper, auto recovery, model config, run records, update check.
+ * Reading the disk (run records) must be called on a background thread. [setup] is the setup page's inputs right now; when not on the setup page one is built from system state (with no user-confirmed steps).
  */
 object DiagnosticsCollector {
     private const val RECENT_RUNS = 3
@@ -109,7 +109,7 @@ object DiagnosticsCollector {
         )
     }
 
-    /** 内置助手连着时问它每份别的用户的判定,再数能打开的另一份有几个(只数,不列包名);问不到为 null。 */
+    /** When the built-in helper is connected, ask it for the verdict on each other user profile, then count how many other profiles can be opened (count only, no package names); null if it cannot be asked. */
     private fun appCopies(app: AiraApp, phone: PhoneServices): String? = runCatching {
         val shell = phone.hub.shell.value ?: return null
         val summary = shell.appCopyUsers()?.getString(ShellService.KEY_COPY_SUMMARY) ?: return null
@@ -141,7 +141,7 @@ object DiagnosticsCollector {
     private fun channel(context: Context, id: String): Int? =
         runCatching { context.getSystemService(NotificationManager::class.java).getNotificationChannel(id)?.importance }.getOrNull()
 
-    /** 只看状况,不为了诊断去读钥匙。 */
+    /** Look at the state only; do not read keys for the sake of diagnostics. */
     private fun adbKey(context: Context): String? = runCatching {
         val src = AndroidAdb.identities(context)
         src.state.name + (src.problem?.let { " ($it)" } ?: "")
@@ -168,7 +168,7 @@ object DiagnosticsCollector {
         )
     }
 
-    /** 语音转文字:选择、手机自带识别的能力和记号、手机上登记的识别服务(组件名、开不开放、要的权限)。 */
+    /** Speech to text: the choice, the phone's built-in recognition capability and markers, and the recognition services registered on the phone (component name, whether exported, permission needed). */
     private fun speech(app: AiraApp): DiagnosticsSnapshot.Speech? = runCatching {
         val settings = app.speech
         val cap = SystemSpeech.capability(app, settings.systemSilent.value)
@@ -188,7 +188,7 @@ object DiagnosticsCollector {
             silent = settings.systemSilent.value,
             remembered = settings.systemService,
             services = SystemSpeech.services(app).map { svc ->
-                // 它所在的应用自己有没有录音权限:识别服务说没有权限时,缺的常常是这一个,不是 Aira 的
+                // Whether the app they live in has the recording permission itself: when a recognition service says it has no permission, this is often what is missing, not Aira's
                 val mic = when (com.ganguydhrubo.aira.voice.SpeechServiceMic.state(app, svc.component.substringBefore('/'))) {
                     com.ganguydhrubo.aira.voice.ServiceMic.Granted -> "granted"
                     com.ganguydhrubo.aira.voice.ServiceMic.Missing -> "NOT granted"
@@ -201,7 +201,7 @@ object DiagnosticsCollector {
         )
     }.getOrNull()
 
-    /** 最近几次运行:结局和步数取小结,模型取概要;目标、回答、失败原话都不取。 */
+    /** The most recent runs: outcome and step count as a summary, model as an outline; goal, answer and raw failure text are not taken. */
     private fun runs(app: AiraApp): List<DiagnosticsSnapshot.Run> = runCatching {
         val store = RunStore(app)
         val models = store.list().take(RECENT_RUNS * 2).associate { it.id to it.model }

@@ -34,7 +34,7 @@ private const val MOVIES_CONFIRM_APP = "aira:movies"
 internal object VideoFrames : AgentTool {
     override val capability: String get() = VIDEO
     override val verb = Verb.VideoFrames
-    override val label = "看视频"
+    override val label = "Watch video"
     override val risk = Risk.Read
     override val offScreen = true
     override val concurrency = Concurrency.ParallelSafe
@@ -78,7 +78,7 @@ internal object VideoFrames : AgentTool {
 internal object VideoInfoTool : AgentTool {
     override val capability: String get() = VIDEO
     override val verb = Verb.VideoInfo
-    override val label = "查看视频信息"
+    override val label = "View video info"
     override val risk = Risk.Read
     override val offScreen = true
     override val concurrency = Concurrency.ParallelSafe
@@ -111,7 +111,7 @@ internal object VideoInfoTool : AgentTool {
 internal class VideoSave(private val ask: Boolean) : AgentTool {
     override val capability: String get() = VIDEO
     override val verb = Verb.VideoSave
-    override val label = "保存视频"
+    override val label = "Save video"
     override val risk = Risk.Write
     override val offScreen = true
     override val logged = true
@@ -126,7 +126,7 @@ internal class VideoSave(private val ask: Boolean) : AgentTool {
 
     override fun approvalRisk(args: JsonObject): ApprovalRisk = if (ask) {
         ApprovalRisk(ActionRisk.Change, ask = ConfirmationRequest(
-            IrrevAction.other, "", "保存视频到影片库:${nameOf(args)}", null, MOVIES_CONFIRM_APP,
+            IrrevAction.other, "", "Save video to the movies library: ${nameOf(args)}", null, MOVIES_CONFIRM_APP,
         ))
     } else {
         ApprovalRisk(ActionRisk.Change)
@@ -175,11 +175,11 @@ private fun failure(e: Throwable): ToolExecution = when (e) {
     else -> fail("video_failed", e.message?.take(300) ?: "Video operation failed.")
 }
 
-/** 生成一段视频;默认不提供,用户配置并打开视频模型后才给。 */
+/** Generates a video; not provided by default, and given only after the user configures and turns on a video model. */
 internal object VideoGenerate : AgentTool {
     override val capability: String get() = VIDEO
     override val verb = Verb.VideoGenerate
-    override val label = "生成视频"
+    override val label = "Generate video"
     override val risk = Risk.Write
     override val offScreen = true
     override val logged = true
@@ -203,7 +203,7 @@ internal object VideoGenerate : AgentTool {
         val port = cap.generation ?: return fail("video_unavailable", "Video generation is not configured.")
         val prompt = a.str("prompt", max = 4000)!!.trim()
         val caps = port.capabilities
-        // 没指定时用设置里的默认值;设置里的值这个模型不支持时退回它支持的,免得每次都因为默认值报错
+        // When not specified the defaults in settings are used; if the value in settings is not supported by this model it falls back to one it supports, so a default does not cause an error every time
         val duration = a.int("durationSec", 1, 60) ?: cap.defaultDuration.coerceIn(caps.durations.first, caps.durations.last)
         val aspect = a.str("aspect") ?: cap.defaultAspect.takeIf { it in caps.aspects } ?: caps.aspects.first()
         val resolution = a.str("resolution") ?: cap.defaultResolution.takeIf { it in caps.resolutions } ?: caps.resolutions.first()
@@ -214,8 +214,8 @@ internal object VideoGenerate : AgentTool {
             return fail("task_video_limit_reached", "This task already used its video allowance (${cap.used()}/${cap.maxPerTask}).")
         }
         val first = a.str("first_frame_path", max = 500)?.let { workspacePath(it) }
-        // 额度只在确定没花钱时退:服务商还没收下任务,或明确报告任务失败(没有产出)。
-        // 收下之后的超时、断网、下载失败,以及提交后不知道建没建成的,都不退,免得模型重试又建一个付费任务。
+        // Quota is refunded only when it is certain no money was spent: the provider has not yet accepted the task, or it explicitly reported the task failed (no output).
+        // Timeouts, network drops and download failures after it was accepted, and cases where it is unknown whether the task was created after submission, are all not refunded, so the model's retry does not create another paid task.
         var submitted = false
         val generated = try {
             port.generate(VideoGenerationRequest(prompt, duration, aspect, resolution, first)) { stage ->

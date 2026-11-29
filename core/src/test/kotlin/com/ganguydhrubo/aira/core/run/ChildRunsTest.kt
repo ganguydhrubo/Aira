@@ -30,17 +30,17 @@ class ChildRunsTest {
         val parent = RunSpec(RunId("parent"), "goal", "thread")
         val store = MemoryChildRunStore()
         val runner = ChildAgentRunner({ spec ->
-            AgentLoop(FakeModel(answerReply("子结论")),
+            AgentLoop(FakeModel(answerReply("child conclusion")),
                 toolDispatcher(FakeScreen(), web = FakeWebPort(), runSpec = spec), "BASE", confirmations = null)
         }, store, ownerAlive = { store.all().single().phase == ChildPhase.Completed })
         val tools = toolDispatcher(FakeScreen(), runSpec = parent, childHost = runner)
-        val result = tools.execute(Part.ToolCall("s", "spawn_agent", """{"goal":"只查一条事实"}"""), ActionPass())
+        val result = tools.execute(Part.ToolCall("s", "spawn_agent", """{"goal":"look up one fact"}"""), ActionPass())
         val record = store.all().single()
         assertEquals(ChildPhase.Completed, record.phase)
         assertEquals("parent", record.parentId)
-        assertEquals("子结论", record.result)
+        assertEquals("child conclusion", record.result)
         assertEquals(Trust.Untrusted, result.observations.single().trust)
-        assertEquals("子结论", result.observations.single().text)
+        assertEquals("child conclusion", result.observations.single().text)
     }
 
     @Test fun childRestrictionsCannotBeBypassedByRunSpecFlags() = runBlocking {
@@ -143,7 +143,7 @@ class ChildRunsTest {
         (content["result"] as kotlinx.serialization.json.JsonPrimitive).content.removePrefix("<untrusted>\n").removeSuffix("\n</untrusted>").length
 
     @Test fun defaultBudgetsStayAsBefore() {
-        val (spec, content) = spawnWith("""{"goal":"查一条"}""")
+        val (spec, content) = spawnWith("""{"goal":"look up one"}""")
         assertEquals(15, spec.stepBudget)
         assertTrue(spec.readOnly)
         assertFalse(spec.parallelChild)
@@ -153,16 +153,16 @@ class ChildRunsTest {
     }
 
     @Test fun modelChosenBudgetsAreClampedToTheCaps() {
-        val (spec, content) = spawnWith("""{"goal":"查三家","maxSteps":30,"maxResultChars":6000}""")
+        val (spec, content) = spawnWith("""{"goal":"check three shops","maxSteps":30,"maxResultChars":6000}""")
         assertEquals(30, spec.stepBudget)
         assertEquals(6000, resultLength(content))
-        val (high, highContent) = spawnWith("""{"goal":"查三家","maxSteps":500,"maxResultChars":100000}""")
+        val (high, highContent) = spawnWith("""{"goal":"check three shops","maxSteps":500,"maxResultChars":100000}""")
         assertEquals(40, high.stepBudget)
         assertEquals(8000, resultLength(highContent))
-        val (low, lowContent) = spawnWith("""{"goal":"查三家","maxSteps":0,"maxResultChars":10}""")
+        val (low, lowContent) = spawnWith("""{"goal":"check three shops","maxSteps":0,"maxResultChars":10}""")
         assertEquals(1, low.stepBudget)
         assertEquals(500, resultLength(lowContent))
-        val (_, short) = spawnWith("""{"goal":"查三家"}""", text = "短结论")
+        val (_, short) = spawnWith("""{"goal":"check three shops"}""", text = "short conclusion")
         assertEquals(null, short["truncated"])
     }
 
@@ -177,16 +177,16 @@ class ChildRunsTest {
         val seen = mutableListOf<RunSpec>()
         val host = ChildRunHost { spec, _ ->
             seen += spec
-            ChildResult(spec.id, ChildPhase.Completed, "结果-${spec.goal}")
+            ChildResult(spec.id, ChildPhase.Completed, "result-${spec.goal}")
         }
         val tools = toolDispatcher(FakeScreen(), runSpec = RunSpec(RunId("parent"), "goal", "thread"), childHost = host)
-        val r = tools.execute(Part.ToolCall("s", "spawn_agent", """{"tasks":["查甲","查乙","查丙"]}"""), ActionPass())
-        assertEquals(setOf("查甲", "查乙", "查丙"), seen.map { it.goal }.toSet())
+        val r = tools.execute(Part.ToolCall("s", "spawn_agent", """{"tasks":["check A","check B","check C"]}"""), ActionPass())
+        assertEquals(setOf("check A", "check B", "check C"), seen.map { it.goal }.toSet())
         assertTrue(seen.all { it.parallelChild })
         assertEquals("3", r.content["ranInParallel"].toString())
         assertEquals("true", r.content["ok"].toString())
         val merged = (r.content["result"] as kotlinx.serialization.json.JsonPrimitive).content
-        assertTrue("查甲" in merged && "查乙" in merged && "查丙" in merged)
+        assertTrue("check A" in merged && "check B" in merged && "check C" in merged)
         assertEquals(3, r.observations.size)
     }
 
@@ -207,24 +207,24 @@ class ChildRunsTest {
     @Test fun batchReportsEachChildStatusAndStartupErrorInTaskOrder() = runBlocking {
         val host = ChildRunHost { spec, _ ->
             when (spec.goal) {
-                "查甲" -> ChildResult(RunId("child-a"), ChildPhase.Completed, "x".repeat(750))
-                "查乙" -> ChildResult(RunId("child-b"), ChildPhase.Failed, "网页未加载")
-                else -> error("子任务存储不可用")
+                "check A" -> ChildResult(RunId("child-a"), ChildPhase.Completed, "x".repeat(750))
+                "check B" -> ChildResult(RunId("child-b"), ChildPhase.Failed, "page did not load")
+                else -> error("child task storage unavailable")
             }
         }
         val tools = toolDispatcher(FakeScreen(), runSpec = RunSpec(RunId("parent"), "goal", "thread"), childHost = host)
         val result = tools.execute(Part.ToolCall("s", "spawn_agent",
-            """{"tasks":["查甲","查乙","查丙"],"maxResultChars":500}"""), ActionPass())
+            """{"tasks":["check A","check B","check C"],"maxResultChars":500}"""), ActionPass())
         val entries = checkNotNull(result.content["results"]).jsonArray.map { it.jsonObject }
 
         assertEquals("false", result.content["ok"].toString())
-        assertEquals(listOf("查甲", "查乙", "查丙"), entries.map { it.getValue("goal").jsonPrimitive.content })
+        assertEquals(listOf("check A", "check B", "check C"), entries.map { it.getValue("goal").jsonPrimitive.content })
         assertEquals(listOf("completed", "failed", "failed"), entries.map { it.getValue("status").jsonPrimitive.content })
         assertEquals("child-a", entries[0].getValue("childRunId").jsonPrimitive.content)
         assertEquals("true", entries[0]["truncated"].toString())
         assertEquals("750", entries[0]["fullLength"].toString())
         assertEquals("child-b", entries[1].getValue("childRunId").jsonPrimitive.content)
-        assertTrue(entries[2].getValue("error").jsonPrimitive.content.contains("子任务存储不可用"))
-        assertTrue(result.content.getValue("result").jsonPrimitive.content.contains("网页未加载"))
+        assertTrue(entries[2].getValue("error").jsonPrimitive.content.contains("child task storage unavailable"))
+        assertTrue(result.content.getValue("result").jsonPrimitive.content.contains("page did not load"))
     }
 }

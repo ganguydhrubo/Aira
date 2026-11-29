@@ -21,12 +21,12 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** 选中的路线和本次原话里的槽值(按 `{1}`、`{2}` 的顺序)。 */
+/** The chosen route and the slot values from this request's exact words (in the order of `{1}`, `{2}`). */
 data class RouteChoice(val route: Route, val slots: List<String>)
 
 /**
- * 任务开始时找一条以往成功的路线:先按 App 与字面相似度取候选,再用一次模型调用(没有候选就不调)选定并抽出槽值。
- * 代码再核一遍:槽值个数要对,且每个都是本次原话里逐字出现的一段。[store] 也供循环更新路线计数。
+ * At the start of a task, finds a route that succeeded before: first picks candidates by app and literal similarity, then uses one model call (none if there are no candidates) to decide and extract the slot values.
+ * The code checks again: the number of slot values must be right, and each must be a piece that appears verbatim in this request's exact words. [store] is also used by the loop to update route counts.
  */
 class RouteMatcher(
     private val model: ChatModel,
@@ -51,8 +51,8 @@ class RouteMatcher(
         val list = candidates(goal)
         if (list.isEmpty()) return null
         if (decision != null) {
-            // 只把参数可由原话唯一确定的路线交给决策模型,不用它生成文字。
-            // 歧义模板、无匹配、服务失败或不确定均保留原模型抽取和原来的严格校验。
+            // Only routes whose arguments can be uniquely determined from the exact words go to the decision model; it is not used to generate text.
+            // Ambiguous templates, no match, service failure or uncertainty all keep the original model extraction and the original strict validation.
             val choices = list.mapNotNull { route -> RouteSlots.extract(route, goal)?.let { validated(route, it, goal) } }
             if (choices.isNotEmpty()) {
                 val routesById = choices.mapIndexed { i, c -> "route_$i" to c }.toMap()
@@ -91,7 +91,7 @@ class RouteMatcher(
                 onDecision("fallback")
             }
         }
-        val text = list.withIndex().joinToString("\n", "用户原话:$goal\n\n做法模板:\n") { (i, r) -> "${i + 1}. ${r.template}" }
+        val text = list.withIndex().joinToString("\n", "What the user said: $goal\n\nRoute templates:\n") { (i, r) -> "${i + 1}. ${r.template}" }
         val reply = try {
             withTimeoutOrNull(TIMEOUT_MS) { model.complete(PROMPT, listOf(Message(Role.User, listOf(Part.Text(text)), Author.Aira)), emptyList()) } ?: return null
         } catch (e: CancellationException) {
@@ -132,8 +132,8 @@ class RouteMatcher(
 
         internal fun validated(route: Route, slots: List<String>, goal: String): RouteChoice? {
             if (slots.size != route.slots) return null
-            // 每个槽值在原话里恰好出现一次,且把槽值填回模板要正好得到原话:槽的边界和模板的固定文字对齐
-            // (「张三」不能从「张三丰」里抠出来)
+            // Each slot value appears exactly once in the exact words, and filling the slot values back into the template must give exactly the exact words: slot boundaries line up with the template's fixed text
+            // ("Sam" cannot be carved out of "Samuel")
             if (slots.any { it.isBlank() || occurrences(goal, it) != 1 }) return null
             var unknown = false
             val filled = SLOT_N.replace(route.template) { m -> slots.getOrNull(m.groupValues[1].toInt() - 1) ?: run { unknown = true; "" } }
@@ -141,7 +141,7 @@ class RouteMatcher(
             return RouteChoice(route, slots)
         }
 
-        /** 字符二元组;占位符(\u0000)切断前后。 */
+        /** Character bigrams; the placeholder (NUL character) cuts off both sides. */
         internal fun bigrams(s: String): Set<String> =
             s.lowercase().filterNot { it.isWhitespace() }.windowed(2).filter { '\u0000' !in it }.toSet()
 

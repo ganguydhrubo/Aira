@@ -6,63 +6,63 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 引用前面的消息:写进话里给模型的样子、截断、拆回来,旧的话照原样;存下的轮次带着引用。 */
+/** Quoting an earlier message: how it looks written into the words given to the model, truncation, taking it apart again, old words as they were; a stored turn carries the quote. */
 class QuoteMessageTest {
-    private val aira = QuoteMessage.Quote(QuoteMessage.From.Aira, "明天上午有小雨\n下午转晴")
+    private val aira = QuoteMessage.Quote(QuoteMessage.From.Aira, "Light rain tomorrow morning\nClearing up in the afternoon")
 
     @Test fun theModelSeesWhoIsQuotedAndWhat() {
         assertEquals(
-            "> [Quoting your earlier reply]\n> 明天上午有小雨\n> 下午转晴\n\n那要带伞吗",
-            QuoteMessage.compose(aira, "那要带伞吗"),
+            "> [Quoting your earlier reply]\n> Light rain tomorrow morning\n> Clearing up in the afternoon\n\nShould I take an umbrella",
+            QuoteMessage.compose(aira, "Should I take an umbrella"),
         )
         assertEquals(
-            "> [Quoting my earlier message]\n> 帮我查明天的天气\n\n换成后天",
-            QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.You, "帮我查明天的天气"), "换成后天"),
+            "> [Quoting my earlier message]\n> Check tomorrow's weather for me\n\nChange to the day after tomorrow",
+            QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.You, "Check tomorrow's weather for me"), "Change to the day after tomorrow"),
         )
-        // 引的内容里的空行写成单独一个「>」,整块仍连在一起
+        // A blank line inside the quoted content is written as a lone ">", and the whole block stays joined
         assertEquals(
-            "> [Quoting your earlier reply]\n> 第一段\n>\n> 第二段\n\n继续",
-            QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, "第一段\n\n第二段"), "继续"),
+            "> [Quoting your earlier reply]\n> First paragraph\n>\n> Second paragraph\n\nContinue",
+            QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, "First paragraph\n\nSecond paragraph"), "Continue"),
         )
     }
 
     @Test fun noQuoteLeavesTheWordsAlone() {
-        assertEquals("查天气", QuoteMessage.compose(null, "查天气"))
-        assertEquals("查天气", QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, "  "), "查天气"))
+        assertEquals("Check the weather", QuoteMessage.compose(null, "Check the weather"))
+        assertEquals("Check the weather", QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, "  "), "Check the weather"))
     }
 
     @Test fun longQuotesAreClipped() {
-        val long = "字".repeat(QuoteMessage.MAX_CHARS + 50)
+        val long = "x".repeat(QuoteMessage.MAX_CHARS + 50)
         val clipped = QuoteMessage.clip(long)
         assertEquals(QuoteMessage.MAX_CHARS + 1, clipped.length)
         assertTrue(clipped.endsWith("…"))
-        assertEquals("短的", QuoteMessage.clip("  短的 \n"))
-        val sent = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, long), "这段太长了")
+        assertEquals("short", QuoteMessage.clip("  short \n"))
+        val sent = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Aira, long), "This one is too long")
         assertEquals(clipped, QuoteMessage.parse(sent).quote?.text)
     }
 
     @Test fun parsesBackWhatWasComposed() {
-        val p = QuoteMessage.parse(QuoteMessage.compose(aira, "那要带伞吗"))
+        val p = QuoteMessage.parse(QuoteMessage.compose(aira, "Should I take an umbrella"))
         assertEquals(aira, p.quote)
-        assertEquals("那要带伞吗", p.words)
+        assertEquals("Should I take an umbrella", p.words)
         val blank = QuoteMessage.parse(QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.You, "a\n\nb"), "c"))
         assertEquals("a\n\nb", blank.quote?.text)
         assertEquals("c", blank.words)
     }
 
-    // 旧对话里的话没有引用那一行:原样显示;以「>」开头的普通话也不当成引用
+    // Words in old conversations have no quote line: shown as they were; ordinary words starting with ">" are not treated as a quote either
     @Test fun oldMessagesHaveNoQuote() {
-        assertNull(QuoteMessage.parse("查天气").quote)
-        assertEquals("查天气", QuoteMessage.parse("查天气").words)
-        assertNull(QuoteMessage.parse("> 这句是我自己写的\n后面").quote)
-        assertEquals("> 这句是我自己写的\n后面", QuoteMessage.words("> 这句是我自己写的\n后面"))
+        assertNull(QuoteMessage.parse("Check the weather").quote)
+        assertEquals("Check the weather", QuoteMessage.parse("Check the weather").words)
+        assertNull(QuoteMessage.parse("> This line is my own writing\nAfter").quote)
+        assertEquals("> This line is my own writing\nAfter", QuoteMessage.words("> This line is my own writing\nAfter"))
     }
 
-    // 存下的轮次原样带着引用;给模型的上文里也看得出引的是什么
+    // A stored turn carries the quote as it was; in the context given to the model it is also visible what was quoted
     @Test fun storedTurnsKeepTheQuote() {
-        val goal = QuoteMessage.compose(aira, "那要带伞吗")
-        val context = (Conversation.context(listOf(Turn(goal, "要带", "succeeded")))!!.parts.single() as Part.Text).text
+        val goal = QuoteMessage.compose(aira, "Should I take an umbrella")
+        val context = (Conversation.context(listOf(Turn(goal, "Take one", "succeeded")))!!.parts.single() as Part.Text).text
         assertTrue(context.contains("[Quoting your earlier reply]"))
-        assertTrue(context.contains("明天上午有小雨"))
+        assertTrue(context.contains("Light rain tomorrow morning"))
     }
 }

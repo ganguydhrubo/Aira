@@ -10,6 +10,6 @@ import com.ganguydhrubo.aira.core.run.record.RunSink
 import com.ganguydhrubo.aira.core.tool.ToolDispatcher
 import com.ganguydhrubo.aira.core.tool.ToolExecution
 
-/** 设备测试里直接做一个工具调用:和产品一样经执行入口(不配确认关卡,不等锁屏)。 */
+/** Make a tool call directly in a device test: through the execution entry like the product (no confirmation gate configured, and no waiting for the lock screen). */
 suspend fun ToolDispatcher.runAction(call: Part.ToolCall): ToolExecution =
     ActionExecutor(this, OperationGuards(), null, gate = {}, recorder = ActionRecorder(RunSink.NONE)).run(call, Origin.Model(0)).execution()

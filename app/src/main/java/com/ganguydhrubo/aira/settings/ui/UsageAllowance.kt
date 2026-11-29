@@ -49,8 +49,8 @@ import com.ganguydhrubo.aira.settings.ui.models.refresh
 private val allowanceClient by lazy { ProviderAllowanceClient(ProviderStore.modelHttp) }
 
 /**
- * 一家服务商一次余额查询的状态:从加载中到有值(或查不到为 null)。
- * [updated] 是上次查到的时刻,跨手动刷新保留(刷新中、刷新失败都还显示上一次的时间),换 Key 才清掉。
+ * State of one balance query of one provider: from loading to having a value (or null when it cannot be found).
+ * [updated] is the time of the last successful query, kept across manual refreshes (while refreshing or when a refresh failed the last time is still shown), cleared only when the Key is changed.
  */
 internal class AllowanceQuery internal constructor(source: AllowanceSource?, lastUpdated: MutableState<Instant?>) {
     var value: ProviderAllowance? by mutableStateOf(null)
@@ -59,9 +59,9 @@ internal class AllowanceQuery internal constructor(source: AllowanceSource?, las
 }
 
 /**
- * 挂在组合上查一遍这家服务商的额度:打开所在界面才跑,Key 版本([revision])或手动 [refresh]
- * 变了作废重来;列表和密钥可能已更新、界面还没来得及重组时,结果经 [ProviderStore.matchesAllowanceConnection]
- * 核对后才落地。没有查询源([source] 为 null)不跑,loading 保持 false。
+ * Hooked onto the composition to query this provider's allowance once: only runs when the screen it is on is open, and is voided and redone when the Key version ([revision]) or a manual [refresh]
+ * changes; when the list and Key may already be updated but the UI has not recomposed yet, the result only lands after [ProviderStore.matchesAllowanceConnection]
+ * checks it. With no query source ([source] null) it does not run and loading stays false.
  */
 @Composable
 internal fun rememberAllowanceQuery(
@@ -76,13 +76,13 @@ internal fun rememberAllowanceQuery(
                     store.allowanceKey(provider, revision)?.takeIf { it.isNotBlank() }?.let { allowanceClient.query(source, it) }
                 }
             } catch (error: ModelError) {
-                Log.w("AiraAllowance", "查询服务商额度失败（${source.name}，${error.javaClass.simpleName}）")
+                Log.w("AiraAllowance", "Querying provider allowance failed (${source.name}, ${error.javaClass.simpleName})")
                 null
             } catch (_: IllegalArgumentException) {
-                Log.w("AiraAllowance", "服务商额度请求无效（${source.name}）")
+                Log.w("AiraAllowance", "Provider allowance request invalid (${source.name})")
                 null
             }
-            // 列表和密钥版本可能已更新，但界面还没来得及重组。
+            // The list and Key version may already be updated, but the UI has not recomposed yet.
             if (store.matchesAllowanceConnection(provider, revision)) {
                 query.value = result
                 if (result != null) query.updated = Instant.now()

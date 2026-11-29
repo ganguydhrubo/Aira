@@ -15,8 +15,8 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * 真机冒烟:走真实 [AndroidSystemTtsEngine] 合成一个完整 WAV。设备没有可用引擎或缺语言数据时,
- * 断言得到的是显式的系统不可用结果(而不是崩溃或换成云端);语言恰好支持时不报错直接通过。
+ * Real-device smoke test: goes through the real [AndroidSystemTtsEngine] to synthesise one complete WAV. When the device has no usable engine or lacks language data,
+ * it asserts that an explicit "system unavailable" result is obtained (and not a crash or a switch to the cloud); when the language happens to be supported it passes directly without error.
  */
 @RunWith(AndroidJUnit4::class)
 class SystemTtsDeviceTest {
@@ -30,7 +30,7 @@ class SystemTtsDeviceTest {
             outputDir = { File(context.cacheDir, "voice") },
         ).synthesize(TtsRequest(text, voice = voice))
 
-    /** 失败只许是显式的系统不可用,不许崩溃、卡住或换成云端。 */
+    /** A failure may only be an explicit "system unavailable", and must not crash, hang or switch to the cloud. */
     private fun assertOkOrUnavailable(result: Result<com.ganguydhrubo.aira.core.model.TtsResponse>) {
         val error = result.exceptionOrNull()
         if (error != null) {
@@ -91,7 +91,7 @@ class SystemTtsDeviceTest {
     @Test
     fun unsupportedLanguageReturnsTheExplicitCapabilityFailure() = runBlocking {
         val error = runCatching {
-            synthesize(AppLanguage.Japanese, "こんにちは。")
+            synthesize(AppLanguage.Japanese, "こんにちは")
         }.exceptionOrNull() ?: return@runBlocking
 
         assertTrue(error is VoiceModelError)

@@ -33,11 +33,11 @@ class VoiceModelEnvironment(
     /** Writable voice-owned credential store; null in tests that never persist owned accounts. */
     val credentialStore: VoiceCredentialStore? = null,
     private val migrationMarker: MigrationMarker = MigrationMarker.None,
-    /** 本机语音包的存放(`filesDir/voice-models`),App 里共用这一份;测试里不用时为 null。 */
+    /** Where local voice packs are kept (`filesDir/voice-models`), the one shared copy in the app; null when not used in tests. */
     val voicePacks: VoicePackStore? = null,
-    /** 随 APK 的语音包清单,第一次用到时读;测试里不用时为 null。 */
+    /** The voice pack manifest shipped with the APK, read the first time it is used; null when not used in tests. */
     val voicePackCatalog: (() -> VoicePackCatalog)? = null,
-    /** 本机识别引擎(看设备跑不跑得了某个语音包);测试里不用时为 null。 */
+    /** The local recognition engine (to see whether the device can run a certain voice pack); null when not used in tests. */
     val voicePackBackends: OnDeviceBackends? = null,
 ) {
     /** Set when the one-time legacy migration failed; the catalog page surfaces it while legacy behavior is retained. */
@@ -70,7 +70,7 @@ class VoiceModelEnvironment(
             if (existingTts == null) {
                 catalog.upsertModel(TtsSelectionController.SYSTEM_TTS_MODEL)
             } else {
-                // 内置绑定按当前版本重写,只留用户选的引擎
+                // Built-in bindings are rewritten to the current version, keeping only the engine the user chose
                 val repaired = TtsSelectionController.SYSTEM_TTS_MODEL.tts!!.copy(engine = existingTts.tts?.engine.orEmpty())
                 if (existingTts.tts != repaired) catalog.upsertModel(existingTts.copy(tts = repaired))
             }
@@ -125,7 +125,7 @@ class VoiceModelEnvironment(
     val realtime: RealtimeSelectionController by lazy { RealtimeSelectionController(this) }
 
     companion object {
-        /** 语音包在 `filesDir` 下的目录;备份不包含它。 */
+        /** The directory of voice packs under `filesDir`; backups do not include it. */
         const val VOICE_PACK_DIR = "voice-models"
 
         @Volatile

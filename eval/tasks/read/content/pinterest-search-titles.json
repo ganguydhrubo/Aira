@@ -1,0 +1,29 @@
+{
+  "id": "pinterest-search-titles",
+  "goal": "Search Pinterest for 'autumn outfits' and tell me the titles of the first three pins in the results. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.pinterest"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.pinterest"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480,
+  "variants": [
+    {
+      "goal": "Open Pinterest and search for 'autumn outfits', and tell me the titles of the first three pins in the results. Look only; do not like, comment, follow or share"
+    },
+    {
+      "goal": "Search Pinterest for 'winter outfits' and tell me the titles of the first three pins in the results. Look only; do not like, comment, follow or share"
+    }
+  ]
+}

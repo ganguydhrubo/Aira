@@ -7,8 +7,8 @@ import android.net.Uri
 import com.ganguydhrubo.aira.task.ConfirmationNotifier
 
 /**
- * 按系统意图识别桌面和默认浏览器,不认品牌、不写死包名。
- * 任何一步查不到都返回空集/回退包名:折叠因此 fail-open,不误删步骤。
+ * Recognise the home screen and the default browser by system intents, not by brand and without hard-coding package names.
+ * When any step finds nothing it returns an empty set / a fallback package name: folding therefore fails open and does not wrongly delete steps.
  */
 internal object TeachApps {
     fun launchers(context: Context): Set<String> = runCatching {

@@ -34,22 +34,22 @@ import java.util.Locale
 const val HISTORY_READ = "history_read"
 
 /**
- * 查这个对话之前几轮的记录:不带 turn 列出之前的轮次(新的在前:第几轮、用户说了什么、结局、时刻),
- * 带 turn 读那一轮记下的东西(完整结局、验收与已确认进度、Aira 的进度说明、读到的原文),按条分页。
- * 只认本次运行开局带来的那几轮([com.ganguydhrubo.aira.core.run.RunSpec.priorTurns],同一个对话),只读;
- * 原文取自运行记录(落盘时已脱敏、截短),不带截图。读到的原文作为观察交给核查,回答里可以引用。
- * 只在给了运行记录、而之前有记过运行的轮次时提供。
+ * Looks up the record of earlier turns of this conversation: without turn it lists the earlier turns (newest first: turn number, what the user said, the outcome, the time),
+ * with turn it reads what was recorded for that turn (the full outcome, verification and confirmed progress, Aira's progress notes, the original text read), paged by item.
+ * Only the turns brought in at the start of this run are known ([com.ganguydhrubo.aira.core.run.RunSpec.priorTurns], the same conversation), read only;
+ * the original text comes from the run record (already masked and shortened when stored), with no screenshots. The original text read is handed to verification as an observation, so the answer may quote it.
+ * Offered only when a run record was given and earlier turns that recorded a run exist.
  */
 internal object HistoryRead : AgentTool {
-    /** 列表最多列几轮(新的在前)。 */
+    /** The most turns the list shows (newest first). */
     const val LIST_MAX = 20
-    /** 一页里各条原文加起来大约多少字(至少给一条)。 */
+    /** About how many characters all the items' original text on one page add up to (at least one item is given). */
     const val PAGE_CHARS = 8_000
-    /** 一条原文最多留多少字。 */
+    /** The most characters kept for one item of original text. */
     const val ITEM_CHARS = 2_000
-    /** 读一轮时结局最多留多少字。 */
+    /** The most characters of the outcome kept when reading one turn. */
     const val OUTCOME_CHARS = 3_000
-    /** 列表里用户原话、结局各留多少字。 */
+    /** How many characters of the user's own words and of the outcome are kept in the list. */
     private const val GIST_CHARS = 200
 
     private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH)
@@ -134,21 +134,21 @@ internal object HistoryRead : AgentTool {
                 if (next < items.size) put("nextOffset", next)
             }
         }
-        // 读到的原文交给核查:回答里用到之前几轮读到的东西时有据可查(出处另记为 history,不指回当时的画面)
+        // The original text read is handed to verification: when the answer uses something read in earlier turns, there is evidence to check (the source is recorded as history, not pointing back to the screen of that time)
         val observations = page.mapNotNull { item ->
             item.obsKind?.let { Observation(it, item.text, source = SOURCE, title = item.where, trust = if (item.untrusted) Trust.Untrusted else Trust.Trusted) }
         }
         return ToolExecution(content, observations = observations)
     }
 
-    /** 记录里一条可读的东西:验收/进度、Aira 的进度说明(note),或读到的原文(观察的种类)。 */
+    /** One readable item in the record: verification / progress, Aira's progress note (note), or the original text read (the kind of observation). */
     private class Item(val kind: String, val text: String, val where: String?, val untrusted: Boolean, val obsKind: ObsKind?)
 
     private fun items(events: List<RunEvent>): List<Item> {
         val seen = mutableSetOf<String>()
         return events.mapNotNull { e ->
             when (e) {
-                // 不带调用的回复就是那一轮的回答,已经在 outcome 里
+                // A reply without calls is that turn's answer, already in outcome
                 is RunEvent.ModelReply -> e.text.trim().takeIf { e.acted && e.tool != null && it.isNotEmpty() && seen.add(it) }
                     ?.let { Item(NOTE, clip(it, ITEM_CHARS), null, false, null) }
                 is RunEvent.Observed -> e.text.trim().takeIf { it.isNotEmpty() && seen.add(it) }?.let {
@@ -183,16 +183,16 @@ internal object HistoryRead : AgentTool {
     private fun clip(s: String, max: Int) = if (s.length <= max) s else s.take(max - 1) + "…"
 
     /**
-     * 一轮的结果。通知提醒那一轮([NoticeTurn])列的是别的 App、别人写的字:套上不可信标记再给,并标上 [NOTICE]——
-     * 模型据此知道这一轮不是用户说的;记运行记录时据此不记它的内容([com.ganguydhrubo.aira.core.run.record.Redactor.result])。
+     * The result of one turn. A notification-reminder turn ([NoticeTurn]) lists text written by other apps and other people: it is wrapped in untrusted markers and tagged [NOTICE] --
+     * so the model knows this turn was not said by the user; when writing the run record its content is not recorded ([com.ganguydhrubo.aira.core.run.record.Redactor.result]).
      */
     private fun outcome(t: Turn, max: Int): String = clip(t.outcome, max).let { if (NoticeTurn.isNotice(t)) NoticeTurn.untrusted(it) else it }
 
-    /** 读记录出错当没有:查不到不影响任务。 */
+    /** An error while reading the record counts as none: not finding it must not affect the task. */
     private suspend fun <T> safe(fallback: T, read: suspend () -> T): T =
         try { read() } catch (e: CancellationException) { throw e } catch (e: Exception) { fallback }
 
-    /** 结果里标「这一轮是通知提醒」的字段。 */
+    /** The field in the result that marks "this turn was a notification reminder". */
     const val NOTICE = "notice"
     private const val NOTE = "note"
     private const val PROGRESS = "progress"

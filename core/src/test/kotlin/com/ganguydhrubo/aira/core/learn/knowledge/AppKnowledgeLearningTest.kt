@@ -19,10 +19,10 @@ import org.junit.Test
 class AppKnowledgeLearningTest {
     private val store = KnowledgeStore(KnowledgeStore.loadBundled())
     private val app = store.byPackage("com.google.android.youtube")!!
-    private val facts = "- 首页顶部的搜索框进入搜索页,结果分商品和用户两个标签。\n- 「我的」页里的「我发布的」列出自己挂出的商品。"
-    private val unreviewed = TaskState.Succeeded("已查看", verified = false, reviewed = false)
+    private val facts = "- The search box at the top of the home page opens the search page, and the results have two tabs: items and users.\n- The \"Me\" page has \"My listings\", which lists the items the user has put up for sale."
+    private val unreviewed = TaskState.Succeeded("Viewed", verified = false, reviewed = false)
 
-    /** [results] 每一步的结果;默认都生效。 */
+    /** [results] is the result of each step; all effective by default. */
     private fun events(vararg results: String = Array(5) { """{"ok":true}""" }, extra: List<RunEvent> = emptyList()): List<RunEvent> {
         val out = mutableListOf<RunEvent>()
         val names = listOf("phone_launch_app", "phone_tap", "phone_tap", "phone_scroll", "phone_tap", "phone_back", "phone_back")
@@ -63,45 +63,45 @@ class AppKnowledgeLearningTest {
     }
 
     @Test fun repliesThatAreNotAFactListAreRejected() {
-        assertNull(draft(model("---\nname: youtube\n---\n## 是什么\nYouTube。"), events()))
-        assertNull(draft(model("- 搜索页里点 `phone_fly` 能飞。"), events()))
-        assertNull(draft(model((1..20).joinToString("\n") { "- 第 $it 条事实写在这里。" }), events()))
+        assertNull(draft(model("---\nname: youtube\n---\n## What it is\nYouTube."), events()))
+        assertNull(draft(model("- Tap `phone_fly` on the search page to fly."), events()))
+        assertNull(draft(model((1..20).joinToString("\n") { "- Fact number $it is written here." }), events()))
     }
 
     @Test fun revisionOfCurrentSupplement() {
-        val current = AppKnowledgeDraft("d0", "youtube", "com.google.android.youtube", "- 旧的一条。", "r0", AppKnowledgeStage.Trial, 1)
+        val current = AppKnowledgeDraft("d0", "youtube", "com.google.android.youtube", "- An old line.", "r0", AppKnowledgeStage.Trial, 1)
         val m = model(facts)
         val d = draft(m, events(), current = current)!!
         assertEquals("d0", d.revises)
-        assertTrue(request(m).contains("旧的一条"))
-        // 改完和原来一样:不算修订
-        assertNull(draft(model("- 旧的一条。"), events(), current = current))
+        assertTrue(request(m).contains("An old line"))
+        // After the change it equals the original: not a revision
+        assertNull(draft(model("- An old line."), events(), current = current))
     }
 
     @Test fun failureReasonIsSentAsIs() {
         val bad = """{"ok":false,"error":"obscured"}"""
         val m = model("NONE")
-        draft(m, events("""{"ok":true}""", bad, bad), TaskState.Failed("找不到「我发布的」入口", FailKind.GaveUp), RunOutcome.Unknown)
-        assertTrue(request(m), request(m).contains("找不到「我发布的」入口"))
+        draft(m, events("""{"ok":true}""", bad, bad), TaskState.Failed("Could not find the \"My listings\" entry", FailKind.GaveUp), RunOutcome.Unknown)
+        assertTrue(request(m), request(m).contains("Could not find the \"My listings\" entry"))
         assertTrue(request(m).contains("not_done"))
     }
 
     @Test fun verifiedNotesAndAPlainDoneRunAskNothing() {
-        val verified = AppKnowledgeDraft("d0", "youtube", "com.google.android.youtube", "- 旧的一条。", "r0", AppKnowledgeStage.Verified, 1)
+        val verified = AppKnowledgeDraft("d0", "youtube", "com.google.android.youtube", "- An old line.", "r0", AppKnowledgeStage.Verified, 1)
         val m = model(facts)
         assertNull(draft(m, events(), current = verified))
         assertTrue(m.requests.isEmpty())
-        // 磕绊的照样请
+        // Bumpy ones are still requested
         val bad = """{"ok":false,"error":"obscured"}"""
         assertTrue(draft(model(facts), events("""{"ok":true}""", bad, bad), current = verified) != null)
     }
 
     @Test fun olderFullAppMdSupplementCanBeRevised() {
-        val old = AppKnowledgeDraft("d0", "youtube", "com.google.android.youtube", "---\nname: youtube\n---\n## 界面\n首页顶部有搜索入口。", "r0", AppKnowledgeStage.Trial, 1)
-        assertEquals("- 首页顶部有搜索入口。", AppKnowledgeDrafter.facts(old.markdown))
-        val m = model("- 首页顶部有搜索入口。\n- 「我的」页里有「我发布的」。")
+        val old = AppKnowledgeDraft("d0", "youtube", "com.google.android.youtube", "---\nname: youtube\n---\n## Screens\nThere is a search entry at the top of the home page.", "r0", AppKnowledgeStage.Trial, 1)
+        assertEquals("- There is a search entry at the top of the home page.", AppKnowledgeDrafter.facts(old.markdown))
+        val m = model("- There is a search entry at the top of the home page.\n- The \"Me\" page has \"My listings\".")
         assertEquals("d0", draft(m, events(), current = old)!!.revises)
-        assertTrue(request(m).contains("- 首页顶部有搜索入口。"))
+        assertTrue(request(m).contains("- There is a search entry at the top of the home page."))
     }
 
     @Test fun revisionOnTrialShadowsThePreviousOne() {
@@ -115,17 +115,17 @@ class AppKnowledgeLearningTest {
     @Test fun failedAndBumpyRunsLearnLessons() {
         val bad = """{"ok":false,"error":"obscured"}"""
         val ok = """{"ok":true}"""
-        // 没办成:放弃或步数用完的,动过几步就学
+        // Not done: if given up or out of steps, learn after a few steps
         val gaveUp = model(facts)
-        val lesson = draft(gaveUp, events(ok, bad, ok), TaskState.Failed("找不到「我发布的」入口", FailKind.GaveUp), RunOutcome.Unknown)!!
+        val lesson = draft(gaveUp, events(ok, bad, ok), TaskState.Failed("Could not find the \"My listings\" entry", FailKind.GaveUp), RunOutcome.Unknown)!!
         assertTrue(lesson.lesson)
         val req = request(gaveUp)
         assertTrue(req, req.contains("Outcome: not_done") && req.contains("obscured"))
-        assertTrue(draft(model(facts), events(ok, ok, ok), TaskState.Succeeded("只看了一部分", verified = false, reviewed = false), RunOutcome.Partial)!!.lesson)
-        // 办成了但磕绊:动作不够数也学
+        assertTrue(draft(model(facts), events(ok, ok, ok), TaskState.Succeeded("Only looked at part of it", verified = false, reviewed = false), RunOutcome.Partial)!!.lesson)
+        // Done but bumpy: learn even if there are not enough actions
         val bumpy = draft(model(facts), events(ok, bad, bad))!!
         assertTrue(bumpy.lesson)
-        assertTrue(draft(model(facts), events(ok, ok, ok, ok, ok, ok, ok), unreviewed)!!.lesson) // 返回了两次
+        assertTrue(draft(model(facts), events(ok, ok, ok, ok, ok, ok, ok), unreviewed)!!.lesson) // went back twice
     }
 
     @Test fun runsThatTeachNothingAboutTheAppAskNoModel() {
@@ -133,10 +133,10 @@ class AppKnowledgeLearningTest {
         val cases = listOf(
             Triple(events(), TaskState.Cancelled as TaskState, RunOutcome.Unknown),
             Triple(events(), unreviewed, RunOutcome.Unknown),
-            Triple(events(), TaskState.Succeeded("ok", verified = false, note = "x"), RunOutcome.Done), // 核查跑过没通过
-            Triple(events(), TaskState.Failed("模型出错", FailKind.Model), RunOutcome.Unknown),
-            Triple(events(ok, ok, ok), unreviewed, RunOutcome.Done), // 顺利办成、动作太少
-            Triple(events(ok, ok), TaskState.Failed("x", FailKind.GaveUp), RunOutcome.Unknown), // 一两步就停下
+            Triple(events(), TaskState.Succeeded("ok", verified = false, note = "x"), RunOutcome.Done), // verification ran and did not pass
+            Triple(events(), TaskState.Failed("Model error", FailKind.Model), RunOutcome.Unknown),
+            Triple(events(ok, ok, ok), unreviewed, RunOutcome.Done), // went smoothly, too few actions
+            Triple(events(ok, ok), TaskState.Failed("x", FailKind.GaveUp), RunOutcome.Unknown), // stopped after one or two steps
             Triple(events(extra = listOf(RunEvent.Takeover(50, "login", "skipped", 10, 0))), unreviewed, RunOutcome.Done),
             Triple(events(extra = listOf(RunEvent.Takeover(50, "payment", "user_finished", 10, 4))), unreviewed, RunOutcome.Done),
             Triple(events(extra = listOf(RunEvent.Replay(50, "r", 1, 3, true, ""))), unreviewed, RunOutcome.Done),

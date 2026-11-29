@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeskToolExecutorTest {
-    /** 假的任务端口:记下收到的调用,派出去的任务按顺序编号 t1、t2…;[queueAt] 非空时派单结果是排队。 */
+    /** A fake task port: records the calls received, and dispatched tasks are numbered t1, t2... in order; when [queueAt] is not null the dispatch result is queued. */
     private class FakePort : DeskTaskPort {
         data class Dispatch(val words: String, val note: String, val parent: String)
 
@@ -37,7 +37,7 @@ class DeskToolExecutorTest {
             return queueAt?.let { DispatchOutcome.Queued(id, it) } ?: DispatchOutcome.Started(id)
         }
 
-        /** 带文件派的:子会话编号 f1、f2…,[prepare] 给出的原话记在 [withFiles]。 */
+        /** Dispatched with files: child conversation ids f1, f2...; the original words given by [prepare] are recorded in [withFiles]. */
         val withFiles = mutableListOf<Pair<String, String>>()
 
         override suspend fun dispatchWithFiles(parentConversation: String, prepare: suspend (child: String) -> String?): DispatchOutcome {
@@ -59,7 +59,7 @@ class DeskToolExecutorTest {
     private val port = FakePort()
     private val ledger = DeskLedger()
     private val notified = mutableListOf<DeskTaskEntry>()
-    /** 核对用户原话:[said] 给派单、补话、回答,[saidNow] 给取消;默认认模型给的那段本身。 */
+    /** Checks the user's original words: [said] serves dispatch, adding words and answering, [saidNow] serves cancel; by default it accepts the fragment the model gave as it is. */
     private var said: (String) -> String? = { it }
     private var saidNow: (String) -> String? = { it }
     private val words = object : DeskWords {
@@ -79,8 +79,8 @@ class DeskToolExecutorTest {
 
     private fun JsonObject.str(key: String) = get(key)?.jsonPrimitive?.content
 
-    private fun dispatch(words: String = "帮我订明天的会议室") =
-        run(DeskTools.DISPATCH, "words" to words, "note" to "上午十点左右", "title" to "订会议室")
+    private fun dispatch(words: String = "Book the meeting room for tomorrow") =
+        run(DeskTools.DISPATCH, "words" to words, "note" to "around 10 am", "title" to "Book meeting room")
 
     @Test
     fun dispatchRejectsUnverifiedWords() {
@@ -95,8 +95,8 @@ class DeskToolExecutorTest {
     fun dispatchPassesWordsAndNoteSeparately() {
         val result = dispatch()
         assertEquals(buildJsonObject { put("status", "started"); put("task_id", "t1") }, result)
-        assertEquals(listOf(FakePort.Dispatch("帮我订明天的会议室", "上午十点左右", "c1")), port.dispatched)
-        val entry = DeskTaskEntry("t1", "订会议室", "帮我订明天的会议室", now)
+        assertEquals(listOf(FakePort.Dispatch("Book the meeting room for tomorrow", "around 10 am", "c1")), port.dispatched)
+        val entry = DeskTaskEntry("t1", "Book meeting room", "Book the meeting room for tomorrow", now)
         assertEquals(listOf(entry), ledger.all())
         assertEquals(listOf(entry), notified)
     }
@@ -116,7 +116,7 @@ class DeskToolExecutorTest {
         }
         val result = runBlocking {
             DeskToolExecutor(failing, ledger, words, { now }, "c1", { notified += it })
-                .execute(DeskTools.DISPATCH, args("words" to "查天气", "title" to "天气"))
+                .execute(DeskTools.DISPATCH, args("words" to "check the weather", "title" to "Weather"))
         }
         assertEquals(buildJsonObject { put("status", "failed"); put("reason", "no_model") }, result)
         assertTrue(ledger.all().isEmpty())
@@ -143,17 +143,17 @@ class DeskToolExecutorTest {
         dispatch()
         said = { null }
         val rejected = buildJsonObject { put("status", "rejected"); put("reason", "words_not_verified") }
-        assertEquals(rejected, run(DeskTools.ANSWER, "task_id" to "t1", "words" to "选第二个"))
-        assertEquals(rejected, run(DeskTools.ADD, "task_id" to "t1", "words" to "顺便订午饭"))
+        assertEquals(rejected, run(DeskTools.ANSWER, "task_id" to "t1", "words" to "pick the second one"))
+        assertEquals(rejected, run(DeskTools.ADD, "task_id" to "t1", "words" to "also book lunch"))
         assertTrue(port.answered.isEmpty())
         assertTrue(port.steered.isEmpty())
 
         said = { it }
         val ok = buildJsonObject { put("status", "ok") }
-        assertEquals(ok, run(DeskTools.ANSWER, "task_id" to "t1", "words" to "选第二个"))
-        assertEquals(ok, run(DeskTools.ADD, "task_id" to "t1", "words" to "顺便订午饭"))
-        assertEquals(listOf("t1" to "选第二个"), port.answered)
-        assertEquals(listOf("t1" to "顺便订午饭"), port.steered)
+        assertEquals(ok, run(DeskTools.ANSWER, "task_id" to "t1", "words" to "pick the second one"))
+        assertEquals(ok, run(DeskTools.ADD, "task_id" to "t1", "words" to "also book lunch"))
+        assertEquals(listOf("t1" to "pick the second one"), port.answered)
+        assertEquals(listOf("t1" to "also book lunch"), port.steered)
     }
 
     @Test
@@ -161,14 +161,14 @@ class DeskToolExecutorTest {
         dispatch()
         port.accept = false
         val refused = buildJsonObject { put("status", "not_accepted") }
-        assertEquals(refused, run(DeskTools.ANSWER, "task_id" to "t1", "words" to "好"))
-        assertEquals(refused, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "别订了"))
+        assertEquals(refused, run(DeskTools.ANSWER, "task_id" to "t1", "words" to "ok"))
+        assertEquals(refused, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "stop booking"))
     }
 
     @Test
     fun cancelGoesToPort() {
         dispatch()
-        assertEquals(buildJsonObject { put("status", "ok") }, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "别订了"))
+        assertEquals(buildJsonObject { put("status", "ok") }, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "stop booking"))
         assertEquals(listOf("t1"), port.cancelled)
     }
 
@@ -176,8 +176,8 @@ class DeskToolExecutorTest {
     fun unknownTaskIdIsRejected() {
         dispatch()
         val unknown = buildJsonObject { put("status", "unknown_task") }
-        assertEquals(unknown, run(DeskTools.ADD, "task_id" to "t9", "words" to "顺便订午饭"))
-        assertEquals(unknown, run(DeskTools.ANSWER, "task_id" to "t9", "words" to "好"))
+        assertEquals(unknown, run(DeskTools.ADD, "task_id" to "t9", "words" to "also book lunch"))
+        assertEquals(unknown, run(DeskTools.ANSWER, "task_id" to "t9", "words" to "ok"))
         assertEquals(unknown, run(DeskTools.CANCEL, "task_id" to "t9"))
         assertEquals(unknown, run(DeskTools.CANCEL))
         assertTrue(port.steered.isEmpty() && port.answered.isEmpty() && port.cancelled.isEmpty())
@@ -185,7 +185,7 @@ class DeskToolExecutorTest {
 
     @Test
     fun askOwnerIsNotHandledHere() {
-        assertEquals(buildJsonObject { put("status", "unsupported") }, run(DeskTools.ASK_OWNER, "question" to "可以吗"))
+        assertEquals(buildJsonObject { put("status", "unsupported") }, run(DeskTools.ASK_OWNER, "question" to "is that ok"))
         assertEquals(buildJsonObject { put("status", "unsupported") }, run("tap"))
     }
 
@@ -204,7 +204,7 @@ class DeskToolExecutorTest {
         assertEquals(setOf(DeskTools.DISPATCH, DeskTools.ADD, DeskTools.ANSWER, DeskTools.CANCEL), withWords.map { it.str("name") }.toSet())
         withWords.forEach {
             val words = it.getValue("parameters").jsonObject.getValue("properties").jsonObject.getValue("words").jsonObject
-            assertEquals("用户说过的原话，逐字照抄，不要改写", words.str("description"))
+            assertEquals("The user's exact words, copied verbatim; do not rephrase", words.str("description"))
         }
     }
 
@@ -212,17 +212,17 @@ class DeskToolExecutorTest {
     fun lookupNamesAreUnsupported() {
         val unsupported = buildJsonObject { put("status", "unsupported") }
         assertEquals(unsupported, run("check_tasks"))
-        assertEquals(unsupported, run("web_search", "query" to "明天天气"))
-        assertEquals(unsupported, run("recall_memory", "query" to "座位"))
+        assertEquals(unsupported, run("web_search", "query" to "tomorrow's weather"))
+        assertEquals(unsupported, run("recall_memory", "query" to "seat"))
         assertTrue(port.dispatched.isEmpty() && port.steered.isEmpty() && port.answered.isEmpty() && port.cancelled.isEmpty())
     }
 
     @Test
     fun dedupeIgnoresFinishedTask() {
-        val finished = listOf(TaskState.Succeeded("订好了"), TaskState.Failed("满了", FailKind.GaveUp), TaskState.Cancelled)
+        val finished = listOf(TaskState.Succeeded("Booked"), TaskState.Failed("Full", FailKind.GaveUp), TaskState.Cancelled)
         var latest = dispatch().str("task_id")!!
         finished.forEachIndexed { i, state ->
-            // 上一件同话任务已经结束:30 秒内再说同一句,当新任务派。
+            // The previous task with the same words has ended: saying the same sentence again within 30 seconds is dispatched as a new task.
             port.states.getValue(latest).value = state
             now += 1_000
             val again = dispatch()
@@ -230,7 +230,7 @@ class DeskToolExecutorTest {
             assertEquals("t${i + 2}", again.str("task_id"))
             latest = again.str("task_id")!!
         }
-        // 最后派出的那件还在跑:同一句话仍然认成重复。
+        // The last dispatched one is still running: the same sentence is still treated as a duplicate.
         port.states.getValue("t4").value = TaskState.Running(step = 1, note = "tap")
         now += 1_000
         assertEquals(buildJsonObject { put("status", "already_dispatched"); put("task_id", "t4") }, dispatch())
@@ -243,7 +243,7 @@ class DeskToolExecutorTest {
         }
         val result = runBlocking {
             DeskToolExecutor(throwing, ledger, words, { now }, "c1", { notified += it })
-                .execute(DeskTools.DISPATCH, args("words" to "查天气", "title" to "天气"))
+                .execute(DeskTools.DISPATCH, args("words" to "check the weather", "title" to "Weather"))
         }
         assertEquals(buildJsonObject { put("status", "failed"); put("reason", "service gone") }, result)
         assertTrue(ledger.all().isEmpty())
@@ -252,35 +252,35 @@ class DeskToolExecutorTest {
 
     @Test
     fun ledgerFindMatchesWordsWithinWindow() {
-        ledger.add(DeskTaskEntry("a", "A", "查天气", 100))
-        ledger.add(DeskTaskEntry("b", "B", "查天气", 200))
-        assertEquals("b", ledger.find("查天气", since = 150)?.taskId)
-        assertEquals("b", ledger.find(" 查天气 ", since = 0)?.taskId)
-        assertNull(ledger.find("查天气", since = 201))
-        assertNull(ledger.find("订机票", since = 0))
+        ledger.add(DeskTaskEntry("a", "A", "check the weather", 100))
+        ledger.add(DeskTaskEntry("b", "B", "check the weather", 200))
+        assertEquals("b", ledger.find("check the weather", since = 150)?.taskId)
+        assertEquals("b", ledger.find(" check the weather ", since = 0)?.taskId)
+        assertNull(ledger.find("check the weather", since = 201))
+        assertNull(ledger.find("book a flight", since = 0))
     }
-    // 带文件的一句:用户打的话照样要核对;派成一件新任务,登记进账本、交给前台跟进,和 dispatch_task 同形
+    // A sentence with files: the words the user typed still need checking; it is dispatched as a new task, registered in the ledger and handed to the front desk to follow, in the same shape as dispatch_task
     @Test
     fun dispatchWithFilesChecksWordsAndRecordsTheTask() {
-        val result = runBlocking { executor().dispatchWithFiles("看看这份合同", "看合同") { child -> "看看这份合同\n附件:$child/a.pdf" } }
+        val result = runBlocking { executor().dispatchWithFiles("Look at this contract", "Review contract") { child -> "Look at this contract\nAttachment: $child/a.pdf" } }
         assertEquals(buildJsonObject { put("status", "started"); put("task_id", "f1") }, result)
-        assertEquals(listOf("f1" to "看看这份合同\n附件:f1/a.pdf"), port.withFiles)
-        val entry = DeskTaskEntry("f1", "看合同", "看看这份合同", now)
+        assertEquals(listOf("f1" to "Look at this contract\nAttachment: f1/a.pdf"), port.withFiles)
+        val entry = DeskTaskEntry("f1", "Review contract", "Look at this contract", now)
         assertEquals(listOf(entry), ledger.all())
         assertEquals(listOf(entry), notified)
         assertTrue(port.dispatched.isEmpty())
 
         said = { null }
-        val rejected = runBlocking { executor().dispatchWithFiles("不是用户说的", "x") { "不是用户说的" } }
+        val rejected = runBlocking { executor().dispatchWithFiles("not said by the user", "x") { "not said by the user" } }
         assertEquals("rejected", rejected.str("status"))
         assertEquals(1, port.withFiles.size)
     }
 
-    // 只发了文件、没写话:没有要核对的原话,照样派;文件没放进去时回 failed,不登记
+    // Only files sent, no words written: there are no original words to check and it is dispatched anyway; when the files were not placed it returns failed and does not register
     @Test
     fun dispatchWithFilesWithoutWordsAndFailedPrepare() {
         said = { null }
-        val onlyFiles = runBlocking { executor().dispatchWithFiles("", "a.pdf") { "附件:a.pdf" } }
+        val onlyFiles = runBlocking { executor().dispatchWithFiles("", "a.pdf") { "Attachment: a.pdf" } }
         assertEquals("started", onlyFiles.str("status"))
         assertEquals("a.pdf", ledger.all().single().title)
         val failed = runBlocking { executor().dispatchWithFiles("", "b.pdf") { null } }
@@ -288,12 +288,12 @@ class DeskToolExecutorTest {
         assertEquals(1, ledger.all().size)
     }
 
-    // 交给后台的是片段所在的整句:摘掉否定词改不了用户的意思
+    // What is handed to the background is the whole sentence the fragment sits in: dropping the negation cannot change the user's meaning
     @Test
     fun dispatchHandsOverTheWholeSentence() {
-        val sentence = "不要删除那些照片，先帮我看看有多少张"
+        val sentence = "Do not delete those photos, first help me see how many there are"
         said = { f -> sentence.takeIf { f in it } }
-        assertEquals("started", dispatch("删除那些照片").str("status"))
+        assertEquals("started", dispatch("delete those photos").str("status"))
         assertEquals(sentence, port.dispatched.single().words)
         assertEquals(sentence, ledger.all().single().words)
     }
@@ -301,53 +301,53 @@ class DeskToolExecutorTest {
     @Test
     fun addAndAnswerHandOverTheWholeSentence() {
         dispatch()
-        val sentence = "不是这家，换成楼下那家"
+        val sentence = "Not this one, switch to the one downstairs"
         said = { f -> sentence.takeIf { f in it } }
-        run(DeskTools.ADD, "task_id" to "t1", "words" to "换成楼下那家")
-        run(DeskTools.ANSWER, "task_id" to "t1", "words" to "楼下那家")
+        run(DeskTools.ADD, "task_id" to "t1", "words" to "switch to the one downstairs")
+        run(DeskTools.ANSWER, "task_id" to "t1", "words" to "the one downstairs")
         assertEquals(listOf("t1" to sentence), port.steered)
         assertEquals(listOf("t1" to sentence), port.answered)
     }
 
-    // 一句话办两件事:两件都带整句,不因为原话相同被当成重复;同一件再派一次才算重复
+    // One sentence starting two tasks: both carry the whole sentence and are not treated as duplicates for having the same words; dispatching the same one again counts as a duplicate
     @Test
     fun oneSentenceCanStartTwoTasks() {
-        val sentence = "帮我订日料,再查汇率"
+        val sentence = "Book me sushi, then check the exchange rate"
         said = { f -> sentence.takeIf { f in it } }
-        val first = run(DeskTools.DISPATCH, "words" to "帮我订日料", "title" to "订日料")
-        val second = run(DeskTools.DISPATCH, "words" to "再查汇率", "title" to "查汇率")
+        val first = run(DeskTools.DISPATCH, "words" to "Book me sushi", "title" to "Book sushi")
+        val second = run(DeskTools.DISPATCH, "words" to "then check the exchange rate", "title" to "Check exchange rate")
         assertEquals(listOf("started", "started"), listOf(first.str("status"), second.str("status")))
         assertEquals(listOf(sentence, sentence), port.dispatched.map { it.words })
-        val again = run(DeskTools.DISPATCH, "words" to "再查汇率", "title" to "查汇率")
+        val again = run(DeskTools.DISPATCH, "words" to "then check the exchange rate", "title" to "Check exchange rate")
         assertEquals(buildJsonObject { put("status", "already_dispatched"); put("task_id", "t2") }, again)
     }
 
-    // 取消也要用户这一轮的原话:没带、或只是之前说过的,都不停
+    // Cancel also needs the user's words from this turn: ones not given, or only said earlier, do not stop it
     @Test
     fun cancelNeedsTheCurrentTurnsWords() {
         dispatch()
         val rejected = buildJsonObject { put("status", "rejected"); put("reason", "words_not_verified") }
         assertEquals(rejected, run(DeskTools.CANCEL, "task_id" to "t1"))
         saidNow = { null }
-        assertEquals(rejected, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "别订了"))
+        assertEquals(rejected, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "stop booking"))
         assertTrue(port.cancelled.isEmpty())
         saidNow = { it }
-        assertEquals(buildJsonObject { put("status", "ok") }, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "别订了"))
+        assertEquals(buildJsonObject { put("status", "ok") }, run(DeskTools.CANCEL, "task_id" to "t1", "words" to "stop booking"))
         assertEquals(listOf("t1"), port.cancelled)
     }
 
-    // 不是用户开口的一轮(汇报):什么原话都不认,四个工具都不动后台
+    // A turn the user did not start (a report): no original words are recognised, and none of the four tools touches the background
     @Test
     fun noWordsAreAcceptedOnAReportTurn() {
         dispatch()
         val none = executor(DeskWords.None)
         val rejected = buildJsonObject { put("status", "rejected"); put("reason", "words_not_verified") }
         runBlocking {
-            assertEquals(rejected, none.execute(DeskTools.DISPATCH, args("words" to "帮我订明天的会议室", "title" to "x")))
-            assertEquals(rejected, none.execute(DeskTools.ADD, args("task_id" to "t1", "words" to "顺便订午饭")))
-            assertEquals(rejected, none.execute(DeskTools.ANSWER, args("task_id" to "t1", "words" to "计算器")))
-            assertEquals(rejected, none.execute(DeskTools.CANCEL, args("task_id" to "t1", "words" to "别订了")))
-            assertEquals(rejected, none.dispatchWithFiles("看看这份合同", "x") { "看看这份合同" })
+            assertEquals(rejected, none.execute(DeskTools.DISPATCH, args("words" to "Book the meeting room for tomorrow", "title" to "x")))
+            assertEquals(rejected, none.execute(DeskTools.ADD, args("task_id" to "t1", "words" to "also book lunch")))
+            assertEquals(rejected, none.execute(DeskTools.ANSWER, args("task_id" to "t1", "words" to "calculator")))
+            assertEquals(rejected, none.execute(DeskTools.CANCEL, args("task_id" to "t1", "words" to "stop booking")))
+            assertEquals(rejected, none.dispatchWithFiles("Look at this contract", "x") { "Look at this contract" })
         }
         assertEquals(1, port.dispatched.size)
         assertTrue(port.steered.isEmpty() && port.answered.isEmpty() && port.cancelled.isEmpty() && port.withFiles.isEmpty())

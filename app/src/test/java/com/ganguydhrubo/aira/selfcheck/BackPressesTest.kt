@@ -6,9 +6,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 自检按返回:输入法弹着时按的那几下是收起输入法,不算在次数里;总下数有上限。 */
+/** Self-check back presses: the presses made while the keyboard is up dismiss the keyboard and are not counted; the total number of presses has a limit. */
 class BackPressesTest {
-    /** 一块屏:输入法要按 [imePresses] 下才收起(先清没上屏的字、再收起),之后再按 [pageLeavesAfter] 下页面离开。 */
+    /** One screen: the keyboard needs [imePresses] presses to dismiss (first clearing uncommitted text, then dismissing), and after that [pageLeavesAfter] more presses make the page leave. */
     private class Screen(var imePresses: Int, val pageLeavesAfter: Int = 1) {
         var presses = 0
         private var pageBacks = 0
@@ -24,7 +24,7 @@ class BackPressesTest {
     }
 
     @Test fun keyboardThatTakesTwoPressesNoLongerFailsTheCheck() {
-        // 原来两下都被输入法吃掉就判失败
+        // If both presses were originally eaten by the keyboard, it is judged a failure
         val screen = Screen(imePresses = 2)
         assertTrue(run(screen))
         assertEquals(3, screen.presses)

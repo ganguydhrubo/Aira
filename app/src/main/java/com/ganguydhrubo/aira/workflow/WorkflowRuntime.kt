@@ -6,9 +6,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The Android adapter only starts an intent; TaskService owns execution and calls complete.
- * 用户暂停了 Aira([paused]):开始、继续、确认都拒绝([WorkflowProblem.Paused]);
- * 已在进行的流程到了要派下一步时不派:停在「已暂停」(已认领待派的那一步记失败 [PauseFlag.REASON]、停在待确认),
- * 恢复后由用户点继续,不自动接着跑。
+ * The user paused Aira ([paused]): start, continue and confirm are all refused ([WorkflowProblem.Paused]);
+ * a flow already in progress does not dispatch when it reaches the point of dispatching the next step: it stops at "Paused" (the step that was claimed and awaiting dispatch is recorded as failed [PauseFlag.REASON] and stops at pending confirmation),
+ * and after resuming the user taps continue, and it does not carry on by itself.
  */
 class WorkflowRuntime(
     val store: WorkflowStore,
@@ -52,7 +52,7 @@ class WorkflowRuntime(
         try { advance(id) } catch (_: WorkflowException) { _saveError.value = true }
     }
     private fun refuseWhilePaused() { if (paused.paused()) throw WorkflowException(WorkflowProblem.Paused) }
-    /** 用户刚暂停了 Aira:还没派出下一步的流程都停下(见 [advance]);正在跑的那一步随任务被取消而结束。 */
+    /** The user has just paused Aira: flows that have not yet dispatched the next step all stop (see [advance]); the step that is running ends as its task is cancelled. */
     @Synchronized fun haltForPause() {
         try {
             store.load()
@@ -61,7 +61,7 @@ class WorkflowRuntime(
     }
     private fun advance(id: String) {
         if (paused.paused()) {
-            // 已认领待派的那一步记失败,流程停在待确认;还没到下一步的直接停在「已暂停」。恢复后都由用户点继续
+            // The step that was claimed and awaiting dispatch is recorded as failed, and the flow stops at pending confirmation; one that has not reached the next step stops directly at "Paused". After resuming, the user taps continue in every case
             val pending = store.pendingDispatch(id)
             if (pending != null) store.finish(pending.attemptId, false, "", PauseFlag.REASON) else store.pause(id)
             return

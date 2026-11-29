@@ -8,52 +8,52 @@ import com.ganguydhrubo.aira.core.device.shell.ShizukuPlatformState
 
 enum class AccessibilityState {
     Off,
-    /** 系统设置里是开着的,服务却没在运行(App 被强行停止后常见),需要关掉再打开。 */
+    /** It is on in system settings, but the service is not running (common after the app is force-stopped); it needs to be turned off and on again. */
     EnabledNotRunning,
     On,
 }
 
 data class SystemStatus(
     val sdkInt: Int,
-    /** 内置助手的状态。 */
+    /** Status of the built-in assistant. */
     val builtinShell: BuiltinShellStatus,
     val accessibility: AccessibilityState,
     val notificationsAllowed: Boolean,
-    /** 「需要你处理」通知频道被用户或系统调到了高优先级以下(不弹出、可能不响)。 */
+    /** The "Needs your attention" notification channel was set below high priority by the user or the system (does not pop up, may not make a sound). */
     val attentionLowered: Boolean = false,
-    /** 「任务结果」通知频道同理。 */
+    /** The "Task results" notification channel, likewise. */
     val resultLowered: Boolean = false,
-    /** 「配对」通知频道:配对码填在这里,被关掉或调成不弹出时引导页要说。 */
+    /** The "Pairing" notification channel: the pairing code is entered here, and if it is turned off or set not to pop up, the guide page must say so. */
     val pairingChannel: PairingChannelHealth = PairingChannelHealth.Ready,
-    /** 三个任务通知频道现在的重要程度;为空表示频道还没建。通知页据此显示。 */
+    /** The current importance of the three task notification channels; null means the channel is not created yet. The notifications page shows them from this. */
     val attentionImportance: Int? = null,
     val resultImportance: Int? = null,
     val progressImportance: Int? = null,
-    /** 系统「开发者选项」开着。 */
+    /** System "Developer options" is on. */
     val developerOptions: Boolean = false,
-    /** 系统「无线调试」开着。 */
+    /** System "Wireless debugging" is on. */
     val wirelessDebugging: Boolean = false,
-    /** 系统里根本没有「无线调试」这一项(没带这个功能):引导页据此给「改用电脑启动」。 */
+    /** The system has no "Wireless debugging" item at all (the feature is not included): the guide page uses this to suggest "start from a computer instead". */
     val wirelessDebuggingMissing: Boolean = false,
-    /** 系统里打不开「开发者选项」页:和 [wirelessDebuggingMissing] 一起成立时,这个环境设置不了手机操作。 */
+    /** The "Developer options" page cannot be opened in the system: when true together with [wirelessDebuggingMissing], phone operation cannot be set up in this environment. */
     val developerSettingsMissing: Boolean = false,
-    /** 系统「USB 调试」开着:开着时 Wi-Fi 断开助手也不停。 */
+    /** System "USB debugging" is on: when on, the assistant does not stop even if Wi-Fi disconnects. */
     val usbDebugging: Boolean = true,
-    /** 用户打开了「用 root 启动手机助手」且此刻能用:看门狗经 su 起助手(不靠 Wi-Fi 和无线调试)。 */
+    /** The user turned on "Start the phone assistant with root" and it can be used right now: the watchdog starts the assistant via su (without relying on Wi-Fi and wireless debugging). */
     val rootStart: Boolean = false,
-    /** 系统可能拦着不让打开无障碍(安卓 13 起,没从应用商店装的 App 要先允许受限制的设置)。 */
+    /** The system may block opening accessibility (from Android 13, apps not installed from an app store need "Allow restricted settings" first). */
     val restrictedSettings: Boolean = false,
-    /** 助手停了以后靠什么再起来:只用 USB 启动命令起过时,各处都不往无线调试引,说清要再运行命令。 */
+    /** What brings the assistant back after it stops: if it was only ever started with the USB start command, nowhere points to wireless debugging, and it is made clear that the command must be run again. */
     val helperRestart: HelperRestart = HelperRestart.None,
-    /** 开机后用户还没解锁过一次([android.os.UserManager.isUserUnlocked] 为假):无障碍服务这时本来就绑不上。 */
+    /** The user has not unlocked once since boot ([android.os.UserManager.isUserUnlocked] is false): the accessibility service cannot bind at this point anyway. */
     val userLocked: Boolean = false,
-    /** 当前选择的助手启动通道。 */
+    /** The currently selected assistant start channel. */
     val shellTransport: ShellTransport = ShellTransport.Auto,
-    /** Shizuku 的安装、运行和授权状态。 */
+    /** Shizuku install, running and authorisation state. */
     val shizuku: ShizukuPlatformState = ShizukuPlatformState.Unavailable,
-    /** 无线调试是否已配对;为空表示沿用 [builtinShell]。 */
+    /** Whether wireless debugging is paired; null means keep using [builtinShell]. */
     val wirelessPaired: Boolean? = null,
-    /** 此刻是否优先经 Shizuku 启动助手。 */
+    /** Whether to prefer starting the assistant via Shizuku right now. */
     val shizukuStart: Boolean = false,
 )
 
@@ -62,34 +62,34 @@ fun SystemStatus.notificationOverview() = NotificationOverview.of(
 )
 
 sealed interface Problem {
-    /** 安卓 12 以下未启用 Aira 的手机操作能力。 */
+    /** Aira's phone-operation capability is not enabled on phones below Android 12. */
     data object SystemTooOld : Problem
-    /** 内置助手没在运行(没设置、无线调试关着、正在连、出错)。 */
+    /** The built-in assistant is not running (not set up, wireless debugging is off, connecting, or an error). */
     data class PhoneHelper(val status: BuiltinShellStatus) : Problem
-    /** [userLocked] 为真时没在运行是因为开机后还没解锁过;[restrictedSettings] 为真时系统可能阻止绑定。 */
+    /** When [userLocked] is true it is not running because the phone has not been unlocked since boot; when [restrictedSettings] is true the system may block binding. */
     data class Accessibility(val state: AccessibilityState, val userLocked: Boolean = false, val restrictedSettings: Boolean = false) : Problem
     data object NoModel : Problem
-    /** 不挡任务,只是看不到进度和「需要你」提醒。 */
+    /** Does not block tasks; you just cannot see progress and "needs you" reminders. */
     data object NotificationsOff : Problem
-    /** 「需要你处理」(接管、提问、确认)或「任务结果」的通知被调低了,不弹出,可能看不到;[attention]、[result] 说明是哪个。 */
+    /** Notifications for "Needs your attention" (take over, questions, confirmations) or "Task results" were turned down, do not pop up, and may be missed; [attention] and [result] say which. */
     data class AttentionLowered(val attention: Boolean, val result: Boolean) : Problem
-    /** 不挡任务:安卓 12、13 的虚拟屏没有独立焦点,后台操作可能让主屏的输入焦点短暂丢失。 */
+    /** Does not block tasks: on Android 12 and 13 the virtual screen has no separate focus, so background operation may briefly drop the main screen's input focus. */
     data object FocusMayLeak : Problem
 }
 
-/** 开始任务前的检查;界面据此提示,任务入口据此拦住。 */
+/** The check before starting a task; the UI uses it to show a prompt, and the task entry uses it to block. */
 object Prerequisites {
-    /** 手机 App 操作的最低版本;聊天、网页和沙箱不需要这项能力。 */
+    /** The minimum version for phone app operation; chat, web and the sandbox do not need this capability. */
     const val MIN_SDK = 31
-    /** 安卓 14 起虚拟屏能有自己的焦点,不再影响主屏。 */
+    /** From Android 14 the virtual screen can have its own focus and no longer affects the main screen. */
     const val OWN_FOCUS_SDK = 34
     private fun isWarning(p: Problem) = p == Problem.NotificationsOff || p == Problem.FocusMayLeak || p is Problem.AttentionLowered
 
     data class Check(val problems: List<Problem>) {
-        /** 挡住任务的问题。手机操作的系统版本、内置助手、无障碍只在操作手机 App 时需要。 */
+        /** Problems that block tasks. The system version for phone operation, the built-in assistant and accessibility are needed only when operating phone apps. */
         val blockers: List<Problem> get() = problems.filter { !isWarning(it) && !phoneOnly(it) }
         val canStartTask: Boolean get() = blockers.isEmpty()
-        /** 能操作手机 App。 */
+        /** Can operate phone apps. */
         val phoneReady: Boolean get() = problems.none(::phoneOnly)
     }
 
@@ -98,7 +98,7 @@ object Prerequisites {
     fun check(status: SystemStatus, hasMainModel: Boolean): Check = Check(
         buildList {
             if (status.sdkInt < MIN_SDK) add(Problem.SystemTooOld)
-            // 安卓 12 以下手机功能不可用,已由 SystemTooOld 说明
+            // Phone features are unavailable below Android 12, already explained by SystemTooOld
             if (status.sdkInt >= MIN_SDK && status.builtinShell != BuiltinShellStatus.Running) {
                 add(Problem.PhoneHelper(status.builtinShell))
             }

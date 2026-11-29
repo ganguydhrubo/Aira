@@ -63,9 +63,9 @@ import com.ganguydhrubo.aira.browser.ui.PageAskCopy
 import com.ganguydhrubo.aira.ui.Route
 
 /**
- * 一条对话:点开它;长按(带一下振动)在原地弹出它的操作菜单(置顶、改名、删除)。换不了对话时(任务进行中、没开并行)点不开,长按照样能用。
- * 还没存进对话列表的(没有编号)没东西可改,不响应长按。置顶了的标题前有个小图钉。
- * 多选模式([selecting])下点一行是勾选/取消,左边出现勾选框;没存过的草稿不参与。
+ * One conversation: tap to open it; a long press (with a short vibration) pops up its action menu in place (Pin, Rename, Delete). When the conversation cannot be switched (a task is running, parallel is not on) tapping does not open it, but a long press still works.
+ * One not yet saved into the conversation list (no number) has nothing to change and does not respond to a long press. A pinned one has a small pin before the title.
+ * In multi-select mode ([selecting]) tapping a row ticks or unticks it, with a checkbox appearing on the left; a draft never saved does not take part.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -73,40 +73,40 @@ internal fun ConversationEntry(
     item: DrawerConversation,
     onOpen: (DrawerConversation) -> Unit,
     onActions: (DrawerConversation, Rect) -> Unit,
-    /** 搜索结果里高亮的关键词;普通列表为空。 */
+    /** The keyword highlighted in search results; empty in the normal list. */
     terms: List<String> = emptyList(),
     selecting: Boolean = false,
     selected: Boolean = false,
     onToggleSelect: (DrawerConversation) -> Unit = {},
-    /** 标题前显不显示归档小图标;归档视图里每一行都是归档的,不用再标。 */
+    /** Whether to show a small archive icon before the title; in the archive view every row is archived, so there is no need to mark it again. */
     showArchivedMark: Boolean = true,
-    /** 非项目分组列表(进行中/搜索/归档)里把所属项目用小文件夹标出来。 */
+    /** In lists that are not grouped by project (in progress / search / archive) the project it belongs to is marked with a small folder. */
     showProjectMark: Boolean = false,
 ) {
     val c = AiraTheme.colors
     val deletable = item.id != null
     val selectable = selecting && deletable
     val haptic = LocalHapticFeedback.current
-    // 这一行在窗口里的位置和大小(不裁掉滚出列表的部分),菜单照它摆出抬起的那一行;只在回调里读,不引起重组
+    // The position and size of this row in the window (the part scrolled out of the list is not cropped), and the menu lays out the lifted row by it; read only in the callback, so it does not cause recomposition
     val bounds = remember { mutableStateOf(Rect.Zero) }
     val row: @Composable () -> Unit = {
         Column(
             Modifier.padding(horizontal = 12.dp).fillMaxWidth()
                 .onGloballyPositioned { bounds.value = Rect(it.positionInWindow(), it.size.toSize()) }
-                // 侧滑时前景必须遮住归档底层，不能让按钮透过标题和时间。
+                // On a side swipe the foreground must cover the archive layer below, so the buttons cannot show through the title and time.
                 .background(c.bg, NavShape)
-                // 当前对话铺一层浅灰,不用阴影卡片
+                // The current conversation gets a light gray layer, with no shadow card
                 .then(if (item.current) Modifier.background(c.fill, NavShape) else Modifier)
                 .clip(NavShape)
                 .then(
                     when {
                         selectable -> Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggleSelect(item) })
-                        // 多选模式里没存过的草稿不响应,免得点一下退出侧栏
+                        // A draft never saved does not respond in multi-select mode, so a tap does not leave the sidebar
                         selecting -> Modifier
                         deletable -> Modifier.combinedClickable(
                             onClickLabel = null,
                             onLongClickLabel = stringResource(R.string.drawer_actions),
-                            // 和系统里长按一样振一下
+                            // Vibrate once, the same as a long press in the system
                             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onActions(item, bounds.value) },
                             onClick = { if (item.enabled) onOpen(item) },
                         )
@@ -126,7 +126,7 @@ internal fun ConversationEntry(
     row()
 }
 
-/** 多选模式下每行左边的勾选框:没选是空心圆,选了是实心圆加一个白勾。 */
+/** The checkbox on the left of each row in multi-select mode: an empty circle when not selected, a solid circle with a white tick when selected. */
 @Composable
 private fun SelectMark(selected: Boolean) {
     val c = AiraTheme.colors
@@ -141,7 +141,7 @@ private fun SelectMark(selected: Boolean) {
     }
 }
 
-/** 一条对话里面的东西:进行中的小圆点、图钉、标题、时间,有副标题时下面一行。侧栏里那一行和长按抬起的那一张都用它。 */
+/** What is inside a conversation row: the small dot for in progress, the pin, the title, the time, and a line below for a subtitle. Both the row in the sidebar and the lifted copy on long press use it. */
 @Composable
 internal fun ConversationRowContent(
     item: DrawerConversation,
@@ -196,7 +196,7 @@ internal fun ConversationRowContent(
     }
 }
 
-/** 给对话改名:输入框里是现在的标题(整段选中,直接打字就替换);空的存不了,两头空白去掉。 */
+/** Rename a conversation: the input box holds the current title (all selected, so typing replaces it); an empty one cannot be saved, and whitespace at both ends is removed. */
 @Composable
 internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var value by remember(title) { mutableStateOf(TextFieldValue(title, TextRange(0, title.length))) }
@@ -226,8 +226,8 @@ internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, o
 }
 
 /**
- * 删对话前的确认:写明删的是哪个对话;有任务在跑会停掉,绑着定时任务则写明计划会保留。
- * 和别处删东西的确认一样:右边红字「删除」,左边「取消」。
+ * Confirmation before deleting a conversation: says which conversation will be deleted; a running task is stopped, and if a scheduled task is tied to it, it says the plan is kept.
+ * The same as the confirmation for deleting things elsewhere: a red "Delete" on the right and "Cancel" on the left.
  */
 @Composable
 internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -250,8 +250,8 @@ internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onCon
 }
 
 /**
- * 批量删对话前的确认:写明将删除几个对话;其中有任务在跑的会停掉,绑着定时任务的写明计划会保留。
- * 和单条删除的确认一样:右边红字「删除」,左边「取消」。
+ * Confirmation before bulk-deleting conversations: says how many will be deleted; running tasks among them are stopped, and where scheduled tasks are tied it says the plans are kept.
+ * The same as the confirmation for a single delete: a red "Delete" on the right and "Cancel" on the left.
  */
 @Composable
 internal fun DeleteManyConversationsDialog(

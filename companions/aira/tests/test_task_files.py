@@ -22,7 +22,7 @@ class TaskFilesTest(unittest.TestCase):
         self.directory = Path(self.temp.name)
         self.token_file = self.directory / "credential"
         self.token_file.write_text(TOKEN)
-        self.source = self.directory / "表格.csv"
+        self.source = self.directory / "table.csv"
         self.data = bytes(range(256)) * 1400
         self.source.write_bytes(self.data)
         self.received = bytearray()
@@ -42,7 +42,7 @@ class TaskFilesTest(unittest.TestCase):
             self.assertEqual(self.data, self.received)
             return 201, SNAPSHOT, {}
         if path == "/api/v1/tasks/t1":
-            return 200, {**SNAPSHOT, "files": [{"id": "export", "name": "核对.csv", "size": len(self.data),
+            return 200, {**SNAPSHOT, "files": [{"id": "export", "name": "check.csv", "size": len(self.data),
                                                                   "sha256": hashlib.sha256(self.data).hexdigest()}]}, {}
         if path.startswith("/api/v1/tasks/t1/files/export?offset="):
             pos = int(path.split("=")[1])

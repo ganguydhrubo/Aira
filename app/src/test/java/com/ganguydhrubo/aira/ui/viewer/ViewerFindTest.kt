@@ -22,17 +22,17 @@ class ViewerFindTest {
 
     @Test fun emptyQueryHasNoHits() {
         assertEquals(emptyList<TextHit>(), findInChunks(listOf("anything"), "").hits)
-        assertEquals(emptyList<BlockHit>(), findInBlocks(MarkdownModel.parse("# 标题"), "").hits)
+        assertEquals(emptyList<BlockHit>(), findInBlocks(MarkdownModel.parse("# Title"), "").hits)
     }
 
     @Test fun markdownHitsPointAtTheBlockAndThePiece() {
-        val blocks = MarkdownModel.parse("# 标题\n\n正文里的 foo 和 foo\n\n```\nfoo()\n```")
+        val blocks = MarkdownModel.parse("# Title\n\nBody text with foo and foo\n\n```\nfoo()\n```")
         val finds = findInBlocks(blocks, "foo")
         assertEquals(listOf(1, 1, 2), finds.hits.map { it.block })
         val paragraph = finds.hits.first().text
-        assertTrue(paragraph.toString().contains("正文里的"))
+        assertTrue(paragraph.toString().contains("Body text with"))
         assertEquals(listOf(0, 1, 0), finds.hits.map { it.occurrence })
-        // 同一段文字里两处命中认的是同一段;代码块是另一段
+        // Two hits in the same paragraph are the same paragraph; a code block is a different one
         assertEquals(finds.hits[0].text, finds.hits[1].text)
         assertTrue(finds.hits[2].text !== finds.hits[0].text)
     }

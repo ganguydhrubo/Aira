@@ -18,41 +18,41 @@ import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** 前台补给后台的说明最长这么多字,超出截断(说明只是补充,不该比用户原话还长出一大截)。 */
+/** The note the front desk adds for the background is at most this many characters, longer is cut (a note is only a supplement and should not run far longer than the user's own words). */
 const val DESK_NOTE_MAX_CHARS = 1_000
 
-/** 派出去的任务这么久还没在任务服务里登记(服务没起来、被挡下),当成没开始。 */
+/** A dispatched task not registered in the task service for this long (service not up, blocked) is treated as not started. */
 const val DESK_START_TIMEOUT_MS = 60_000L
 
-/** 取前 [max] 个 char,不把一个字符(表情等占两个 char 的)切成两半。 */
+/** Take the first [max] chars without splitting one character (such as an emoji taking two chars) in half. */
 internal fun String.takeWhole(max: Int): String {
     if (length <= max) return this
     val end = if (max > 0 && this[max - 1].isHighSurrogate() && this[max].isLowSurrogate()) max - 1 else max
     return substring(0, end)
 }
 
-/** 端口眼里一件在跑或排队的后台任务;产品里包着 [com.ganguydhrubo.aira.task.TaskRun]。 */
+/** A background task that is running or queued, as the port sees it; in the product it wraps [com.ganguydhrubo.aira.task.TaskRun]. */
 interface DeskRun {
     val conversationId: String
-    /** 这次运行在任务服务里的编号;同一个子会话里先后开的几次运行各不相同。 */
+    /** This run's id in the task service; the runs opened one after another in the same child conversation each differ. */
     val key: String
     val state: StateFlow<TaskState>
 
-    /** 补一句用户的话;任务收下了返回 true。 */
+    /** Add a sentence from the user; returns true if the task accepted it. */
     fun steer(words: String): Boolean
     fun answer(words: String)
     fun cancel()
 }
 
 /**
- * 前台的任务端口:每件活开一个新的子会话(挂在前台会话下),把用户原话和前台说明分开交给任务服务;
- * 任务编号就是子会话编号。新子会话里一定没有任务,服务收到后按新任务开始或排队,说明不会被当成插话丢掉。
+ * The front desk's task port: each job opens a new child conversation (attached under the front desk conversation) and hands the user's original words and the front desk's note to the task service separately;
+ * the task id is the child conversation id. A new child conversation certainly has no task, so when the service receives it, it starts or queues as a new task, and the note is not dropped as an interjection.
  *
- * 任务服务异步登记任务,所以每件活的状态由这里另持一份:先是 Idle,任务登记后跟着它的状态走,收尾即停;
- * [startTimeoutMs] 内一直没登记就记成没开始。重开会话时接回的子会话,任务还在的跟着它走;任务已不在的按子会话最后一轮
- * 记下的结局给终态,连结局都没记下(进程中途没了)的直接记成中断([interrupted]),不等登记、也不占并行位置。
+ * The task service registers tasks asynchronously, so this class keeps its own copy of each job's state: first Idle, then it follows the task's state once registered, and stops at the end;
+ * if not registered within [startTimeoutMs] it is recorded as not started. For a child conversation picked back up when a conversation is reopened: if the task is still there it follows it; if the task is gone it gives the final state by the outcome
+ * recorded in the child conversation's last round; if not even an outcome was recorded (the process died midway) it is simply recorded as interrupted ([interrupted]), without waiting for registration and without taking a parallel slot.
  *
- * [runs]/[current] 是任务服务里此刻在跑和排队的任务(排队的按先后),[start] 交给任务服务,[parallelLimit] 是此刻能同时跑几个。
+ * [runs]/[current] are the tasks running and queued in the task service right now (queued ones in order), [start] hands one to the task service, and [parallelLimit] is how many can run at the same time right now.
  */
 class AppDeskTaskPort(
     private val conversations: ConversationStore,
@@ -65,11 +65,11 @@ class AppDeskTaskPort(
     private val interrupted: () -> String,
     private val startTimeoutMs: Long = DESK_START_TIMEOUT_MS,
 ) : DeskTaskPort {
-    /** [adopted]:不是这里派的,是重开会话时接回的;它在不在服务里只看服务那份,不当成刚派出的占位。 */
+    /** [adopted]: not dispatched here but picked back up when the conversation was reopened; whether it is in the service is judged only by the service's copy, and it is not treated as a placeholder just dispatched. */
     private class Followed(val state: MutableStateFlow<TaskState>, val queuedAt: Int?, val adopted: Boolean = false) {
-        /** 任务服务里已经看到过它。 */
+        /** The task service has already seen it. */
         @Volatile var seen = false
-        /** 跟着的是哪次运行(任务服务里登记后才有);子会话里之后再开的运行不是它。 */
+        /** Which run it follows (only set once registered in the task service); runs opened later in the child conversation are not it. */
         @Volatile var runKey: String? = null
     }
 
@@ -78,7 +78,7 @@ class AppDeskTaskPort(
     override fun dispatch(words: String, note: String, parentConversation: String): DispatchOutcome =
         startIn(openChild(parentConversation), words, note)
 
-    /** 文件放进子会话的工作区期间不占这把锁(复制可能要一会儿),放好了才按此刻的并行情况开始或排队。 */
+    /** While files are placed in the child conversation's workspace this lock is not held (copying may take a while); only once placed does it start or queue by the parallelism at that moment. */
     override suspend fun dispatchWithFiles(parentConversation: String, prepare: suspend (child: String) -> String?): DispatchOutcome {
         val child = openChild(parentConversation)
         val words = try {
@@ -97,11 +97,11 @@ class AppDeskTaskPort(
         return startIn(child, words, "")
     }
 
-    /** 开一个新的子会话,挂在前台会话 [parentConversation] 下。 */
+    /** Open a new child conversation attached under the front desk conversation [parentConversation]. */
     private fun openChild(parentConversation: String): String =
         conversations.newConversation().also { conversations.setDeskParent(it, parentConversation) }
 
-    /** 在子会话 [child] 里开始(或排上队)这件活;没交给任务服务时删掉子会话。 */
+    /** Start (or queue) this job in child conversation [child]; if not handed to the task service, delete the child conversation. */
     @Synchronized
     private fun startIn(child: String, words: String, note: String): DispatchOutcome {
         val outcome = predict(child)
@@ -120,7 +120,7 @@ class AppDeskTaskPort(
         return outcome
     }
 
-    /** 按任务服务的规则预判:在跑的(含这里刚派出、还没登记的)不到上限就开始,否则排在已排队的后面。 */
+    /** Predicted by the task service's rules: if those running (including ones just dispatched here and not yet registered) are under the limit it starts, otherwise it queues behind those already queued. */
     private fun predict(child: String): DispatchOutcome {
         val live = current()
         val unseen = followed.values.filter { !it.adopted && !it.seen && it.state.value !is TaskState.Terminal }
@@ -133,7 +133,7 @@ class AppDeskTaskPort(
     @Synchronized
     override fun state(taskId: String): StateFlow<TaskState>? {
         followed[taskId]?.let { return it.state.asStateFlow() }
-        // 不是这里派的:只认挂在某个前台会话下的子会话(重开会话时接回)。
+        // Not dispatched here: only child conversations attached under some front desk conversation are recognised (picked back up when a conversation is reopened).
         if (conversations.deskParent(taskId) == null) return null
         val live = current().firstOrNull { it.conversationId == taskId }
         val initial = live?.state?.value ?: ended(taskId) ?: TaskState.Failed(interrupted(), FailKind.Interrupted)
@@ -186,7 +186,7 @@ class AppDeskTaskPort(
         return current().firstOrNull { it.conversationId == taskId && it.key == runKey }
     }
 
-    /** 等任务在服务里登记,然后跟着它的状态走,收尾即停;一直没登记时按子会话记下的结局,没有就记成没开始。 */
+    /** Wait for the task to register in the service, then follow its state and stop at the end; if never registered, use the outcome recorded in the child conversation, and if none, record it as not started. */
     private fun mirror(child: String, entry: Followed, adoptedRun: DeskRun? = null) {
         scope.launch {
             val run = adoptedRun ?: withTimeoutOrNull(startTimeoutMs) {
@@ -202,7 +202,7 @@ class AppDeskTaskPort(
         }
     }
 
-    /** 子会话最后一轮记下的结局;还没有记下任何一轮时为 null。轮次里不存失败来源,失败一律记成运行环境。 */
+    /** The outcome recorded in the child conversation's last round; null when no round has been recorded yet. A failure source is not stored in a round, and a failure is always recorded as an environment failure. */
     private fun ended(child: String): TaskState.Terminal? {
         val last: Turn = conversations.turns(child).lastOrNull { it.userText.isNotBlank() } ?: return null
         return when (last.status) {

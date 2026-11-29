@@ -45,7 +45,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 import com.ganguydhrubo.aira.about.ui.UpdateDot
 
-/** 侧栏顶上的小按钮:平时的「多选」和多选中的「取消」。 */
+/** The small button at the top of the sidebar: "Select" normally and "Cancel" during multi-select. */
 @Composable
 internal fun HeaderAction(text: String, tag: String, color: Color, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.testTag(tag), contentPadding = PaddingValues(horizontal = 10.dp)) {
@@ -53,7 +53,7 @@ internal fun HeaderAction(text: String, tag: String, color: Color, onClick: () -
     }
 }
 
-/** 归档视图顶上的一行:返回普通侧栏,右边写着收起来了几条。 */
+/** The row at the top of the archive view: back to the normal sidebar, with how many items are tucked away on the right. */
 @Composable
 internal fun ArchiveHeader(count: Int, onBack: () -> Unit) {
     val c = AiraTheme.colors
@@ -72,7 +72,7 @@ internal fun ArchiveHeader(count: Int, onBack: () -> Unit) {
     }
 }
 
-/** 归档视图里一条都没有。 */
+/** The archive view has no items. */
 @Composable
 internal fun ArchiveEmpty() {
     Text(
@@ -82,7 +82,7 @@ internal fun ArchiveEmpty() {
     )
 }
 
-/** 侧栏底部的「已归档」入口:进去看收起来的对话。 */
+/** The "Archived" entry at the bottom of the sidebar: go in to see the conversations that were tucked away. */
 @Composable
 internal fun ArchiveEntry(count: Int, onClick: () -> Unit) {
     val c = AiraTheme.colors
@@ -101,7 +101,7 @@ internal fun ArchiveEntry(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** 多选时的底部操作条:已选几条、全选 / 取消全选、删除;普通侧栏多一个「归档」,归档视图里换成「取消归档」。 */
+/** The bottom action bar during multi-select: how many are selected, select all / deselect all, delete; the normal sidebar has an extra "Archive", and in the archive view it becomes "Unarchive". */
 @Composable
 internal fun SelectBar(
     selectedCount: Int, allSelected: Boolean, onSelectAll: () -> Unit,
@@ -136,7 +136,7 @@ internal fun SelectBar(
     }
 }
 
-/** 批量归档的结果:归档了几个;有因为在跑任务或是当前对话没动的,照实说几个没归档。 */
+/** Result of a bulk archive: how many were archived; if some were left alone because a task is running or it is the current conversation, say honestly how many were not archived. */
 @Composable
 internal fun ArchiveStatusBar(batch: ArchiveBatch) {
     val c = AiraTheme.colors
@@ -157,7 +157,7 @@ internal fun ArchiveStatusBar(batch: ArchiveBatch) {
     }
 }
 
-/** 刚归档一条:底部写清收起了哪个对话,几秒内可以撤销。 */
+/** Just archived one: the bottom says which conversation was tucked away, and it can be undone for a few seconds. */
 @Composable
 internal fun ArchiveUndoBar(undo: ArchiveUndo, onUndo: () -> Unit) {
     val c = AiraTheme.colors
@@ -178,7 +178,7 @@ internal fun ArchiveUndoBar(undo: ArchiveUndo, onUndo: () -> Unit) {
     }
 }
 
-/** 批量删除的进度和结果:删的时候是「正在删除 N 个对话…」,删完写成功几条、失败几条。 */
+/** Progress and result of a bulk delete: while deleting it is "Deleting N conversations...", and when done it says how many succeeded and how many failed. */
 @Composable
 internal fun DeleteStatusBar(batch: DeleteBatch) {
     val c = AiraTheme.colors
@@ -226,7 +226,7 @@ internal fun NavEntry(
     }
 }
 
-/** 侧栏搜索框右边的新对话按钮:中性圆底 + 深色加号,和顶栏 ✚ 一个样子。 */
+/** The new-conversation button to the right of the sidebar search box: neutral round background + dark plus, the same look as the top bar plus. */
 @Composable
 internal fun NewConversationButton(enabled: Boolean, onClick: () -> Unit) {
     val c = AiraTheme.colors
@@ -240,7 +240,7 @@ internal fun NewConversationButton(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 「进行中」的段标题,右边一个「后台屏 ›」进后台屏页(只有有任务在跑时才有这一段)。 */
+/** The "In progress" section title, with a "Background screens >" on the right that opens the background screens page (this section exists only when a task is running). */
 @Composable
 internal fun RunningLabel(onScreens: () -> Unit) {
     val c = AiraTheme.colors

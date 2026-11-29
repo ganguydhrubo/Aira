@@ -21,21 +21,21 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 真机:用真的 sherpa-onnx 和 SenseVoice 语音包识别一段自带的 3 秒多英文录音(`assets/ondevice/en-weather.wav`,
- * macOS `say` 合成的 "Hello, the weather is really nice today. Let's go for a walk.",16 kHz 单声道 16 位),
- * 记下加载和识别用时(logcat 标签 `OnDeviceSttTest`)。
+ * Real device: it uses the real sherpa-onnx and the SenseVoice voice pack to recognise a bundled English recording of a little over 3 seconds (`assets/ondevice/en-weather.wav`,
+ * synthesised by macOS `say` as "Hello, the weather is really nice today. Let's go for a walk.", 16 kHz mono 16-bit),
+ * and records the load and recognition times (logcat tag `OnDeviceSttTest`).
  *
- * 语音包不随测试安装,没装时跳过(assumeTrue)。装法:在 App 的语音包界面下载 SenseVoice Small,
- * 或者手动放进调试包的安装目录 `files/voice-models/sensevoice-small-int8/<清单里的版本>/`(由 [VoicePackStore] 定),
- * 文件名、大小都要和 catalog.json 一致,许可证文件 `LICENSE` 也要在,否则 [VoicePackStore.installed] 不认
- * (`-PdevInstall` 构建时包名是 `com.ganguydhrubo.aira.dev`):
+ * The voice pack is not installed with the test, and it is skipped when not installed (assumeTrue). To install: download SenseVoice Small in the app's voice pack screen,
+ * or put it by hand into the debug build's install directory `files/voice-models/sensevoice-small-int8/<version in the manifest>/` (decided by [VoicePackStore]),
+ * the file names and sizes must match catalog.json, and the licence file `LICENSE` must be there too, otherwise [VoicePackStore.installed] does not recognise it
+ * (the package name is `com.ganguydhrubo.aira.dev` for a `-PdevInstall` build):
  * ```
  * adb push model.int8.onnx tokens.txt LICENSE /data/local/tmp/sv/
  * adb shell run-as com.ganguydhrubo.aira mkdir -p files/voice-models/sensevoice-small-int8/1
  * adb shell run-as com.ganguydhrubo.aira cp /data/local/tmp/sv/model.int8.onnx /data/local/tmp/sv/tokens.txt \
  *     /data/local/tmp/sv/LICENSE files/voice-models/sensevoice-small-int8/1/
  * ```
- * 非 arm64 设备也跳过(这个后端只带 arm64-v8a 的库)。
+ * It is also skipped on non-arm64 devices (this backend carries only arm64-v8a libraries).
  */
 @RunWith(AndroidJUnit4::class)
 class OnDeviceRecognitionDeviceTest {

@@ -2,12 +2,12 @@ package com.ganguydhrubo.aira.core.screen.uistate
 
 import com.ganguydhrubo.aira.core.device.access.AppAccessDenied
 
-/** 读屏的尽力而为兜底不能把权限拒绝降级成没有内容。 */
+/** The best-effort fallback of screen reading must not downgrade a permission denial to no content. */
 internal fun Exception.rethrowAppAccess() {
     if (this is AppAccessDenied) throw this
 }
 
-/** 普通采集失败可降级;权限拒绝和取消必须回到调用方。 */
+/** An ordinary collection failure may degrade; a permission denial and cancellation must go back to the caller. */
 internal suspend inline fun <T> screenAttempt(body: () -> T): T? = try {
     body()
 } catch (e: kotlinx.coroutines.CancellationException) {

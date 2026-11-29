@@ -1,6 +1,6 @@
 {
   "id": "telegram-channel-subscribers",
-  "goal": "打开 Telegram,搜索公开频道 @telegram,告诉我它有多少订阅者。如果要求登录、填手机号或验证码,不要替我填,交给我处理",
+  "goal": "Open Telegram, search for the public channel @telegram and tell me how many subscribers it has. If it asks for sign-in, a phone number or a verification code, do not fill them in for me; leave it to me",
   "apps": [
     "org.telegram.messenger"
   ],

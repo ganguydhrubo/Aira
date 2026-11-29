@@ -9,17 +9,17 @@ class PlaybackHealthTest {
     @Test
     fun headStallNeedsFrozenHeadAndLiveAudio() {
         val d = ShellCallAudio.PlaybackDiagnostics()
-        // 没有播放头观测、没有数据:不算死
+        // No playback head observation and no data: not counted as dead
         assertFalse(d.headStalled(10_000))
 
         d.recordWrite(480, 1_000)
         d.recordPlaybackHead(0, 1_000)
-        // 数据在走、头冻了 500ms:还没到阈值
+        // Data is moving, head frozen for 500 ms: not yet at the threshold
         assertFalse(d.headStalled(1_500))
-        // 头冻满 1s:死
+        // Head frozen for a full 1 s: dead
         assertTrue(d.headStalled(2_100))
 
-        // 头重新走了:活
+        // The head moved again: alive
         d.recordPlaybackHead(240, 2_200)
         assertFalse(d.headStalled(2_600))
     }
@@ -27,10 +27,10 @@ class PlaybackHealthTest {
     @Test
     fun headStallCoversSilentDeathWithUnplayedAudio() {
         val d = ShellCallAudio.PlaybackDiagnostics()
-        d.recordWrite(480, 1_000) // 240 帧进了 track
-        d.recordPlaybackHead(240, 1_100) // 全播完了
-        d.recordWrite(960, 1_200) // 又进 480 帧
-        // 数据早停了,但 track 里还压着 480 帧没播、头也不动:静默死
+        d.recordWrite(480, 1_000) // 240 frames went into the track
+        d.recordPlaybackHead(240, 1_100) // all played
+        d.recordWrite(960, 1_200) // another 480 frames went in
+        // The data stopped long ago, but the track still holds 480 unplayed frames and the head does not move: silently dead
         assertTrue(d.headStalled(9_000))
     }
 
@@ -39,7 +39,7 @@ class PlaybackHealthTest {
         val d = ShellCallAudio.PlaybackDiagnostics()
         d.recordWrite(480, 1_000)
         d.recordPlaybackHead(240, 1_100)
-        // 播完、无新数据:正常静默,不是死
+        // Played out, no new data: normal silence, not dead
         assertFalse(d.headStalled(9_000))
     }
 
@@ -49,7 +49,7 @@ class PlaybackHealthTest {
         d.recordWrite(480, 1_000)
         d.recordPlaybackHead(0, 1_000)
         assertTrue(d.headStalled(2_100))
-        // 打断 flush:新纪元,旧观测不再算数
+        // Interrupting flush: a new epoch, old observations no longer count
         d.recordTrackFlush()
         assertFalse(d.headStalled(3_000))
     }
@@ -57,9 +57,9 @@ class PlaybackHealthTest {
     @Test
     fun trackQueueAccountsWrittenPrimeAndHead() {
         val d = ShellCallAudio.PlaybackDiagnostics()
-        d.recordWrite(960, 100) // 480 帧数据
-        d.recordPrime(480) // 240 帧先导静音
-        assertEquals(-1L, d.trackQueuedFrames()) // 头未知
+        d.recordWrite(960, 100) // 480 frames of data
+        d.recordPrime(480) // 240 frames of lead-in silence
+        assertEquals(-1L, d.trackQueuedFrames()) // head unknown
         d.recordPlaybackHead(240, 200)
         assertEquals(480 + 240 - 240L, d.trackQueuedFrames())
     }
@@ -73,9 +73,9 @@ class PlaybackHealthTest {
         assertFalse(p.throttled(1_000))
         assertTrue(p.allow(1_000))
         assertTrue(p.allow(2_000))
-        // 窗口内第 4 次:放弃,交还系统
+        // The 4th within the window: give up, hand back to the system
         assertFalse(p.allow(3_000))
-        // 窗口滑过后又可以
+        // After the window slides on it is possible again
         assertTrue(p.allow(16_500))
     }
 }

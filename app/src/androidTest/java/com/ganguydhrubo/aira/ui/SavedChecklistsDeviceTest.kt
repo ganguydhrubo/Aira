@@ -36,7 +36,7 @@ import com.ganguydhrubo.aira.task.ui.SavedChecklistsScreen
 
 @RunWith(AndroidJUnit4::class)
 class SavedChecklistsDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(context.cacheDir, "saved-checklists-test-${UUID.randomUUID()}").apply { mkdirs() }
@@ -81,7 +81,7 @@ class SavedChecklistsDeviceTest {
         return vm
     }
 
-    /** 清单管理页现在只经设置页进入;管理类用例直接组合这个屏,不再走输入栏星标。 */
+    /** The checklist management page is now reached only through the settings page; management cases compose this screen directly and no longer go through the star in the input bar. */
     private fun showChecklists() {
         compose.setContent { SavedChecklistsScreen(lists, onBack = {}) }
         compose.waitForIdle()
@@ -89,65 +89,65 @@ class SavedChecklistsDeviceTest {
 
 
     @Test fun saveSupplementUpdateCompareAndReuseLatestReply() {
-        val first = "已确定：数量20件。\n\n待补充：交期。"
-        val updated = "已确定：数量30件，周五交付。\n\n下一步：确认收货地址。"
-        conversations.append("history", Turn("整理采购需求", first, "succeeded"))
-        conversations.append("history", Turn("数量改为30件，周五交付", updated, "succeeded"))
+        val first = "Confirmed: quantity 20.\n\nTo add: delivery date."
+        val updated = "Confirmed: quantity 30, delivered on Friday.\n\nNext step: confirm the delivery address."
+        conversations.append("history", Turn("Sort purchasing needs", first, "succeeded"))
+        conversations.append("history", Turn("Change quantity to 30, deliver on Friday", updated, "succeeded"))
         show()
-        compose.onNodeWithText("已确定：数量20件。").performTouchInput { longClick() }
+        compose.onNodeWithText("Confirmed: quantity 20.").performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-checklist").performClick()
-        compose.onNodeWithText("新建清单").performClick()
-        compose.onNodeWithTag("checklist-title").performTextReplacement("采购需求")
+        compose.onNodeWithText("New checklist").performClick()
+        compose.onNodeWithTag("checklist-title").performTextReplacement("Purchasing needs")
         compose.onNodeWithTag("checklist-save").performClick()
         compose.waitUntil(5_000) { lists.items.value.size == 1 }
         val id = lists.items.value.single().id
         assertEquals("history", lists.items.value.single().current.source!!.conversationId)
         compose.onNodeWithTag("checklist-update").performClick()
         compose.onNodeWithTag("checklist-action-apply").assertIsNotEnabled()
-        compose.onNodeWithTag("checklist-action-input").performTextReplacement("数量改为30件，周五交付")
+        compose.onNodeWithTag("checklist-action-input").performTextReplacement("Change quantity to 30, deliver on Friday")
         snapshot("supplement")
         compose.onNodeWithTag("checklist-action-apply").performClick()
         val updateRequest = compose.onNodeWithTag("composer-field").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
-        assertTrue(updateRequest.contains("数量20件"))
-        assertTrue(updateRequest.contains("数量改为30件，周五交付"))
+        assertTrue(updateRequest.contains("quantity 20"))
+        assertTrue(updateRequest.contains("Change quantity to 30, deliver on Friday"))
         assertTrue(started.isEmpty())
 
         // A completed update reply is a fixture: no model or external app is called by this UI test.
-        compose.onNodeWithText("已确定：数量30件，周五交付。").performTouchInput { longClick() }
+        compose.onNodeWithText("Confirmed: quantity 30, delivered on Friday.").performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-checklist").performClick()
-        compose.onNodeWithText("采购需求").performClick()
-        compose.onNodeWithTag("checklist-input").assert(hasText("数量30件", substring = true))
+        compose.onNodeWithText("Purchasing needs").performClick()
+        compose.onNodeWithTag("checklist-input").assert(hasText("quantity 30", substring = true))
         compose.onNodeWithTag("checklist-save").performClick()
         compose.waitUntil(5_000) { lists.items.value.single().current.version == 2 }
         snapshot("latest")
-        compose.onNodeWithText("变化与历史").performScrollTo().performClick()
-        compose.onNodeWithText("第 2 版").performClick()
-        compose.onNodeWithText("新增或改写").assertExists()
-        compose.onNodeWithText("移除或替换").assertExists()
+        compose.onNodeWithText("Changes and history").performScrollTo().performClick()
+        compose.onNodeWithText("Version 2").performClick()
+        compose.onNodeWithText("Added or rewritten").assertExists()
+        compose.onNodeWithText("Removed or replaced").assertExists()
         snapshot("changes")
-        compose.onNodeWithText("保存时的来源回复").performScrollTo().performClick()
-        compose.onNodeWithText("知道了").performClick()
-        compose.onNodeWithContentDescription("返回").performClick()
-        compose.onNodeWithText("复制").performScrollTo().performClick()
+        compose.onNodeWithText("Saved source reply").performScrollTo().performClick()
+        compose.onNodeWithText("Got it").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Copy").performScrollTo().performClick()
         compose.runOnIdle {
             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
             assertEquals(lists.items.value.single().current.body, clipboard.primaryClip!!.getItemAt(0).text.toString())
         }
         compose.onNodeWithTag("checklist-reuse").performScrollTo().performClick()
-        compose.onNodeWithTag("checklist-action-input").performTextReplacement("拟一条确认消息")
+        compose.onNodeWithTag("checklist-action-input").performTextReplacement("Draft a confirmation message")
         compose.onNodeWithTag("checklist-action-apply").performClick()
-        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithTag("composer-field").assertTextEquals(updateRequest)
-        compose.onNodeWithText("已确定：数量30件，周五交付。").performTouchInput { longClick() }
+        compose.onNodeWithText("Confirmed: quantity 30, delivered on Friday.").performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-checklist").performClick()
-        compose.onNodeWithText("采购需求").performClick()
+        compose.onNodeWithText("Purchasing needs").performClick()
         compose.onNodeWithTag("checklist-reuse").performClick()
-        compose.onNodeWithTag("checklist-action-input").performTextReplacement("拟一条确认消息")
+        compose.onNodeWithTag("checklist-action-input").performTextReplacement("Draft a confirmation message")
         compose.onNodeWithTag("checklist-action-apply").performClick()
         compose.onNodeWithTag("checklist-replace-draft").performClick()
         val next = compose.onNodeWithTag("composer-field").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
-        assertTrue(next.contains("拟一条确认消息") && next.contains("数量30件"))
-        assertFalse(next.contains("数量20件"))
+        assertTrue(next.contains("Draft a confirmation message") && next.contains("quantity 30"))
+        assertFalse(next.contains("quantity 20"))
         val reopened = SavedChecklistStore(listFile, cipher).also { assertTrue(it.load()) }
         assertEquals(lists.items.value, reopened.items.value)
         assertEquals(id, reopened.items.value.single().id)
@@ -157,23 +157,23 @@ class SavedChecklistsDeviceTest {
 
     @Test fun failedSavePreservesEditsAndHistoryThenDeletionPersists() {
         showChecklists()
-        compose.onNodeWithText("新建清单").performClick()
-        compose.onNodeWithTag("checklist-title").performTextReplacement("维修安排")
-        compose.onNodeWithTag("checklist-input").performTextReplacement("故障：无法启动\n上门时间：待确认")
+        compose.onNodeWithText("New checklist").performClick()
+        compose.onNodeWithTag("checklist-title").performTextReplacement("Repair schedule")
+        compose.onNodeWithTag("checklist-input").performTextReplacement("Fault: will not start\nVisit time: to be confirmed")
         compose.onNodeWithTag("checklist-save").performClick()
         compose.waitUntil(5_000) { lists.items.value.size == 1 }
-        compose.onNodeWithText("编辑清单").performClick()
-        val revised = "故障：无法启动\n上门时间：周六上午"
+        compose.onNodeWithText("Edit checklist").performClick()
+        val revised = "Fault: will not start\nVisit time: Saturday morning"
         compose.onNodeWithTag("checklist-input").performTextReplacement(revised)
         failWrite = true
         compose.onNodeWithTag("checklist-save").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("没能保存，请再试一次。").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not save. Try again.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("checklist-input").assert(hasText(revised))
         assertEquals(1, lists.items.value.single().current.version)
         failWrite = false
         compose.onNodeWithTag("checklist-save").performClick()
         compose.waitUntil(5_000) { lists.items.value.single().current.version == 2 }
-        compose.onNodeWithText("删除").performScrollTo().performClick()
+        compose.onNodeWithText("Delete").performScrollTo().performClick()
         compose.onNodeWithTag("checklist-delete").performClick()
         compose.waitUntil(5_000) { lists.items.value.isEmpty() }
         assertTrue(SavedChecklistStore(listFile, cipher).also { assertTrue(it.load()) }.items.value.isEmpty())

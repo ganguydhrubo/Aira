@@ -17,16 +17,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 当日消息归纳的第 3 级(周)和第 4 级(月):把下一级的句子合成这一周(这个月)的一份——周归纳的输入是那几天的当日归纳,
- * 月归纳的输入是那几周的周归纳。放进请求的只有下一级的句子(模型写的、校验和遮过的),没有通知原文,也没有再下一级的。
- * 句子追根到底是从别人写的字里来的,所以照样套 [Untrusted]、不带工具、只请求一次;每句输出必须指向它依据的那几句,
- * 指不上的不要(读法见 [CitedLines])。
+ * Levels 3 (week) and 4 (month) of the daily message summary: combine the lines of the next level into one for this week (this month) - the input of the week summary is the daily summaries of those days,
+ * the input of the month summary is the week summaries of those weeks. Only lines of the next level (written by the model, validated and masked) go into the request, no original notification text, and none of the level below that.
+ * The lines ultimately come from text written by other people, so it still uses [Untrusted], has no tools, and makes only one request; each output line must point to the lines it is based on,
+ * and one that cannot point to any is not wanted (for how to read it see [CitedLines]).
  *
- * 下一级的句子里常有「明天」「周五」这种相对的说法,合到一周、一个月里就不对了:每句输入前面写着它出自哪一天(哪一周),
- * 那是我们自己写的(不在不可信那一块里),提示词要求输出里一律写成日期。App 的名字由调用方按包名从系统读([appLabel])。
+ * Lines of the next level often contain relative phrases such as "tomorrow" or "Friday", which become wrong when merged into a week or month: in front of each input line is written the day (week) it came from,
+ * written by us (not inside the untrusted block), and the prompt requires dates to be written out in the output. The app name is read from the system by the caller by package name ([appLabel]).
  */
 class NoticeSpan(private val model: ChatModel, private val language: String, private val timeoutMs: Long = LearnTuning.SPAN_TIMEOUT_MS) {
-    /** [start] 是这一周的周一、这个月的一号(纪元日)。结果的样子和当日归纳一样([DayResult])。 */
+    /** [start] is the Monday of this week, or the first of this month (epoch day). The shape of the result is the same as the daily summary ([DayResult]). */
     suspend fun digest(kind: SpanKind, start: Long, input: List<SpanInput>, appLabel: (String) -> String): DayResult {
         require(input.isNotEmpty()) { "empty input" }
         val messages = listOf(Message(Role.User, listOf(Part.Text(buildInput(kind, start, input, language, appLabel))), Author.Aira))
@@ -62,8 +62,8 @@ class NoticeSpan(private val model: ChatModel, private val language: String, pri
         private fun date(day: Long): String = DATE.format(LocalDate.ofEpochDay(day))
 
         /**
-         * 发给模型的输入:语言、这一周(这个月)是哪几天,然后逐句列出。日期、App 名是我们自己的,句子在不可信那一块里。
-         * 周归纳的每句写着它出自哪一天;月归纳的每句写着它出自哪一周(周一到周日)。
+         * The input sent to the model: language, which days this week (month) covers, then each line listed. The dates and app names are ours, the lines are inside the untrusted block.
+         * Each line of a week summary says which day it came from; each line of a month summary says which week it came from (Monday to Sunday).
          */
         fun buildInput(kind: SpanKind, start: Long, input: List<SpanInput>, language: String, appLabel: (String) -> String): String = buildString {
             appendLine("Language for the digest: $language")

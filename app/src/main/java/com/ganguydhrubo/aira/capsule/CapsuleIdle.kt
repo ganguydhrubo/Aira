@@ -3,16 +3,16 @@ package com.ganguydhrubo.aira.capsule
 import com.ganguydhrubo.aira.chat.CurrentChat
 
 /**
- * 点开空闲图标时卡片接着哪个对话(纯逻辑):用户在 App 里所在的那个([current],见 [CurrentChat]);没有记录时接着
- * 调用方读出来的最近那个([recent],进程刚起来、旧版本没有记录时才有);两个都没有就是一张新对话卡片。
+ * Which conversation the card continues when the idle icon is opened (pure logic): the one the user is in inside the app ([current], see [CurrentChat]); with no record, it continues
+ * the most recent one the caller read out ([recent], only present right after the process starts or when an old version left no record); if neither exists it is a new conversation card.
  *
- * [title] 给出对话 [CurrentChat.Open.id] 的标题(用户起的或第一句话),还没有时返回 null。
+ * [title] gives the title of conversation [CurrentChat.Open.id] (set by the user, or the first sentence), or null if there is none yet.
  */
 object CapsuleIdle {
     fun chat(current: CurrentChat?, recent: CardView.Chat?, title: (String) -> String? = { null }): CardView.Chat = when (current) {
         null -> recent ?: CardView.Chat(null)
         CurrentChat.Fresh -> CardView.Chat(null, fresh = true)
-        // 记着它是「用户此刻在的那个」:别的对话里已结束、还挂着的结果不把卡片抢过去(见 [CapsuleCards.of])
+        // Remember it as "the one the user is in right now": results that have finished but are still pending in other conversations do not take the card over (see [CapsuleCards.of])
         is CurrentChat.Open -> CardView.Chat(current.id, title = title(current.id), current = true)
     }
 }

@@ -67,35 +67,35 @@ class ProviderDetailActions(
     val removeKey: (String) -> Unit = {},
     val remove: () -> Unit = {},
     /**
-     * 把这家的一个模型用作某个用途(「用作」面板里点的),存好后调最后一个参数。主模型先试调用,
-     * 进度和原因在 [ModelSetupUi.manualPick]。
+     * Use one of this provider's models for a role (tapped in the "Use as" sheet); after saving call the last parameter. The main model first does a trial call,
+     * progress and reason are in [ModelSetupUi.manualPick].
      */
     val use: (ModelRole, String, () -> Unit) -> Unit = { _, _, _ -> },
-    /** 清掉上次保存或试调用的结果(「用作」面板打开时)。 */
+    /** Clear the last save or trial call result (when the "Use as" sheet opens). */
     val clearPick: () -> Unit = {},
-    /** 用户说这家的一个模型能不能看图(「用作」面板里的开关)。 */
+    /** The user says whether one of this provider's models can see images (the switch in the "Use as" sheet). */
     val setVision: (String, Boolean) -> Unit = { _, _ -> },
     val setServiceTier: (String, OpenAiServiceTier?) -> Boolean = { _, _ -> false },
     val showAll: () -> Unit = {},
-    /** 测试用户确认的模型。 */
+    /** Test the model the user confirmed. */
     val retestModel: (String) -> Unit = {},
-    /** 这家服务商名下的语音模型能力引用;删除前预览哪些语音模型会一并删掉。 */
+    /** Voice model capability references under this provider; before deleting, preview which voice models will be deleted with it. */
     val voiceUsage: (String) -> List<VoiceModelRef> = { emptyList() },
-    /** 用账号登录的服务商(ChatGPT、xAI、OpenRouter):再登录、退出登录、打开对方的用量或账号页。 */
+    /** Account-signed-in providers (ChatGPT, xAI, OpenRouter): sign in again, sign out, open their usage or account page. */
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
     val manageUsage: () -> Unit = {},
-    /** 这家所有模型、用途合计的本地每日 Token 预算。 */
+    /** The local daily Token budget summed over all this provider's models and roles. */
     val setDailyBudget: (Long?) -> Boolean = { false },
-    /** 把这家默认的模型设为主模型(账号登录的详情里那一行)。 */
+    /** Set this provider's default model as the main model (the row in the account sign-in details). */
     val useAsMain: () -> Unit = {},
-    /** 改这家的备注;null 是去掉备注。 */
+    /** Change this provider's note; null removes the note. */
     val rename: (String?) -> Unit = {},
 )
 
 /**
- * 服务商详情里的密钥区:标题按池里 Key 的数量说话,每把 Key 一行(多把时可单独移除),末尾常驻「添加」。
- * [keys] 是这家服务商池里的 Key 原文,[showKeys] 为真时才明文显示。
+ * Key area in the provider details: the title follows the number of Keys in the pool, one row per Key (with several they can be removed individually), and an "Add" row always at the end.
+ * [keys] are the original Key texts in this provider's pool, shown in plain text only when [showKeys] is true.
  */
 @Composable
 internal fun KeyPoolSection(
@@ -159,8 +159,8 @@ internal fun KeyPoolSection(
 }
 
 /**
- * 一个服务商:连接(状态、接口、地址、Key 可更换)、几个模型(在用的在前,最多 [MODEL_PREVIEW] 个,其余点「查看全部」)、删除。
- * 点一个模型从底部弹出「用作」。页面长度基本固定,模型再多也不会把删除挤到很远。
+ * One provider: connection (status, endpoint, address, Key can be replaced), a few models (those in use first, at most [MODEL_PREVIEW], the rest via "View all"), delete.
+ * Tapping a model opens "Use as" from the bottom. The page length is nearly fixed, so however many models there are delete is not pushed far away.
  */
 @Composable
 fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetailActions, onBack: () -> Unit) {
@@ -249,7 +249,7 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
             ManualModel(p, state = null, first = list.isEmpty()) { using = it }
         }
         if (list.isNotEmpty()) FooterNote(ModelsCopy.MODELS_NOTE)
-        // 跳过测试直接存下的:说清它还没测过,别说成「这家不提供模型列表」——那个说法对它不成立
+        // Saved directly by skipping the test: say it has not been tested, do not say "this provider provides no model list", which does not hold for it
         val untested = ui.untested(p)
         val unverified = ui.unverified(p)
         if (untested) {
@@ -268,7 +268,7 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
             (retest as? ListState.Failed)?.let { FooterNote(it.message, Modifier.testTag("provider-retest-failed"), color = c.bad) }
         }
         when {
-            // 跳过测试存下的那次没列过模型,不能拿它当「这家不提供列表」的证据
+            // The skip-test save never listed models, so it cannot be used as evidence that "this provider provides no list"
             p.models?.isEmpty() == true && !untested -> FooterNote(ModelsCopy.NO_LIST_NOTE)
             p.models == null && list.isEmpty() && state != ListState.Running -> FooterNote(ModelsCopy.NOT_LISTED)
         }
@@ -482,7 +482,7 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
     }
 }
 
-/** 改账号备注:空着保存就是去掉备注。字数在输入时按 [Provider.MAX_NICKNAME] 截。 */
+/** Change the account note: saving empty removes the note. The length is cut to [Provider.MAX_NICKNAME] while typing. */
 @Composable
 internal fun ProviderRenameDialog(current: String?, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var text by remember { mutableStateOf(current.orEmpty()) }

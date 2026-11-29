@@ -7,30 +7,30 @@ import com.ganguydhrubo.aira.core.agent.TaskState
 
 @Suppress("EnumEntryName")
 /**
- * [verified]:办成了([LearnGate]),试用据此转正式(存下的名字沿用,旧记录照样读);
- * [unverified]:判下来办成,核查却没通过;[unreviewed]:没判成结局,不说明技能灵不灵,停用时不算。
+ * [verified]: got done ([LearnGate]); a trial turns official on it (the stored name is kept, and old records are still read);
+ * [unverified]: judged done but verification did not pass; [unreviewed]: no outcome was judged, which says nothing about whether the skill works, and it does not count when suspending.
  */
 enum class SkillResult { verified, unverified, failed, verifier_rejected, unreviewed }
 
 /**
- * 结果卡片下的技能提示:「Aira 学会了一项技能:… · 看看」([draftId])、
- * 「这项技能最近不灵,先停用了 · 恢复 · 删除」([suspended] 是技能名)。
+ * The skill hint under the result card: "Aira learned a skill: ... · Look" ([draftId]),
+ * "This skill has not been working lately, so it was suspended · Restore · Delete" ([suspended] is the skill name).
  */
 data class SkillNote(val text: String, val draftId: String? = null, val suspended: String? = null)
 
-/** 个人技能的最近使用结果与自动停用(运行中不灵就停用)。 */
+/** The recent results of using a personal skill and automatic suspension (suspended when it does not work during a run). */
 object SkillOutcomes {
     const val KEEP = 5
     private const val WINDOW = 3
     private const val BAD_IN_WINDOW = 2
-    /** 结果卡片与核查退回:照着技能做却被核查退回,判为 verifier_rejected。 */
-    const val VERIFIER_REJECTED_MARK = "核查未通过"
+    /** Result card and verification send-back: when following a skill and being sent back by verification, it is judged verifier_rejected. */
+    const val VERIFIER_REJECTED_MARK = "Verification failed"
 
     /**
-     * 追加一次结果并只留最近 [KEEP] 次;按规则可能转为停用。
-     * 试用和正式用同一套停用门槛:只在「照着做被核查退回」或「最近几次里有多次不灵」时才停用。
-     * 试用技能一次 [SkillResult.failed] 不再直接停用——一次失败可能是任务别处的问题(步数用完、放弃),
-     * 说明不了技能本身不灵,误停用还会把「没办成」挂到根本没跑过的技能上(见 #569)。
+     * Appends a result and keeps only the latest [KEEP]; may turn to suspended by the rules.
+     * Trial and official use the same suspension threshold: suspended only when "following it was sent back by verification" or "it failed several times among the last few".
+     * One [SkillResult.failed] of a trial skill no longer suspends it directly - one failure may be a problem elsewhere in the task (steps used up, gave up),
+     * which says nothing about the skill itself not working, and a wrong suspension would also pin "not done" on a skill that never ran (see #569).
      */
     fun record(s: PersonalSkill, r: SkillResult, followed: Boolean): PersonalSkill {
         val outcomes = (s.outcomes + r.name).takeLast(KEEP)
@@ -45,22 +45,22 @@ object SkillOutcomes {
         )
     }
 
-    /** 最近 3 次(没核对过的不算)里有 2 次不是核实过的,或这次照着做被核查退回。 */
+    /** Among the last 3 (unchecked ones do not count), 2 are not verified, or following it was sent back by verification this time. */
     fun shouldSuspend(all: List<String>, lastFollowedRejected: Boolean): Boolean {
         val outcomes = all.filter { it != SkillResult.unreviewed.name }
         return lastFollowedRejected || outcomes.takeLast(WINDOW).count { it != SkillResult.verified.name } >= BAD_IN_WINDOW
     }
 
     /**
-     * 任务结局对应的结果;取消的不记(null)。[outcome] 是交出回答后判的结局([RunOutcome]):
-     * 回答如实说没办成、只办了一部分的算 failed;没判成的不说明技能灵不灵,算 unreviewed;
-     * 办成的按 [LearnGate] 算 verified(没跑核查也算),核查跑过却没通过的算 unverified;
-     * 失败的只有放弃、步数用完算 failed,模型出错、环境出问题、操作保护停下、进程中断、Token 预算用完的算 unreviewed。
+     * The result for a task outcome; cancelled is not recorded (null). [outcome] is the outcome judged after the answer was handed in ([RunOutcome]):
+     * an answer honestly saying it was not done, or only partly done, counts as failed; one that was not judged says nothing about whether the skill works and counts as unreviewed;
+     * done ones count as verified by [LearnGate] (also without a verification run), and ones where verification ran but did not pass count as unverified;
+     * for failed ones, only giving up or running out of steps counts as failed; model errors, environment problems, stopped by operation protection, process interruption and token budget used up count as unreviewed.
      */
     fun resultOf(end: TaskState, outcome: RunOutcome): SkillResult? = when (end) {
         is TaskState.Succeeded -> when {
             outcome == RunOutcome.Partial || outcome == RunOutcome.NotPossible -> SkillResult.failed
-            // 退回一次后仍有没对上的:照着技能做也没做对,和以前被核查退回一样(判没判成都是)
+            // Still not matching after one send-back: it was not done right following the skill either, the same as being sent back by verification before (whether judged or not)
             end.unconfirmed.isNotEmpty() -> SkillResult.verifier_rejected
             outcome == RunOutcome.Unknown -> SkillResult.unreviewed
             LearnGate.done(end, outcome) -> SkillResult.verified
@@ -69,7 +69,7 @@ object SkillOutcomes {
         is TaskState.Failed -> when {
             VERIFIER_REJECTED_MARK in end.reason -> SkillResult.verifier_rejected
             end.kind == FailKind.GaveUp || end.kind == FailKind.StepLimit -> SkillResult.failed
-            // 模型出错、运行环境出问题、操作保护停下、进程中断、Token 预算或定时任务运行时间用完:和照着做灵不灵无关(#569)
+            // Model error, runtime environment problem, stopped by operation protection, process interruption, token budget or scheduled-run time used up: unrelated to whether following the skill works (#569)
             else -> SkillResult.unreviewed
         }
         else -> null

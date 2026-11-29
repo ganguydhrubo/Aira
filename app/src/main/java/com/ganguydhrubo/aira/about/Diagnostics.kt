@@ -17,9 +17,9 @@ import com.ganguydhrubo.aira.settings.ChatGptSignInFailureRecord
 import java.net.URI
 
 /**
- * 「复制诊断信息」那一刻读到的状态。只放排查要用的:版本、机型、手机操作每一步的状态、模型的接口类型和地址、
- * 最近几次运行的结局;不放 Key、登录、聊天内容、任务目标和屏幕内容,也不放 IP、端口和 Wi-Fi 名。
- * 引导页的几项直接是引导页自己的输入 [setup](同一份状态机算出步骤),不另算一遍。
+ * The state read at the moment of "Copy diagnostics". Only what is needed for troubleshooting: version, device model, the state of each phone-operation step, the model's API type and address,
+ * the outcome of recent runs; it holds no keys, logins, chat content, task goals or screen content, and no IP, port or Wi-Fi name.
+ * The setup items are directly the setup page's own inputs [setup] (the same state machine works out the steps), not computed a second time.
  */
 data class DiagnosticsSnapshot(
     val generatedAtMs: Long,
@@ -31,7 +31,7 @@ data class DiagnosticsSnapshot(
     val models: Models,
     val runs: List<Run>,
     val update: Update,
-    /** 语音转文字:选了什么、手机自带识别的情况;旧的调用处不给就不写这一段。 */
+    /** Speech to text: what was chosen and the phone's built-in recognition; if an old call site does not give it, this section is not written. */
     val speech: Speech? = null,
 ) {
     data class App(val versionName: String, val build: String, val installer: String?, val language: String)
@@ -42,45 +42,45 @@ data class DiagnosticsSnapshot(
         val androidRelease: String,
         val sdk: Int,
         val abis: List<String>,
-        /** 沙箱(运行环境)的状态:不支持时写原因。 */
+        /** State of the sandbox (runtime environment): the reason is written when it is not supported. */
         val sandbox: String,
     )
 
     data class Phone(
         val accessibility: AccessibilityState,
-        /** 系统设置里「无线调试」那一项;这一项读不到为 null。 */
+        /** The "Wireless debugging" item in system settings; null when this item cannot be read. */
         val wirelessDebuggingSetting: Boolean?,
         val connect: ConnectCandidates?,
-        /** 系统里已有的配对码通知频道(id 到重要程度);一个都没建为空。是否可用以 [SetupInputs.pairingChannel] 为准。 */
+        /** Pairing-code notification channels that already exist in the system (id to importance); empty if none was created. Whether it is usable is decided by [SetupInputs.pairingChannel]. */
         val pairingChannels: Map<String, Int>,
         val attentionChannelImportance: Int?,
         val wifiConnected: Boolean?,
-        /** 最近一次配对或连接失败的原文(渲染时脱敏)。 */
+        /** The raw text of the most recent pairing or connection failure (redacted when rendered). */
         val lastError: String?,
         /**
-         * 另一份用户里的 App(分身、工作资料):内置助手对每份别的用户的判定(编号、标记、类型、资料组,不含名字)和能打开的另一份有几个;
-         * 助手没连着或问不到为 null。
+         * Apps in another user profile (clone, work profile): the built-in helper's verdict for each other user (id, flags, type, profile group, no names) and how many other profiles can be opened;
+         * null if the helper is not connected or cannot be asked.
          */
         val appCopies: String? = null,
-        /** 配对钥匙在这个进程里的状况(没用过、读回、新建、读不出及原因);读不到为 null。 */
+        /** The state of the pairing key in this process (unused, read back, newly created, unreadable and why); null if it cannot be read. */
         val adbKey: String? = null,
-        /** 这个进程里最近一次任务结束时 Aira 屏上的 App 留下、关掉了几个(只有个数,不列包名);还没有过为 null。 */
+        /** How many apps left on Aira's screen were closed when the most recent task ended in this process (count only, no package names); null if none yet. */
         val appsAfterTask: String? = null,
-        /** 最近启动助手到达的固定阶段;这次进程还没启动过为 null。 */
+        /** The fixed stage the most recent helper start reached; null if it has not started in this process. */
         val helperLaunchStage: String? = null,
-        /** 本次启动尝试的 Binder 交接拒绝;NotShell 只带固定调用方类别,没有具体 UID。 */
+        /** The Binder handoff rejection of this start attempt; NotShell carries only a fixed caller category, no specific UID. */
         val helperHandoffRejection: String? = null,
     )
 
     data class Recovery(
         val consent: RecoveryConsent,
         val writeSecureSettings: Boolean,
-        /** 系统电池优化里 Aira 是不是不受限制;读不到为 null。 */
+        /** Whether Aira is unrestricted in system battery optimisation; null if it cannot be read. */
         val ignoringBatteryOptimizations: Boolean?,
         val lastRestore: String?,
-        /** 内置助手在 Aira 被杀后把它拉起来的记录(助手交接时报来);没有为 null。 */
+        /** Record of the built-in helper relaunching Aira after it was killed (reported on helper handoff); null if none. */
         val helperRestores: HelperRestoreReport? = null,
-        /** 上一次 Aira 启动时发现无障碍服务被拿掉或没绑定;没有为 null。 */
+        /** On the last Aira start, the accessibility service was found removed or not bound; null if not. */
         val lastA11yLoss: A11yLossRecord? = null,
     )
 
@@ -90,26 +90,26 @@ data class DiagnosticsSnapshot(
         val vision: RoleModel?,
         val light: RoleModel?,
         val chatGptSignedIn: Boolean,
-        /** 这次运行以来最近一次用 ChatGPT 登录失败(说明已脱敏);没有为 null。 */
+        /** The most recent ChatGPT sign-in failure since this run (description redacted); null if none. */
         val chatGptLastFailure: ChatGptSignInFailureRecord? = null,
-        /** 账号登录(xAI)最近一次登录失败;没有为 null。 */
+        /** The most recent account sign-in (xAI) failure; null if none. */
         val accountLastFailure: ChatGptSignInFailureRecord? = null,
     )
 
-    /** 一个服务商:接口类型、地址(只取主机名)、列过几个模型(没列过为 null)。 */
+    /** One provider: API type, address (host name only), how many models were listed (null if never listed). */
     data class Provider(val kind: String, val baseUrl: String, val listedModels: Int?)
 
     data class RoleModel(val model: String, val baseUrl: String)
 
-    /** 一次运行:开始时间、结局、失败的类别(不是原话)、走了几步、用的模型。 */
+    /** One run: start time, outcome, failure category (not the raw text), steps taken, model used. */
     data class Run(val startedAtMs: Long, val outcome: String, val failKind: String?, val judged: String?, val steps: Int, val model: String?)
 
     data class Update(val status: String, val latest: String?, val available: String?)
 
     /**
-     * [choice] 是用户的选择(auto、system、off,或服务商模型「模型 @ 地址」);[systemAvailable]、[onDevice] 是系统说的能力,
-     * [silent] 是记成了不响应;[remembered] 是点名试通过的识别服务;[services] 是手机上登记的识别服务,每个一行
-     * (带着它所在的应用有没有录音权限);[defaultService] 是系统设的默认识别服务(没设、读不出来为 null)。
+     * [choice] is the user's choice (auto, system, off, or a provider model "model @ address"); [systemAvailable] and [onDevice] are the capabilities the system reports,
+     * [silent] means it was recorded as not responding; [remembered] is the recognition service that was named and tried successfully; [services] are the recognition services registered on the phone, one per line
+     * (with whether the app they live in has the recording permission); [defaultService] is the system's default recognition service (null if unset or unreadable).
      */
     data class Speech(
         val choice: String,
@@ -122,9 +122,9 @@ data class DiagnosticsSnapshot(
     )
 }
 
-/** 把 [DiagnosticsSnapshot] 写成一段纯文本:分段顺序固定,英文键,发到微信或 GitHub 都好读。最后整段再过一遍脱敏。 */
+/** Writes a [DiagnosticsSnapshot] as plain text: fixed section order, English keys, easy to read when sent over a chat app or GitHub. The whole text is redacted once more at the end. */
 object Diagnostics {
-    const val HEADER = "Aira 诊断信息 / Aira diagnostics"
+    const val HEADER = "Aira diagnostics"
 
     fun render(s: DiagnosticsSnapshot): String = sanitize(buildString {
         appendLine(HEADER)
@@ -281,14 +281,14 @@ object Diagnostics {
 
     private fun role(r: DiagnosticsSnapshot.RoleModel) = "${r.model} @ ${host(r.baseUrl)}"
 
-    /** 地址只留主机名(路径、查询里可能有别的东西);解析不了就不写。 */
+    /** Keep only the host name of the address (the path and query may hold other things); write nothing if it cannot be parsed. */
     fun host(url: String): String = runCatching { URI(url.trim()).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "(unparsed host)"
 
     private fun onOff(b: Boolean) = if (b) "on" else "off"
 
     private fun yes(b: Boolean) = if (b) "yes" else "no"
 
-    /** 通知频道的重要程度,按系统的取值:0 关、1 最低、2 低、3 默认、4 高。 */
+    /** Importance of a notification channel, using the system values: 0 off, 1 min, 2 low, 3 default, 4 high. */
     private fun importance(i: Int?) = when (i) {
         null -> "not created"
         0 -> "off"
@@ -312,13 +312,13 @@ object Diagnostics {
     private const val MAX_ERROR = 200
 
     private val IP = Regex("""\b\d{1,3}(\.\d{1,3}){3}\b(:\d{1,5})?""")
-    /** 完整写法(至少五段)或带「::」的缩写;时间里的 12:30:05 不算。 */
+    /** The full form (at least five parts) or the shorthand with "::"; a time like 12:30:05 does not count. */
     private val IPV6 = Regex("""\[?(?:\b(?:[0-9A-Fa-f]{1,4}:){4,7}[0-9A-Fa-f]{1,4}\b|[0-9A-Fa-f]{0,4}::[0-9A-Fa-f:]*[0-9A-Fa-f])(?:%\w+)?\]?(:\d{1,5})?""")
     private val PORT = Regex("""(?i)\bport\s*[=:]?\s*\d{2,5}\b""")
     private val EMAIL = Regex("""[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}""")
     private val SECRET_PAIR = Regex("""(?i)\b(api[_-]?key|key|token|secret|password|passwd|authorization|cookie)\b(\s*[=:]\s*)\S+""")
 
-    /** 最后一遍:IP(带端口)、IPv6、端口号、邮箱、像凭据的「名=值」,再交给 [Redactor](Key、JWT、又长又杂的串)。 */
+    /** Last pass: IP (with port), IPv6, port numbers, emails, credential-like "name=value", then hand to [Redactor] (keys, JWTs, long mixed strings). */
     fun sanitize(text: String): String {
         var out = IP.replace(text, "<ip>")
         out = IPV6.replace(out, "<ip>")

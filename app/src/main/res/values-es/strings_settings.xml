@@ -313,7 +313,7 @@
         <item quantity="other">%1$d minutos</item>
     </plurals>
     <string name="settings_attachment_file_limit">Límite por archivo subido</string>
-    <string name="settings_attachment_file_limit_sub">Tamaño máximo de un archivo al adjuntar en el chat o importar archivos del dispositivo; las imágenes de WeChat y los archivos del ordenador mantienen límites fijos. Por defecto, 200 MB.</string>
+    <string name="settings_attachment_file_limit_sub">Tamaño máximo de un archivo al adjuntar en el chat o importar archivos del dispositivo; las imágenes de los canales de chat y los archivos del ordenador mantienen límites fijos. Por defecto, 200 MB.</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="one">%1$d MB</item>
         <item quantity="many">%1$d MB</item>

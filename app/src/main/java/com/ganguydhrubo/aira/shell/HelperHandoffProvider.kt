@@ -2,5 +2,5 @@ package com.ganguydhrubo.aira.shell
 
 import com.ganguydhrubo.aira.cap.phone.shell.HandoffProvider
 
-/** 内置助手交接 Binder 的入口:清单里登记的是这个全名;实现在手机能力里。 */
+/** The entry for the built-in helper to hand over its Binder: what is registered in the manifest is this full name; the implementation is in the phone capability. */
 class HelperHandoffProvider : HandoffProvider()

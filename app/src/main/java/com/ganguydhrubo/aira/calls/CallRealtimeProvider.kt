@@ -14,20 +14,20 @@ interface CallRealtimeSession : AutoCloseable {
     fun setMuted(muted: Boolean): Boolean
     fun sendToolResult(callId: String, result: JsonObject): Boolean = false
     /**
-     * 后台任务来了消息:等手上这句说完、用户也没在说话时再说,不打断;说不了返回 false(调用方改走别的路)。
-     * 收下的消息最后一定回一次 [ended]:说完了为 true;被插话打断、或没轮到说通话就断了为 false。
+     * A background task has a message: it is said once the current sentence is finished and the user is not speaking, without interrupting; returns false when it cannot be said (the caller takes another route).
+     * A message that was accepted always gets one final [ended]: true when it was said in full; false when interrupted by an interjection, or the call dropped before its turn.
      */
     fun sendNotice(text: String, ended: (spoken: Boolean) -> Unit = {}): Boolean = false
     /**
-     * 交给模型的一条提示(不是对方说的话,也不原样念):模型读了以后用自己的话接着说。排队、[ended] 的约定同 [sendNotice]。
-     * 协议没有能让模型接着回话的文字输入时返回 false,调用方改走别的路。
+     * A hint handed to the model (not what the other party said, and not read out as it is): the model reads it and carries on in its own words. The queueing and [ended] conventions are the same as [sendNotice].
+     * Returns false when the protocol has no text input that lets the model carry on replying, and the caller takes another route.
      */
     fun sendCue(text: String, ended: (spoken: Boolean) -> Unit = {}): Boolean = false
 
-    /** 只给模型当背景的一条提示:加进上下文,不让它为此开口;协议没有这种输入时返回 false。 */
+    /** A hint given to the model only as background: added to the context without making it speak for it; returns false when the protocol has no such input. */
     fun sendContext(text: String): Boolean = false
 
-    /** 用户打字说的话,当成一句话来回;不支持返回 false。 */
+    /** What the user typed, handled as one sentence to answer; returns false when not supported. */
     fun sendUserText(text: String): Boolean = false
     override fun close()
 }

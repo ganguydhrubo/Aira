@@ -21,13 +21,13 @@ class SystemTtsDiscoveryTest {
         val sorted = SystemTtsDiscovery.sortVoices(
             listOf(
                 SystemTtsVoiceInfo("en-1", Locale.US, "English · en-1"),
-                SystemTtsVoiceInfo("zh-2", Locale.SIMPLIFIED_CHINESE, "中文 · zh-2"),
-                SystemTtsVoiceInfo("zh-1", Locale.TRADITIONAL_CHINESE, "中文 · zh-1"),
+                SystemTtsVoiceInfo("fr-2", Locale.FRANCE, "Français · fr-2"),
+                SystemTtsVoiceInfo("fr-1", Locale.CANADA_FRENCH, "Français · fr-1"),
                 SystemTtsVoiceInfo("x", null, "x"),
             ),
-            Locale.forLanguageTag("zh-CN"),
+            Locale.forLanguageTag("fr-FR"),
         )
 
-        assertEquals(listOf("zh-1", "zh-2", "en-1", "x"), sorted.map { it.name })
+        assertEquals(listOf("fr-1", "fr-2", "en-1", "x"), sorted.map { it.name })
     }
 }

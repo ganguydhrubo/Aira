@@ -3,13 +3,13 @@ package com.ganguydhrubo.aira.cap.web
 import android.content.Context
 import com.ganguydhrubo.aira.cap.web.cdp.WebDevtools
 
-/** 网页在进程里的那一份 DevTools 会话入口、站点登记表、标签总数上限与留在后台的那一页:由 App 给出,设置页和各任务共用。 */
+/** The one per process of the web's DevTools session entry, site registry, total tab limit and the page kept in the background: given by the app, shared by the settings page and all tasks. */
 interface WebOwner {
     val webDevtools: WebDevtools
     val webSites: SiteRegistry
-    /** 各任务的标签池共用的标签总数上限。 */
+    /** The total tab limit shared by the tab pools of all tasks. */
     val tabBudget: TabBudget
-    /** 任务结束后留在后台接着运行的那一页(全局至多一页)。 */
+    /** The page kept running in the background after the task ends (at most one page globally). */
     val pageKeeper: PageKeeper
 
     companion object {

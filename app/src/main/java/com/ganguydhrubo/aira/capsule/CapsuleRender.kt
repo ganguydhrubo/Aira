@@ -11,7 +11,7 @@ import com.ganguydhrubo.aira.capsule.CapsuleController.Snapshot
 import com.ganguydhrubo.aira.capsule.CapsuleController.Touch
 import com.ganguydhrubo.aira.capsule.CapsuleController.Companion.TAG
 
-// 胶囊:按状态渲染窗口、显隐同步与复位
+// Capsule: rendering windows by state, show/hide sync and reset
 internal fun CapsuleController.render(s: Snapshot) {
     last = s
     val service = s.service
@@ -35,13 +35,13 @@ internal fun CapsuleController.render(s: Snapshot) {
         hide(clearLastLook = s.mode == CapsuleMode.Off || !suppressed)
         return
     }
-    // App 已交到你手上:顶部那一条代替卡片
+    // The app has been handed to you: the strip at the top replaces the card
     if (shown.kind == CapsuleKind.HandedOver) resetCard()
     view = shown
     card = if (expanded) CapsuleCards.of(model.cardRuns(), follow, idle, s.kept) else null
     if (expanded && card == null) resetCard()
     updateThread(card as? CardView.Chat, s.runs)
-    // 换成了没有输入框的内容(例如变成要你同意):输入框收起,焦点还给下面的 App
+    // Switched to content with no input box (for example it now needs your approval): the input box collapses and focus goes back to the app below
     if (inputUi.open && card?.let(CapsuleCards::input) == null) closeInput()
     val detail = card as? CardView.Detail
     val keptCard = card as? CardView.Kept
@@ -75,10 +75,10 @@ internal fun CapsuleController.render(s: Snapshot) {
     _showing.value = true
 }
 
-/** 加上两个窗口(先一颗的,再卡片的,卡片在上面);有一个加不上就都不要,退回通知。 */
+/** Add the two windows (the dot first, then the card, with the card on top); if one cannot be added, neither is kept, and it falls back to the notification. */
 internal fun CapsuleController.openWindows(service: ScreenAccessibility): OverlayWindow? {
     val overlays = service.overlays()
-    // 面板先加,在一颗下面:按着说话时压暗的那层不盖住胶囊
+    // The panel is added first, below the dot: the dimming layer while pressing to talk does not cover the capsule
     val panel = overlays.open(OverlayPlacement(Gravity.TOP or Gravity.LEFT), touchable = false) { VoicePanelOverlay() }
     val ball = overlays.open(OverlayPlacement(Gravity.TOP or Gravity.RIGHT), allowOffscreen = true) { CapsuleOverlay() }
     val cardW = ball?.let { overlays.open(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL), ::outside) { CardOverlay() } }
@@ -94,7 +94,7 @@ internal fun CapsuleController.openWindows(service: ScreenAccessibility): Overla
     panelWindow = panel
     windowOn = service
     syncWindowVisibility()
-    // 新加的面板窗口先藏起来:没在说话时它不该在屏幕上留任何东西
+    // A newly added panel window is hidden first: when nobody is talking it must not leave anything on the screen
     syncPanelWindow()
     for (it in listOf(ball, cardW)) it.onResize(::place)
     ball.onTouch { e ->
@@ -113,10 +113,10 @@ internal fun CapsuleController.refresh() {
 }
 
 /**
- * 对话 [id] 删掉了:它刚结束的任务马上从胶囊和卡片上拿掉,卡片不再接着它(刚在卡片里发了话的;空闲卡片接着的,
- * 展开着时换成开新对话的那张),展开着的卡片按 [CapsuleCards.of] 重挑(什么都没有就收起)。删对话先停掉它的任务、
- * 等它收尾(最多 15 秒)再删记录,所以这时它的任务一般已经结束;等不到收尾的,或者收尾以后、删记录之前又在卡片里接着说的
- * (会在这个对话里开一件新任务),之后存进的那一轮会把对话重新建起来,胶囊照常显示它。
+ * Conversation [id] was deleted: its task that just finished is removed from the capsule and card right away, and the card no longer continues it (one where words were just sent in the card; for the one the idle card continues,
+ * when expanded it is replaced by the card that opens a new conversation), and the expanded card is re-picked by [CapsuleCards.of] (collapsed if there is nothing). Deleting a conversation first stops its tasks,
+ * waits for them to finish (up to 15 seconds) and then deletes the records, so by then its task has usually already ended; for ones that cannot be waited for, or where words were continued in the card after finishing and before the records were deleted
+ * (which starts a new task in this conversation), the turn saved afterwards rebuilds the conversation, and the capsule shows it as usual.
  */
 internal fun CapsuleController.forget(id: String) {
     model.forget(id)
@@ -174,7 +174,7 @@ internal fun CapsuleController.resetCard() {
     updateThread(null, emptyList())
 }
 
-/** 两个窗口交替时显式显隐;空内容只负责排版,不承担把系统窗口旧帧撤下屏幕的职责。 */
+/** Explicit show/hide when the two windows alternate; empty content only handles layout, and is not responsible for taking the system window old frame off the screen. */
 internal fun CapsuleController.syncWindowVisibility() {
     val visible = capsuleWindowVisibility(expanded, cardOut, closing)
     window?.setVisible(visible.capsule)
@@ -182,9 +182,9 @@ internal fun CapsuleController.syncWindowVisibility() {
 }
 
 /**
- * 说话面板窗口:在说时铺满整屏(压暗背后)、才显出来;收起时先显式设为不可见再缩回没有大小。
- * 和一颗、卡片一样,不能拿空内容和零尺寸当作已经不可见:Compose 内容清空后可能不再出新帧,
- * 系统画布上会留着最后一帧「转文字…」,面板看上去就卡在屏幕上了。
+ * The speech panel window: it fills the whole screen while talking (dimming what is behind) and only then shows; when collapsing it is first explicitly set invisible and then shrunk to no size.
+ * Like the dot and the card, empty content and zero size cannot be treated as already invisible: after Compose content is cleared it may produce no new frame,
+ * and the last frame "Converting to text..." stays on the system canvas, so the panel looks stuck on the screen.
  */
 internal fun CapsuleController.syncPanelWindow() {
     val w = panelWindow ?: return

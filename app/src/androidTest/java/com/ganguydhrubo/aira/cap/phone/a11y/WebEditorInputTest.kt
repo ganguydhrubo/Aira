@@ -21,8 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 真机测试:网页富文本编辑区。无障碍的 SET_TEXT 只改了网页里的文字,编辑器收不到 input 事件,
- * App 会以为没输入(例如「完成」按钮不亮、退出时不保存)。打字必须让编辑器收到真正的输入。
+ * On-device test: a rich-text editing area on the web. Accessibility SET_TEXT only changes the text in the web page, the editor gets no input event,
+ * and the app thinks nothing was typed (for example the "Done" button does not light up, and leaving does not save). Typing must let the editor receive real input.
  */
 @RunWith(AndroidJUnit4::class)
 class WebEditorInputTest {
@@ -51,16 +51,16 @@ class WebEditorInputTest {
         val s = snapUntil { snap -> snap.elements.any { it.editable } }
         val field = s.elements.first { it.editable }
 
-        val r = screen.typeText(field.ref, s.snapshotId, "你好 Aira")
+        val r = screen.typeText(field.ref, s.snapshotId, "Hello Aira")
         assertTrue("$r", r is ActionResult.Ok)
         assertEquals(Verification.MATCH, (r as ActionResult.Ok).verification)
-        val after = snapUntil { snap -> status(snap)?.endsWith("text=你好 Aira") == true }
+        val after = snapUntil { snap -> status(snap)?.endsWith("text=Hello Aira") == true }
         assertTrue(status(after)!!, !status(after)!!.startsWith("inputs=0"))
 
-        // 再打一次是替换,不是接在后面
-        val again = screen.typeText(after.elements.first { it.editable }.ref, after.snapshotId, "第二次")
+        // Typing again replaces, and does not append
+        val again = screen.typeText(after.elements.first { it.editable }.ref, after.snapshotId, "Second try")
         assertEquals(Verification.MATCH, (again as ActionResult.Ok).verification)
-        val replaced = snapUntil { snap -> status(snap)?.endsWith("text=第二次") == true }
+        val replaced = snapUntil { snap -> status(snap)?.endsWith("text=Second try") == true }
 
         val cleared = screen.clearText(replaced.elements.first { it.editable }.ref, replaced.snapshotId)
         assertTrue("$cleared", cleared is ActionResult.Ok)
@@ -68,8 +68,8 @@ class WebEditorInputTest {
     }
 
     /**
-     * 用户原来复制的内容(带自己的标签)在打字后原样还回去。Aira 的界面开在主屏上,这样测试进程读得到剪贴板;
-     * 还原后截一张主屏图(files/shots/clip-restored.png),人工确认没有弹「已复制」浮层。
+     * The content the user had copied (with its own label) is returned as it was after typing. Aira's UI is opened on the main screen so that the test process can read the clipboard;
+     * after restoring, a screenshot of the main screen is taken (files/shots/clip-restored.png), for a person to confirm no "Copied" overlay popped up.
      */
     @Test
     fun pastingRestoresTheUsersClipboard() = runBlocking<Unit> {
@@ -77,23 +77,23 @@ class WebEditorInputTest {
         val ctx = instr.targetContext
         ActivityScenario.launch(MainActivity::class.java).use {
             val cm = ctx.getSystemService(ClipboardManager::class.java)
-            instr.runOnMainSync { cm.setPrimaryClip(ClipData.newPlainText("user-label", "用户原来复制的 123")) }
+            instr.runOnMainSync { cm.setPrimaryClip(ClipData.newPlainText("user-label", "User's original copy 123")) }
 
             DeviceSupport.startTestActivity(agent.display.displayId, WebEditorTestActivity::class.java)
             val s = snapUntil { snap -> snap.elements.any { it.editable } }
-            val r = screen.typeText(s.elements.first { it.editable }.ref, s.snapshotId, "粘贴测试")
-            // 还原刚发生:「已复制」浮层若会弹,此刻就在主屏上
+            val r = screen.typeText(s.elements.first { it.editable }.ref, s.snapshotId, "Paste test")
+            // The restore just happened: if the "Copied" overlay were to pop up it would be on the main screen right now
             val shot = instr.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).takeScreenshot()
             File(ctx.getExternalFilesDir(null), "shots").mkdirs()
             File(ctx.getExternalFilesDir(null), "shots/clip-restored.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 80, it) }
             assertEquals(Verification.MATCH, (r as ActionResult.Ok).verification)
-            snapUntil { snap -> status(snap)?.endsWith("text=粘贴测试") == true }
+            snapUntil { snap -> status(snap)?.endsWith("text=Paste test") == true }
 
             Thread.sleep(1500)
             var clip: ClipData? = null
             instr.runOnMainSync { clip = cm.primaryClip }
             assertEquals("user-label", clip?.description?.label?.toString())
-            assertEquals("用户原来复制的 123", clip?.getItemAt(0)?.text?.toString())
+            assertEquals("User's original copy 123", clip?.getItemAt(0)?.text?.toString())
 
         }
     }

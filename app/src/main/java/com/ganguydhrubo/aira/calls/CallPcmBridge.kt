@@ -38,7 +38,7 @@ internal class CallPcmBridge(
         commitFarewell: () -> Boolean = { false },
         sendDtmf: suspend (String) -> CallDtmfResult = { CallDtmfResult.rejected("unavailable", it.length) },
         onStage: (CallVoiceStage) -> Unit = {},
-        /** 拨号键以外的工具交给电话前台([PhoneDesk.execute]);没有前台时一律 unsupported。 */
+        /** Tools other than the dial keys are handed to the call front desk ([PhoneDesk.execute]); without a front desk they are always unsupported. */
         desk: (suspend (String, JsonObject) -> JsonObject)? = null,
     ): Unit = coroutineScope {
         var stage = CallVoiceStage.Listening
@@ -85,7 +85,7 @@ internal class CallPcmBridge(
         }
         try {
             if (!session.setMuted(false) || (greeting.isNotBlank() && !session.sendGreeting(greeting))) {
-                throw CallMediaFailure("语音服务未接受本次通话的开场白")
+                throw CallMediaFailure("The voice service did not accept the opening line of this call")
             }
             val input = launch(Dispatchers.IO) {
                 val inputPacer = CallInputPacer(session.inputChunkBytes, session.inputSampleRate)
@@ -93,11 +93,11 @@ internal class CallPcmBridge(
                 var position = 0
                 while (true) {
                     val count = callPipeIo { capture.read(frame, position, frame.size - position) }
-                    if (count < 0) throw CallMediaFailure("运营商音频输入已断开")
+                    if (count < 0) throw CallMediaFailure("The carrier audio input was disconnected")
                     if (count == 0) continue
                     position += count
                     if (position == frame.size) {
-                        if (!inputPacer.send { session.sendPcm16(frame) }) throw CallMediaFailure("语音服务音频输入已中断")
+                        if (!inputPacer.send { session.sendPcm16(frame) }) throw CallMediaFailure("The voice service audio input was interrupted")
                         counters?.inputAccepted(frame, System.nanoTime())
                         position = 0
                     }
@@ -113,7 +113,7 @@ internal class CallPcmBridge(
                                 val queuedBytes = playbackQueue.offer(event.pcm)
                                 if (queuedBytes == null) {
                                     counters?.outputRejected()
-                                    throw CallMediaFailure("通话待播音频积压超过安全上限，已交还系统")
+                                    throw CallMediaFailure("The audio waiting to play on the call piled up beyond the safe limit, handed back to the system")
                                 }
                                 cancelFarewellWaiter()
                                 farewell.audio(event.pcm.size)
@@ -131,10 +131,10 @@ internal class CallPcmBridge(
                                     val cleared = interruptPlayback() && withTimeoutOrNull(750) {
                                         writerLock.withLock { interruptPlayback() }
                                     } == true
-                                    if (!cleared) throw CallMediaFailure("通话音频无法及时停止，已交还系统")
+                                    if (!cleared) throw CallMediaFailure("Call audio could not be stopped in time, handed back to the system")
                                     farewell.afterPairedFlush()
                                     if (truncation?.interrupt(heardFrames) == false) {
-                                        throw CallMediaFailure("无法同步已播放的电话音频，已交还系统")
+                                        throw CallMediaFailure("The call audio already played could not be synchronised, handed back to the system")
                                     }
                                 }
                                 // Some providers report a second cancellation after user speech starts.
@@ -172,13 +172,13 @@ internal class CallPcmBridge(
                                 cancelFarewellWaiter()
                                 farewell.cancelCandidate()
                                 if (callToolRoute(event.name) == CallToolRoute.Desk) {
-                                    // 前台工具立刻返回(请示主人不等回复),也放在旁边跑,不挡音频
+                                    // A front-desk tool returns at once (asking the owner does not wait for the reply) and also runs on the side, so it does not block the audio
                                     launch {
                                         val result = try {
                                             desk?.invoke(event.name, event.arguments) ?: buildJsonObject { put("status", "unsupported") }
                                         } catch (cancelled: CancellationException) { throw cancelled }
                                         catch (_: Exception) { buildJsonObject { put("status", "failed") } }
-                                        if (!session.sendToolResult(event.callId, result)) throw CallMediaFailure("电话前台结果无法回传，已交还系统")
+                                        if (!session.sendToolResult(event.callId, result)) throw CallMediaFailure("The call front-desk result could not be sent back, handed back to the system")
                                     }
                                     return@collect
                                 }
@@ -190,7 +190,7 @@ internal class CallPcmBridge(
                                         put("requested_digits", result.requestedDigits)
                                         put("remote_confirmed", false)
                                         put("next", "Wait for the next phone prompt; never retry uncertain or partial input automatically.")
-                                    })) throw CallMediaFailure("电话按键结果无法回传，已交还系统")
+                                    })) throw CallMediaFailure("The call key-press result could not be sent back, handed back to the system")
                                 }
                                 if (digits.isEmpty() || digits.length > 32 ||
                                     digits.any { it !in "0123456789*#" }) {
@@ -209,11 +209,11 @@ internal class CallPcmBridge(
                                 }
                             }
                             is VolcRealtimeEvent.Failed -> throw event.error
-                            VolcRealtimeEvent.Closed -> throw CallMediaFailure("实时语音会话已结束，电话由系统处理")
+                            VolcRealtimeEvent.Closed -> throw CallMediaFailure("The real-time voice session ended, the phone is left to the system")
                             else -> Unit
                         }
                     }
-                    throw CallMediaFailure("实时语音连接已断开，电话由系统处理")
+                    throw CallMediaFailure("The real-time voice connection was disconnected, the phone is left to the system")
                 } finally {
                     input.cancel()
                     flushAssistantText()
@@ -238,7 +238,7 @@ internal class CallPcmBridge(
     }
 }
 
-/** 通话里模型调的工具交给谁:拨号键由桥自己按,其余(请示主人、编造或不属于电话的名字)都交给电话前台。 */
+/** Who gets the tools the model calls in the call: dial keys are pressed by the bridge itself, and the rest (asking the owner, invented names or names that do not belong to the phone) are all handed to the call front desk. */
 internal enum class CallToolRoute { Dtmf, Desk }
 
 internal fun callToolRoute(name: String): CallToolRoute =
@@ -323,9 +323,9 @@ internal class CallPlaybackQueue(capacityBytes: Int = MAX_PENDING_BYTES) {
     companion object {
         private const val BYTES_PER_SECOND = VolcRealtimeClient.OUTPUT_SAMPLE_RATE * 2
         const val WRITE_BYTES = BYTES_PER_SECOND / 50
-        // 云端按 24kHz 实时生成，播放必须跟上。个别手机(见 #695)的电话 AudioTrack 会反复死/重建、
-        // 播放线程欠载，消费阶段性落后于生成；8 秒太小，会把这可恢复的设备抖动升级成「积压超限」。
-        // 放宽到 20 秒吸收累计缺口，同时保留硬上限：真卡死仍会交还系统，不会让音频无限延迟。
+        // The cloud generates in real time at 24kHz, and playback must keep up. On some phones (see #695) the call AudioTrack repeatedly dies / is rebuilt,
+        // the playback thread underruns, and consumption falls behind generation in phases; 8 seconds is too small and turns this recoverable device jitter into "backlog limit exceeded".
+        // It is relaxed to 20 seconds to absorb the accumulated gap, while a hard limit is kept: a real hang is still handed back to the system, and the audio is not delayed without limit.
         const val MAX_PENDING_BYTES = BYTES_PER_SECOND * 20
     }
 }

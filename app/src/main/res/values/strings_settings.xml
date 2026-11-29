@@ -274,7 +274,7 @@
     <string name="mcp_custom_preview">Result preview length</string>
     <string name="mcp_custom_budget">Per-task cost budget</string>
     <string name="settings_show_task_cost">Show task cost</string>
-    <string name="settings_show_task_cost_sub">Estimate DeepSeek API charges in Chinese yuan for new tasks.</string>
+    <string name="settings_show_task_cost_sub">Estimate DeepSeek API charges in yuan (CNY) for new tasks.</string>
     <string name="quit_title">Quit Aira completely</string>
     <string name="quit_row_sub">Stops background tasks and hides the floating capsule</string>
     <string name="quit_confirm_body">Tasks that are running will stop, and the floating capsule and notifications will go away. Open Aira again and everything comes back.</string>
@@ -317,7 +317,7 @@
         <item quantity="other">%1$d minutes</item>
     </plurals>
     <string name="settings_attachment_file_limit">Per-file upload limit</string>
-    <string name="settings_attachment_file_limit_sub">Largest single file accepted from chat attachments and device file imports. WeChat images and computer-link files keep their fixed limits. Default is 200 MB.</string>
+    <string name="settings_attachment_file_limit_sub">Largest single file accepted from chat attachments and device file imports. Chat-channel images and computer-link files keep their fixed limits. Default is 200 MB.</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="one">%1$d MB</item>
         <item quantity="other">%1$d MB</item>

@@ -80,19 +80,19 @@ class ProcRunnerArgsTest {
         assertEquals("aira-bridge-x", bridged["AIRA_BRIDGE"]); assertEquals("tok", bridged["AIRA_TOKEN"])
     }
 
-    /** 解析出的 stdio 秘密环境只在显式 allowlist 上追加:保留 PATH/HOME/TZ 等基础项,不继承宿主/App 环境,非法键与 NUL 拒绝。 */
+    /** The resolved stdio secret environment is only appended on the explicit allowlist: base items such as PATH/HOME/TZ are kept, the host/app environment is not inherited, and invalid keys and NUL are refused. */
     @Test fun sandboxProcessEnvironmentUsesExplicitAllowlist() {
         val env = ProcRunner.env(dirs, null, null, "conv1", extra = mapOf("SECRET_API_KEY" to "k", "REGION" to "cn"))
-        // 基础项仍在
+        // The base items are still there
         assertEquals("/root", env["HOME"])
         assertEquals(ProcRunner.PATH, env["PATH"])
         assertTrue(env.containsKey("TZ"))
-        // 只追加解析出的环境
+        // Only the resolved environment is appended
         assertEquals("k", env["SECRET_API_KEY"])
         assertEquals("cn", env["REGION"])
-        // 不继承宿主 / App 环境:键只落在显式 allowlist 内
+        // The host / app environment is not inherited: keys land only inside the explicit allowlist
         assertTrue(env.keys.none { it == "LD_PRELOAD" || it.startsWith("ANDROID_") || it == "JAVA_HOME" })
-        // 非法键(格式不符)与 NUL 值拒绝;不允许覆盖基础项
+        // Invalid keys (wrong format) and NUL values are refused; overriding base items is not allowed
         for (bad in listOf("1BAD", "A-B", "A.B", "PATH")) {
             assertThrows(IllegalArgumentException::class.java) {
                 ProcRunner.env(dirs, null, null, "conv1", extra = mapOf(bad to "v"))
@@ -103,7 +103,7 @@ class ProcRunnerArgsTest {
         }
     }
 
-    /** 代理只在给了时出现:大小写两套变量都给(有的工具只认大写),本机地址照旧直连。 */
+    /** The proxy appears only when given: both the lower-case and upper-case variables are given (some tools recognise only upper case), and local addresses still connect directly. */
     @Test fun proxyIsPassedOnlyWhenGiven() {
         val none = ProcRunner.env(dirs, null, null, "conv1", proxy = "")
         assertTrue(none.keys.none { it.lowercase().endsWith("_proxy") })
@@ -127,7 +127,7 @@ class ProcRunnerArgsTest {
     }
 
     @Test fun fixedOffsetTimezonesKeepTheirSign() {
-        // POSIX 的 TZ 里 GMT+8 表示比 UTC 慢 8 小时,不能把 GMT+08:00 原样给出。
+        // In a POSIX TZ, GMT+8 means 8 hours behind UTC, so GMT+08:00 cannot be given as it is.
         val cases = mapOf(
             "GMT+08:00" to "Etc/GMT-8", "GMT-05:00" to "Etc/GMT+5", "GMT+05:45" to "<+0545>-05:45",
             "GMT-03:30" to "<-0330>03:30", "GMT" to "UTC", "UTC" to "UTC",
@@ -138,13 +138,13 @@ class ProcRunnerArgsTest {
     }
 
     @Test fun oddConversationIdsStayInsideWork() {
-        for (id in listOf("../../etc", "a/b", "", "对话一", "p:abc")) {
+        for (id in listOf("../../etc", "a/b", "", "dialogué", "p:abc")) {
             val f = dirs.workspace(WorkspaceKey.Conversation(id))
             assertEquals(id, dirs.work, f.parentFile)
             assertFalse(id, f.name.contains(".."))
         }
         assertEquals(dirs.workspace(WorkspaceKey.Conversation("x/y")), dirs.workspace(WorkspaceKey.Conversation("x/y")))
-        // 简单名字和哈希名字分在两个前缀下:「h-…」样子的 ID 不会撞上别的对话的哈希目录;项目工作区固定为 p-<id>
+        // Simple names and hashed names are in two prefixes: an ID that looks like "h-..." cannot clash with another conversation's hash directory; project workspaces are fixed as p-<id>
         val hashed = dirs.workspace(WorkspaceKey.Conversation("a/b")).name
         assertTrue(hashed, hashed.startsWith("h-"))
         assertEquals("c-$hashed", dirs.workspace(WorkspaceKey.Conversation(hashed)).name)

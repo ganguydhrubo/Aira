@@ -1,30 +1,30 @@
 package com.ganguydhrubo.aira.voice
 
 /**
- * 按住期间识别服务自己结束一段后重开,把各段拼起来。
- * 中日文段之间直接相连,其他文字(英文等)段之间加一个空格。纯逻辑,不碰系统。
+ * Reopening after the recognition service ended a segment by itself while held, and joining the segments together.
+ * Segments of unspaced scripts (such as Japanese) join directly, and other text (English and so on) gets a space between segments. Pure logic, not touching the system.
  */
 class Segments {
     private var done = ""
     private var pending = ""
 
-    /** 当前这一段的中间结果;返回到此刻的全文。 */
+    /** The intermediate result of the current segment; returns the full text up to now. */
     fun partial(text: String): String {
         pending = text.trim()
         return full()
     }
 
-    /** 当前这一段识别完了,[text] 是这一段的最终文字。 */
+    /** The current segment is recognised, and [text] is this segment's final text. */
     fun segmentDone(text: String) {
         done = join(done, text.trim())
         pending = ""
     }
 
-    /** 已完成的各段加上还没完成那段的中间结果;松开后等不到最终结果时就用它。 */
+    /** The completed segments plus the intermediate result of the segment not yet complete; used when the final result does not arrive after release. */
     fun full(): String = join(done, pending).trim()
 
     companion object {
-        /** 末尾这么多个字(按码点)还可能被识别服务改掉,界面上画得淡一些。 */
+        /** This many characters at the end (by code point) may still be changed by the recognition service, and are drawn lighter on screen. */
         private const val TAIL = 4
 
         fun split(full: String): SpeechEvent.Partial {
@@ -41,10 +41,10 @@ class Segments {
             else -> "$a $b"
         }
 
-        /** 紧跟前文、前面不加空格的标点。 */
+        /** Punctuation that follows the preceding text with no space before it. */
         private const val ATTACHED = ",.!?;:)"
 
-        /** 本身是空白,或属于不用空格分词的文字(汉字、假名及其全角标点)。 */
+        /** Itself whitespace, or belonging to a script that does not separate words with spaces (ideographs, kana and their full-width punctuation). */
         private fun noSpace(cp: Int): Boolean {
             if (Character.isWhitespace(cp)) return true
             when (Character.UnicodeScript.of(cp)) {

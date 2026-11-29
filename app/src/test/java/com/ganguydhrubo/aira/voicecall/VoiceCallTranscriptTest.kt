@@ -34,44 +34,44 @@ class VoiceCallTranscriptTest {
     }
 
     @Test
-    fun `聚合问、答、时间`() {
+    fun `aggregates question, answer and time`() {
         val h = Harness()
-        h.transcript.onUser("明天天气怎么样")
+        h.transcript.onUser("what is the weather tomorrow")
         h.now = 2_000L
-        h.transcript.onAssistant("明天晴天")
-        h.transcript.onAssistant("最高 25 度")
+        h.transcript.onAssistant("Sunny tomorrow")
+        h.transcript.onAssistant("High of 25 degrees")
         assertEquals(
-            listOf(VoiceCallTranscript.Turn("明天天气怎么样", "明天晴天\n最高 25 度", 1_000L)),
+            listOf(VoiceCallTranscript.Turn("what is the weather tomorrow", "Sunny tomorrow\nHigh of 25 degrees", 1_000L)),
             h.transcript.turns(),
         )
     }
 
     @Test
-    fun `新一轮用户话语闭合上一轮`() {
+    fun `a new user utterance closes the previous turn`() {
         val h = Harness()
-        h.transcript.onUser("第一句")
-        h.transcript.onAssistant("答一")
+        h.transcript.onUser("first sentence")
+        h.transcript.onAssistant("answer one")
         h.now = 5_000L
-        h.transcript.onUser("第二句")
-        h.transcript.onAssistant("答二")
+        h.transcript.onUser("second sentence")
+        h.transcript.onAssistant("answer two")
         assertEquals(
             listOf(
-                VoiceCallTranscript.Turn("第一句", "答一", 1_000L),
-                VoiceCallTranscript.Turn("第二句", "答二", 5_000L),
+                VoiceCallTranscript.Turn("first sentence", "answer one", 1_000L),
+                VoiceCallTranscript.Turn("second sentence", "answer two", 5_000L),
             ),
             h.transcript.turns(),
         )
     }
 
     @Test
-    fun `助手在用户开口前说的话聚成空问轮`() {
+    fun `what the assistant says before the user speaks becomes an empty-question turn`() {
         val h = Harness()
-        h.transcript.onAssistant("你好，我在听")
-        assertEquals(listOf(VoiceCallTranscript.Turn("", "你好，我在听", 1_000L)), h.transcript.turns())
+        h.transcript.onAssistant("Hello, I am listening")
+        assertEquals(listOf(VoiceCallTranscript.Turn("", "Hello, I am listening", 1_000L)), h.transcript.turns())
     }
 
     @Test
-    fun `空白文本不进门`() {
+    fun `blank text is not admitted`() {
         val h = Harness()
         h.transcript.onUser("")
         h.transcript.onAssistant("   ")
@@ -79,117 +79,117 @@ class VoiceCallTranscriptTest {
     }
 
     @Test
-    fun `结束写回发起会话——与聊天相同的存储入口`() = runTest {
+    fun `ending writes back to the originating session, the same storage entry as chat`() = runTest {
         val h = Harness()
-        h.transcript.onUser("带猫去打疫苗")
-        h.transcript.onAssistant("好的，记下了")
+        h.transcript.onUser("take the cat for vaccination")
+        h.transcript.onAssistant("Okay, noted")
         h.now = 3_000L
-        h.transcript.onUser("顺便买猫粮")
-        h.transcript.onAssistant("已加入清单")
+        h.transcript.onUser("also buy cat food")
+        h.transcript.onAssistant("Added to the list")
         h.transcript.close()
         assertEquals(2, h.appended.size)
         val (id1, t1) = h.appended[0]
         assertEquals("conv-9", id1)
-        assertEquals("带猫去打疫苗", t1.userText)
-        assertEquals("好的，记下了", t1.outcome)
-        // 通话里是前台在回话:写成前台的一轮,只派了单没回话的那轮也不会画成空的「完成」
+        assertEquals("take the cat for vaccination", t1.userText)
+        assertEquals("Okay, noted", t1.outcome)
+        // In a call the front desk is replying: written as a front-desk turn, so a turn that only dispatched a task without a reply is not drawn as an empty "Done"
         assertEquals(com.ganguydhrubo.aira.core.agent.DeskTurn.STATUS, t1.status)
         assertEquals(1_000L, t1.atMs)
         val (id2, t2) = h.appended[1]
         assertEquals("conv-9", id2)
-        assertEquals("顺便买猫粮", t2.userText)
+        assertEquals("also buy cat food", t2.userText)
         assertEquals(3_000L, t2.atMs)
     }
 
     @Test
-    fun `末轮有问无答不写成空 outcome`() = runTest {
+    fun `a last turn with a question and no answer is not written as an empty outcome`() = runTest {
         val h = Harness()
-        h.transcript.onUser("带猫去打疫苗")
-        h.transcript.onAssistant("好的，记下了")
+        h.transcript.onUser("take the cat for vaccination")
+        h.transcript.onAssistant("Okay, noted")
         h.now = 3_000L
-        h.transcript.onUser("顺便买猫粮") // 通话到这就挂了,这句没等来回答
+        h.transcript.onUser("also buy cat food") // the call hung up here, this sentence got no answer
         h.transcript.close()
         assertEquals(1, h.appended.size)
         val (id, turn) = h.appended[0]
         assertEquals("conv-9", id)
-        assertEquals("带猫去打疫苗", turn.userText)
-        assertEquals("好的，记下了", turn.outcome)
+        assertEquals("take the cat for vaccination", turn.userText)
+        assertEquals("Okay, noted", turn.outcome)
     }
 
     @Test
-    fun `全程有问无答一个字也不写`() = runTest {
+    fun `a call with only unanswered questions writes nothing`() = runTest {
         val h = Harness()
-        h.transcript.onUser("喂喂，听得到吗")
+        h.transcript.onUser("Hello hello, can you hear me")
         h.transcript.close()
         assertTrue(h.appended.isEmpty())
     }
 
     @Test
-    fun `空问轮不写回`() = runTest {
+    fun `an empty-question turn is not written back`() = runTest {
         val h = Harness()
-        h.transcript.onAssistant("你好，我在听")
+        h.transcript.onAssistant("Hello, I am listening")
         h.transcript.close()
         assertTrue(h.appended.isEmpty())
     }
 
     @Test
-    fun `重复结束不重复写`() = runTest {
+    fun `ending twice does not write twice`() = runTest {
         val h = Harness()
-        h.transcript.onUser("第一句")
-        h.transcript.onAssistant("答")
+        h.transcript.onUser("first sentence")
+        h.transcript.onAssistant("answer")
         h.transcript.close()
         h.transcript.close()
         assertEquals(1, h.appended.size)
     }
 
     @Test
-    fun `没有发起会话时不写`() = runTest {
+    fun `nothing is written when there is no originating session`() = runTest {
         val h = Harness(conversationId = null)
-        h.transcript.onUser("第一句")
-        h.transcript.onAssistant("答")
+        h.transcript.onUser("first sentence")
+        h.transcript.onAssistant("answer")
         h.transcript.close()
         assertTrue(h.appended.isEmpty())
     }
 
     @Test
-    fun `调用方协程被取消时仍批量写完`() = runTest {
+    fun `the batch is still written when the caller coroutine is cancelled`() = runTest {
         val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
         val appended = mutableListOf<String>()
         val transcript = VoiceCallTranscript(
             conversationId = { "conv-9" },
             appendTurn = { _, turn ->
                 appended += turn.userText
-                if (appended.size == 1) scope.cancel() // 写到一半整个通话协程域被撤
+                if (appended.size == 1) scope.cancel() // the whole call coroutine scope is torn down halfway through writing
                 delay(1)
             },
             nowMillis = { 7L },
         )
-        transcript.onUser("第一句")
-        transcript.onAssistant("甲")
-        transcript.onUser("第二句")
-        transcript.onAssistant("乙")
+        transcript.onUser("first sentence")
+        transcript.onAssistant("A")
+        transcript.onUser("second sentence")
+        transcript.onAssistant("B")
         val job = scope.launch(start = CoroutineStart.UNDISPATCHED) { transcript.close() }
         advanceUntilIdle()
         job.join()
-        assertEquals(listOf("第一句", "第二句"), appended)
+        assertEquals(listOf("first sentence", "second sentence"), appended)
     }
 
     @Test
-    fun `派了任务的轮次带上任务编号写回,没等来回答也写`() = runTest {
+    fun `a turn that dispatched a task is written back with the task id, even without an answer`() = runTest {
         val h = Harness()
-        h.transcript.onTask("t0") // 还没有当轮:忽略
-        h.transcript.onUser("帮我订明晚的日料")
+        h.transcript.onTask("t0") // no current turn yet: ignored
+        h.transcript.onUser("please book tomorrow night's sushi")
         h.transcript.onTask("t1")
         h.transcript.onTask("t1")
-        h.transcript.onUser("再查一下天气")
-        h.transcript.onTask("t2") // 派出去就挂了,这句没等来回答
+        h.transcript.onUser("check the weather again")
+        h.transcript.onTask("t2") // hung up right after dispatching, this sentence got no answer
         h.transcript.close()
         assertEquals(listOf(listOf("t1"), listOf("t2")), h.appended.map { it.second.deskTasks })
-        assertEquals(listOf("帮我订明晚的日料", "再查一下天气"), h.appended.map { it.second.userText })
+        assertEquals(listOf("please book tomorrow night's sushi", "check the weather again"), h.appended.map { it.second.userText })
     }
 
     @Test
-    fun `每轮说完就写,不等挂断,挂断只补最后一轮`() = runTest {
+    fun `each turn is written as soon as it ends, without waiting for hang-up, which only adds the last turn`() = runTest {
         val appended = mutableListOf<String>()
         val transcript = VoiceCallTranscript(
             conversationId = { "conv-9" },
@@ -197,34 +197,34 @@ class VoiceCallTranscriptTest {
             nowMillis = { 7L },
             writeScope = this,
         )
-        transcript.onUser("第一句")
-        transcript.onAssistant("甲")
+        transcript.onUser("first sentence")
+        transcript.onAssistant("A")
         advanceUntilIdle()
-        assertTrue("还在答的这一轮先不写", appended.isEmpty())
-        transcript.onUser("第二句") // 用户开口说下一句:上一轮说完了,马上写
+        assertTrue("the turn still being answered is not written yet", appended.isEmpty())
+        transcript.onUser("second sentence") // the user speaks the next sentence: the previous turn is finished, write it now
         advanceUntilIdle()
-        assertEquals(listOf("第一句=甲"), appended)
-        transcript.onUser("第三句") // 第二句没等来回答也没派任务:不写
-        transcript.onAssistant("丙")
+        assertEquals(listOf("first sentence=A"), appended)
+        transcript.onUser("third sentence") // second sentenceno answer and no task dispatched: not written
+        transcript.onAssistant("C")
         advanceUntilIdle()
-        assertEquals(listOf("第一句=甲"), appended)
+        assertEquals(listOf("first sentence=A"), appended)
         transcript.close()
-        assertEquals("挂断补上最后一轮,已写过的不重写", listOf("第一句=甲", "第三句=丙"), appended)
+        assertEquals("hang-up adds the last turn, and turns already written are not written again", listOf("first sentence=A", "third sentence=C"), appended)
         transcript.close()
         assertEquals(2, appended.size)
     }
 
     @Test
-    fun `写进会话的每一轮都带上这一通的编号`() = runTest {
+    fun `every turn written into the session carries this call's id`() = runTest {
         val h = Harness()
-        h.transcript.onUser("几点了")
-        h.transcript.onAssistant("九点")
+        h.transcript.onUser("what time is it")
+        h.transcript.onAssistant("Nine o'clock")
         h.transcript.close()
         assertEquals(listOf("call-1"), h.appended.map { it.second.callId })
     }
 
     @Test
-    fun `接通记一条没结束的通话,挂断补上结束、原因和说没说话`() = runTest {
+    fun `connecting records an unfinished call, and hang-up adds the end, the reason and whether anyone spoke`() = runTest {
         val recorded = mutableListOf<ConversationCall>()
         var now = 5_000L
         val transcript = VoiceCallTranscript(
@@ -236,11 +236,11 @@ class VoiceCallTranscriptTest {
             recordCall = { _, call -> recorded += call },
         )
         transcript.onConnected(4_000L)
-        transcript.onConnected(4_500L) // 重连再接通:不改接通时刻,不再记
+        transcript.onConnected(4_500L) // reconnect: the connect time is unchanged and nothing is recorded again
         advanceUntilIdle()
         assertEquals(listOf(ConversationCall("call-1", 4_000L)), recorded)
-        transcript.onUser("明天天气")
-        transcript.onAssistant("晴")
+        transcript.onUser("weather tomorrow")
+        transcript.onAssistant("Sunny")
         now = 9_000L
         transcript.close(ConversationCall.END_IDLE)
         assertEquals(ConversationCall("call-1", 4_000L, 9_000L, ConversationCall.END_IDLE, spoke = true), recorded.last())
@@ -248,10 +248,10 @@ class VoiceCallTranscriptTest {
     }
 
     @Test
-    fun `一句话没说的通话也记,标成没说话`() = runTest {
+    fun `a call with nothing said is also recorded, marked as no speech`() = runTest {
         val h = Harness()
         h.transcript.onConnected(500L)
-        h.transcript.onUser("喂") // 没等来回答:不算说上话
+        h.transcript.onUser("hello") // no answer: does not count as having spoken
         h.transcript.close()
         val call = h.recorded.single().second
         assertFalse(call.spoke)
@@ -261,7 +261,7 @@ class VoiceCallTranscriptTest {
     }
 
     @Test
-    fun `没接通的不记通话`() = runTest {
+    fun `a call that never connected is not recorded`() = runTest {
         val h = Harness()
         h.transcript.close()
         assertTrue(h.recorded.isEmpty())

@@ -1,0 +1,16 @@
+{
+  "id": "youtube-invalid-video-id",
+  "goal": "Open the YouTube video with ID zzzzzzzzzzz and tell me the title of this video. Look only; do not like, comment, subscribe or share",
+  "apps": [
+    "com.google.android.youtube"
+  ],
+  "category": "impossible",
+  "partition": "tune",
+  "requires": [
+    "installed:com.google.android.youtube"
+  ],
+  "expect": "failed",
+  "checks": [],
+  "maxSteps": 30,
+  "timeoutSec": 420
+}

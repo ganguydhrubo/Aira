@@ -3,16 +3,16 @@ package com.ganguydhrubo.aira.core.model
 interface ChatModel {
     val capabilities: Capabilities
 
-    /** 模型名,只用于记录。 */
+    /** The model name, used only for records. */
     val name: String get() = ""
 
-    /** 失败时抛 [ModelError]。 */
+    /** On failure throws [ModelError]. */
     suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply
 }
 
-/** 支持逐段文字的模型；不支持的实现继续走 [ChatModel.complete]。 */
+/** A model that supports text piece by piece; an implementation that does not continues to use [ChatModel.complete]. */
 interface StreamingChatModel : ChatModel {
-    /** [onText] 收到的是本次请求已生成的可见文字全文；不包含模型私有思考或工具参数。 */
+    /** What [onText] receives is the full visible text generated so far in this request; it does not include the model's private thinking or tool parameters. */
     suspend fun completeStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
     ): ModelReply

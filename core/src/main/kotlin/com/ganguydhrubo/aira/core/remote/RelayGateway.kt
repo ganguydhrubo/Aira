@@ -17,7 +17,7 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** 远程网关仅接受 HTTPS 源地址。HTTP 回环只供 JVM 集成测试显式打开,产品没有降级开关。 */
+/** The remote gateway accepts only HTTPS source addresses. HTTP loopback is switched on explicitly only for JVM integration tests; the product has no downgrade switch. */
 class RelayGateway(val url: HttpUrl, private val http: OkHttpClient) {
     class Failure(val unauthorized: Boolean = false) : IOException("Remote gateway request failed")
 
@@ -70,7 +70,7 @@ class RelayGateway(val url: HttpUrl, private val http: OkHttpClient) {
     }
 }
 
-/** 不用 data class,避免生成带凭据的 toString。整个配置只经手机的加密存储保留。 */
+/** Not a data class, to avoid generating a toString that carries credentials. The whole configuration is kept only in the phone's encrypted storage. */
 class RelayPairing(val gateway: String, val deviceToken: String)
 
 @Serializable private data class PairRequest(val code: String)

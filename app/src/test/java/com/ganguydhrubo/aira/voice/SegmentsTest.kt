@@ -5,11 +5,11 @@ import org.junit.Test
 
 class SegmentsTest {
     @Test
-    fun chineseSegmentsJoinWithoutSpace() {
+    fun kanaSegmentsJoinWithoutSpace() {
         val s = Segments()
-        assertEquals("帮我", s.partial("帮我"))
-        s.segmentDone("帮我订票")
-        assertEquals("帮我订票明天", s.partial("明天"))
+        assertEquals("ぁあ", s.partial("ぁあ"))
+        s.segmentDone("ぁあぃい")
+        assertEquals("ぁあぃいかが", s.partial("かが"))
     }
 
     @Test
@@ -32,16 +32,16 @@ class SegmentsTest {
     @Test
     fun blankSegmentsAreIgnored() {
         val s = Segments()
-        s.segmentDone("你好")
+        s.segmentDone("Hello")
         s.segmentDone("")
-        assertEquals("你好", s.full())
+        assertEquals("Hello", s.full())
     }
 
     @Test
     fun partialSplitsLastFourCodePointsAsTail() {
-        assertEquals(SpeechEvent.Partial("帮我订", "明天下午"), Segments.split("帮我订明天下午"))
+        assertEquals(SpeechEvent.Partial("ぁあぃ", "かがきぎ"), Segments.split("ぁあぃかがきぎ"))
         assertEquals(SpeechEvent.Partial("", "hi"), Segments.split("hi"))
-        // 表情占两个 UTF-16 单位,按码点数不拆开
+        // An emoji takes two UTF-16 units, and it is not split since counting is by code point
         assertEquals(SpeechEvent.Partial("a", "b😀cd"), Segments.split("ab😀cd"))
     }
 }

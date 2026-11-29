@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  允许明文 http:用户自己在本机或局域网跑的模型服务(如 http://192.168.1.10:11434/v1)多半只有 http。
-  内置浏览器因此也能直接打开 http 网页(不再先被系统拒绝、再换 https 重试)。
-  添加服务商时,不加密又不在本机、局域网的地址会提示一句(见 LocalHosts)。
-  信任用户安装的 CA:企业内网自建的模型服务(GPUStack/vLLM 一类)常由公司内部 CA 签发证书,
-  显式只信系统证书会把它们全拒掉;装 CA 需要用户在系统设置里主动操作,与明文 http 是同一姿态(见 #361)。
+  Allow cleartext http: model services that users run themselves on this device or the local network (e.g. http://192.168.1.10:11434/v1) usually offer only http.
+  The built-in browser can therefore open http pages directly (no longer rejected by the system first and then retried over https).
+  When adding a provider, an unencrypted address that is neither on this device nor on the local network gets a warning (see LocalHosts).
+  Trust user-installed CAs: model services built inside a company network (GPUStack/vLLM and the like) often use certificates issued by an internal company CA,
+  and trusting only system certificates would reject all of them. Installing a CA needs the user to act in system settings, the same stance as cleartext http (see #361).
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

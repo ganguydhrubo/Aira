@@ -36,7 +36,7 @@ import com.ganguydhrubo.aira.settings.ui.models.use
 
 @RunWith(AndroidJUnit4::class)
 class MemoryScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -60,32 +60,32 @@ class MemoryScreenTest {
 
     @Test fun addEditDeleteRoundTrip() {
         show()
-        compose.onNodeWithText("手写一条").performClick()
-        compose.onNodeWithTag("memory-content").performTextInput("用户住在张江")
+        compose.onNodeWithText("Write one yourself").performClick()
+        compose.onNodeWithTag("memory-content").performTextInput("User lives in Springfield")
         compose.onNodeWithTag("memory-save").performClick()
-        // 点一行升起操作面板,选「改一改」
-        compose.onNodeWithText("用户住在张江").performClick()
-        compose.onNodeWithText("改一改").performClick()
+        // Tap a row to raise the action sheet, and choose "Edit"
+        compose.onNodeWithText("User lives in Springfield").performClick()
+        compose.onNodeWithText("Edit").performClick()
         compose.onNodeWithTag("memory-content").performTextClearance()
-        compose.onNodeWithTag("memory-content").performTextInput("用户住在张江高科")
+        compose.onNodeWithTag("memory-content").performTextInput("User lives in Springfield Heights")
         compose.onNodeWithTag("memory-save").performClick()
         compose.waitForIdle()
-        assertEquals("用户住在张江高科", store.items.value.single().content)
-        compose.onNodeWithText("用户住在张江高科").performClick()
-        compose.onNodeWithText("删除").performClick()
+        assertEquals("User lives in Springfield Heights", store.items.value.single().content)
+        compose.onNodeWithText("User lives in Springfield Heights").performClick()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
         assertTrue(store.items.value.isEmpty())
     }
 
     @Test fun approveProcedure() {
-        store.add(MemoryKind.procedure, "点外卖先比价", emptyList(), MemorySource("user_said", "以后点外卖先比价", atMs = 1)).getOrThrow()
+        store.add(MemoryKind.procedure, "Compare prices before ordering takeout", emptyList(), MemorySource("user_said", "From now on compare prices before ordering takeout", atMs = 1)).getOrThrow()
         show()
         compose.onNodeWithTag("segment-Pending").performClick()
-        compose.onNodeWithText("好").performClick()
+        compose.onNodeWithText("OK").performClick()
         compose.waitForIdle()
         assertEquals(MemoryStatus.active, store.items.value.single().status)
-        // 批准后从「待确认」里拿走,出现在记忆列表里
-        compose.onNodeWithText("没有等你确认的东西").assertExists()
+        // After approval it is taken out of "To review" and appears in the memory list
+        compose.onNodeWithText("Nothing to review").assertExists()
         compose.onNodeWithTag("segment-Memories").performClick()
         assertEquals(1, compose.onAllNodesWithTag("memory-row").fetchSemanticsNodes().size)
     }
@@ -102,15 +102,15 @@ class MemoryScreenTest {
         }
         show(skills = files)
         compose.onNodeWithTag("segment-Skills").performClick()
-        compose.onNodeWithText("导入技能").assertExists()
-        compose.onNodeWithText("技能市场").performScrollTo().performClick()
-        val title = "会议纪要转行动清单"
+        compose.onNodeWithText("Import a skill").assertExists()
+        compose.onNodeWithText("Skill market").performScrollTo().performClick()
+        val title = "Meeting notes to action list"
         compose.waitUntil(30_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
         capture("list")
         compose.onNodeWithText(title).performScrollTo().performClick()
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("加入待确认").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Add to review").fetchSemanticsNodes().isNotEmpty() }
         capture("preview")
-        compose.onNodeWithText("加入待确认").performScrollTo().performClick()
+        compose.onNodeWithText("Add to review").performScrollTo().performClick()
         compose.waitUntil(10_000) { files.pending().size == 1 }
         assertEquals("meeting-action-list", files.pending().single().name)
         assertTrue(files.list().isEmpty())
@@ -120,9 +120,9 @@ class MemoryScreenTest {
     @Test fun savedDataRowsOpenWebsiteSignInsAndRoutes() {
         val opened = mutableListOf<String>()
         show(opened)
-        compose.onNodeWithText("记忆与数据").assertExists()
-        compose.onNodeWithText("网站登录").performScrollTo().performClick()
-        compose.onNodeWithText("记住的操作路线").performScrollTo().performClick()
+        compose.onNodeWithText("Memory & data").assertExists()
+        compose.onNodeWithText("Website sign-ins").performScrollTo().performClick()
+        compose.onNodeWithText("Saved routes").performScrollTo().performClick()
         assertEquals(listOf("web", "routes"), opened)
     }
 }

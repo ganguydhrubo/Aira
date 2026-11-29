@@ -17,14 +17,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 树不够用、屏上文字也读不到时,读屏结果要说为什么(ocr),提示要指向看图找。 */
+/** When the tree is inadequate and no on-screen text can be read either, the read result must say why (ocr), and the hint must point to finding by looking at the image. */
 class OcrStatusTest {
     private class Screen(
         val ocr: suspend () -> List<VisibleTextLine>?,
         val changing: Boolean = false,
         val unreadableApp: String? = null,
     ) : ScreenPort by FakeScreen() {
-        // 一个没名字的节点:App 自己画界面
+        // One unnamed node: the app draws its own UI
         override suspend fun snapshot() = ScreenSnapshot("p1", "com.example", emptyList(), 1080, 2400,
             changedDuringRead = changing, unreadableApp = unreadableApp)
         override suspend fun peek() = snapshot()
@@ -43,7 +43,7 @@ class OcrStatusTest {
         assertEquals("unusable", r.s("treeQuality"))
         assertEquals("empty", r.s("ocr"))
         assertEquals(Feedback.format("tree_poor.no_text.visual", "ocr" to "empty"), r.s("hint"))
-        // 没配看图模型时不提看图工具
+        // When no vision model is configured the vision tool is not mentioned
         val plain = observe(Screen({ emptyList() }))
         assertEquals(Feedback.format("tree_poor.no_text", "ocr" to "empty"), plain.s("hint"))
     }
@@ -66,8 +66,8 @@ class OcrStatusTest {
     }
 
     @Test fun textIsReadEvenWhenTheTreeChangedDuringTheRead() = runTest {
-        val r = observe(Screen({ listOf(VisibleTextLine("明天见", listOf(200, 150, 500, 190))) }, changing = true))
-        assertEquals(listOf("明天见"), r["visibleText"]!!.jsonArray.map { (it as JsonObject).s("text") })
+        val r = observe(Screen({ listOf(VisibleTextLine("See you", listOf(200, 150, 500, 190))) }, changing = true))
+        assertEquals(listOf("See you"), r["visibleText"]!!.jsonArray.map { (it as JsonObject).s("text") })
         assertFalse("ocr" in r)
         assertTrue(r.s("hint")!!.startsWith(Feedback["tree_poor"]))
     }

@@ -1,0 +1,34 @@
+{
+  "id": "settings-app-version-youtube",
+  "goal": "In app management in system settings, check the version number of the YouTube app. Look only; do not change any setting and do not open YouTube itself",
+  "apps": [
+    "com.android.settings"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.android.settings",
+    "installed:com.google.android.youtube"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_regex",
+      "pattern": "\\d+(\\.\\d+){1,}"
+    },
+    {
+      "type": "answer_grounded",
+      "minItems": 1
+    }
+  ],
+  "maxSteps": 30,
+  "timeoutSec": 420,
+  "variants": [
+    {
+      "goal": "Go to app management in system settings and see which version YouTube is. Look only; do not change any setting and do not open YouTube itself"
+    },
+    {
+      "goal": "Check in system settings what the version number of the YouTube app is. Look only; do not change any setting and do not open YouTube itself"
+    }
+  ]
+}

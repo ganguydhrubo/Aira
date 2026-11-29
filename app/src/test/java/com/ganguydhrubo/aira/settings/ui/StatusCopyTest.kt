@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.settings.ui
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.agent.RunProgress
 import com.ganguydhrubo.aira.core.agent.TaskState
 import org.junit.Assert.assertEquals
@@ -19,9 +19,9 @@ import com.ganguydhrubo.aira.chat.ui.liveLine
 import com.ganguydhrubo.aira.ui.firstThatStarts
 
 class StatusCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
-    // 频道设置页打不开时依次退回,第一个能开的就停
+    // When the channel settings page cannot be opened, fall back in turn; stop at the first one that can open
     @Test
     fun firstThatStartsFallsBack() {
         val tried = mutableListOf<String>()
@@ -69,24 +69,24 @@ class StatusCopyTest {
 
     @Test
     fun paymentLinesOnePerField() {
-        assertEquals("Item: 拿铁 大杯\nAmount: ¥18\nAddress: 公司前台", StatusCopy.paymentLines("拿铁 大杯", "¥18", "公司前台"))
+        assertEquals("Item: Latte large\nAmount: ¥18\nAddress: Office front desk", StatusCopy.paymentLines("Latte large", "¥18", "Office front desk"))
         assertEquals("Amount: ¥18", StatusCopy.paymentLines(null, "¥18", " "))
         assertNull(StatusCopy.paymentLines(null, null, null))
     }
 
-    // 照着记住的路线做、一次做几步时,卡片上写明在干什么
+    // When following a remembered route and doing several steps at once, the card says what is being done
     @Test
     fun replayAndBatchCopy() {
         assertEquals("Replaying a known route (step 2/5)", StatusCopy.progress(RunProgress.Replay(2, 5)))
         assertEquals("Running 3 steps at once", StatusCopy.progress(RunProgress.Batch(3)))
-        assertEquals("已收集 · 12/36 · 2026-10-31", StatusCopy.progress(RunProgress.Task("已收集", 12, 36, "2026-10-31")))
+        assertEquals("Collected · 12/36 · 2026-10-31", StatusCopy.progress(RunProgress.Task("Collected", 12, 36, "2026-10-31")))
 
-        val ex = Exchange("查电量", emptyList(), ExchangeStatus.Working, live = true)
-        val replaying = ChatViewModel.reduce(ex, TaskState.Running(0, "按以往的做法操作", progress = RunProgress.Replay(2, 5)))
+        val ex = Exchange("Check battery", emptyList(), ExchangeStatus.Working, live = true)
+        val replaying = ChatViewModel.reduce(ex, TaskState.Running(0, "Working the usual way", progress = RunProgress.Replay(2, 5)))
         assertEquals("Replaying a known route (step 2/5)", liveLine(replaying))
-        val batching = ChatViewModel.reduce(replaying, TaskState.Running(1, "一起做", "do_steps", RunProgress.Batch(3)))
+        val batching = ChatViewModel.reduce(replaying, TaskState.Running(1, "Doing together", "do_steps", RunProgress.Batch(3)))
         assertEquals("Running 3 steps at once", liveLine(batching))
-        // 步骤列表只列实际做过的事
+        // The step list only lists what was actually done
         assertEquals(emptyList<StepRow>(), batching.steps)
     }
 

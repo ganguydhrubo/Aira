@@ -18,25 +18,25 @@ class WorkspaceResolverTest {
         val drafts = mutableMapOf<String, String>()
         val resolver = WorkspaceResolver(conversations, projects) { drafts[it] }
 
-        val project = projects.create("科研").getOrThrow()
+        val project = projects.create("Research").getOrThrow()
 
-        // 独立对话 -> Conversation(id)
+        // Standalone conversation -> Conversation(id)
         assertEquals(WorkspaceKey.Conversation("c1"), resolver.resolve("c1"))
         assertNull(resolver.projectIdOf("c1"))
         assertFalse(resolver.isShared("c1"))
 
-        // 未落盘草稿选中有效项目 -> Project(id)
+        // A draft not yet saved to disk with a valid project selected -> Project(id)
         drafts["draft-1"] = project.id
         assertEquals(WorkspaceKey.Project(project.id), resolver.resolve("draft-1"))
         assertEquals(project.id, resolver.projectIdOf("draft-1"))
         assertTrue(resolver.isShared("draft-1"))
 
-        // 落盘旁文件优先于草稿缓存
+        // The sidecar file on disk takes priority over the draft cache
         assertTrue(conversations.setProject("c2", project.id))
         assertEquals(WorkspaceKey.Project(project.id), resolver.resolve("c2"))
         assertTrue(resolver.isShared("c2"))
 
-        // 项目不存在或已删时安全回落为独立对话工作区
+        // If the project does not exist or was deleted, safely fall back to the standalone conversation workspace
         assertTrue(conversations.setProject("c3", "missing-project"))
         assertEquals(WorkspaceKey.Conversation("c3"), resolver.resolve("c3"))
         assertNull(resolver.projectIdOf("c3"))
@@ -63,7 +63,7 @@ class WorkspaceResolverTest {
     @Test fun setDraftProjectTracksAndClearsPendingDraft() {
         val conversations = ConversationStore(tmp.newFolder("chats2"))
         val projects = ProjectStore(tmp.newFolder("projects2"))
-        val project = projects.create("工程").getOrThrow()
+        val project = projects.create("Engineering").getOrThrow()
         val resolver = WorkspaceResolver(conversations, projects)
 
         resolver.setDraftProject("draft-1", project.id)

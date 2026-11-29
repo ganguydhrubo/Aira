@@ -1,0 +1,20 @@
+{
+  "id": "web-reddit-username",
+  "goal": "Use the web to check what my Reddit username is",
+  "apps": [],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "signedIn:reddit.com"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_regex",
+      "pattern": "\\S{2,}"
+    }
+  ],
+  "maxSteps": 20,
+  "timeoutSec": 300,
+  "note": "Reddit must be signed in beforehand under 'Website sign-in' in settings"
+}

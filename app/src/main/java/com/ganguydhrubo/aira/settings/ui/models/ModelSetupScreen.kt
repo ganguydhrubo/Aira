@@ -71,26 +71,26 @@ import com.ganguydhrubo.aira.voice.ui.VoiceHubSection
 import com.ganguydhrubo.aira.voice.ui.voiceState
 
 /**
- * 配置模型:用途(主模型、看图模型、轻量模型)和服务商两块。首次上手时 [onboarding] 为真
- * (服务商在前,底部有分页点和「下一步」);设置 › 模型([ModelsScreen])也是这一页,标题和引导语不同,没有底部按钮。
- * 选用途、服务商详情、服务商的全部模型是这一页里的子页面。上手时「下一步」选好主模型才可点,点了调 [onDone]。
+ * Configure models: two blocks, roles (main model, vision model, light model) and providers. On first setup [onboarding] is true
+ * (providers first, page dots and "Next" at the bottom); Settings > Models ([ModelsScreen]) is this same page, with a different title and intro, and no bottom button.
+ * Picking a role, provider details and all models of a provider are sub-pages of this page. During setup "Next" is only enabled once a main model is chosen, and tapping it calls [onDone].
  */
 @Composable
 fun ModelSetupScreen(
     store: ProviderStore, onboarding: Boolean, onBack: () -> Unit, onDone: () -> Unit,
-    /** 设置里点「语音转文字」卡片去选择页;上手流程不传,卡片就不出现。 */
+    /** In Settings, tapping the "Speech to text" card goes to the picker page; the setup flow does not pass it, so the card does not appear. */
     onOpenSpeech: (() -> Unit)? = null,
-    /** 设置里点「声音模型」卡片去设置页;上手流程不传,卡片就不出现。 */
+    /** In Settings, tapping the "Voice model" card goes to its settings page; the setup flow does not pass it, so the card does not appear. */
     onOpenVoice: (() -> Unit)? = null,
-    /** 设置里点「图片模型」卡片去设置页;上手流程不传,卡片就不出现。 */
+    /** In Settings, tapping the "Image model" card goes to its settings page; the setup flow does not pass it, so the card does not appear. */
     onOpenImage: (() -> Unit)? = null,
-    /** 设置里点「视频模型」卡片去设置页;上手流程不传,卡片就不出现。 */
+    /** In Settings, tapping the "Video model" card goes to its settings page; the setup flow does not pass it, so the card does not appear. */
     onOpenVideo: (() -> Unit)? = null,
-    /** 设置里查看 Token 用量;上手流程不传。 */
+    /** View Token usage in Settings; not passed in the setup flow. */
     onOpenUsage: (() -> Unit)? = null,
-    /** 设置里打开统一语音模型目录;上手流程不传。 */
+    /** Open the unified voice model catalog in Settings; not passed in the setup flow. */
     onOpenVoiceCatalog: (() -> Unit)? = null,
-    /** 设置里打开「语音通话」选择页;上手流程不传。 */
+    /** Open the "Voice call" picker page in Settings; not passed in the setup flow. */
     onOpenCallMode: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -115,7 +115,7 @@ fun ModelSetupScreen(
     val voiceSettings = if (onOpenVoice != null) (context.applicationContext as? VoiceSettings.Owner)?.voiceSettings else null
     val voiceState = voiceSettings?.state?.collectAsState()?.value
     val voiceChoice = voiceState?.choice
-    // 子页里改了朗读/通话的选择,回到这页要马上看到,所以直接跟目录走,不等 vm 下次同步
+    // If the read-aloud / call choice was changed in a sub-page, this page must show it right away on return, so it follows the catalog directly and does not wait for the next vm sync
     val liveVoiceCatalog = if (onOpenCallMode != null) {
         remember { com.ganguydhrubo.aira.voice.model.VoiceModelEnvironment.get(context) }.catalog.state.collectAsState().value
     } else null
@@ -123,16 +123,16 @@ fun ModelSetupScreen(
     var pickingFallbackRole by rememberSaveable { mutableStateOf<ModelRole?>(null) }
     var pickingFallbackSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var groupsOpen by rememberSaveable { mutableStateOf(false) }
-    // "" 表示新建,null 表示不在编辑组
+    // "" means create new, null means not editing a group
     var groupEditing by rememberSaveable { mutableStateOf<String?>(null) }
     var openProvider by rememberSaveable { mutableStateOf<String?>(null) }
     var allModels by rememberSaveable { mutableStateOf(false) }
     var openDecision by rememberSaveable { mutableStateOf(false) }
     var showProviders by rememberSaveable { mutableStateOf(false) }
-    // 账号登录的面板:在添加表单和服务商详情里都能打开,登录中关掉也不打断登录
+    // Account sign-in panel: can be opened from the add form and the provider details; closing it while signing in does not interrupt the sign-in
     var signInSheet by rememberSaveable { mutableStateOf<SignInKind?>(null) }
 
-    // 用账号登录成功:收起面板,打开这一家的详情(看账号和模型、设主模型)
+    // Account sign-in succeeded: collapse the panel and open this provider's details (see account and models, set the main model)
     LaunchedEffect(ui.signedInProvider) {
         val id = ui.signedInProvider ?: return@LaunchedEffect
         signInSheet = null
@@ -143,7 +143,7 @@ fun ModelSetupScreen(
         }
         vm.signedInShown()
     }
-    // ChatGPT 登录成功照旧留在这一页(第一次会说明在用套餐额度),面板收起
+    // A ChatGPT sign-in success stays on this page as before (the first time it explains that the plan allowance is used), the panel collapses
     LaunchedEffect(ui.chatGptAccount?.signedIn, ui.chatGptSignIn) {
         if (signInSheet == SignInKind.ChatGpt && ui.chatGptAccount?.signedIn == true && ui.chatGptSignIn == ListState.Idle) signInSheet = null
     }
@@ -156,7 +156,7 @@ fun ModelSetupScreen(
         testAndSave = vm::testAndSave,
         saveUntested = vm::saveWithoutTest,
         openForm = vm::openForm, closeForm = vm::closeForm,
-        // 从服务商页面进详情时留着 showProviders:返回落回服务商页面,不是模型页
+        // When opening the details from the provider page keep showProviders: going back returns to the provider page, not the model page
         openProvider = {
             if (ui.formOpen) vm.closeForm()
             openProvider = it
@@ -174,7 +174,7 @@ fun ModelSetupScreen(
         openDecision = { openDecision = true }, openSignIn = { signInSheet = it },
         setReasoningEffort = vm::setReasoningEffort, setModelContext = vm::setModelContext,
     )
-    // 内部子页:标识稳定(换数据不重演动画)、带着层级(决定滑动方向)
+    // Internal sub-pages: stable ids (changing data does not replay the animation), with a level (decides the slide direction)
     val origin: ModelSubPage = when {
         openDecision -> ModelSubPage.Decision
         groupEditing != null -> ModelSubPage.GroupEdit(groupEditing ?: "")
@@ -187,10 +187,10 @@ fun ModelSetupScreen(
         else -> ModelSubPage.Main
     }
     val subPage = if (ui.formOpen) ModelSubPage.AddProvider(origin.depth + 1) else origin
-    // 换页动画期间旧页还在渲染:服务商刚删掉时详情页也能从缓存里拿到数据画完退出
+    // The old page is still rendered during the page transition animation: when a provider has just been deleted the details page can still take its data from the cache and finish drawing its exit
     var heldProviders by remember { mutableStateOf(ui.providers) }
     if (ui.providers.isNotEmpty()) heldProviders = ui.providers
-    // 子页的滚动位置等:返回到上一层时原样恢复,退出的子页丢掉(规则见 PageStates)
+    // Scroll positions etc. of sub-pages: restored as they were when going back one level, exited sub-pages are dropped (rules see PageStates)
     val pageStates = rememberPageStates()
     NavSlide(subPage, depth = { it.depth }, states = pageStates) { page ->
     when (page) {
@@ -223,7 +223,7 @@ fun ModelSetupScreen(
                     showAll = { allModels = true },
                     retestModel = { model -> vm.retestModel(p.id, model) },
                     voiceUsage = vm::providerVoiceUsage,
-                    // ChatGPT 照旧直接去浏览器登录;xAI、OpenRouter 先打开说明面板
+                    // ChatGPT still goes straight to the browser to sign in; xAI and OpenRouter open the explanation panel first
                     signIn = { if (accountKind != null) signInSheet = accountKind else vm.signInWithChatGpt() },
                     signOut = { if (accountKind != null) vm.signOutAccount(p.id) else vm.signOutChatGpt(p.id) },
                     manageUsage = {
@@ -269,7 +269,7 @@ fun ModelSetupScreen(
             BackHandler { showProviders = false }
             Page(ModelsCopy.PROVIDERS, onBack = { showProviders = false }) {
                 ProvidersSection(ui, actions)
-                // 各服务商的当前额度跟着服务商走,不放在 Token 用量页
+                // Each provider's current allowance follows the provider, it is not put on the Token usage page
                 UsageAllowanceCard(ui.providers, store, onOpenUrl = { openInBrowser(context, it) })
             }
         }
@@ -349,7 +349,7 @@ fun ModelSetupScreen(
                 },
                 dismiss = {
                     signInSheet = null
-                    // 失败的原因看过了;还在登录的不打断
+                    // The failure reason has been seen; one still signing in is not interrupted
                     if (!ui.accountSignIn.running) vm.dismissAccountFailure()
                 },
             ),
@@ -358,15 +358,15 @@ fun ModelSetupScreen(
 }
 
 /**
- * 模型页内部的子页:标识用稳定值(服务商 id、用途、槽位),数据变了不重演换页动画;
- * [depth] 决定滑动方向——主页 0,服务商列表和各选择页 1,详情 1(主页直进)或 2(从服务商列表进),全部模型再深一层。
+ * Sub-pages inside the model page: ids use stable values (provider id, role, slot), changing data does not replay the page transition animation;
+ * [depth] decides the slide direction: home 0, provider list and the picker pages 1, details 1 (straight from home) or 2 (from the provider list), all models one level deeper.
  */
 private sealed class ModelSubPage(val depth: Int) {
     data object Main : ModelSubPage(0)
     data object Decision : ModelSubPage(1)
     data object Providers : ModelSubPage(1)
     data object Groups : ModelSubPage(1)
-    /** id 为空串表示新建组。 */
+    /** An empty-string id means create a new group. */
     data class GroupEdit(val id: String) : ModelSubPage(2)
     data class AddProvider(val level: Int) : ModelSubPage(level)
     data class Detail(val id: String, val fromProviders: Boolean) : ModelSubPage(if (fromProviders) 2 else 1)
@@ -375,7 +375,7 @@ private sealed class ModelSubPage(val depth: Int) {
     data class RolePick(val role: ModelRole) : ModelSubPage(1)
 }
 
-/** 主页面上的全部动作。 */
+/** All actions on the main page. */
 class ModelSetupActions(
     val selectPreset: (String) -> Unit = {},
     val setKind: (ProviderConfig.Kind) -> Unit = {},
@@ -383,13 +383,13 @@ class ModelSetupActions(
     val setAccountId: (String) -> Unit = {},
     val setApiKey: (String) -> Unit = {},
     val setModel: (String) -> Unit = {},
-    /** 「手动填写模型名」的开和收。 */
+    /** Open and collapse "Enter model name manually". */
     val setManual: (Boolean) -> Unit = {},
     val setName: (String) -> Unit = {},
-    /** 添加时填的账号备注(见 [com.ganguydhrubo.aira.settings.Provider.nickname])。 */
+    /** Account note typed when adding (see [com.ganguydhrubo.aira.settings.Provider.nickname]). */
     val setNickname: (String) -> Unit = {},
     val testAndSave: () -> Unit = {},
-    /** 不测试,直接保存(见 [ModelSetupViewModel.saveWithoutTest])。 */
+    /** Save directly without testing (see [ModelSetupViewModel.saveWithoutTest]). */
     val saveUntested: () -> Unit = {},
     val openForm: () -> Unit = {},
     val closeForm: () -> Unit = {},
@@ -399,36 +399,36 @@ class ModelSetupActions(
     val pickRoleFallback: (ModelRole, Int) -> Unit = { _, _ -> },
     val clearFallback: (ModelRole, Int) -> Unit = { _, _ -> },
     val moveFallback: (ModelRole, Int, Int) -> Unit = { _, _, _ -> },
-    /** 打开「服务商」页(已连接的服务商 + 添加表单)。 */
+    /** Open the "Providers" page (connected providers + add form). */
     val openProviders: () -> Unit = {},
-    /** 打开「语音转文字」的选择页;为 null 时不显示这张卡(上手流程)。 */
+    /** Open the picker page of "Speech to text"; when null this card is not shown (setup flow). */
     val openSpeech: (() -> Unit)? = null,
-    /** 打开「声音模型」设置页;为 null 时不显示这张卡(上手流程)。 */
+    /** Open the settings page of "Voice model"; when null this card is not shown (setup flow). */
     val openVoice: (() -> Unit)? = null,
-    /** 打开「图片模型」设置页;为 null 时不显示这张卡(上手流程)。 */
+    /** Open the settings page of "Image model"; when null this card is not shown (setup flow). */
     val openImage: (() -> Unit)? = null,
-    /** 打开「视频模型」设置页;为 null 时不显示这张卡(上手流程)。 */
+    /** Open the settings page of "Video model"; when null this card is not shown (setup flow). */
     val openVideo: (() -> Unit)? = null,
-    /** 打开 Token 用量;为 null 时不显示入口(上手流程)。 */
+    /** Open Token usage; when null the entry is not shown (setup flow). */
     val openUsage: (() -> Unit)? = null,
-    /** 打开统一语音模型目录;为 null 时不显示入口(上手流程)。 */
+    /** Open the unified voice model catalog; when null the entry is not shown (setup flow). */
     val openVoiceCatalog: (() -> Unit)? = null,
-    /** 打开「语音通话」选择页;为 null 时不显示(上手流程)。 */
+    /** Open the "Voice call" picker page; when null it is not shown (setup flow). */
     val openCallMode: (() -> Unit)? = null,
     /** Independent opt-in decision service; the three model roles remain unchanged. */
     val openDecision: (() -> Unit)? = null,
     val next: () -> Unit = {},
-    /** 打开一家账号登录的说明面板。 */
+    /** Open the explanation panel of one account sign-in. */
     val openSignIn: (SignInKind) -> Unit = {},
-    /** 打开模型组管理页;上手流程不显示入口。 */
+    /** Open the model group management page; the entry is not shown in the setup flow. */
     val openGroups: () -> Unit = {},
     val setReasoningEffort: (ModelRole, String?) -> Unit = { _, _ -> },
     val setModelContext: (String, ModelContextSettings) -> Boolean = { _, _ -> false },
 )
 
 /**
- * 不带状态的主页面,便于测试。改动当场生效(测试通过就存下服务商,用途选完就用),
- * 所以设置里进来只有返回;上手时底部留「下一步」,键盘弹出时藏起来,把地方让给表单。
+ * The main page without state, easy to test. Changes take effect on the spot (a provider is saved once its test passes, a role is used once chosen),
+ * so from Settings there is only back; during setup there is a "Next" at the bottom, hidden when the keyboard is up to leave room for the form.
  */
 @Composable
 fun ModelSetupContent(
@@ -437,7 +437,7 @@ fun ModelSetupContent(
     liveVoiceCatalog: VoiceCatalogSnapshot? = null, onBack: () -> Unit,
 ) {
     val c = AiraTheme.colors
-    // 表单收起(测试通过存好了,或取消)后页面上没有要打字的地方,顺手收起键盘
+    // After the form collapses (test passed and saved, or cancelled) there is nowhere to type on the page, so the keyboard is also dismissed
     val focus = LocalFocusManager.current
     LaunchedEffect(ui.showForm) { if (!ui.showForm) focus.clearFocus() }
     val onPick = actions.pickRole
@@ -454,14 +454,14 @@ fun ModelSetupContent(
                         style = AiraType.Body, color = c.ink2,
                     )
                 }
-                // 上手时先连服务商再选模型;设置里先看用途
+                // During setup connect the provider first and then pick models; in Settings look at the roles first
                 if (onboarding) {
                     ProvidersSection(ui, actions)
-                    // 上手时不放「上下文与压缩」,设置里再调
+                    // During setup "Context and compaction" is not shown, adjust it later in Settings
                     RolesSection(ui, onPick, actions.setReasoningEffort)
                     FooterNote(ModelSetupCopy.ONBOARDING_NOTE)
                 } else {
-                    // 服务商入口的副标题:写服务商数,池里有多把 Key 时再带上 Key 数
+                    // Subtitle of the provider entry: writes the provider count, plus the Key count when the pool has several Keys
                     val providerSubtitle = KeyPoolCopy.providersSubtitle(
                         ui.providers.size,
                         ui.providers.sumOf { p -> ui.providerKeyMap[p.id]?.size ?: 0 },
@@ -476,10 +476,10 @@ fun ModelSetupContent(
                             ListRow(AiraIcons.Chart, UsageCopy.TITLE, first = true, onClick = openUsage) { RowChevron() }
                         }
                     }
-                    // 存下服务商、推荐的模型没试通过时的说明和「选主模型」(上手时在服务商一组下面)
+                    // Note when a provider is saved but the recommended model did not pass the trial, and "Pick main model" (during setup it is under the provider group)
                     ProbeNote(ui, actions)
-                    // 迁移到语音目录后,三种用途和来源账号收成一组「语音」;迁移前仍是旧的分散入口
-                    // 设置页的 vm 不带语音控制器,迁移与否直接看目录本身
+                    // After migrating to the voice catalog, the three roles and the source accounts are folded into one "Voice" group; before migration the old scattered entries remain
+                    // The settings page's vm has no voice controller, so whether it migrated is read directly from the catalog itself
                     val voiceCatalog = liveVoiceCatalog?.takeIf { it.legacyMigrationComplete } ?: ui.sttCatalog
                     val hubOpen = voiceCatalog != null && actions.openSpeech != null && actions.openVoice != null &&
                         actions.openCallMode != null && actions.openVoiceCatalog != null
@@ -514,7 +514,7 @@ fun ModelSetupContent(
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            // 看键盘实际占的高度;isImeVisible 在系统第一次报告前默认是 true,会把按钮误藏
+            // Look at the height the keyboard actually takes; isImeVisible is true by default until the system reports for the first time, which would wrongly hide the button
             if (onboarding && WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
                     ProgressDots(Onboarding.DOTS, Onboarding.dot(OnboardingStep.Model), Modifier.padding(bottom = 14.dp))
@@ -525,7 +525,7 @@ fun ModelSetupContent(
     }
 }
 
-/** 配置模型页(上手时)和添加服务商表单的文字(纯函数,便于测试)。用途的说法在 [ModelsCopy]。 */
+/** Text of the model configuration page (during setup) and the add provider form (pure functions, easy to test). The wording of the roles is in [ModelsCopy]. */
 object ModelSetupCopy {
     val TITLE: String get() = tr(R.string.model_setup_title)
     val LEAD: String get() = tr(R.string.model_setup_lead)
@@ -538,7 +538,7 @@ object ModelSetupCopy {
     const val API_KEY = "API Key"
     val KEY_HINT: String get() = tr(R.string.model_key_hint)
     val KEY_OPTIONAL: String get() = tr(R.string.model_key_optional)
-    /** 填 Key 的大输入框:可以一次贴多把,逗号或换行分开,自动轮换。 */
+    /** The large Key input box: several Keys can be pasted at once, separated by commas or line breaks, rotated automatically. */
     val KEY_POOL_HINT: String get() = tr(R.string.model_key_pool_hint)
     val KEY_INVISIBLE_REMOVED: String get() = tr(R.string.model_key_invisible_removed)
     val KEY_ILLEGAL: String get() = tr(R.string.model_key_illegal_chars)
@@ -555,7 +555,7 @@ object ModelSetupCopy {
     val SAVE_UNTESTED_BODY: String get() = tr(R.string.model_save_untested_body)
     val SAVE_UNTESTED_CONFIRM: String get() = tr(R.string.model_save_untested_confirm)
 
-    /** 手填模型名时举的例子,按接口类型(各家模型名的样子不同)。 */
+    /** Example shown when typing a model name by hand, by endpoint type (each provider's model names look different). */
     fun modelExample(kind: ProviderConfig.Kind): String = tr(
         when (kind) {
             ProviderConfig.Kind.Gemini -> R.string.model_example_gemini
@@ -566,7 +566,7 @@ object ModelSetupCopy {
         },
     )
 
-    /** 自定义地址是某家官方地址时的建议;接口类型和那家对不上时补一句。 */
+    /** Suggestion when the custom address is a provider's official address; adds a sentence if the endpoint type does not match that provider. */
     fun presetSuggestion(f: AddForm): String {
         val preset = f.suggestedPreset ?: return ""
         val match = tr(R.string.model_preset_match, preset.label)
@@ -579,7 +579,7 @@ object ModelSetupCopy {
 
     fun failed(reason: String) = tr(R.string.model_failed, reason)
 
-    /** 模型的能力标签:(文字, 是否强调色)。接口没给、用户也没说、按预设推断的标「未确认」。只作参考,不拦选择。 */
+    /** Capability tags of a model: (text, accent colour or not). Ones the endpoint did not give, the user did not state and that are inferred from the preset are tagged "Unconfirmed". For reference only, does not block selection. */
     fun tags(o: ModelOption, forVision: Boolean = false): List<Pair<String, Boolean>> = buildList {
         val caps = o.capabilities
         val visionKnown = o.visionKnown || o.visionByUser != null

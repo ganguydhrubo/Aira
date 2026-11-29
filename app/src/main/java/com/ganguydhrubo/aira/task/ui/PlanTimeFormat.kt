@@ -14,12 +14,12 @@ import java.util.Locale
 
 data class Time12Hour(val hour12: Int, val minute: Int, val isPm: Boolean)
 
-/** 距离下一次还有多久,拆成天、小时、分钟(分钟向上取整;满一天后不再写分钟),由界面按语言拼成文字。 */
+/** How long until the next one, split into days, hours and minutes (minutes rounded up; after a full day minutes are no longer written), assembled into text by the UI according to the language. */
 data class DurationParts(val days: Long, val hours: Long, val minutes: Long)
 
 /**
- * 时区选择器里的一项。[city] 是本地化的代表城市(取不到时用编号里的地名),[displayName] 是本地化的时区名,
- * [offsetLabel] 按建索引那一刻算(夏令时期间就是夏令时的偏移)。
+ * One entry in the time zone picker. [city] is the localised representative city (when it cannot be obtained, the place name in the ID is used), [displayName] is the localised time zone name,
+ * and [offsetLabel] is computed at the moment the index is built (during daylight saving time it is the daylight saving offset).
  */
 data class ZoneEntry(
     val id: String,
@@ -34,8 +34,8 @@ data class ZoneEntry(
 }
 
 /**
- * 计划编辑器与计划页共用的时间显示。只管显示,存储格式不变(钟点仍是 `HH:mm`)。
- * 12/24 小时制由调用方按系统设置传入;钟点格式取界面语言的短时间格式再换成要的小时制,上午/下午放哪边跟语言走。
+ * Time display shared by the plan editor and the plans page. It only handles display, and the storage format does not change (the time is still `HH:mm`).
+ * The caller passes in the 12/24-hour clock according to system settings; the time format takes the UI language's short time format and then changes it to the wanted clock, and which side AM/PM goes on follows the language.
  */
 internal object PlanTimeFormat {
     fun to12Hour(time: LocalTime): Time12Hour {
@@ -49,7 +49,7 @@ internal object PlanTimeFormat {
         return LocalTime.of(hour12 % 12 + if (isPm) 12 else 0, minute)
     }
 
-    /** [locale] 的钟点格式,换成 [use24Hour] 要的小时制;引号里的字面文字(如加拿大法语的 'h')原样保留。 */
+    /** The time format of [locale], changed to the clock wanted by [use24Hour]; literal text inside quotes (such as the 'h' in Canadian French) is kept as it is. */
     fun timePattern(locale: Locale, use24Hour: Boolean): String {
         val base = DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, IsoChronology.INSTANCE, locale)
         val hasDayPeriod = unquoted(base).any { it in DAY_PERIOD }
@@ -95,14 +95,14 @@ internal object PlanTimeFormat {
     fun formatTime(time: LocalTime, use24Hour: Boolean, locale: Locale): String =
         DateTimeFormatter.ofPattern(timePattern(locale, use24Hour), locale).format(time)
 
-    /** 12 小时制下,这种语言把上午/下午写在小时前面(选择器据此排滚轮)。 */
+    /** In the 12-hour clock, whether this language writes AM/PM before the hour (the picker uses this to order the wheels). */
     fun dayPeriodFirst(locale: Locale): Boolean {
         val p = unquoted(timePattern(locale, use24Hour = false))
         val a = p.indexOf('a')
         return a >= 0 && a < p.indexOf('h')
     }
 
-    /** 本地化的「上午」「下午」,下标 0 是上午。 */
+    /** Localised "AM" and "PM", index 0 is AM. */
     fun amPm(locale: Locale): List<String> = DateFormatSymbols.getInstance(locale).amPmStrings.toList()
 
     fun formatFriendlyDate(date: LocalDate, today: LocalDate, todayLabel: String, tomorrowLabel: String, locale: Locale): String =
@@ -125,8 +125,8 @@ internal object PlanTimeFormat {
     }
 
     /**
-     * 选择器里可选的时区:地理区域下的 IANA 编号和 UTC,不列 Etc/、SystemV/、US/ 这类别名;按此刻偏移、再按城市排。
-     * 城市名由 [cityName] 给(安卓上用 ICU 的本地化城市名);整份在后台线程建一次,搜索只在这份里筛。
+     * Time zones that can be chosen in the picker: IANA IDs under geographic regions and UTC, without aliases like Etc/, SystemV/, US/; sorted by current offset and then by city.
+     * City names are given by [cityName] (on Android the ICU localised city name); the whole list is built once on a background thread, and search filters only within it.
      */
     fun zoneIndex(
         locale: Locale,
@@ -149,8 +149,8 @@ internal object PlanTimeFormat {
         .toList()
 
     /**
-     * 按编号、城市、时区名筛;输入的是偏移(「+8」「GMT+8」「UTC+5:30」「+08:00」)时按偏移精确筛,
-     * 「+1」不会把 +10、+11 也带出来。当前选中的排第一。
+     * Filter by ID, city and time zone name; when the input is an offset ("+8", "GMT+8", "UTC+5:30", "+08:00") filter exactly by offset,
+     * so "+1" does not also bring out +10 and +11. The currently selected one is first.
      */
     fun searchZones(index: List<ZoneEntry>, query: String, preferredZoneId: String): List<ZoneEntry> {
         val q = query.trim().lowercase(Locale.ROOT)
@@ -170,12 +170,12 @@ internal object PlanTimeFormat {
         "Africa/", "America/", "Antarctica/", "Arctic/", "Asia/", "Atlantic/", "Australia/", "Europe/", "Indian/", "Pacific/",
     )
 
-    /** 中日韩的 12 小时制把上午/下午写在前面(「上午9:05」)。只在这种语言默认 24 小时制、要补上午/下午时用。 */
-    private fun dayPeriodLeads(locale: Locale) = locale.language in setOf("zh", "ja", "ko")
+    /** In the 12-hour clock, East Asian languages (Japanese, Korean) write AM/PM first (e.g. "AM 9:05"). Used only when such a language defaults to the 24-hour clock and AM/PM has to be added. */
+    private fun dayPeriodLeads(locale: Locale) = locale.language in setOf("ja", "ko")
 
     private val OFFSET_QUERY = Regex("""^(?:gmt|utc)?\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?$""")
 
-    /** 「+8」「gmt-5」「utc+5:30」「+0545」→ 偏移秒数;不像偏移的返回 null。 */
+    /** "+8", "gmt-5", "utc+5:30", "+0545" -> offset in seconds; returns null for anything that does not look like an offset. */
     internal fun parseOffsetQuery(query: String): Int? {
         val m = OFFSET_QUERY.matchEntire(query.trim().lowercase(Locale.ROOT)) ?: return null
         val hours = m.groupValues[2].toInt()

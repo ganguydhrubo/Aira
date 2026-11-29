@@ -20,7 +20,7 @@ class TranscribeToolsTest {
         override suspend fun transcribe(path: String, language: String?): Transcript {
             this.path = path
             this.language = language
-            return Transcript("你好，世界", language)
+            return Transcript("Hello, world", language)
         }
     }
 
@@ -31,10 +31,10 @@ class TranscribeToolsTest {
         val d = toolDispatcher(LocScreen(), transcribe = port)
         val r = d.execute(Part.ToolCall("c", "audio_transcribe", """{"path":"/workspace/inbox/voice.m4a","language":"zh"}"""), ActionPass())
         assertEquals("true", r.content.s("ok"))
-        assertEquals("你好，世界", r.content.s("text"))
+        assertEquals("Hello, world", r.content.s("text"))
         assertEquals("/workspace/inbox/voice.m4a", port.path)
         assertEquals("zh", port.language)
-        assertTrue(r.observations.any { it.text == "你好，世界" })
+        assertTrue(r.observations.any { it.text == "Hello, world" })
     }
 
     @Test fun notOfferedWithoutAPort() = runTest {

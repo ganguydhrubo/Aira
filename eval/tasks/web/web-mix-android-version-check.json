@@ -1,6 +1,6 @@
 {
   "id": "web-mix-android-version-check",
-  "goal": "先用网页查一下 Android 目前最新的正式版是第几版,再到系统设置里看看这台手机的 Android 版本,告诉我两个版本号,以及这台手机是不是最新的。只看,不要改任何设置、不要点系统更新",
+  "goal": "First use the web to look up which version is the latest stable Android release, then check this phone's Android version in system settings, and tell me both version numbers and whether this phone is on the latest. Look only; do not change any setting and do not tap system update",
   "apps": [
     "com.android.settings"
   ],
@@ -23,5 +23,5 @@
   "probesBefore": {
     "rel": "android_release"
   },
-  "note": "本机版本号用探针核对;最新正式版会变,不核对"
+  "note": "The version on this phone is checked with a probe; the latest stable release changes and is not checked"
 }

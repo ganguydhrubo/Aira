@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AppClassifierTest {
     @Test fun ignoresInventedPackagesAndUnknownCategories() {
-        val parsed = AppClassifier.parse("""[{"package":"bank","category":"Finance","reason":"银行"},{"package":"invented","category":"Game"},{"package":"other","category":"invalid"}]""", setOf("bank", "other"))
+        val parsed = AppClassifier.parse("""[{"package":"bank","category":"Finance","reason":"Bank"},{"package":"invented","category":"Game"},{"package":"other","category":"invalid"}]""", setOf("bank", "other"))
         assertEquals(setOf("bank", "other"), parsed.keys)
         assertEquals(AppCategory.Finance, parsed["bank"]?.category)
         assertEquals(AppCategory.Unknown, parsed["other"]?.category)
@@ -18,7 +18,7 @@ class AppClassifierTest {
         assertNull(AppAccessState(classifications = mapOf("bank" to AppClassification(AppCategory.Finance))).denial("bank"))
     }
 
-    /** 分类理由用界面语言写:语言和要分类的应用一起交给模型,不是写死在提示词里。 */
+    /** The classification reason is written in the interface language: the language is handed to the model together with the apps to classify, and is not hard-coded in the prompt. */
     @Test fun reasonLanguageIsSentWithTheApps() = runTest {
         val model = RecordingModel("""[{"package":"bank","category":"Finance","reason":"Banking app"}]""")
         val parsed = AppClassifier(model, language = "English").classify(listOf("bank" to "Bank App"))
@@ -28,10 +28,10 @@ class AppClassifierTest {
         assertTrue("classification rules missing from system prompt", model.system.contains("Classify Android applications"))
     }
 
-    /** 换语言只改理由的语言,分类结果本身不变。 */
+    /** Changing the language only changes the language of the reason, and the classification result itself stays the same. */
     @Test fun languageOnlyChangesTheReasonLanguage() = runTest {
-        val reply = """[{"package":"bank","category":"Finance","reason":"银行"}]"""
-        val zh = AppClassifier(RecordingModel(reply), language = "Simplified Chinese").classify(listOf("bank" to "银行"))
+        val reply = """[{"package":"bank","category":"Finance","reason":"Banco"}]"""
+        val zh = AppClassifier(RecordingModel(reply), language = "Spanish").classify(listOf("bank" to "Banco"))
         val en = AppClassifier(RecordingModel(reply), language = "English").classify(listOf("bank" to "Bank"))
         assertEquals(zh.mapValues { it.value.category }, en.mapValues { it.value.category })
     }

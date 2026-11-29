@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** README 的服务商预设段按源码逐条读出;这里拿真对象对照,源码写法变了、读法跟不上时失败。 */
+/** The README provider preset section is read out entry by entry from the source; the real objects are compared here, and it fails when the source form changes and the reader does not keep up. */
 class ReadmePresetsTest {
     @Test fun sourceReadingMatchesProviderPresets() {
         val source = File("../${ReadmeSections.PRESETS_SOURCE}").readText()

@@ -63,7 +63,7 @@ class VoiceCatalogStoreTest {
         store.setCallStyle(idleMinutes = VoiceSelections.NEVER_IDLE)
         assertEquals(VoiceSelections.NEVER_IDLE, VoiceCatalogStore(backend).state.value.selections.idleMinutes)
         store.setCallStyle(bargeIn = false)
-        assertEquals("改别的不碰它", VoiceSelections.NEVER_IDLE, store.state.value.selections.idleMinutes)
+        assertEquals("changing something else does not touch it", VoiceSelections.NEVER_IDLE, store.state.value.selections.idleMinutes)
     }
 
     @Test
@@ -214,16 +214,16 @@ class VoiceCatalogStoreTest {
 
         assertTrue(store.setFallback(VoiceCapability.STT, 0, b))
         assertTrue(store.setFallback(VoiceCapability.STT, 1, c))
-        assertFalse("链头不能当自己的备援", store.setFallback(VoiceCapability.STT, 2, sttRef))
-        assertFalse("流式识别进不了链", store.setFallback(VoiceCapability.STT, 2, VoiceModelRef("svc", "live", VoiceCapability.STT)))
-        assertFalse("能力不对", store.setFallback(VoiceCapability.STT, 2, ttsRef))
+        assertFalse("the chain head cannot be its own fallback", store.setFallback(VoiceCapability.STT, 2, sttRef))
+        assertFalse("streaming recognition cannot enter the chain", store.setFallback(VoiceCapability.STT, 2, VoiceModelRef("svc", "live", VoiceCapability.STT)))
+        assertFalse("wrong capability", store.setFallback(VoiceCapability.STT, 2, ttsRef))
         assertTrue(store.moveFallback(VoiceCapability.STT, 1, 0))
         assertFalse(store.moveFallback(VoiceCapability.STT, 1, 2))
         assertTrue(store.setFallback(VoiceCapability.TTS, 0, VoiceModelRef("svc", "b", VoiceCapability.TTS)))
         assertEquals(listOf(c, b), VoiceCatalogStore(backend).state.value.selections.sttFallbacks)
 
         store.setSttSelection(SttSelection.Model(c))
-        assertEquals("新链头从链里拿掉", listOf(b), store.state.value.selections.sttFallbacks)
+        assertEquals("the new chain head is removed from the chain", listOf(b), store.state.value.selections.sttFallbacks)
 
         store.deleteModel(VoiceModelRef("svc", "b", VoiceCapability.STT))
         val after = VoiceCatalogStore(backend).state.value.selections
@@ -307,7 +307,7 @@ class VoiceCatalogStoreTest {
         assertEquals(VoiceModelOrigin.Builtin, model.origin)
         assertTrue(OnDeviceCatalog.isOnDevice(OnDeviceCatalog.ref("sense")))
         assertFalse(OnDeviceCatalog.isOnDevice(sttRef))
-        // 再装一个包:同一个服务,不重复
+        // Install another pack: the same service, not duplicated
         store.installVoicePack(testPackEntry("whisper"))
         assertEquals(1, store.state.value.services.size)
         assertEquals(2, store.state.value.models.size)
@@ -321,7 +321,7 @@ class VoiceCatalogStoreTest {
 
         store.removeVoicePack("sense")
 
-        assertEquals("删掉选中的语音包回到「自动」,不是「关闭」", SttSelection.Auto, store.state.value.selections.stt)
+        assertEquals("deleting the chosen voice pack goes back to \"Automatic\", not \"Off\"", SttSelection.Auto, store.state.value.selections.stt)
         assertTrue(store.state.value.models.isEmpty())
     }
 
@@ -338,7 +338,7 @@ class VoiceCatalogStoreTest {
         store.removeVoicePack("sense")
 
         assertTrue(store.state.value.selections.sttFallbacks.isEmpty())
-        assertEquals("没选它的不动", SttSelection.Model(sttRef), store.state.value.selections.stt)
+        assertEquals("one that did not choose it is untouched", SttSelection.Model(sttRef), store.state.value.selections.stt)
     }
 
     @Test
@@ -366,7 +366,7 @@ class VoiceCatalogStoreTest {
                 setSttSelection(SttSelection.Model(OnDeviceCatalog.ref("sense")))
                 assertTrue(setFallback(VoiceCapability.STT, 0, sttRef))
             }
-            // 从备份恢复:目录快照在,voice-models/ 不在
+            // Restore from a backup: the catalog snapshot is there, and voice-models/ is not
             val restored = VoiceCatalogStore(backend)
             val adapter = testOnDeviceAdapter(root, FakeOnDeviceBackend(), entry)
             val env = voiceTestEnvironment(
@@ -376,7 +376,7 @@ class VoiceCatalogStoreTest {
             assertEquals(listOf(sttRef), restored.state.value.selections.sttFallbacks)
             assertThrows(VoiceModelError.PackMissing::class.java) { env.stt.spec(OnDeviceCatalog.ref("sense")) }
 
-            // 文件回来了:不用重新选
+            // The files are back: no need to choose again
             installTestPack(root, entry)
             assertEquals(SpeechEngineSpec.OnDevice("sense"), env.stt.spec(OnDeviceCatalog.ref("sense")))
             assertEquals(SttSelection.Model(OnDeviceCatalog.ref("sense")), restored.state.value.selections.stt)

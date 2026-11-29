@@ -30,49 +30,49 @@ import okio.ByteString
 import okio.ByteString.Companion.toByteString
 
 /**
- * 文字控制帧 + 二进制 PCM 音频的流式识别(自建 Fun-ASR、百炼实时识别)。
- * 各家只在 [LiveAsrProtocol] 里不同:开场发什么、收尾发什么、怎么读服务端的消息;连接、上传、等终结果都在这里。
+ * Streaming recognition with text control frames + binary PCM audio (self-hosted Fun-ASR, Bailian real-time recognition).
+ * Each provider differs only in [LiveAsrProtocol]: what to send at the opening, what to send at the end, and how to read the server's messages; connecting, uploading and waiting for the final result are all here.
  */
 internal interface LiveAsrProtocol {
-    /** 连上后先发的文字消息;发完等 [LiveAsrUpdate.Started] 才开始送音频。 */
+    /** The text messages sent first after connecting; after sending, wait for [LiveAsrUpdate.Started] before starting to send audio. */
     fun opening(): List<String>
 
-    /** 录音结束、最后一包音频送完后发的文字消息;之后等 [LiveAsrUpdate.Ended]。 */
+    /** The text message sent after recording ends and the last audio packet is sent; after it, wait for [LiveAsrUpdate.Ended]. */
     fun closing(): List<String>
 
-    /** 两包音频之间至少隔多少毫秒;0 表示来多少送多少(连上前攒下的音频尽快追上)。 */
+    /** The minimum milliseconds between two audio packets; 0 means send as much as arrives (audio gathered before connecting catches up as fast as possible). */
     val packetGapMs: Long get() = 0
 
-    /** 读一条服务端消息(二进制消息按 UTF-8 文字读)。服务端报错时抛 [LiveAsrError]。 */
+    /** Reads one server message (a binary message is read as UTF-8 text). Throws [LiveAsrError] when the server reports an error. */
     fun read(message: String): LiveAsrUpdate
 }
 
 internal sealed interface LiveAsrUpdate {
-    /** 服务端准备好收音频了。 */
+    /** The server is ready to receive audio. */
     data object Started : LiveAsrUpdate
 
-    /** 到此刻的全文:[stable] 是已经定下的句子,[tail] 是还在变的那句。每次都是整份替换,不是增量。 */
+    /** The full text up to now: [stable] is the settled sentences, and [tail] is the sentence still changing. Each one is a whole replacement, not an increment. */
     data class Text(val stable: String, val tail: String) : LiveAsrUpdate
 
-    /** 这次识别结束;[text] 为 null 时用最后一次 [Text] 的全文。 */
+    /** This recognition ended; when [text] is null the full text of the last [Text] is used. */
     data class Ended(val text: String? = null) : LiveAsrUpdate
 
-    /** 心跳、确认之类,不改文字。 */
+    /** Heartbeat, acknowledgement and the like, not changing the text. */
     data object None : LiveAsrUpdate
 }
 
-/** 服务端报的错:只带错误码,不带服务端原话(可能回显凭据或说的话)。[auth] 是鉴权、额度一类,界面指去设置。 */
+/** An error the server reported: carries only the error code, not the server's original words (which may echo credentials or what was said). [auth] is authentication, quota and the like, and the UI points to settings. */
 internal class LiveAsrError(val code: String, val auth: Boolean = false) : IOException("ASR error $code")
 
 internal interface LiveAsrSocket {
-    /** 服务端的消息;连接断了就关上(异常断开时带着原因)。 */
+    /** The server's messages; closed when the connection drops (with the reason when it dropped abnormally). */
     val incoming: ReceiveChannel<String>
     fun sendText(text: String)
     fun sendAudio(pcm: ByteArray)
     fun close()
 }
 
-/** 独立的 OkHttp WebSocket:不跟随重定向(凭据只发往填的那个地址),读不设超时(说话时可能很久没有结果)。 */
+/** A standalone OkHttp WebSocket: it does not follow redirects (credentials are sent only to the address filled in), and the read has no timeout (there may be no result for a long time while speaking). */
 internal class LiveAsrTransport(private val client: OkHttpClient = http) {
     suspend fun connect(url: String, headers: Map<String, String> = emptyMap()): LiveAsrSocket {
         val ready = CompletableDeferred<Unit>()
@@ -123,31 +123,36 @@ internal class LiveAsrTransport(private val client: OkHttpClient = http) {
 }
 
 /**
- * 边说边转时告诉服务说的是哪种语言;[Auto] 不指定,由服务自己判断。存的是 [code](也是百炼 `language_hints` 用的语言代码),
- * 只能往后加。自建 Fun-ASR 服务的提示词按中文语言名写(「语音转写成中文」),所以另有 [funAsrName]。
- * 服务能不能识别某种语言取决于它跑的模型(Fun-ASR-Nano 只有中、英、日,多语种版本更多)。
+ * Tells the service which language is being spoken while live transcription runs; [Auto] sends nothing and lets the service decide.
+ * What is stored is [code] (also the language code Bailian uses for `language_hints`); entries may only be appended.
+ * The self-hosted Fun-ASR service is told the language by its English name, which is [funAsrName].
+ * Whether a service can recognise a language depends on the model it runs.
  */
 enum class AsrLanguage(val code: String, val funAsrName: String) {
     Auto("", ""),
-    Chinese("zh", "中文"),
-    English("en", "英文"),
-    Japanese("ja", "日文"),
-    Cantonese("yue", "粤语"),
-    Korean("ko", "韩文"),
+    English("en", "English"),
+    Japanese("ja", "Japanese"),
+    Korean("ko", "Korean"),
     ;
 
     companion object {
-        /** 读不出来、不认识的一律当 [Auto],不让整条选择失效。 */
+        /** Anything unreadable or unknown becomes [Auto], so one bad value never invalidates the whole choice. */
         fun of(code: String?): AsrLanguage = entries.firstOrNull { it.code == code } ?: Auto
     }
 }
 
-/** 拼文字:前后两段都是拉丁字母或数字时中间补一个空格,中文直接接上。 */
+/**
+ * Joins text: when both sides are Latin letters or digits a space is added in between, and also after Latin sentence
+ * punctuation (". ", "? "...) before a Latin word; CJK text is joined directly.
+ */
 internal fun joinAsr(parts: List<String>): String = parts.filter(String::isNotEmpty).fold("") { acc, s ->
-    if (acc.isNotEmpty() && acc.last().isLetterOrDigit() && acc.last().code < 128 && s.first().isLetterOrDigit() && s.first().code < 128) "$acc $s" else acc + s
+    val nextLatin = s.first().isLetterOrDigit() && s.first().code < 128
+    val prevLatin = acc.isNotEmpty() && acc.last().isLetterOrDigit() && acc.last().code < 128
+    val prevStop = acc.isNotEmpty() && acc.last() in ".!?,;:"
+    if (nextLatin && (prevLatin || prevStop)) "$acc $s" else acc + s
 }
 
-/** 小端 PCM16。 */
+/** Little-endian PCM16. */
 internal fun pcmBytes(pcm: ShortArray, size: Int = pcm.size): ByteArray {
     val data = ByteBuffer.allocate(size * 2).order(ByteOrder.LITTLE_ENDIAN)
     for (i in 0 until size) data.putShort(pcm[i])
@@ -155,9 +160,9 @@ internal fun pcmBytes(pcm: ShortArray, size: Int = pcm.size): ByteArray {
 }
 
 /**
- * 一次按住说话:录音和上传、收结果同时进行;松开后送完剩下的音频和收尾消息,等服务端说结束才给 Final。
- * 断开、超时都算失败,不把没收完的中间结果当最终文字交出去(交出去的字会接着发给模型)。
- * 按住多久都行([unlimited]):只有连接、等开始、等终结果各有时限,整次会话不设上限。
+ * One hold-to-talk: recording and uploading and receiving results go on at the same time; after release the remaining audio and the closing message are sent, and Final is given only after the server says it ended.
+ * A disconnect or timeout counts as failure, and an unfinished intermediate result is not handed out as the final text (handed-out words would be sent on to the model).
+ * Held for as long as you like ([unlimited]): only connecting, waiting for the start and waiting for the final result each have a time limit, and the whole session has no cap.
  */
 internal class LiveSpeech(
     private val recorder: StreamingRecorder,
@@ -171,7 +176,7 @@ internal class LiveSpeech(
     private val out = SessionEvents()
     override val events: Flow<SpeechEvent> = out.flow
     override val live = true
-    // 边说边传、不攒整段录音:按住多久都行
+    // Uploaded as it is spoken, with no whole recording gathered: held for as long as you like
     override val unlimited = true
     private var work: Job? = null
     private var levels: Job? = null
@@ -194,7 +199,7 @@ internal class LiveSpeech(
                 socket = connection
                 protocol.opening().forEach(connection::sendText)
                 var text = LiveAsrUpdate.Text("", "")
-                // 服务端确认前不送音频;这期间的录音留在录音器的队列里
+                // No audio is sent before the server confirms; recording during this time stays in the recorder's queue
                 withTimeout(connectTimeoutMs) {
                     while (true) {
                         when (val u = protocol.read(connection.incoming.receive())) {
@@ -286,15 +291,15 @@ internal class LiveSpeech(
     }
 
     companion object {
-        /** 100 ms 一包(16 kHz 单声道)。 */
+        /** 100 ms per packet (16 kHz mono). */
         const val PACKET_SAMPLES = 1600
     }
 }
 
 /**
- * 不说话只走开场:连得上、服务端回了「开始」(地址、鉴权、模型都认)就算通,随后发收尾消息、断开。
- * 设置页保存前用,不送音频,不产生识别时长;不等服务端对空识别的收尾回应(各家对没有音频的识别怎么收尾不一定)。
- * 失败抛 [LiveAsrError]、[ModelError] 或 IOException。
+ * Speak nothing and run only the opening: if it connects and the server replies "started" (the address, authentication and model are all recognised) it counts as working, then the closing message is sent and it disconnects.
+ * Used before saving on the settings page, sending no audio and producing no recognition duration; it does not wait for the server's closing reply to an empty recognition (how each provider ends a recognition with no audio is not certain).
+ * On failure it throws [LiveAsrError], [ModelError] or IOException.
  */
 internal suspend fun probeLiveAsr(protocol: LiveAsrProtocol, connect: suspend () -> LiveAsrSocket, timeoutMs: Long = 8_000) {
     withTimeout(timeoutMs) {

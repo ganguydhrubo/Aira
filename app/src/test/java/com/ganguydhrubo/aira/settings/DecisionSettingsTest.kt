@@ -71,7 +71,7 @@ class DecisionSettingsTest {
             config to "",
             config to "key with spaces",
             config to "key\r\nheader",
-            config to "秘密",
+            config to "secret",
         )
         invalid.forEach { (c, k) ->
             try { s.save(c, k); fail("Invalid configuration was accepted") } catch (_: IllegalArgumentException) { }

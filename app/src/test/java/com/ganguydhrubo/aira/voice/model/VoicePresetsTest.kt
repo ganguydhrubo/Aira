@@ -89,7 +89,7 @@ class VoicePresetsTest {
         )
         assertEquals("zh_female", plan.models.first { it.id == "speak" }.tts?.voice)
         assertEquals("marin2", plan.models.first { it.id == "live" }.realtime?.speaker)
-        // 没填的:朗读不记音色(官方地址有它自己的默认),实时语音用协议的默认音色
+        // Not filled in: read-aloud does not record a voice (the official address has its own default), and real-time voice uses the protocol's default voice
         val bare = VoicePresets.plan(VoicePreset.OpenAiCompatible("", "https://api.example.com/v1", "k", ttsModel = "speak", realtimeModel = "live"))
         assertEquals("", bare.models.first { it.id == "speak" }.tts?.voice)
         assertEquals(com.ganguydhrubo.aira.calls.OpenAiCallProtocol.VOICE, bare.models.first { it.id == "live" }.realtime?.speaker)
@@ -130,7 +130,7 @@ class VoicePresetsTest {
         val account = catalog.state.value.services.single { it.id == ref.serviceId }.account as VoiceAccount.VoiceOwned
         assertTrue(account.secretId, VoiceCredentialStore.validSecretId(account.secretId))
         assertEquals("k", store.read(account.secretId)?.apiKey)
-        // 同一个地址再存一次(换 Key)还是那一个服务、那一个凭据编号
+        // Storing the same address again (changing the key) is still the same service and the same credential ID
         val again = VoicePresets.plan(VoicePreset.OpenAiCompatible("", "https://api.example.com/v1/", "k2", ttsModel = "speak"))
         assertEquals(plan.service, again.service)
     }
@@ -146,8 +146,8 @@ class VoicePresetsTest {
     }
 
     @Test fun `the ids saved data hangs on are exactly these`() {
-        // 目录和凭据存储按这些编号找已存的服务和 Key。算法(或凭据编号允许的字符)一改,
-        // 同一个地址就换了编号,已存的 Key 找不到:这里把具体的值钉住,要改先想好怎么迁移。
+        // The catalog and the credential store look up the stored service and key by these IDs. If the algorithm (or the characters a credential ID allows) changes,
+        // the same address gets a different ID, and a stored key cannot be found: the concrete values are pinned here, and before changing them first think how to migrate.
         val plan = VoicePresets.plan(VoicePreset.OpenAiCompatible("", "http://192.168.1.5:8000/v1", "k", sttModel = "m"))
         assertEquals("compat:192.168.1.5:8000/v1", plan.service.id)
         assertEquals("preset:compat:192.168.1.5:8000_v1.3c022df15ad7", (plan.service.account as VoiceAccount.VoiceOwned).secretId)
@@ -181,7 +181,7 @@ class VoicePresetsTest {
     @Test fun `self hosted keeps the recognition language chosen, automatic by default`() {
         fun language(preset: VoicePreset.SelfHostedStt) = VoicePresets.plan(preset).models.single().stt?.language
         assertEquals("", language(VoicePreset.SelfHostedStt("192.168.1.5:10095")))
-        assertEquals("yue", language(VoicePreset.SelfHostedStt("192.168.1.5:10095", com.ganguydhrubo.aira.voice.AsrLanguage.Cantonese)))
+        assertEquals("ko", language(VoicePreset.SelfHostedStt("192.168.1.5:10095", com.ganguydhrubo.aira.voice.AsrLanguage.Korean)))
     }
 
     @Test fun `self hosted needs no account`() {

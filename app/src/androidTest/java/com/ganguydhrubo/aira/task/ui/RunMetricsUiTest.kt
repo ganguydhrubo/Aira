@@ -17,10 +17,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 「查看过程」顶上的小结一行和开发者选项里的运行统计页(不用真机任务)。 */
+/** The one-line summary at the top of "See how it went" and the run statistics page in developer options (no real-device task used). */
 @RunWith(AndroidJUnit4::class)
 class RunMetricsUiTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -31,7 +31,7 @@ class RunMetricsUiTest {
         compose.onNodeWithText(RunMetricsCopy.summaryLine(m)).assertIsDisplayed()
         compose.onNodeWithTag("run-metrics-summary").performClick()
         compose.onNodeWithText(RunMetricsCopy.MODEL).assertIsDisplayed()
-        compose.onNodeWithText("9 步").assertIsDisplayed()
+        compose.onNodeWithText("9 steps").assertIsDisplayed()
     }
 
     @Test fun statsPageShowsAggregatesAndExports() {
@@ -43,8 +43,8 @@ class RunMetricsUiTest {
         var copied = 0
         compose.setContent { AiraTheme { RunStatsContent(stats, 1, { range = it }, onCopy = { copied++ }, onShare = {}, onBack = {}) } }
         compose.onNodeWithText(RunMetricsCopy.STATS_TITLE).assertIsDisplayed()
-        compose.onNodeWithText("50%（1/2）").assertExists()
-        compose.onNodeWithText("20 秒").assertExists()
+        compose.onNodeWithText("50% (1/2)").assertExists()
+        compose.onNodeWithText("20 s").assertExists()
         compose.onNodeWithTag("run-stats-range-100").performClick()
         assertEquals(2, range)
         compose.onNodeWithTag("run-stats-copy").performScrollTo().performClick()

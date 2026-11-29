@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# doc —— 给插件的技能用：把插件目录下的说明文档打印出来（App 里没有 cat 之外的读物，统一走这里）。
-# 本来想用 cat，留着这个占位是为了以后文档变多时能按章节取；现在只支持整篇。
+# doc: for the plugin's skill: prints a documentation file from the plugin directory (the app has no reader other than cat, so everything goes through here).
+# cat was the original idea; this placeholder is kept so that sections can be fetched when the docs grow; for now only whole documents are supported.
 set -u
 ARGS="${1:-${AIRA_ARGS_FILE:-}}"
 NAME=$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([a-z_]*\)".*/\1/p' "$ARGS" 2>/dev/null | head -n 1)
@@ -8,7 +8,7 @@ NAME=$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([a-z_]*\)".*/\1/p' "$ARGS" 
 DIR="$(dirname "$0")/../docs"
 FILE="$DIR/$NAME.md"
 if [ ! -f "$FILE" ]; then
-  printf '{"ok":false,"error":"not_found","message":"没有这个文档：%s（可用：translate-setup）"}\n' "$NAME"
+    printf '{"ok":false,"error":"not_found","message":"No such document: %s (available: translate-setup)"}\n' "$NAME"
   exit 0
 fi
 printf '{"ok":true,"name":"%s","text":"' "$NAME"

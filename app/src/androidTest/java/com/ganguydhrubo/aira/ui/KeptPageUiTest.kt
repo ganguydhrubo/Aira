@@ -24,14 +24,14 @@ import org.junit.runner.RunWith
 import com.ganguydhrubo.aira.chat.ui.KeptLine
 import com.ganguydhrubo.aira.chat.ui.draft
 
-/** 留在后台运行的那一页在界面上:对话里那一行、胶囊、展开的卡片(实时画面、剩余时间、来源对话、两个按钮)。 */
+/** The page kept running in the background, in the UI: the row in the conversation, the capsule, and the expanded card (live view, time left, source conversation, two buttons). */
 @RunWith(AndroidJUnit4::class)
 class KeptPageUiTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
-    private val page = KeptPage(1, "c1", "r1", "把这门课点开,从第 3 节开始播,挂着别关", "course.example.com", null, "第 3 节",
+    private val page = KeptPage(1, "c1", "r1", "Open this course, play from lesson 3 and leave it running", "course.example.com", null, "Lesson 3",
         System.currentTimeMillis(), System.currentTimeMillis() + 2 * 3_600_000L - 30_000)
     private val calls = mutableListOf<String>()
     private val actions = object : CardActions {
@@ -57,8 +57,8 @@ class KeptPageUiTest {
     @Test fun chatRowShowsHostTimeAndCloses() {
         var closed = 0
         compose.setContent { AiraTheme(dark = false, reduceMotion = true) { KeptLine(page) { closed++ } } }
-        compose.onNodeWithText("这一页保持在后台运行").assertIsDisplayed()
-        compose.onNodeWithText("course.example.com · 2 小时后自动关").assertIsDisplayed()
+        compose.onNodeWithText("This page keeps running in the background").assertIsDisplayed()
+        compose.onNodeWithText("course.example.com · closes in 2 h").assertIsDisplayed()
         compose.onNodeWithTag("kept-close").performClick()
         assertEquals(1, closed)
     }
@@ -66,10 +66,10 @@ class KeptPageUiTest {
     @Test fun capsuleSaysBackgroundPageRunning() {
         compose.setContent {
             AiraTheme(dark = false, reduceMotion = true) {
-                CapsuleContent(CapsuleView.Shown(CapsuleKind.KeptPage, "后台网页运行中", conversationId = "c1", pill = true), onTap = {}, onStop = {}, onHandBack = {})
+                CapsuleContent(CapsuleView.Shown(CapsuleKind.KeptPage, "Background page running", conversationId = "c1", pill = true), onTap = {}, onStop = {}, onHandBack = {})
             }
         }
-        compose.onNodeWithText("后台网页运行中").assertIsDisplayed()
+        compose.onNodeWithText("Background page running").assertIsDisplayed()
         compose.onNodeWithTag("capsule-live-dot", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -80,13 +80,13 @@ class KeptPageUiTest {
                 CapsuleCard(CardView.Kept(page), frame, zoomed = false, actions = actions, elapsed = { null }, height = 520.dp)
             }
         }
-        compose.onNodeWithText("后台网页").assertIsDisplayed()
-        compose.onNodeWithText("还剩 2 小时").assertIsDisplayed()
+        compose.onNodeWithText("Background page").assertIsDisplayed()
+        compose.onNodeWithText("2 h left").assertIsDisplayed()
         compose.onNodeWithTag("kept-live").assertIsDisplayed()
         compose.onNodeWithText("course.example.com").assertIsDisplayed()
-        compose.onNodeWithText("来自对话「把这门课点开", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("实时画面", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("打开对话").performClick()
+        compose.onNodeWithText("From the chat “Open this course", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Live view", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open chat").performClick()
         compose.onNodeWithTag("kept-close").performClick()
         assertEquals(listOf("open c1", "closeKept"), calls)
     }

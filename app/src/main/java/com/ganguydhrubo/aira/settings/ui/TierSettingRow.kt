@@ -23,7 +23,7 @@ import com.ganguydhrubo.aira.ui.components.RowChevron
 import com.ganguydhrubo.aira.ui.components.RowValue
 import com.ganguydhrubo.aira.ui.theme.AiraIcons
 
-/** 只认几档的设置(沙箱时长、上传体积、工作区空间等):一行显示当前档位,点开单选;没有「不限制」。 */
+/** Settings that only accept a few levels (sandbox duration, upload size, workspace space etc.): one row shows the current level, tap to open a single choice; there is no "Unlimited". */
 @Composable
 internal fun TierSettingRow(
     @StringRes title: Int,

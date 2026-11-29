@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.settings.ui.models
 
 import com.ganguydhrubo.aira.core.model.ListFailure
 import com.ganguydhrubo.aira.core.model.ModelRole
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.settings.AesGcmKeyCipher
 import com.ganguydhrubo.aira.settings.ProviderConfig
 import com.ganguydhrubo.aira.settings.ProviderPresets
@@ -28,9 +28,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** 对着本地服务核对目录请求与用户单独确认的模型试调用。 */
+/** Checks the catalog request and the user's separately confirmed trial call of a model against a local service. */
 class ModelSetupNetworkTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
     @get:Rule val tmp = TemporaryFolder()
 
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -78,7 +78,7 @@ class ModelSetupNetworkTest {
 
         runBlocking {
             vm.saveWithoutTest()
-            // 第一家服务商一出现，表单就可能隐藏；保存手填模型并重置表单后才回到 Idle。
+            // As soon as the first provider appears the form may be hidden; it only goes back to Idle after the hand-entered model is saved and the form is reset.
             withTimeout(15_000) { vm.state.first { !it.showForm && it.form.test == ListState.Idle } }
         }
         val saved = store.providers.value.single()
@@ -102,8 +102,8 @@ class ModelSetupNetworkTest {
     }
 
     /**
-     * 已经有主模型时保存服务商只发一次 GET;之后每次换主模型只对那一个模型发一次请求,没通过原来的主模型不变;
-     * 核实过的模型不再发请求。
+     * When a main model already exists, saving a provider sends only one GET; after that, each switch of main model sends one request for that one model only, and if it fails the original main model is unchanged;
+     * models already verified get no more requests.
      */
     @Test fun savingWithAMainSendsOnlyTheCatalogRequestAndEachMainChoiceProbesOnce() {
         server.enqueue(modelList("gpt-x", "gpt-y", "tts-z"))
@@ -123,7 +123,7 @@ class ModelSetupNetworkTest {
         assertEquals(setOf("gpt-y"), store.provider(saved.id)?.verifiedModels)
         vm.pickAndWait(ModelRole.Main, saved.id, "gpt-x")
         assertTrue(vm.state.value.manualPick[saved.id] is ListState.Failed)
-        assertEquals("没通过不换", "gpt-y", store.configFor(ModelRole.Main)?.model)
+        assertEquals("A failed check does not switch", "gpt-y", store.configFor(ModelRole.Main)?.model)
 
         val requests = List(server.requestCount) { server.takeRequest() }
         assertEquals(listOf("GET /models", "POST /responses", "POST /responses"), requests.map { "${it.method} ${it.path}" })
@@ -132,7 +132,7 @@ class ModelSetupNetworkTest {
         assertTrue(requests[2].body.readUtf8().contains("\"model\":\"gpt-x\""))
     }
 
-    /** 手填的轻量模型对那一个模型发一次试调用;没通过,原来的轻量不动。 */
+    /** A hand-entered light model gets one trial call for that one model; if it fails, the original light model is not changed. */
     @Test fun typedLightModelIsProbedOnceAndRejectedOnFailure() {
         server.enqueue(modelList("gpt-x"))
         server.enqueue(rejected())
@@ -152,7 +152,7 @@ class ModelSetupNetworkTest {
         assertTrue(requests.last().body.readUtf8().contains("\"model\":\"gpt-typo\""))
     }
 
-    /** 第一家、还没有主模型:推荐的模型没通过时服务商照样存下、不定主模型,只发了一次试调用。 */
+    /** First provider, no main model yet: if the recommended model fails the check, the provider is still saved and no main model is set, with only one trial call sent. */
     @Test fun failedFirstProbeKeepsTheProviderWithoutAMain() {
         server.enqueue(modelList("gpt-x", "gpt-y"))
         server.enqueue(rejected())
@@ -178,7 +178,7 @@ class ModelSetupNetworkTest {
         assertEquals(listOf("/models"), List(server.requestCount) { server.takeRequest().path })
     }
 
-    /** 第一家、还没有主模型:只对推荐的那一个模型发一次试调用(走它自己的接口),通了当主模型;再测试只测确认的那个。 */
+    /** First provider, no main model yet: only the recommended model gets one trial call (through its own API), and if it works it becomes the main model; testing again tests only the confirmed one. */
     @Test fun firstProviderProbesOnlyTheRecommendedResponsesModel() {
         server.enqueue(modelList("gpt-x", "gpt-y"))
         server.enqueue(toolCall())

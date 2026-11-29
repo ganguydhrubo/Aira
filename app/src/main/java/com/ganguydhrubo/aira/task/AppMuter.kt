@@ -6,40 +6,40 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 任务期间让 Aira 屏上的 App 不出声。PLAY_AUDIO 按「包 + 用户」设([AppAudioKey]),本来那份和另一份(分身、工作资料)分开静。
+ * Keep apps on Aira's screen silent during a task. PLAY_AUDIO is set per "package + user" ([AppAudioKey]); the original and another copy (clone, work profile) are muted separately.
  *
- * - [beforeOpen]:Aira 要启动某个 App 时,发出启动之前先静上,开头几秒就没声;这一步失败先不报,等它真开出来再试。
- * - [opened]:Aira 屏上冒出一个 App(启动的目标,或从别的 App 里点开、另一份顶上来的):没静过就静,静不了记成「可能出声」。
- * - [notOpened]:启动被拒(没装、用户正用着…),提前静上又没开出来的那个马上还原,不让它在任务期间白白没声。
- * - [release]:用户接管时把这个 App 的声音还回去;之后再 [opened] 又会静上。
- * - [unmute]:用户明确恢复声音;这次任务里之后不再自动静它,即使接管交回也保持有声。
- * - [muteAgain]:用户明确再静上([unmute] 的反向);不走自动静音的判定,静上后回到自动管理。
+ * - [beforeOpen]: when Aira is about to launch an app, mute it before the launch is sent so the first few seconds are silent; if this step fails it is not reported yet, and is tried again once the app really opens.
+ * - [opened]: an app appears on Aira's screen (the launch target, or opened from another app, or another copy comes to the top): mute it if not yet muted; if it cannot be muted, record it as "may make sound".
+ * - [notOpened]: the launch was refused (not installed, the user is using it...); one that was muted early but did not open is restored at once, so it is not silent for nothing during the task.
+ * - [release]: when the user takes over, give this app's sound back; a later [opened] mutes it again.
+ * - [unmute]: the user explicitly restores sound; for the rest of this task it is not muted automatically, and stays audible even after the takeover is handed back.
+ * - [muteAgain]: the user explicitly mutes again (the reverse of [unmute]); it skips the automatic mute rules, and after muting it goes back to automatic management.
  *
- * 不碰的:Aira 自己;没有桌面入口的系统包(系统界面、选择框、权限框这一类,静了会连带系统的声音);
- * 用户此刻在主屏上看得见的(静音按包作用,静了用户手上的也没声)。设置里关掉静音时一个也不静。
- * 收尾时由 [AudioMute.restoreAll] 一起还原,包括任务中途静上的。
+ * Not touched: Aira itself; system packages with no launcher entry (system UI, pickers, permission dialogs, which would take system sound with them if muted);
+ * anything the user can see on the home screen right now (muting works per package, so the user's own copy would be silent too). When muting is turned off in settings, nothing is muted.
+ * At the end, [AudioMute.restoreAll] restores everything together, including what was muted midway through the task.
  */
 class AppMuter(
     private val audio: AudioMute,
-    /** 设置 › 任务运行的「打开的 App 静音」;每次现读,任务中途关掉也算数。 */
+    /** Settings > task running "mute opened apps"; read fresh each time, so turning it off midway counts. */
     private val enabled: () -> Boolean,
-    /** 这个包能不能静(见类说明的「不碰的」前两条)。 */
+    /** Whether this package can be muted (see the first two items of "Not touched" in the class description). */
     private val mutable: (packageName: String) -> Boolean,
-    /** 这个包([user] 那份,null 为本来那份)此刻在主屏上看得见。 */
+    /** This package ([user] copy, null for the original) is visible on the home screen right now. */
     private val onMainScreen: (packageName: String, user: Int?) -> Boolean,
-    /** 应该静却没静成:任务进度上提示「该 App 可能会出声」。 */
+    /** Should have been muted but was not: task progress shows "this app may make sound". */
     private val failed: (packageName: String) -> Unit,
 ) {
-    /** 这次任务里已静上(还没还原)的键。 */
+    /** Keys already muted (not yet restored) in this task. */
     private val muted = HashSet<String>()
 
-    /** 启动前静上、还没见它开出来的键:启动被拒时据此还原。 */
+    /** Keys muted before launch and not yet seen opening: used to restore them if the launch is refused. */
     private val early = HashSet<String>()
 
-    /** 用户明确恢复过声音的键;这次任务里不再自动静它。 */
+    /** Keys whose sound the user explicitly restored; they are not muted automatically again in this task. */
     private val unmuted = HashSet<String>()
 
-    /** 用户明确恢复过声音、还没再静上的键;小窗的声音按钮据此显示方向,只反映真实音频记录。 */
+    /** Keys whose sound the user explicitly restored and that have not been muted again; the small window's sound button uses this to show its direction, reflecting only real audio records. */
     private val _userUnmuted = MutableStateFlow<Set<String>>(emptySet())
     val userUnmuted: StateFlow<Set<String>> = _userUnmuted.asStateFlow()
 
@@ -58,7 +58,7 @@ class AppMuter(
         val key = AppAudioKey.of(packageName, user)
         early -= key
         if (key in muted || key in unmuted || !wanted(packageName)) return
-        // 用户在主屏上正用着它:不静,照实说它可能出声
+        // The user is using it on the home screen: do not mute, and say honestly that it may make sound
         if (onMainScreen(packageName, user) || !audio.mute(key)) {
             failed(packageName)
             return
@@ -73,7 +73,7 @@ class AppMuter(
         if (audio.restore(key)) muted -= key
     }
 
-    /** 还原一个 App 的声音(用户接管);还原不了返回 false,留在记录里收尾时再试。 */
+    /** Restore one app's sound (user takes over); returns false if it cannot be restored, and it stays in the records to be tried again at the end. */
     @Synchronized
     fun release(packageName: String, user: Int?): Boolean {
         val key = AppAudioKey.of(packageName, user)
@@ -84,8 +84,8 @@ class AppMuter(
     }
 
     /**
-     * 用户明确恢复声音。成功后本次任务不再自动静它;失败时保留静音与持久化记录,
-     * 重复点击可以重试,任务收尾的 restoreAll 也仍能恢复。
+     * The user explicitly restores sound. After success this task no longer mutes it automatically; on failure the mute and the persistent record are kept,
+     * a repeated tap can retry, and the restoreAll at task end can still restore it.
      */
     @Synchronized
     fun unmute(packageName: String, user: Int?): Boolean {
@@ -99,8 +99,8 @@ class AppMuter(
     }
 
     /**
-     * 用户明确再静上(小窗的反向操作)。不走自动静音的判定:显式意图优先,主屏上看得见的也静。
-     * 成功后回到自动管理,与静音台账一致、收尾照常还原;失败保留恢复状态可重试。
+     * The user explicitly mutes again (the reverse of the small window's action). It skips the automatic mute rules: explicit intent comes first, so apps visible on the home screen are muted too.
+     * After success it goes back to automatic management, consistent with the mute ledger and restored as usual at the end; on failure the restore state is kept so it can be retried.
      */
     @Synchronized
     fun muteAgain(packageName: String, user: Int?): Boolean {

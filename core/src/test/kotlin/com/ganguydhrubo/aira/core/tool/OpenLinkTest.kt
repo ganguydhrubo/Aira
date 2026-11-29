@@ -38,7 +38,7 @@ class OpenLinkTest {
     private fun call(args: String) = Part.ToolCall("c1", "phone_open_link", args)
     private fun JsonObject.s(k: String) = this[k]!!.jsonPrimitive.content
     private val listed = listOf(
-        Link("活动页", "https://example.com/a", "com.example.app"), Link("页面", "someapp://page/1"), Link("订单", "someapp://order/1"),
+        Link("Event page", "https://example.com/a", "com.example.app"), Link("Page", "someapp://page/1"), Link("Order", "someapp://order/1"),
     )
     private fun d(s: ScreenPort) = toolDispatcher(s, deepLinks = true).also { it.allowLinks(listed) }
 
@@ -95,7 +95,7 @@ class OpenLinkTest {
         assertEquals("invalid_link", d(s).execute(call("""{"action":"$a"}""")).content.s("error"))
         assertEquals("invalid_link", d(s).execute(call("""{"action":"$a","uri":"https://x.com"}""")).content.s("error"))
         assertEquals("invalid_link", d(s).execute(call("""{"action":"$a","uri":"package:not a package"}""")).content.s("error"))
-        // 其他设置页不带数据
+        // Other settings pages carry no data
         assertEquals("invalid_link", d(s).execute(call("""{"action":"android.settings.WIFI_SETTINGS","uri":"package:com.x.y"}""")).content.s("error"))
         assertTrue(s.opened.isEmpty())
         val r = d(s).execute(call("""{"action":"$a","uri":"package:com.x.y"}"""))
@@ -134,7 +134,7 @@ class OpenLinkTest {
     }
 
     @Test fun paymentLinksPassPolicy() {
-        for (u in listOf("someapp://pay?order=1", "someapp://cashier/index", "https://m.example.com/checkout?id=1", "someapp://wallet/transfer", "someapp://支付",
+        for (u in listOf("someapp://pay?order=1", "someapp://cashier/index", "https://m.example.com/checkout?id=1", "someapp://wallet/transfer", "someapp://payment",
             "someapp://wxpay/x", "otherpays://platform/1", "someapp://order/%E6%94%AF%E4%BB%98")) {
             assertNull(u, LinkPolicy.check(null, u, "com.example.app"))
         }
@@ -142,7 +142,7 @@ class OpenLinkTest {
     }
 
     @Test fun landingOnPaymentPageDoesNotRequestTakeover() = runTest {
-        val s = LinkScreen(elements = listOf("确认付款", "¥ 25.00", "立即支付"))
+        val s = LinkScreen(elements = listOf("Confirm payment", "¥ 25.00", "Pay now"))
         val r = d(s).execute(call("""{"uri":"someapp://order/1"}"""))
         assertTrue(r.content["ok"]!!.jsonPrimitive.boolean)
         assertTrue(r.content["paymentPage"]!!.jsonPrimitive.boolean)
@@ -154,13 +154,13 @@ class OpenLinkTest {
         val r = d(s).execute(call("""{"uri":"someapp://other/2"}"""))
         assertEquals("invalid_link", r.content.s("error"))
         assertTrue(r.content.s("message").contains("reference notes"))
-        // 包名也要和列出的一致
+        // The package name must also match the listed one
         assertEquals("invalid_link", d(s).execute(call("""{"uri":"https://example.com/a","package":"com.other.app"}""")).content.s("error"))
         assertEquals("invalid_link", d(s).execute(call("""{"uri":"someapp://page/1","package":"com.other.app"}""")).content.s("error"))
         assertEquals("invalid_link", toolDispatcher(s, deepLinks = true).execute(call("""{"uri":"someapp://page/1"}""")).content.s("error"))
         assertTrue(s.opened.isEmpty())
         assertTrue(d(s).execute(call("""{"uri":"someapp://page/1"}""")).content["ok"]!!.jsonPrimitive.boolean)
-        // 设置页不需要列出
+        // The settings page need not be listed
         assertTrue(toolDispatcher(s, deepLinks = true).execute(call("""{"action":"android.settings.SETTINGS"}""")).content["ok"]!!.jsonPrimitive.boolean)
     }
 

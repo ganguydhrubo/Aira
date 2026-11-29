@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 真机验收时在旁边看聊天页的前台(只读,不改动):每一轮前台(用户发的一句,或前台说的一句汇报)什么时候出现、
- * 第一个字什么时候出来、什么时候派出第一件任务、什么时候说完,说了什么、派了哪些、顶上的工具小标签;
- * 任务板(卡片和「在办」条看的那份)每变一次记一行。时刻都是 [clock] 的毫秒。
+ * Watches the foreground of the chat page from the side during real-device acceptance (read-only, changes nothing): when each turn of the foreground (a sentence from the user, or a report the foreground made) appears,
+ * when its first character comes out, when the first task is dispatched, when it finishes speaking, what it said, what it dispatched, the small tool labels on top;
+ * the task board (the copy that the cards and the "in progress" bar look at) gets one line for every change. All times are milliseconds of [clock].
  */
 internal class DeskWatch(private val ui: StateFlow<ChatUi>, private val note: (String) -> Unit, private val clock: () -> Long) {
-    /** 前台的一轮:[goal] 为空的是前台说的汇报。 */
+    /** One turn of the foreground: those with an empty [goal] are reports the foreground made. */
     class Turn(val runId: String, val goal: String, val seenAt: Long) {
         @Volatile var firstWordAt: Long? = null
         @Volatile var firstTaskAt: Long? = null
@@ -47,13 +47,13 @@ internal class DeskWatch(private val ui: StateFlow<ChatUi>, private val note: (S
         job?.cancel()
     }
 
-    /** 此刻记下的各轮,按出现先后。 */
+    /** The turns recorded so far, in order of appearance. */
     fun turns(): List<Turn> = synchronized(turns) { turns.values.toList() }
 
-    /** 此刻的任务板。 */
+    /** The task board right now. */
     fun board(): List<DeskTaskView> = synchronized(turns) { board }
 
-    /** 在 [after] 之后出现的、用户说 [text] 的那一轮。 */
+    /** The turn after [after] in which the user said [text]. */
     fun turnFor(text: String, after: Set<String>): Turn? = turns().firstOrNull { it.runId !in after && it.goal == text }
 
     private fun observe(state: ChatUi) = synchronized(turns) {

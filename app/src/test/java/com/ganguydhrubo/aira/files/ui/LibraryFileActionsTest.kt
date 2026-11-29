@@ -7,21 +7,21 @@ import org.junit.Test
 class LibraryFileActionsTest {
     private fun bytes(s: String) = s.toByteArray(Charsets.UTF_8).size
 
-    /** 副本连同 `.tmp` 要放得进文件名的 255 字节,扩展名留着(放进草稿、预览都按它认类型),字不劈开。 */
+    /** The copy together with `.tmp` must fit within the 255 bytes of a file name, with the extension kept (it is put into a draft and previewed, and the type is recognised from it) and characters not split. */
     @Test fun copyNameKeepsTheExtensionAndFitsTheFileSystem() {
         val ascii = LibraryFileActions.copyName("r".repeat(230) + ".xlsx")
         assertTrue(ascii, ascii.endsWith(".xlsx"))
         assertTrue(bytes("$ascii.tmp") <= 255)
 
-        // 按字节截:中文 83 个字加 .pdf 是 253 字节,接上 .tmp 就超了
-        val cjk = LibraryFileActions.copyName("报".repeat(83) + ".pdf")
+        // Cut by bytes: 83 characters of 3 bytes each plus .pdf is 253 bytes, and adding .tmp goes over
+        val cjk = LibraryFileActions.copyName("€".repeat(83) + ".pdf")
         assertTrue(cjk, cjk.endsWith(".pdf"))
         assertTrue(bytes("$cjk.tmp") <= 255)
 
-        // 截到 240 字节时那个 emoji 放不下,整个丢掉,不留半个
+        // When cut to 240 bytes the emoji does not fit and is dropped whole, leaving no half of it
         assertEquals("a".repeat(233) + ".txt", LibraryFileActions.copyName("a".repeat(233) + "\uD83D\uDE00" + ".txt"))
 
-        assertEquals("合同.pdf", LibraryFileActions.copyName("合同.pdf"))
+        assertEquals("contract.pdf", LibraryFileActions.copyName("contract.pdf"))
         assertEquals("a_b.txt", LibraryFileActions.copyName("a/b.txt"))
         assertEquals("attachment", LibraryFileActions.copyName(".."))
     }

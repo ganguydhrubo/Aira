@@ -299,7 +299,7 @@
         <item quantity="other">%1$d menit</item>
     </plurals>
     <string name="settings_attachment_file_limit">Batas per berkas unggahan</string>
-    <string name="settings_attachment_file_limit_sub">Ukuran terbesar satu berkas dari lampiran obrolan dan impor berkas perangkat; gambar WeChat dan berkas dari komputer tetap dengan batas tetap. Bawaan 200 MB.</string>
+    <string name="settings_attachment_file_limit_sub">Ukuran terbesar satu berkas dari lampiran obrolan dan impor berkas perangkat; gambar dari kanal obrolan dan berkas dari komputer tetap dengan batas tetap. Bawaan 200 MB.</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="other">%1$d MB</item>
     </plurals>

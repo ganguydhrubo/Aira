@@ -20,7 +20,7 @@ import com.ganguydhrubo.aira.core.frontdesk.DispatchOutcome
 import com.ganguydhrubo.aira.core.frontdesk.FrontDesk
 import com.ganguydhrubo.aira.core.frontdesk.ReplyContext
 import com.ganguydhrubo.aira.core.frontdesk.ReportPolicy
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.settings.AccessibilityState
 import com.ganguydhrubo.aira.settings.Prerequisites
 import com.ganguydhrubo.aira.settings.SystemStatus
@@ -46,10 +46,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.coroutines.CoroutineContext
 
-/** 停止会话:附件准备、汇报生成和最终保存的取消边界。 */
+/** Stopping a session: the cancellation boundaries of attachment preparation, report generation and final save. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeskChatStopWorkTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @get:Rule val tmp = TemporaryFolder()
 
@@ -76,7 +76,7 @@ class DeskChatStopWorkTest {
     private val ready = SystemStatus(34, BuiltinShellStatus.Running, AccessibilityState.On, notificationsAllowed = true)
     private val ok = Prerequisites.check(ready, hasMainModel = true)
 
-    /** 后台任务端口:派出的任务各有一条可改的状态流,编号 child-1、child-2…… */
+    /** Background task port: each dispatched task has its own mutable state flow, numbered child-1, child-2, ... */
     private class FakePort : DeskTaskPort {
         val states = LinkedHashMap<String, MutableStateFlow<TaskState>>()
         val dispatched = mutableListOf<String>()
@@ -105,7 +105,7 @@ class DeskChatStopWorkTest {
         override fun cancel(taskId: String): Boolean { cancelled += taskId; return true }
     }
 
-    /** 按脚本回话的前台大脑。 */
+    /** A foreground brain that replies by script. */
     private class ScriptBrain(
         val onReply: suspend (String, ReplyContext) -> Unit,
         val onNotice: suspend (String, ReplyContext) -> Unit = { _, _ -> },
@@ -311,7 +311,7 @@ class DeskChatStopWorkTest {
 
         assertEquals(1, h.vm.ui.value.exchanges.size)
         assertEquals(1, h.store.turns("c").size)
-        // 一个字没说就被停:失败这件事交给兜底,不能就此丢掉
+        // Stopped without a single word: the failure is left to the fallback and must not be lost here
         assertEquals(listOf("child-1"), h.sunk.map { it.second.event.taskId })
     }
 
@@ -329,7 +329,7 @@ class DeskChatStopWorkTest {
         runCurrent()
         assertTrue(h.vm.send("work", ok))
         runCurrent()
-        // 第二句正在回话、占着回话锁;这时后台任务办好了,汇报排在锁后面
+        // The second sentence is being replied to and holds the reply lock; the background task finishes now, and its report queues behind the lock
         assertTrue(h.vm.send("another question", ok))
         runCurrent()
         h.port.states.getValue("child-1").value = TaskState.Succeeded("task result")

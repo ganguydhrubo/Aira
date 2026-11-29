@@ -21,7 +21,7 @@ import javax.crypto.KeyGenerator
 
 @RunWith(AndroidJUnit4::class)
 class WorkflowsDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(context.cacheDir, "workflows-test-${UUID.randomUUID()}").apply { mkdirs() }
@@ -41,9 +41,9 @@ class WorkflowsDeviceTest {
         compose.setContent { WorkflowsScreen(runtime, onBack = {}, onOpenConversation = {}, onUseResult = { reused = it }) }
         compose.waitUntil(5_000) { store.loaded.value }
     }
-    private fun seed(): WorkflowTemplate = store.saveTemplate("study", 0, "日语资料整理", listOf(
-        WorkflowStep(title = "找学习资料", instruction = "搜索适合初学者的五十音学习资料"),
-        WorkflowStep(title = "安排七天学习", instruction = "根据资料制订每天二十分钟的学习计划")))
+    private fun seed(): WorkflowTemplate = store.saveTemplate("study", 0, "Spanish study notes", listOf(
+        WorkflowStep(title = "Find study material", instruction = "Search for beginner Spanish alphabet study material"),
+        WorkflowStep(title = "Plan seven days of study", instruction = "Make a daily twenty-minute study plan from the material")))
     private fun snapshot(name: String) {
         compose.waitForIdle(); Thread.sleep(800)
         val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -53,65 +53,65 @@ class WorkflowsDeviceTest {
     @Test fun createEditExecutePauseContinueAndReuse() {
         show()
         compose.onNodeWithTag("workflow-new").performClick()
-        compose.onNodeWithTag("workflow-title").performTextReplacement("日语资料整理")
-        compose.onNodeWithTag("workflow-step-title-0").performTextReplacement("找学习资料")
-        compose.onNodeWithTag("workflow-step-instruction-0").performTextReplacement("搜索五十音入门资料")
-        compose.onNodeWithTag("workflow-step-title-1").performScrollTo().performTextReplacement("安排七天学习")
-        compose.onNodeWithTag("workflow-step-instruction-1").performScrollTo().performTextReplacement("根据资料制订每天二十分钟的学习计划")
+        compose.onNodeWithTag("workflow-title").performTextReplacement("Spanish study notes")
+        compose.onNodeWithTag("workflow-step-title-0").performTextReplacement("Find study material")
+        compose.onNodeWithTag("workflow-step-instruction-0").performTextReplacement("Search for beginner alphabet material")
+        compose.onNodeWithTag("workflow-step-title-1").performScrollTo().performTextReplacement("Plan seven days of study")
+        compose.onNodeWithTag("workflow-step-instruction-1").performScrollTo().performTextReplacement("Make a daily twenty-minute study plan from the material")
         compose.onNodeWithTag("workflow-save").performScrollTo().performClick()
         compose.waitUntil(5_000) { store.data.value.templates.size == 1 }
         compose.onNodeWithTag("workflow-start").performClick()
-        compose.onNodeWithTag("workflow-dialog-input").performTextReplacement("从五十音开始，每天二十分钟")
+        compose.onNodeWithTag("workflow-dialog-input").performTextReplacement("Start with the alphabet, twenty minutes a day")
         snapshot("start")
         compose.onNodeWithTag("workflow-dialog-apply").performClick()
         compose.waitUntil(5_000) { dispatched.size == 1 }
         val first = dispatched[0]; store.claim(first.attemptId)
-        compose.onNodeWithText("此步完成后暂停").performClick()
+        compose.onNodeWithText("Pause after this step").performClick()
         compose.waitUntil(5_000) { store.data.value.runs.single().phase == WorkflowPhase.Pausing }
-        runtime.complete(first.attemptId, true, "先学平假名，每天记一行，并用单词复习。")
+        runtime.complete(first.attemptId, true, "Learn the vowels first, note one row a day, and review with words.")
         compose.waitUntil(5_000) { store.data.value.runs.single().phase == WorkflowPhase.Paused }
         snapshot("paused")
         assertEquals(1, dispatched.size)
         compose.onNodeWithTag("workflow-continue").performClick()
         compose.waitUntil(5_000) { dispatched.size == 2 }
         val second = dispatched[1]
-        assertTrue(second.previous.contains("平假名")); assertTrue(second.input.contains("二十分钟"))
+        assertTrue(second.previous.contains("vowels")); assertTrue(second.input.contains("twenty minutes"))
         store.claim(second.attemptId)
-        runtime.complete(second.attemptId, true, "第1天：あ行。第2天：か行。第3天：さ行。每天用单词复习。")
+        runtime.complete(second.attemptId, true, "Day 1: vowels. Day 2: consonants. Day 3: accents. Review with words daily.")
         compose.waitUntil(5_000) { store.data.value.runs.single().phase == WorkflowPhase.Completed }
         snapshot("completed")
         compose.onNodeWithTag("workflow-use-result").performClick()
-        assertTrue(reused.contains("第1天"))
+        assertTrue(reused.contains("Day 1"))
         assertEquals(store.data.value, WorkflowStore(file, cipher).also { it.load() }.data.value)
-        compose.onNodeWithText("再执行一次").performScrollTo().performClick()
-        compose.onNodeWithTag("workflow-dialog-input").performTextReplacement("这次学习片假名")
+        compose.onNodeWithText("Run again").performScrollTo().performClick()
+        compose.onNodeWithTag("workflow-dialog-input").performTextReplacement("This time study the second script")
         compose.onNodeWithTag("workflow-dialog-apply").performClick()
         compose.waitUntil(5_000) { dispatched.size == 3 }
-        assertEquals("这次学习片假名", dispatched.last().input)
+        assertEquals("This time study the second script", dispatched.last().input)
         assertEquals("", dispatched.last().previous)
         assertEquals(2, store.data.value.runs.size)
     }
     @Test fun interruptedStepManualResultAndSaveFailureDoNotRepeatActions() {
-        val template = seed(); val id = runtime.start(template, "五十音")
+        val template = seed(); val id = runtime.start(template, "alphabet")
         val first = dispatched.single(); store.claim(first.attemptId)
-        runtime.complete(first.attemptId, false, "找到入门资料，但没能核对链接。", "测试中断")
+        runtime.complete(first.attemptId, false, "Found beginner material, but could not verify the links.", "Test interruption")
         show()
-        compose.onAllNodesWithText("日语资料整理").onLast().performClick()
+        compose.onAllNodesWithText("Spanish study notes").onLast().performClick()
         compose.onNodeWithTag("workflow-resolve").performClick()
-        compose.onNodeWithTag("workflow-dialog-input").performTextReplacement("资料已核对：先学平假名，每天一行。")
+        compose.onNodeWithTag("workflow-dialog-input").performTextReplacement("Material checked: learn the vowels first, one row a day.")
         fail = true
         compose.onNodeWithTag("workflow-dialog-apply").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("没能保存，请再试一次。").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("workflow-dialog-input").assertTextContains("资料已核对：先学平假名，每天一行。")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not save progress. Following steps have not started. Retry saving to continue.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("workflow-dialog-input").assertTextContains("Material checked: learn the vowels first, one row a day.")
         assertEquals(1, dispatched.size); assertEquals(WorkflowPhase.Review, store.data.value.runs.single().phase)
         fail = false
         compose.onNodeWithTag("workflow-dialog-apply").performClick()
         compose.waitUntil(5_000) { dispatched.size == 2 }
-        assertTrue(dispatched.last().previous.contains("资料已核对"))
+        assertTrue(dispatched.last().previous.contains("Material checked"))
         val second = dispatched.last(); store.claim(second.attemptId)
-        runtime.complete(second.attemptId, false, "未完成计划", "网络中断")
+        runtime.complete(second.attemptId, false, "Plan not completed", "Network interrupted")
         compose.onNodeWithTag("workflow-retry").performScrollTo().performClick()
-        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         assertEquals(2, dispatched.size)
         snapshot("review")
         compose.onNodeWithTag("workflow-retry").performScrollTo().performClick()

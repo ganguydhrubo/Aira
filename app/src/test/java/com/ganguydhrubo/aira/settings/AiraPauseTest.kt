@@ -10,9 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 「暂停 Aira」:持久标记是唯一的真相来源,写盘成功才算数;恢复步骤按真实状态算。
- * 暂停/恢复本身要读系统(无障碍列表、无线调试开关),不在 JVM 单测里跑;助手的投影由 core 的
- * BuiltinShellEnginePauseTest 覆盖。
+ * "Pause Aira": the persistent flag is the only source of truth, and only a successful disk write counts; resume steps are computed from real state.
+ * Pause/resume itself reads the system (accessibility list, wireless debugging switch), so it does not run in JVM unit tests; the helper's projection is covered by core's
+ * BuiltinShellEnginePauseTest.
  */
 class AiraPauseTest {
     @Test
@@ -23,7 +23,7 @@ class AiraPauseTest {
         assertTrue(pause.paused())
         assertTrue(pause.state.value)
         assertEquals(listOf(true), disk)
-        // 同一个值不再写盘。
+        // The same value is not written to disk again.
         assertTrue(pause.set(true))
         assertEquals(listOf(true), disk)
     }
@@ -66,7 +66,7 @@ class AiraPauseTest {
     @Test
     fun accessibilityOffNeedsTheSettingsStep() {
         assertEquals(listOf(ResumeStep.OpenAccessibilitySettings), planResumeSteps(state(accessibility = AccessibilityState.Off)))
-        // 服务在列表里却没在跑也一样:用户得去系统设置里亲手打开。
+        // Same when the service is in the list but not running: the user has to turn it on by hand in system settings.
         assertEquals(
             listOf(ResumeStep.OpenAccessibilitySettings),
             planResumeSteps(state(accessibility = AccessibilityState.EnabledNotRunning)),
@@ -76,7 +76,7 @@ class AiraPauseTest {
     @Test
     fun wirelessOffNeedsTheDeveloperOptionsStepOnlyForAPairedHelper() {
         assertEquals(listOf(ResumeStep.OpenWirelessDebuggingPage), planResumeSteps(state(wirelessDebugging = false)))
-        // 经 Shizuku 或 root 起助手、从没配对过无线调试:不要求打开它。
+        // Helper started through Shizuku or root, wireless debugging never paired: it does not ask to turn it on.
         assertTrue(planResumeSteps(state(wirelessDebugging = false, helperPaired = false)).isEmpty())
     }
 
@@ -90,7 +90,7 @@ class AiraPauseTest {
 
     @Test
     fun pausedHelperWithSavedPairingNeedsNoRePairing() {
-        // 暂停后恢复:助手还是 Paused、配对还在,不用重新配对。
+        // Resume after pause: the helper is still Paused and pairing is still there, so no need to pair again.
         assertTrue(planResumeSteps(state(helper = BuiltinShellStatus.Paused)).isEmpty())
     }
 }

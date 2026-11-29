@@ -1,8 +1,8 @@
 package com.ganguydhrubo.aira.core.learn.replay
 
 /**
- * 从模板的固定字面片段之间取参数,保留完整原文(包括参数首尾的空白)。只接受唯一的分法。
- * 不做语义改写;复杂/歧义模板交还原模型,且两条路径都经 RouteMatcher.validated 校验。
+ * Takes the parameters from between the fixed literal pieces of the template, keeping the full original text (including whitespace at the start and end of a parameter). Only a unique split is accepted.
+ * No semantic rewriting; complex/ambiguous templates are handed back to the original model, and both paths go through RouteMatcher.validated.
  */
 internal object RouteSlots {
     private val SLOT = Regex("\\{(\\d+)\\}")
@@ -14,14 +14,14 @@ internal object RouteSlots {
         if (goal.length > MAX_CHARS || route.template.length > MAX_CHARS || route.slots !in 0..MAX_SLOTS) return null
         val holes = SLOT.findAll(route.template).toList()
         val ids = holes.map { it.groupValues[1].toIntOrNull() ?: return null }
-        // 记录器按操作先后编号,不一定按原话顺序;重复或缺少编号的模板不猜。
+        // The recorder numbers by order of operation, not necessarily the order in the exact words; a template with repeated or missing numbers is not guessed.
         if (ids.sorted() != (1..route.slots).toList()) return null
         val parts = SLOT.split(route.template)
         if (holes.isEmpty()) return emptyList<String>().takeIf {
             goal.filterNot(Char::isWhitespace) == parts.single().filterNot(Char::isWhitespace)
         }
-        // 参数边界按原始固定文字匹配,不能先删空白再把缩进或结尾换行丢掉。
-        // 固定片段的空白写法不同就交还原模型,不猜哪些空白属于参数。
+        // Parameter boundaries are matched against the original fixed text; whitespace must not be deleted first and then the indentation or trailing newline dropped.
+        // If the whitespace in a fixed piece is written differently, hand back to the original model, and do not guess which whitespace belongs to the parameter.
         if (!goal.startsWith(parts.first())) return null
         if (parts.drop(1).dropLast(1).any(String::isBlank)) return null
         val slots = MutableList(route.slots) { "" }

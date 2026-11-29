@@ -119,8 +119,8 @@ object McpCatalogParser {
     }
 
     /**
-     * 宽松解析:目录级错误(JSON 结构、格式版本)仍失败;单条损坏或重复 ID 的预设跳过、保留可用项。
-     * 供随 App 打包的目录加载使用——一条坏数据不阻塞其余条目。
+     * Lenient parsing: catalogue-level errors (JSON structure, format version) still fail; a single broken or duplicate-ID preset is skipped and the usable ones are kept.
+     * Used for loading the catalogue bundled with the app - one bad piece of data does not block the other entries.
      */
     fun parseLenient(text: String): McpCatalog {
         val catalog = try {

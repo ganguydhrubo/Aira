@@ -8,14 +8,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/** 调用参数;不是 JSON 对象时按空参数处理(由工具层去拒)。 */
+/** Call arguments; when not a JSON object they are treated as empty arguments (the tool layer will reject them). */
 internal fun parseArgs(json: String): JsonObject = try {
     Json.parseToJsonElement(json.ifBlank { "{}" }) as? JsonObject ?: JsonObject(emptyMap())
 } catch (e: SerializationException) {
     JsonObject(emptyMap())
 }
 
-/** 结果里报的「在哪」:手机上是前台 App,网页上是站点(动作自带的 screen 里报的也算);都没报为 null。 */
+/** The "where" reported in a result: the foreground App on the phone, the site on the web (what is reported in the action's own screen also counts); null if neither is reported. */
 internal fun placeOf(content: JsonObject): Place? {
     val screen = content["screen"] as? JsonObject
     fun f(o: JsonObject?, k: String) = (o?.get(k) as? JsonPrimitive)?.contentOrNull
@@ -23,12 +23,12 @@ internal fun placeOf(content: JsonObject): Place? {
     return (f(content, "currentSite") ?: f(screen, "currentSite"))?.let(Place::site)
 }
 
-/** 结果里带着站点的动作(读屏的 currentSite、打开网页与读页的网址)。 */
+/** Actions whose result carries a site (the currentSite of a screen read, and the URLs from opening a web page and reading a page). */
 private val SITE_RESULT_VERBS = setOf(Verb.Observe, Verb.ListElements, Verb.Navigate, Verb.ReadPage)
 
 /**
- * 这次调用之后任务在哪;结果没说为 null(沿用之前的)。「在哪」分手机 App 与网站:换到网页、换了站点都算换了地方。
- * 打开网页、读页的结果只带网址:按网址的主机算到了哪个站点(和读屏报的 currentSite 同一算法)。
+ * Where the task is after this call; null if the result does not say (keep the earlier one). "Where" is a phone App or a website: switching to the web or to another site both count as a change of place.
+ * The result of opening or reading a web page carries only a URL: which site it reached is worked out from the URL's host (the same algorithm as the currentSite reported by a screen read).
  */
 internal fun placeAfter(verb: Verb?, content: JsonObject): Place? =
     placeOf(content) ?: if (verb in SITE_RESULT_VERBS && content["ok"] == JsonPrimitive(true))

@@ -27,7 +27,6 @@ Start with [Use Aira from a computer](computer.md): pick CLI + Skill or MCP, and
 | --- | --- |
 | [CLI / Skill: install, update and remove](computer-install.md) | Installing the `aira` command or the Skill for your agent |
 | [CLI and Skill: connection and task commands](cli.md) | Commands to connect to the phone, submit tasks, check progress, answer questions and add instructions |
-| [Feishu bot](feishu.md) | QR creation, linking an existing app, private-message tasks and results |
 | [Computer access (MCP)](mcp.md) | Letting an MCP client hand tasks to Aira: USB, Wi-Fi / VPN, tools, security |
 | [Install with an AI agent on your computer](install-with-agent.md) | Installation steps written for an AI agent on your computer: with the phone on USB, hand it this doc and it sets things up for you |
 

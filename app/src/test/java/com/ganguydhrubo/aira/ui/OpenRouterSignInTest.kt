@@ -3,7 +3,7 @@ package com.ganguydhrubo.aira.ui
 import com.ganguydhrubo.aira.core.model.ListedModel
 import com.ganguydhrubo.aira.core.model.ModelListResult
 import com.ganguydhrubo.aira.core.model.oauth.OpenRouterAuth
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.settings.AesGcmKeyCipher
 import com.ganguydhrubo.aira.settings.ChatGptSignIns
 import com.ganguydhrubo.aira.settings.ProviderConfig
@@ -45,11 +45,11 @@ import com.ganguydhrubo.aira.settings.ui.models.signOutAccount
 import com.ganguydhrubo.aira.settings.ui.models.signedInShown
 
 /**
- * 用 OpenRouter 账号登录走一遍:浏览器(假的)打开授权页,带着 code 回到本机回调,换到 Key,
- * 按 OpenRouter 预设存成服务商、选上主模型、打开详情;退出只删本机的 Key。换 Key 的接口是本地假服务。
+ * A walk through signing in with an OpenRouter account: the browser (a fake one) opens the authorization page, comes back to the local callback with a code, and exchanges it for a Key,
+ * which is saved as a provider using the OpenRouter preset, chosen as the main model, and the details opened; signing out only deletes the local Key. The endpoint that exchanges the Key is a local fake service.
  */
 class OpenRouterSignInTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @get:Rule val tmp = TemporaryFolder()
 
@@ -75,7 +75,7 @@ class OpenRouterSignInTest {
         },
     )
 
-    /** 假浏览器:打开授权页时照用户同意了那样,带着 code 和 state 请求本机回调;[pages] 记下回调后浏览器里显示的结果。 */
+    /** The fake browser: when the authorization page is opened it acts as if the user agreed, and requests the local callback with the code and state; [pages] records the result shown in the browser after the callback. */
     private inner class Browser(private val approve: Boolean = true) : SignInBrowser {
         val opened = mutableListOf<String>()
         val pages = mutableListOf<String?>()
@@ -111,14 +111,14 @@ class OpenRouterSignInTest {
         assertEquals("sk-or-v1-SECRET", s.providerKey(p.id))
         assertEquals(listOf(OpenRouterAuth.API_BASE to "sk-or-v1-SECRET"), listCalls)
         assertTrue(ui.openRouterAccount!!.signedIn)
-        assertNotNull("还没有主模型时选一个", ui.roles.main)
+        assertNotNull("Pick one when there is no main model yet", ui.roles.main)
         assertEquals(listOf<String?>(null), browser.pages)
         assertTrue(browser.opened.single().startsWith("https://openrouter.ai/auth?"))
         val sent = server.takeRequest().body.readUtf8()
         assertTrue(sent, sent.contains("\"code\":\"the-code\""))
-        // Key 只加密存,不进配置文件
+        // The Key is only stored encrypted, and does not go into the config file
         tmp.root.walk().filter(File::isFile).forEach { f -> assertFalse(f.name, f.readText().contains("SECRET")) }
-        // 重新读入时还认得是授权来的
+        // When read back in, it is still recognized as coming from authorization
         assertEquals(p.id, store().openRouterAccount()?.id)
 
         vm.signedInShown()
@@ -128,7 +128,7 @@ class OpenRouterSignInTest {
             withTimeout(5_000) { vm.state.first { it.openRouterAccount?.signedIn == false } }
         }
         assertNull(s.providerKey(p.id))
-        assertNotNull("服务商和模型留着", s.provider(p.id)?.models)
+        assertNotNull("Provider and models are kept", s.provider(p.id)?.models)
         assertTrue(vm.state.value.signedOut(s.provider(p.id)!!))
     }
 
@@ -160,14 +160,14 @@ class OpenRouterSignInTest {
         assertEquals(existing.id, ui.signedInProvider)
         assertTrue(ui.openRouterAccount!!.signedIn)
         assertEquals(models, s.openRouterAccount()?.models)
-        // 不再按 ttsModels 标记排除:第一个可用的对话模型成为主模型
+        // No longer excluded by the ttsModels flag: the first usable chat model becomes the main model
         assertNotNull(ui.roles.main)
         assertEquals("fishaudio/drama-3-int4", s.configFor(com.ganguydhrubo.aira.core.model.ModelRole.Main)?.model)
     }
 
     /**
-     * 用户已经自己填了 OpenRouter 的 Key:授权登录另存一家,不顶掉那把 Key;退出登录只删授权来的那把。
-     * 之后再自己填 Key「测试并保存」,也只更新自己填的那一家,不碰授权来的。
+     * The user has already entered an OpenRouter Key themselves: the authorized sign-in is saved as a separate provider and does not displace that Key; signing out only deletes the Key that came from authorization.
+     * If the user later enters a Key themselves and taps "Test and save", only the provider they entered is updated, and the one from authorization is not touched.
      */
     @Test fun signInKeepsAKeyTheUserTypedForOpenRouter() {
         val s = store()
@@ -178,19 +178,19 @@ class OpenRouterSignInTest {
         assertEquals("sk-or-v1-signed", s.providerKey(signed.id))
         assertNull(typed.signIn)
         assertEquals(signed.id, s.openRouterAccount()?.id)
-        // 再登录一次更新授权来的那一家,不多出第三家
+        // Signing in once more updates the authorized provider, with no third one appearing
         assertEquals(signed.id, s.connectOpenRouter("sk-or-v1-again", emptyList()).id)
         assertEquals(2, s.providers.value.size)
-        // 自己再填一次 Key:更新自己那一家
+        // Entering the Key yourself again: updates your own provider
         assertEquals(typed.id, s.connect("OpenRouter", ProviderConfig.Kind.OpenAiCompat, OpenRouterAuth.API_BASE, "sk-typed-2", emptyList()).id)
         assertEquals("sk-or-v1-again", s.providerKey(signed.id))
         s.signOutOpenRouter(signed.id)
         assertNull(s.providerKey(signed.id))
         assertEquals("sk-typed-2", s.providerKey(typed.id))
-        // 填 Key 的那一家不能被当成登录退出
+        // The provider with the Key entered by hand must not be treated as the one that signs out
         s.signOutOpenRouter(typed.id)
         assertEquals("sk-typed-2", s.providerKey(typed.id))
-        // 重新读入后两家照样分开
+        // After reading back in, the two are still kept apart
         val reloaded = store()
         assertEquals(signed.id, reloaded.openRouterAccount()?.id)
         assertEquals("sk-typed-2", reloaded.providerKey(typed.id))

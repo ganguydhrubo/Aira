@@ -28,9 +28,9 @@ class TaskMemoryToolsTest {
         TaskMemoryStore(FakePersistence(tasks.toList()), clock = { 0L }, ids = { "x" })
 
     private val sample = TaskMemory(
-        id = "t1", goal = "帮妈妈买药", conclusion = "已下单",
+        id = "t1", goal = "Buy medicine for Mom", conclusion = "Order placed",
         apps = listOf("com.taobao"), sites = listOf("example.com"), createdAt = 1_761_200_000_000L,
-        steps = listOf(TaskMemoryStep(1_000L, "打开买药应用", "药房首页"), TaskMemoryStep(2_000L, "点结算", "确认订单")),
+        steps = listOf(TaskMemoryStep(1_000L, "Open the medicine app", "Pharmacy home"), TaskMemoryStep(2_000L, "Tap checkout", "Confirm order")),
     )
 
     private fun call(name: String, args: String) = Part.ToolCall("c1", name, args)
@@ -46,12 +46,12 @@ class TaskMemoryToolsTest {
 
     @Test fun searchReturnsCompactTasks() = runTest {
         val dispatcher = toolDispatcher(FakeScreen(), taskMemory = store(sample))
-        val result = dispatcher.execute(call("task_memory_search", """{"query":"买药"}"""), ActionPass()).content
+        val result = dispatcher.execute(call("task_memory_search", """{"query":"medicine"}"""), ActionPass()).content
         assertEquals(true, result.getValue("ok").jsonPrimitive.content.toBoolean())
         val hit = result.getValue("tasks").jsonArray.single().jsonObject
         assertEquals("t1", hit.text("id"))
-        assertEquals("帮妈妈买药", hit.text("goal"))
-        assertEquals("已下单", hit.text("conclusion"))
+        assertEquals("Buy medicine for Mom", hit.text("goal"))
+        assertEquals("Order placed", hit.text("conclusion"))
         assertEquals("com.taobao", hit.getValue("apps").jsonArray.single().jsonPrimitive.content)
         assertEquals("example.com", hit.getValue("sites").jsonArray.single().jsonPrimitive.content)
         assertEquals(2, hit.getValue("steps").jsonPrimitive.content.toInt())
@@ -59,7 +59,7 @@ class TaskMemoryToolsTest {
 
     @Test fun searchRejectsBadDate() = runTest {
         val dispatcher = toolDispatcher(FakeScreen(), taskMemory = store(sample))
-        val result = dispatcher.execute(call("task_memory_search", """{"query":"买药","since":"not-a-date"}"""), ActionPass()).content
+        val result = dispatcher.execute(call("task_memory_search", """{"query":"medicine","since":"not-a-date"}"""), ActionPass()).content
         assertEquals(false, result.getValue("ok").jsonPrimitive.content.toBoolean())
         assertEquals("since_invalid", result.text("error"))
     }
@@ -72,18 +72,18 @@ class TaskMemoryToolsTest {
         assertEquals(2, steps.size)
         val first = steps[0].jsonObject
         assertEquals(1, first.getValue("n").jsonPrimitive.content.toInt())
-        assertEquals("打开买药应用", first.text("label"))
+        assertEquals("Open the medicine app", first.text("label"))
         assertFalse(first.containsKey("detail"))
     }
 
     @Test fun stepReadReturnsDetailAndObservation() = runTest {
         val dispatcher = toolDispatcher(FakeScreen(), taskMemory = store(sample))
         val result = dispatcher.execute(call("task_memory_step", """{"id":"t1","step":2}"""), ActionPass()).content
-        assertEquals("确认订单", result.text("detail"))
-        assertEquals("点结算", result.text("label"))
+        assertEquals("Confirm order", result.text("detail"))
+        assertEquals("Tap checkout", result.text("label"))
         val obs = dispatcher.ctx.evidence.ledger.all.single()
         assertEquals("task_memory", obs.source)
-        assertEquals("确认订单", obs.text)
+        assertEquals("Confirm order", obs.text)
     }
 
     @Test fun stepReadOutOfRangeFails() = runTest {

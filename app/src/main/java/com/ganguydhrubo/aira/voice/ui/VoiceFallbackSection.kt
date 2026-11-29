@@ -20,9 +20,9 @@ import com.ganguydhrubo.aira.voice.model.VoiceFallbacks
 import com.ganguydhrubo.aira.voice.model.VoiceModelRef
 
 /**
- * 语音输入 / 朗读页上的备援链:和对话模型的备援链同一张卡片([FallbackChainCard])。
- * 链头没选、或链头是边说边出字的识别时不显示(那种识别中途换不了模型)。备援只列能进链的模型,不列链头自己;
- * 还没进目录的对话账号自带的语音模型,选上时先写进目录。
+ * The fallback chain on the voice input / read-aloud pages: the same card as the chat model's fallback chain ([FallbackChainCard]).
+ * It is not shown when the chain head is not chosen or the chain head is recognition that shows words as you speak (that kind of recognition cannot switch models midway). Fallbacks list only models that can enter the chain, not the chain head itself;
+ * a voice model that a chat account brings and that is not yet in the catalog is written into the catalog first when selected.
  */
 @Composable
 internal fun VoiceFallbackSection(

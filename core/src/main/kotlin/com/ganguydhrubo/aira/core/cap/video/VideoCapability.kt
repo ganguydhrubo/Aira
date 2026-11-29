@@ -8,7 +8,7 @@ import com.ganguydhrubo.aira.core.prompt.Prompts
 import com.ganguydhrubo.aira.core.tool.AgentTool
 import com.ganguydhrubo.aira.core.tool.ToolContext
 
-/** 视频能力:看视频(元数据 + 抽帧)、把视频存进影片库。没有端口时不装。 */
+/** Video capability: watch video (metadata + frame extraction) and save video into the movies library. Not installed when there is no port. */
 const val VIDEO = "video"
 
 internal class VideoCapability(

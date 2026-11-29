@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.ganguydhrubo.aira.AiraApp
 
-/** 请示主人的通知里「回复」的落点:清单里注册、不导出;回复原文交给 [OwnerAskNotifier.deliver]。 */
+/** Where "Reply" in the ask-the-owner notification lands: registered in the manifest and not exported; the reply text is handed to [OwnerAskNotifier.deliver]. */
 class OwnerReplyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != OwnerAskNotifier.ACTION_REPLY) return

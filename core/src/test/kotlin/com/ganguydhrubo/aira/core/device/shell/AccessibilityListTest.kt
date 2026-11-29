@@ -30,7 +30,7 @@ class AccessibilityListTest {
     @Test
     fun alreadyPresentIsNotDuplicated() {
         assertEquals("$other:$aira", AccessibilityList.with("$other:$aira", aira))
-        // 系统里存的是完整类名写法,也算已经有了
+        // What is stored in the system is the full class name form, and that also counts as already present
         assertEquals("$airaLong:$other", AccessibilityList.with("$airaLong:$other", aira))
         assertTrue(AccessibilityList.contains(airaLong, aira))
     }

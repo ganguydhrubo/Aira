@@ -8,7 +8,7 @@ import org.junit.Test
 class ScreenDiagnosisTest {
     private fun facts(
         hasWindow: Boolean = true, readable: Int = 10, changing: Boolean = false, black: List<Boolean> = listOf(false, false),
-        texts: List<String> = listOf("设置", "WLAN"), password: Boolean = false,
+        texts: List<String> = listOf("Settings", "WLAN"), password: Boolean = false,
     ) = ScreenFacts("com.x", hasWindow, readable, changing, black, texts, password)
 
     @Test fun normalScreen() {
@@ -38,12 +38,12 @@ class ScreenDiagnosisTest {
         assertEquals(ScreenState.CAPTURE_UNAVAILABLE, empty.state)
         assertTrue(empty.needsHuman)
         assertEquals(ScreenDiagnosis.DISPLAY_CAPTURE, empty.takeoverReason)
-        assertEquals("payment", ScreenDiagnosis.classify(facts(black = listOf(true, true), texts = listOf("确认支付"))).takeoverReason)
-        assertEquals("captcha", ScreenDiagnosis.classify(facts(black = listOf(true, true), texts = listOf("安全验证"))).takeoverReason)
+        assertEquals("payment", ScreenDiagnosis.classify(facts(black = listOf(true, true), texts = listOf("Confirm payment"))).takeoverReason)
+        assertEquals("captcha", ScreenDiagnosis.classify(facts(black = listOf(true, true), texts = listOf("Security verification"))).takeoverReason)
         assertEquals("login", ScreenDiagnosis.classify(facts(black = listOf(true, true), password = true)).takeoverReason)
-        // 没有窗口时的黑屏只是空白
+        // A black screen with no window is just blank
         assertEquals(ScreenState.BLANK, ScreenDiagnosis.classify(facts(hasWindow = false, readable = 0, black = listOf(true, true))).state)
-        // 根节点不可读但系统仍有 App 窗口/前台任务时,同样不能退回「没有 App」或不断重试。
+        // When the root node is unreadable but the system still has an app window/foreground task, it likewise must not fall back to "no app" or keep retrying.
         val unreadable = ScreenFacts(null, false, 0, false, listOf(true, true), emptyList(), false,
             anyWindow = true, foregroundApp = "com.x")
         val unavailable = ScreenDiagnosis.classify(unreadable)
@@ -77,12 +77,12 @@ class ScreenDiagnosisTest {
     }
 
     @Test fun humanOnlyPages() {
-        assertEquals("captcha", ScreenDiagnosis.classify(facts(texts = listOf("请拖动滑块完成安全验证"))).takeoverReason)
-        assertEquals("payment", ScreenDiagnosis.classify(facts(texts = listOf("请输入支付密码"))).takeoverReason)
+        assertEquals("captcha", ScreenDiagnosis.classify(facts(texts = listOf("Drag the slider to complete the security verification"))).takeoverReason)
+        assertEquals("payment", ScreenDiagnosis.classify(facts(texts = listOf("Please enter your payment password"))).takeoverReason)
         assertEquals("login", ScreenDiagnosis.classify(facts(password = true)).takeoverReason)
-        assertEquals("login", ScreenDiagnosis.classify(facts(texts = listOf("手机号", "获取验证码"))).takeoverReason)
+        assertEquals("login", ScreenDiagnosis.classify(facts(texts = listOf("Phone number", "Get code"))).takeoverReason)
         assertTrue(ScreenDiagnosis.classify(facts(texts = listOf("Verify you are human"))).needsHuman)
-        // 普通设置页里的「密码」字样不算
-        assertFalse(ScreenDiagnosis.classify(facts(texts = listOf("密码与安全", "隐私"))).needsHuman)
+        // The word "password" on an ordinary settings page does not count
+        assertFalse(ScreenDiagnosis.classify(facts(texts = listOf("Passwords and security", "Privacy"))).needsHuman)
     }
 }

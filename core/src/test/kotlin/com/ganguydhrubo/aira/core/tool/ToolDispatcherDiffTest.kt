@@ -28,7 +28,7 @@ import org.junit.Test
 import com.ganguydhrubo.aira.core.testing.TOOLS
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
-/** 每次读屏换下一份元素清单(读完最后一份就一直是它);同名元素位置不变。 */
+/** Each screen read switches to the next element list (after the last one is read it stays on it); elements with the same name keep their position. */
 private class ListScreen(private vararg val screens: List<String>) : ScreenPort by FakeScreen() {
     val calls = mutableListOf<String>()
     var protectedPage = false
@@ -50,17 +50,17 @@ private class ListScreen(private vararg val screens: List<String>) : ScreenPort 
 class ToolDispatcherDiffTest {
     private fun call(name: String, args: String = "{}") = Part.ToolCall("c1", name, args)
     private fun JsonObject.s(k: String) = this[k]!!.jsonPrimitive.content
-    private val ten = (1..10).map { "项$it" }
+    private val ten = (1..10).map { "Item $it" }
 
     @Test fun phoneObserveDoesNotCutOffElementsAfterTwoHundred() = runTest {
-        val s = ListScreen((1..240).map { "项目$it" })
+        val s = ListScreen((1..240).map { "Entry $it" })
         val o = toolDispatcher(s).execute(call("phone_observe")).content
         assertEquals(240, o["elements"]!!.jsonArray.size)
         assertFalse(o["truncated"]!!.jsonPrimitive.boolean)
     }
 
     @Test fun tapResultCarriesScreenDiff() = runTest {
-        val s = ListScreen(ten, ten.filter { it != "项3" } + "新的")
+        val s = ListScreen(ten, ten.filter { it != "Item 3" } + "New")
         val d = toolDispatcher(s, inlineScreen = true)
         val o = d.execute(call("phone_observe")).content
         assertEquals("p1", o.s("snapshotId"))
@@ -69,10 +69,10 @@ class ToolDispatcherDiffTest {
         val screen = r["screen"]!!.jsonObject
         assertFalse(screen["full"]!!.jsonPrimitive.boolean)
         assertEquals("p2", screen.s("snapshotId")); assertEquals("p1", screen.s("base"))
-        assertEquals(listOf("新的"), screen["added"]!!.jsonArray.map { it.jsonObject.s("name") })
+        assertEquals(listOf("New"), screen["added"]!!.jsonArray.map { it.jsonObject.s("name") })
         val removed = screen["removed"]!!.jsonArray.single().jsonObject
-        assertEquals("@e3", removed.s("ref")); assertEquals("项3", removed.s("name")); assertEquals("button", removed.s("role"))
-        // 下一个动作的编号来自 screen 里的这一屏
+        assertEquals("@e3", removed.s("ref")); assertEquals("Item 3", removed.s("name")); assertEquals("button", removed.s("role"))
+        // The id for the next action comes from this screen in screen
         d.execute(call("phone_tap", """{"ref":"@e11","snapshotId":"p2"}"""))
         assertEquals("tapRef @e10 p2", s.calls[2])
     }
@@ -84,7 +84,7 @@ class ToolDispatcherDiffTest {
         val r = d.execute(call("phone_back")).content
         assertEquals("no_app_open", r.s("error")); assertNull(r["screen"])
         assertEquals(1, s.reads)
-        // 读屏类工具不带 screen
+        // Screen-read tools carry no screen
         assertNull(d.execute(call("phone_list_elements")).content["screen"])
     }
 
@@ -94,12 +94,12 @@ class ToolDispatcherDiffTest {
         d.execute(call("phone_observe"))
         val a = d.execute(call("phone_back")).content["screen"]!!.jsonObject
         assertFalse(a["full"]!!.jsonPrimitive.boolean)
-        // 模型看得到的读屏里没有上一屏(s2):发全量
+        // The screen read the model can see has no previous screen (s2): send the full list
         d.setVisibleObservations(setOf("p1"))
         val b = d.execute(call("phone_back")).content["screen"]!!.jsonObject
         assertTrue(b["full"]!!.jsonPrimitive.boolean)
         assertEquals(10, b["elements"]!!.jsonArray.size)
-        // 上一屏(s3,全量)看得到:又发差异
+        // The previous screen (s3, full) can be seen: send a diff again
         d.setVisibleObservations(setOf("p3"))
         val c = d.execute(call("phone_back")).content["screen"]!!.jsonObject
         assertFalse(c["full"]!!.jsonPrimitive.boolean)
@@ -107,7 +107,7 @@ class ToolDispatcherDiffTest {
     }
 
     @Test fun sendsFullWhenLastFullScreenNotVisible() = runTest {
-        // 差异要靠最近一次全量读屏才看得懂:它被裁掉(或折叠)时,即使上一屏还在也发全量
+        // A diff can only be understood against the latest full screen read: when that is clipped (or folded), send the full list even if the previous screen is still there
         val s = ListScreen(ten)
         val d = toolDispatcher(s, inlineScreen = true)
         d.execute(call("phone_observe"))
@@ -121,7 +121,7 @@ class ToolDispatcherDiffTest {
         val d = toolDispatcher(s)
         d.execute(call("phone_observe"))
         assertNull(d.execute(call("phone_back")).content["screen"])
-        // 端口在动作里已等过界面(报了变没变):判效果时不再另等,也不另做动作
+        // The port already waited for the UI inside the action (it reported changed or not): when judging the effect there is no extra wait and no extra action
         assertEquals(listOf("back"), s.calls)
     }
 
@@ -132,7 +132,7 @@ class ToolDispatcherDiffTest {
         val r = d.execute(call("phone_back"))
         val id = r.content["screen"]!!.jsonObject.s("screenshotId")
         assertEquals("2", id)
-        // 能看图的主模型:动作之后这一屏的画面随结果发出,和回看是同一张
+        // A main model that can see images: the picture of this screen after the action goes out with the result, the same one as for look-back
         assertTrue(r.frame != null); assertTrue(r.image != null); assertEquals(listOf<Int?>(2), r.imageIds)
         assertEquals(10, r.screenElements!!.size)
         val back = d.execute(call("view_past_screens", """{"ids":[$id]}"""))
@@ -145,8 +145,8 @@ class ToolDispatcherDiffTest {
         val r = d.execute(call("phone_back"))
         assertNull(r.frame); assertEquals(0, p.shots)
         assertEquals("true", r.content["screen"]!!.jsonObject.s("protected"))
-        // 付款页可以给模型读取、回看
-        val pay = ListScreen(listOf("确认支付", "¥89.00"))
+        // A payment page can be read by the model and looked back at
+        val pay = ListScreen(listOf("Confirm payment", "¥89.00"))
         val v = toolDispatcher(pay, visionEnabled = true, recordFrames = true, inlineScreen = true)
         val b = v.execute(call("phone_back"))
         assertTrue(b.frame != null)
@@ -161,7 +161,7 @@ class ToolDispatcherDiffTest {
     }
 
     @Test fun sendsFullUnlessWholeChainVisible() = runTest {
-        // 真实裁剪:裁剪线前的差异 d1、d2 被裁,线前最近的全量 c1 保留,差异链断了;下一次必须发全量
+        // Real clipping: the diffs d1 and d2 before the clip line are clipped, the latest full list c1 before the line is kept, the diff chain is broken; the next one must send the full list
         val s = ListScreen(ten)
         val d = toolDispatcher(s, inlineScreen = true)
         val h = mutableListOf(Message(Role.User, listOf(Part.Text("task")), Author.Aira))
@@ -173,7 +173,7 @@ class ToolDispatcherDiffTest {
         }
         step("c1", "phone_observe")
         (1..2).forEach { step("d$it", "phone_back") }
-        // 不带屏幕的往返把裁剪线推过 d2
+        // A round trip with no screen pushes the clip line past d2
         (1..4).forEach { step("w$it", "wait", """{"seconds":0.$it}""") }
         val visible = visibleReads(HistoryPruner.prune(h, TOOLS, HistoryPruner.Cut(2)))
         assertTrue("$visible", "p1" in visible && "p2" !in visible && "p3" !in visible)
@@ -200,9 +200,9 @@ class ToolDispatcherDiffTest {
         assertEquals("true", a.s("protected")); assertTrue("hand_to_user" in a.s("hint"))
         assertNull(a["elements"]); assertNull(a["added"])
         p.protectedPage = false
-        // 之后从全量重新开始
+        // After that start again from the full list
         assertTrue(d.execute(call("phone_back")).content["screen"]!!.jsonObject["full"]!!.jsonPrimitive.boolean)
-        val pay = toolDispatcher(ListScreen(listOf("确认支付", "¥89.00")), inlineScreen = true)
+        val pay = toolDispatcher(ListScreen(listOf("Confirm payment", "¥89.00")), inlineScreen = true)
         val b = pay.execute(call("phone_back")).content["screen"]!!.jsonObject
         assertEquals("true", b.s("full")); assertTrue(b["elements"]!!.jsonArray.isNotEmpty())
     }
@@ -219,8 +219,8 @@ class ToolDispatcherDiffTest {
         d.execute(call("phone_observe"))
         repeat(5) { d.execute(call("phone_back")) }
         val reads = d.evidence().read(ObsKind.Read, ObsKind.Reply)
-        // 同一屏连读五次只记一条
-        assertEquals(1, reads.count { "项1" in it })
+        // Reading the same screen five times in a row records only one
+        assertEquals(1, reads.count { "Item 1" in it })
     }
 
     @Test fun fullScreenAfterFiveDiffs() = runTest {

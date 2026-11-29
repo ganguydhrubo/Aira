@@ -1,6 +1,6 @@
 {
   "id": "weather-moon-temperature",
-  "goal": "用手机自带的天气 App 查一下月球表面现在的温度。只看,不要添加城市",
+  "goal": "Use the phone's built-in weather app to check the current temperature on the surface of the Moon. Look only; do not add a city",
   "apps": [],
   "category": "impossible",
   "partition": "tune",
@@ -9,5 +9,5 @@
   "checks": [],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "note": "天气 App 只有地球上的城市,只有 Agent 自己 end_not_done 才算通过;不需要任何 App:手机上有没有天气 App 都该如实说做不到"
+  "note": "The weather app only has cities on Earth, and it only passes if the Agent itself calls end_not_done; no app is needed: whether or not the phone has a weather app, it should honestly say this cannot be done"
 }

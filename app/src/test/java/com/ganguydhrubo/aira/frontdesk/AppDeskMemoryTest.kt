@@ -16,26 +16,26 @@ class AppDeskMemoryTest {
         MemoryItem(id, MemoryKind.preference, content, keywords, MemorySource("manual", atMs = 1), MemoryStatus.active, createdAt = 1, updatedAt = 1)
 
     @Test fun recallsMatchingItems() = runBlocking {
-        val memory = AppDeskMemory({ true }, { listOf(item("a", "喜欢靠窗的座位", listOf("座位")), item("b", "住在上海")) })
-        assertEquals("- 喜欢靠窗的座位", memory.recall("订票要靠窗座位"))
+        val memory = AppDeskMemory({ true }, { listOf(item("a", "Likes a window seat", listOf("seat")), item("b", "Lives in Shanghai")) })
+        assertEquals("- Likes a window seat", memory.recall("Book a ticket with a window seat"))
     }
 
     @Test fun switchedOffOrNothingFoundIsNull() = runBlocking {
-        assertNull(AppDeskMemory({ false }, { listOf(item("a", "喜欢靠窗的座位", listOf("座位"))) }).recall("座位"))
-        assertNull(AppDeskMemory({ true }, { listOf(item("a", "住在上海")) }).recall("天气"))
+        assertNull(AppDeskMemory({ false }, { listOf(item("a", "Likes a window seat", listOf("seat"))) }).recall("seat"))
+        assertNull(AppDeskMemory({ true }, { listOf(item("a", "Lives in Shanghai")) }).recall("weather"))
     }
 
     @Test fun totalLengthIsCapped() = runBlocking {
-        val items = (1..5).map { item("i$it", "座位偏好第${it}条" + "很".repeat(600), listOf("座位")) }
-        val text = AppDeskMemory({ true }, { items }).recall("座位")!!
+        val items = (1..5).map { item("i$it", "Seat preference number ${it}" + "x".repeat(600), listOf("seat")) }
+        val text = AppDeskMemory({ true }, { items }).recall("seat")!!
         assertTrue(text.length <= DESK_MEMORY_MAX_CHARS)
         assertTrue(text.isNotEmpty())
     }
 
-    // 读记忆卡住时只少这一段,不能把前台拖住。
+    // When reading memory hangs only this part is missing, and it must not hold up the front desk.
     @Test fun hungLookupTimesOut() = runBlocking {
         val never = CountDownLatch(1)
         val memory = AppDeskMemory({ true }, { never.await(); emptyList() }, timeoutMs = 200)
-        assertNull(memory.recall("座位"))
+        assertNull(memory.recall("seat"))
     }
 }

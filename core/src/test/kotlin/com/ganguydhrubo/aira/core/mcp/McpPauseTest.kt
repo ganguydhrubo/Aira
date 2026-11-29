@@ -23,7 +23,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.net.InetAddress
 
-/** 暂停 Aira 时电脑那边:会动手机的工具都回同一句 UNAVAILABLE,读状态、挂断照常。 */
+/** When Aira is paused, on the computer side: the tools that act on the phone all return the same UNAVAILABLE sentence, and reading state and hanging up go on as usual. */
 class McpPauseTest {
     private var paused = true
     private val writes = mutableListOf<String>()
@@ -72,7 +72,7 @@ class McpPauseTest {
             assertTrue("$name: $out", out.contains(PauseFlag.REMOTE_MESSAGE))
         }
         assertTrue(writes.isEmpty())
-        // 读状态、挂断、交还听筒不是新工作:照常
+        // Reading state, hanging up and handing the earpiece back are not new work: they go on as usual
         assertFalse(call(McpCallTools.STATE).contains(PauseFlag.REMOTE_MESSAGE))
         assertFalse(call(McpDeviceTools.STATE).contains(PauseFlag.REMOTE_MESSAGE))
         assertFalse(call(McpCallTools.HANGUP, """{"call_id":"c1"}""").contains(PauseFlag.REMOTE_MESSAGE))

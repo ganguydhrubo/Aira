@@ -61,7 +61,7 @@ internal val Body = TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp)
 internal val Strong = Body.copy(fontWeight = FontWeight.SemiBold)
 internal val Step = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
 
-/** 卡片上的固定说法(按钮、链接、读屏描述)。 */
+/** Fixed wording on the card (buttons, links, screen-reader descriptions). */
 object CardCopy {
     val STOP: String get() = tr(R.string.chat_stop)
     val TAKE_OVER: String get() = tr(R.string.action_take_over)
@@ -80,11 +80,11 @@ object CardCopy {
     val ZOOM_HINT: String get() = tr(R.string.card_zoom_hint)
     val HIDE_CAPSULE: String get() = tr(R.string.capsule_hide)
 
-    /** 关掉胶囊后的提示:到哪里重新打开(「设置 › 悬浮胶囊」,名字和设置里的一致)。 */
+    /** Notice after the capsule is turned off: where to reopen it ("Settings > Floating capsule", the name matches the one in Settings). */
     fun hiddenHint(): String = tr(R.string.capsule_hidden_hint, tr(R.string.settings_title), tr(R.string.capsule_settings_title))
 }
 
-/** 卡片上的按钮;都转成任务服务现有的动作(见 [CapsuleController])。[runKey] 是按下时那件事的编号。 */
+/** Buttons on the card; all map to existing actions of the task service (see [CapsuleController]). [runKey] is the id of the item at the moment of the press. */
 interface CardActions {
     fun collapse()
     fun stop(runKey: String)
@@ -95,68 +95,68 @@ interface CardActions {
     fun decline(runKey: String, requestKey: Int)
     fun openAira(conversationId: String)
     fun zoom(on: Boolean)
-    /** 点了底部的输入框:这时浮层才改成能接收键盘。 */
+    /** Tapped the input box at the bottom: only now does the overlay become able to receive the keyboard. */
     fun openInput()
     fun draft(text: String)
-    /** 发出输入框里的话(交给谁见 [CapsuleCards.input])。 */
+    /** Send the text in the input box (see [CapsuleCards.input] for who it goes to). */
     fun send()
-    /** 空闲卡片:[fresh] 为 true 开新对话,false 接着最近的对话。 */
+    /** Idle card: [fresh] true starts a new conversation, false continues the most recent one. */
     fun freshChat(fresh: Boolean)
-    /** 对话卡片滚到了顶:往前多加载几轮。 */
+    /** The chat card scrolled to the top: load a few more earlier turns. */
     fun loadEarlier()
-    /** 输入框左边的截屏按钮:卡片先藏起来,截下用户此刻的屏幕,挂在输入框上面。 */
+    /** Screenshot button left of the input box: the card hides first, captures the user current screen, and attaches it above the input box. */
     fun captureScreen()
-    /** 附件条上的 ×:不要这张截图。 */
+    /** The x on the attachment bar: discard this screenshot. */
     fun dropScreen()
-    /** 留在后台运行的那一页的卡片上的「关闭网页」。 */
+    /** "Close page" on the card of the page kept running in the background. */
     fun closeKeptPage() {}
-    /** 卡片最底下的「关闭悬浮胶囊」:设置里的开关改成关闭,胶囊和卡片当场收掉(任务照常跑、照常发通知)。 */
+    /** "Close floating capsule" at the very bottom of the card: the switch in Settings is turned off, the capsule and card close on the spot (tasks keep running and notifications still come). */
     fun hideCapsule() {}
-    /** 空闲卡片上的「教 Aira」。 */
+    /** "Teach Aira" on the idle card. */
     fun teach() {}
-    /** 空闲卡片上的「语音聊天」:打开 Aira 直进通话页。 */
+    /** "Voice chat" on the idle card: opens Aira straight to the call page. */
     fun voiceChat() {}
-    /** 胶囊卡片里切换「引导 / 排队」。 */
+    /** Toggle "Guide / Queue" in the capsule card. */
     fun setFollowUpMode(mode: FollowUpMode) {}
-    /** 标题栏的电源按钮:在卡片里换成「完全退出」的确认,不马上退。 */
+    /** The power button in the title bar: in the card it turns into an "Exit completely" confirmation, without exiting at once. */
     fun askQuit() {}
-    /** 退出确认里的「取消」:回到刚才那张卡片。 */
+    /** "Cancel" in the exit confirmation: back to the card from before. */
     fun cancelQuit() {}
-    /** 退出确认里的「退出」:真正完全退出 Aira。 */
+    /** "Exit" in the exit confirmation: really quit Aira completely. */
     fun quit() {}
 }
 
-/** 截下来、挂在输入框上面等着发的一屏:[thumb] 是缩略图(不让截图的页面没有)。 */
+/** A captured screen attached above the input box waiting to be sent: [thumb] is a thumbnail (none for pages that disallow screenshots). */
 data class PendingScreen(val shot: CapturedScreen, val thumb: ImageBitmap?)
 
 /**
- * 卡片底部输入框此刻的样子:[open] 时是能打字的框(浮层能接收键盘),否则是一行提示,点了才打开;
- * [screen] 是截下来挂在上面的那一屏(随下一句发出,只发它也行)。
+ * How the card bottom input box looks now: with [open] it is a box that can be typed in (the overlay can receive the keyboard), otherwise a one-line hint, which opens when tapped;
+ * [screen] is the captured screen attached above it (sent with the next message, sending it alone is also fine).
  */
 data class CardInputUi(val open: Boolean = false, val draft: String = "", val screen: PendingScreen? = null,
-    /** 任务进行中这句话交给谁;卡片收起或发送后回到引导。 */
+    /** Who this text goes to while a task is running; goes back to guiding when the card closes or after sending. */
     val followUpMode: FollowUpMode = FollowUpMode.Steer) {
-    /** 写了字或挂着一屏:可以发。 */
+    /** Text written or a screen attached: can send. */
     val canSend: Boolean get() = draft.isNotBlank() || screen != null
 
-    /** 卡片收起、胶囊藏起时:输入框收起,截下的那一屏不留,没发出的字留着,下次展开接着改。 */
+    /** When the card closes or the capsule hides: the input box closes, the captured screen is not kept, unsent text is kept and can be edited next time it expands. */
     fun collapsed(): CardInputUi = CardInputUi(draft = draft)
 
-    /** 说的话接在没发出的字后面(和对话页输入框同一个接法)。 */
+    /** Spoken text is appended after the unsent text (the same way as the input box on the conversation page). */
     fun withSpoken(text: String): CardInputUi = copy(draft = HoldToTalk.join(draft, text))
 }
 
 /**
- * 点开胶囊的卡片,不带状态,只说一件事(挑哪件见 [CapsuleCards.of])。
- * 任务卡片([CardView.Detail])左边是虚拟屏小画面 [preview](只有那件事有画面时才有),右边按状态放步骤、要你做的事和按钮;
- * 对话卡片([CardView.Chat])是那个对话的来回 [thread](还在读时为 null,中间先空着)。
- * 对话卡片固定 [height] 高(看得见的卡片,不含阴影边;不给时按屏幕高度的 [CardDocking.SHARE]),不随内容变;任务卡片
- * 按内容高、最多 [height],下面不留空——任务卡片中间那段取小画面(按画面的宽高比)和右边文字里高的那个。干活中的步骤最多和小画面
- * 一样高(还没有画面时按主屏的宽高比算,画面来了卡片不跳),步骤再多卡片也不变高:最新一步在底下,旧的往上滚着看;别的内容放不下就在里面滚,
- * 要你点的按钮和输入框固定在下面。高度变了(换卡片、内容变了)时一下到位:浮层窗口跟着内容大小,只变一次,不逐帧改窗口;上边不动(见 [CardDocking])。
- * 展开、收起的动效在外面套([OverlayMotion])。
- * [onHandle] 报标题栏在窗口里的位置(像素):按着它能拖卡片。
- * [zoomed] 时整张换成放大的画面,点一下回来。[elapsed] 把开始时刻换成用时(每秒更新)。
+ * The card opened by tapping the capsule, stateless, saying only one thing (see [CapsuleCards.of] for how it is picked).
+ * The task card ([CardView.Detail]) has the virtual-screen thumbnail [preview] on the left (only when that item has a picture), and on the right steps, what you need to do and buttons by state;
+ * the chat card ([CardView.Chat]) is the exchange [thread] of that conversation (null while still loading, the middle left empty for now).
+ * A chat card is always [height] tall (the visible card, without the shadow margin; when not given, [CardDocking.SHARE] of the screen height) and does not change with content; a task card
+ * follows its content height, at most [height], with no empty space below: the middle section of a task card takes the taller of the thumbnail (by its aspect ratio) and the text on the right. Steps while working are at most as tall as
+ * the thumbnail (before there is a picture it uses the main screen aspect ratio so the card does not jump when the picture arrives); more steps never make the card taller: the latest is at the bottom and older ones scroll up; other content that does not fit scrolls inside,
+ * and the buttons you must tap and the input box stay fixed at the bottom. When the height changes (switching cards, content changes) it lands at once: the overlay window follows the content size, changing once, not every frame; the top stays put (see [CardDocking]).
+ * The expand and collapse motion is wrapped outside ([OverlayMotion]).
+ * [onHandle] reports the position of the title bar in the window (pixels): holding it drags the card.
+ * With [zoomed] the whole card is replaced by the enlarged picture, and one tap returns. [elapsed] turns the start time into elapsed time (updated every second).
  */
 @Composable
 fun CapsuleCard(
@@ -170,12 +170,12 @@ fun CapsuleCard(
     thread: ChatThread? = null,
     height: Dp = Dp.Unspecified,
     onHandle: (Rect) -> Unit = {},
-    /** 这个对话明确排队、还没开始的件数;卡片上显示一行,点它到对话页管理。 */
+    /** Number of items in this conversation explicitly queued and not yet started; shown as one line on the card, tapping it goes to the conversation page to manage them. */
     queuedCount: Int = 0,
     onQueued: (() -> Unit)? = null,
 ) {
     val field = CapsuleCards.input(card)
-    // 任务还在进行(干活中、Aira 问你、等条件)时,停止和对话页一样放在输入框右边,不另占一个按钮
+    // While a task is running (working, Aira asks, waiting for a condition) Stop sits to the right of the input box as on the conversation page, not taking a separate button
     val stopKey = CapsuleCards.stopKey(card)
     val h = if (height == Dp.Unspecified) (LocalConfiguration.current.screenHeightDp * CardDocking.SHARE).dp else height
     val report by rememberUpdatedState(onHandle)
@@ -197,16 +197,16 @@ fun CapsuleCard(
 }
 
 /**
- * 浮层里的东西出现、收起的动效(卡片展开收起,收起后一颗回到边上):浮层窗口一下就是最后的大小和位置,里面的东西只靠图层的
- * 缩放和透明度从 [origin] 那边长出来(按此刻的大小给出方位,例如卡片从胶囊那边),真开始出来时调 [onOpened];
- * [open] 变成 false 时缩回那边、淡掉,做完调 [onClosed]。
- * 只动图层,不改布局,也就不逐帧改窗口。关了动画时直接到位,收起时马上调 [onClosed]。
- * 展开、收起都等不了没完没了的帧:浮层收不到下一帧时超时就位(见 [runOverlayOpen]、[runOverlayClose]),不把卡片留在半开。
+ * Motion for things in the overlay appearing and closing (card expand and collapse, and after closing a dot returns to the edge): the overlay window is at its final size and position at once, and the things inside only grow from the [origin] side
+ * by layer scale and alpha (the direction given by the current size, e.g. the card from the capsule side), calling [onOpened] when it really starts to appear;
+ * when [open] becomes false it shrinks back to that side and fades, calling [onClosed] when done.
+ * Only layers move, no layout change, so the window is not changed every frame. With animation off it lands at once, and on close [onClosed] is called immediately.
+ * Expand and close cannot wait for endless frames: when the overlay gets no next frame it times out into place (see [runOverlayOpen], [runOverlayClose]), so the card is not left half open.
  */
 @Composable
 fun OverlayMotion(
     open: Boolean, origin: (Size) -> TransformOrigin, onClosed: () -> Unit, onOpened: () -> Unit = {},
-    /** 这一下直接到位、不动效:从贴边半圆出来的一颗要跟手,等它淡入、放大看着像卡住。 */
+    /** This one lands at once with no motion: a dot coming out of the edge half-circle must follow the hand, and waiting for it to fade in and scale up would look stuck. */
     instant: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -224,24 +224,24 @@ fun OverlayMotion(
                 var openedCalled = false
                 var finished = false
                 runOverlayOpen(still) {
-                    // 刚出来那一帧要排版、窗口换大小,最慢:等它画完再起步,动画的头几帧不被它吃掉
+                    // The first frame after appearing needs layout and a window resize and is the slowest: wait until it is drawn before starting, so the first frames of the animation are not eaten by it
                     if (shown.value == 0f) repeat(SETTLE_FRAMES) { withFrameNanos { } }
                     openedCalled = true
                     opened()
                     shown.animateTo(1f, tween(CARD_IN_MS, easing = AiraMotion.Decelerate))
                     finished = true
                 }
-                // 帧停了(浮层收不到下一帧)时上面走不完:值归位、回调补上,卡片不留在半开的缩放上,窗口状态也不卡在 opening(#323)
+                // When frames stop (the overlay gets no next frame) the above cannot finish: put values in place and call the callback, so the card is not left at a half-open scale and the window state is not stuck at opening (#323)
                 if (!finished) shown.snapTo(1f)
                 if (!openedCalled) opened()
             }
         } else {
             runOverlayClose(still) {
                 shown.animateTo(0f, tween(CARD_OUT_MS, easing = FastOutLinearInEasing))
-                // 让完全看不见的那一帧先画出来,再换内容、挪窗口,不留一帧半透明的卡片
+                // Let the fully invisible frame draw first, then swap content and move the window, so no frame of a half-transparent card is left
                 withFrameNanos { }
             }
-            // 动画帧停了也不能把中间帧永远留在屏上;收尾回调负责换内容、收回窗口状态。
+            // Even if animation frames stop, a middle frame must never stay on screen forever; the finish callback swaps content and restores the window state.
             if (!still) shown.snapTo(0f)
             closed()
         }
@@ -252,7 +252,7 @@ fun OverlayMotion(
             val scale = CARD_FROM_SCALE + (1f - CARD_FROM_SCALE) * v
             scaleX = scale
             scaleY = scale
-            // 透明度走得比缩放快:一出来就看得清,收起时最后才淡完
+            // Alpha moves faster than scale: clearly visible as soon as it appears, and on close it fades out last
             alpha = (v * 2f).coerceAtMost(1f)
             transformOrigin = from(size)
         },
@@ -260,8 +260,8 @@ fun OverlayMotion(
 }
 
 /**
- * 等收起动画和最后一帧,但浮层拿不到后续帧时也必须收尾。等待时长跟随系统的动画速度;
- * 极大的慢动作倍率最多按十倍算,避免窗口状态无限期停在 closing。
+ * Wait for the close animation and the last frame, but it must also finish when the overlay gets no later frames. The wait follows the system animation speed;
+ * a huge slow-motion multiplier counts as at most ten times, so the window state does not stay at closing indefinitely.
  */
 internal suspend fun runOverlayClose(reduceMotion: Boolean, animate: suspend () -> Unit) {
     if (reduceMotion) return
@@ -271,8 +271,8 @@ internal suspend fun runOverlayClose(reduceMotion: Boolean, animate: suspend () 
 }
 
 /**
- * 等展开动画走完,但浮层拿不到后续帧时也必须落位:与收起([runOverlayClose])同一形状,帧停超时后由调用处
- * 直接把值归位并补上展开回调。等待时长跟随系统的动画速度;极大的慢动作倍率最多按十倍算,避免卡在中间缩放的时间无限长。
+ * Wait for the expand animation to finish, but it must also land in place when the overlay gets no later frames: the same shape as close ([runOverlayClose]), and after a frame-stop timeout the caller
+ * puts values in place and calls the expand callback. The wait follows the system animation speed; a huge slow-motion multiplier counts as at most ten times, so the time stuck in a middle scale is not unbounded.
  */
 internal suspend fun runOverlayOpen(reduceMotion: Boolean, animate: suspend () -> Unit) {
     if (reduceMotion) return
@@ -288,10 +288,10 @@ private const val OPEN_GRACE_MS = 500L
 private const val CARD_FROM_SCALE = 0.6f
 private const val SETTLE_FRAMES = 2
 
-/** 卡片此刻的缩放档位:由 [CapsuleController] 随设置流装进(缩放本身靠换 [LocalDensity],见 [Density.zoomed])。 */
+/** The current scale level of the card: loaded by [CapsuleController] from the settings flow (the scaling itself works by swapping [LocalDensity], see [Density.zoomed]). */
 val LocalCapsuleCardScale = staticCompositionLocalOf { CapsuleCardScale.DEFAULT }
 
-/** 卡片缩放:dp 与 sp 等比放大(哪个分量起作用以 CapsuleCardScaleDensityTest 的实测为准)。 */
+/** Card scaling: dp and sp scale up in proportion (which component takes effect follows the measured results of CapsuleCardScaleDensityTest). */
 internal fun Density.zoomed(factor: Float): Density = Density(density * factor, fontScale * factor)
 
 @Composable

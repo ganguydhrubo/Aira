@@ -3,8 +3,8 @@ package com.ganguydhrubo.aira.settings
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * 各家官方申请 API Key 的页面,按 baseUrl 的主机名认:选了预设、或自定义手填了官方地址,都能给出直达链接。
- * 只收官方文档/控制台写明的地址,跟着 [ProviderPresets] 的清单走;认不出的为 null,界面上不显示链接。
+ * The official pages for applying for an API key at each provider, recognised by the host name of baseUrl: whether a preset was chosen or the official address was typed in as custom, a direct link can be given.
+ * Only addresses stated in official docs / consoles are included, following the list in [ProviderPresets]; if not recognised it is null, and the UI shows no link.
  */
 object ProviderKeySites {
     private val byHost: Map<String, String> = mapOf(
@@ -28,6 +28,6 @@ object ProviderKeySites {
         "api.cloudflare.com" to "https://dash.cloudflare.com/profile/api-tokens",
     )
 
-    /** [baseUrl] 的主机名对得上的官方 Key 申请页;认不出(含地址不合法)为 null。 */
+    /** The official key application page whose host matches [baseUrl]'s host name; null if not recognised (including invalid addresses). */
     fun forBaseUrl(baseUrl: String): String? = byHost[baseUrl.trim().toHttpUrlOrNull()?.host]
 }

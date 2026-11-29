@@ -11,74 +11,74 @@ class ContactIdentityTest {
     private val pkg = "com.chat"
     private fun id(key: String, title: String, s: ContactIdStrategy) = ContactIdentity.of(pkg, key, title, s)!!.id
 
-    // 现在只看会话名:通知键不是一个会话一个(有的 App 的通知 id 顺着往上加),同一个群换了键还是同一个联系人
+    // now only the conversation name counts: the notification key is not one per conversation (some apps' notification ids keep increasing), so the same group with a new key is still the same contact
     @Test fun defaultLooksAtTheConversationNameOnly() {
         assertEquals(ContactIdStrategy.Title, LearnTuning.CONTACT_ID)
-        val ids = (512..521).map { ContactIdentity.of(pkg, "0|com.chat|$it|null|10234", "三年2班家长群(${it - 500}条新消息)")!!.id }
+        val ids = (512..521).map { ContactIdentity.of(pkg, "0|com.chat|$it|null|10234", "Class 3B Parents(${it - 500} new messages)")!!.id }
         assertEquals(1, ids.toSet().size)
         assertTrue(ids.first().startsWith("t"))
-        // 不同的会话、不同的 App 还是分得开
-        assertNotEquals(ids.first(), ContactIdentity.of(pkg, "0|com.chat|512|null|10234", "三年3班家长群")!!.id)
-        assertNotEquals(ids.first(), ContactIdentity.of("com.other", "0|com.chat|512|null|10234", "三年2班家长群")!!.id)
+        // different conversations and different apps can still be told apart
+        assertNotEquals(ids.first(), ContactIdentity.of(pkg, "0|com.chat|512|null|10234", "Class 3C Parents")!!.id)
+        assertNotEquals(ids.first(), ContactIdentity.of("com.other", "0|com.chat|512|null|10234", "Class 3B Parents")!!.id)
     }
 
-    // 身份和显示名出自同一个字符串:存着的联系人只有显示名,从它算出来的身份要和新通知的一样(很长的名字也是)
+    // the identity and the display name come from the same string: a stored contact has only the display name, and the identity worked out from it must match the one from a new notification (also for very long names)
     @Test fun aStoredNameGivesTheSameIdentityAsTheLiveTitle() {
-        for (title in listOf("三年2班家长群", "三年2班家长群(12条新消息)", "三年2班家长群（99+条新消息）", "  Alice\u0000  Bob  ", "很长的群名".repeat(30), "x".repeat(300) + "(3条新消息)")) {
+        for (title in listOf("Class 3B Parents", "Class 3B Parents(12 new messages)", "Class 3B Parents(99+ new messages)", "  Alice\u0000  Bob  ", "LongGroupName".repeat(30), "x".repeat(300) + "(3 new messages)")) {
             val live = ContactIdentity.of(pkg, "k1", title)!!
             val stored = ContactIdentity.conversationName(title)
             assertTrue(title, stored.length <= LearnTuning.CONTACT_NAME_MAX)
             assertEquals(title, live.id, ContactIdentity.ofStored(pkg, stored))
             assertEquals(title, live.id, ContactIdentity.ofStored(pkg, live.name!!))
         }
-        // 以前的算法只有显示名算不出来
+        // with the old algorithm only the display name cannot be worked out
         assertNull(ContactIdentity.ofStored(pkg, "Alice", ContactIdStrategy.KeyAndTitle))
     }
 
-    // 真机上看到的:会话名结尾括号里的数会变(「群名（1,234）」过一会儿是「群名（1,236）」)。认会话时不看它;显示名里留着
+    // seen on a real phone: the number in brackets at the end of the conversation name changes ("Group (1,234)" becomes "Group (1,236)" a moment later). It is not looked at when recognising the conversation; it stays in the display name
     @Test fun aTrailingBracketedNumberDoesNotSplitTheConversation() {
         val s = ContactIdStrategy.Title
-        val ids = listOf("周末爬山群（1,234）", "周末爬山群（1,236）", "周末爬山群 (987)", "周末爬山群(99+)", "周末爬山群").map { id("k", it, s) }
+        val ids = listOf("Weekend hike group(1,234)", "Weekend hike group(1,236)", "Weekend hike group (987)", "Weekend hike group(99+)", "Weekend hike group").map { id("k", it, s) }
         assertEquals(1, ids.toSet().size)
-        assertEquals("周末爬山群（1,234）", ContactIdentity.displayName("周末爬山群（1,234）"))
-        // 名字加上那个数刚好超过显示名的上限(括号被截掉一半)时也一样认
-        val long = "群".repeat(LearnTuning.CONTACT_NAME_MAX - 4)
-        assertEquals(id("k", long, s), id("k", "$long（1,234）", s))
-        assertEquals(id("k", long, s), id("k", "$long（1,301）", s))
-        // 名字本身就比上限长的:只看开头那一段,后面带不带数都一样
-        val longer = "群".repeat(LearnTuning.CONTACT_NAME_MAX + 10)
-        assertEquals(id("k", longer, s), id("k", "$longer（7）", s))
-        // 存着的显示名(带着那个数)算出来的也是同一个
-        assertEquals(ids.first(), ContactIdentity.ofStored(pkg, "周末爬山群（1,236）"))
-        // 不在结尾的、不是纯数的括号还是名字的一部分
-        for (title in listOf("周末爬山群(第3期)", "(3)周末爬山群", "周末爬山群(3)二队")) assertNotEquals(title, ids.first(), id("k", title, s))
-        // 去掉之后什么都不剩:算不出身份
+        assertEquals("Weekend hike group(1,234)", ContactIdentity.displayName("Weekend hike group(1,234)"))
+        // also recognised the same when the name plus that number only just goes over the display-name limit (the bracket is cut in half)
+        val long = "g".repeat(LearnTuning.CONTACT_NAME_MAX - 4)
+        assertEquals(id("k", long, s), id("k", "$long(1,234)", s))
+        assertEquals(id("k", long, s), id("k", "$long(1,301)", s))
+        // a name that is itself longer than the limit: only the first part is looked at, whether or not a number follows
+        val longer = "g".repeat(LearnTuning.CONTACT_NAME_MAX + 10)
+        assertEquals(id("k", longer, s), id("k", "$longer(7)", s))
+        // the one worked out from the stored display name (with the number) is the same too
+        assertEquals(ids.first(), ContactIdentity.ofStored(pkg, "Weekend hike group(1,236)"))
+        // brackets that are not at the end, or not purely a number, are still part of the name
+        for (title in listOf("Weekend hike group(issue 3)", "(3)Weekend hike group", "Weekend hike group(3)team two")) assertNotEquals(title, ids.first(), id("k", title, s))
+        // nothing left after removal: the identity cannot be worked out
         assertNull(ContactIdentity.of(pkg, "k", "(12)", s))
     }
 
-    // 以前的算法(键 + 标题)原样留着:按它算的 id 还存在「不再记录」的名单里,要认得出来
+    // the old algorithm (key + title) is kept as it was: ids worked out with it still exist in the "do not record" list and must be recognised
     @Test fun theOldKeyAndTitleIdsAreStillComputedTheSameWay() {
         val old = ContactIdStrategy.KeyAndTitle
-        assertEquals("b" + NoticeDedup.idOf("contact\u0000com.chat\u0000k1\n" + TopicPool.normalize("三年2班家长群")), id("k1", "三年2班家长群(2条新消息)", old))
-        // 以前不认「99+」这种写法:按以前的算法它还是名字的一部分
-        assertNotEquals(id("k1", "三年2班家长群", old), id("k1", "三年2班家长群(99+条新消息)", old))
+        assertEquals("b" + NoticeDedup.idOf("contact\u0000com.chat\u0000k1\n" + TopicPool.normalize("Class 3B Parents")), id("k1", "Class 3B Parents(2 new messages)", old))
+        // the old one did not recognise a form like "99+": by the old algorithm it is still part of the name
+        assertNotEquals(id("k1", "Class 3B Parents", old), id("k1", "Class 3B Parents(99+ new messages)", old))
         assertNotEquals(id("k1", "Alice", old), id("k2", "Alice", old))
     }
 
     @Test fun keyStrategyIgnoresTheTitle() {
         val s = ContactIdStrategy.Key
-        // 同一个键,标题改了:还是同一个联系人,显示名用新的
+        // the same key with a changed title: still the same contact, the display name uses the new one
         assertEquals(id("k1", "Alice", s), id("k1", "Alice 🌸", s))
         assertEquals("Alice 🌸", ContactIdentity.of(pkg, "k1", "Alice 🌸", s)!!.name)
-        // 不同的键、同样的标题:不同的联系人(陌生人改成同样的昵称也并不进来)
-        assertNotEquals(id("k1", "妈妈", s), id("k2", "妈妈", s))
-        // 标题是空的也有身份,只是给不出显示名
+        // a different key with the same title: a different contact (a stranger changing to the same nickname does not get in)
+        assertNotEquals(id("k1", "Mum", s), id("k2", "Mum", s))
+        // an empty title still has an identity, it just cannot give a display name
         assertNull(ContactIdentity.of(pkg, "k1", "  ", s)!!.name)
     }
 
     @Test fun titleStrategyIgnoresTheKey() {
         val s = ContactIdStrategy.Title
-        assertEquals(id("k1", "Alice", s), id("k2", "ａｌｉｃｅ ", s))
+        assertEquals(id("k1", "Alice", s), id("k2", "ALICE ", s))
         assertNotEquals(id("k1", "Alice", s), id("k1", "Bob", s))
         assertNull(ContactIdentity.of(pkg, "k1", " ", s))
     }
@@ -103,49 +103,49 @@ class ContactIdentityTest {
         assertEquals("Alice Bob", ContactIdentity.displayName(" Alice\u0000‮  Bob "))
         assertEquals(LearnTuning.CONTACT_NAME_MAX, ContactIdentity.displayName("x".repeat(100))!!.length)
         assertNull(ContactIdentity.displayName(" "))
-        assertNull(ContactIdentity.displayName("验证码 482913"))
-        assertNull(ContactIdentity.displayName("登录码 4829"))
+        assertNull(ContactIdentity.displayName("Verification code 482913"))
+        assertNull(ContactIdentity.displayName("Login code: 4829"))
     }
 
-    // 标题就是号码的发件人、带单号或网址的推送:不当名字存(和新话题名查的是同样两样);身份照样算得出来
+    // a sender whose title is a phone number, a push with an order number or a URL: not stored as a name (the same two checks as for new topic names); the identity can still be worked out
     @Test fun displayNameIsNotAPhoneNumberAnOrderNumberOrAUrl() {
         assertNull(ContactIdentity.displayName("13812345678"))
         assertNull(ContactIdentity.displayName("+86 138-1234-5678".replace("-", "")))
-        assertNull(ContactIdentity.displayName("１３８１２３４５６７８")) // 全角数字也一样
-        assertNull(ContactIdentity.displayName("订单 2026111012345 已发货"))
-        assertNull(ContactIdentity.displayName("领券 example.com/x"))
+        assertNull(ContactIdentity.displayName("١٣٨١٢٣٤٥٦٧٨")) // digits of another script are the same
+        assertNull(ContactIdentity.displayName("Order 2026111012345 shipped"))
+        assertNull(ContactIdentity.displayName("Coupon example.com/x"))
         assertNull(ContactIdentity.displayName("https://t.cn/abc"))
-        // 短的数字、普通的名字照常
+        // short numbers and ordinary names are fine
         assertEquals("10086", ContactIdentity.displayName("10086"))
-        assertEquals("三年2班家长群", ContactIdentity.displayName("三年2班家长群"))
-        assertEquals("Node.js 交流", ContactIdentity.displayName("Node.js 交流"))
+        assertEquals("Class 3B Parents", ContactIdentity.displayName("Class 3B Parents"))
+        assertEquals("Node.js chat", ContactIdentity.displayName("Node.js chat"))
         val id = ContactIdentity.of(pkg, "k1", "13812345678", ContactIdStrategy.KeyAndTitle)!!
         assertNull(id.name)
     }
 
-    // 真机上看到:QQ 把未读条数写在标题后面(「群名(2条新消息)」)。不去掉的话,同一个会话每多一条就成了另一个联系人,
-    // 永远攒不够天数,删掉的也会换个样子再回来
+    // seen on a real phone: QQ writes the unread count after the title ("Group (2 new messages)"). If it is not removed, every extra message makes the same conversation a different contact,
+    // days never build up, and a deleted one comes back in a different form
     @Test fun unreadCountSuffixIsNotPartOfTheIdentityOrTheName() {
         val s = ContactIdStrategy.KeyAndTitle
-        val base = ContactIdentity.of(pkg, "k1", "三年2班家长群", s)!!
-        for (title in listOf("三年2班家长群(2条新消息)", "三年2班家长群 (12条新消息)", "三年2班家长群（3条新消息）", "三年2班家长群(99条以上新消息)")) {
+        val base = ContactIdentity.of(pkg, "k1", "Class 3B Parents", s)!!
+        for (title in listOf("Class 3B Parents(2 new messages)", "Class 3B Parents (12 new messages)", "Class 3B Parents (3 new messages)")) {
             val v = ContactIdentity.of(pkg, "k1", title, s)!!
             assertEquals(title, base.id, v.id)
-            assertEquals(title, "三年2班家长群", v.name)
+            assertEquals(title, "Class 3B Parents", v.name)
         }
-        // 条数多了的写法(「99+」):现在的算法也认
-        for (title in listOf("三年2班家长群(99+条新消息)", "三年2班家长群（99+ 条新消息）")) {
-            assertEquals(title, id("k1", "三年2班家长群", ContactIdStrategy.Title), id("k7", title, ContactIdStrategy.Title))
-            assertEquals(title, "三年2班家长群", ContactIdentity.displayName(title))
+        // the form for larger counts ("99+"): the current algorithm recognises it too
+        for (title in listOf("Class 3B Parents(99+ new messages)", "Class 3B Parents (99+ new messages)")) {
+            assertEquals(title, id("k1", "Class 3B Parents", ContactIdStrategy.Title), id("k7", title, ContactIdStrategy.Title))
+            assertEquals(title, "Class 3B Parents", ContactIdentity.displayName(title))
         }
-        assertEquals(id("k9", "Alice", ContactIdStrategy.Title), id("k1", "Alice(5条新消息)", ContactIdStrategy.Title))
-        // 只去掉结尾这一种写法:名字里本来就有的括号、数字不动
-        for (title in listOf("项目群(2)", "(2条新消息)通知", "读书会(第3期)", "3条新消息")) {
+        assertEquals(id("k9", "Alice", ContactIdStrategy.Title), id("k1", "Alice(5 new messages)", ContactIdStrategy.Title))
+        // only this one form at the end is removed: brackets and numbers that are already part of the name stay
+        for (title in listOf("Project group(2)", "(2 new messages)notice", "Book club(issue 3)", "3 new messages")) {
             assertNotEquals(title, base.id, ContactIdentity.of(pkg, "k1", title, s)!!.id)
             assertEquals(title, ContactIdentity.displayName(title))
         }
-        // 去掉之后什么都不剩的:没有名字,按标题算的身份也算不出来
-        assertNull(ContactIdentity.displayName("(2条新消息)"))
-        assertNull(ContactIdentity.of(pkg, "k1", "(2条新消息)", s))
+        // nothing left after removal: no name, and the identity by title cannot be worked out either
+        assertNull(ContactIdentity.displayName("(2 new messages)"))
+        assertNull(ContactIdentity.of(pkg, "k1", "(2 new messages)", s))
     }
 }

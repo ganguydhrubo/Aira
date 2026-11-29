@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.ui.viewer
 
-/** 内置查看器能显示的几类文件;不在这里的交给别的 App。 */
+/** The kinds of file the built-in viewer can show; anything not listed here is handed to another app. */
 enum class ViewerKind { Html, Markdown, Pdf, Image, Text }
 
 object ViewerKinds {
@@ -17,8 +17,8 @@ object ViewerKinds {
     )
 
     /**
-     * 按内容提供方给的 MIME 类型认,认不出(空、`application/octet-stream`、泛泛的 `text/plain`)时看扩展名。
-     * 明确的 HTML / Markdown / PDF / 图片类型直接定;`text/plain` 的 .md 仍按 Markdown 显示。都不是返回 null。
+     * Identified by the MIME type given by the content provider; when it cannot be identified (empty, `application/octet-stream`, a generic `text/plain`) the extension is checked.
+     * Clear HTML / Markdown / PDF / image types are decided directly; a `.md` file with `text/plain` is still shown as Markdown. If none match, returns null.
      */
     fun of(mime: String?, name: String): ViewerKind? {
         val m = mime?.substringBefore(';')?.trim()?.lowercase().orEmpty()

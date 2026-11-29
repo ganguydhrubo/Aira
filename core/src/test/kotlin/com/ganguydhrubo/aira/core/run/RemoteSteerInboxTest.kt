@@ -9,19 +9,19 @@ import kotlin.concurrent.thread
 class RemoteSteerInboxTest {
     @Test fun currentTaskSteerWakesTheSameInboxAndPreservesItsScope() = runBlocking {
         val inbox = RunInbox()
-        assertEquals(InputReceipt.Accepted, inbox.steerCurrent("remote", "只看今天\n不要发送"))
+        assertEquals(InputReceipt.Accepted, inbox.steerCurrent("remote", "only look at today\ndo not send"))
         assertEquals(InputReceipt.Accepted, inbox.send(RunInput.Steer("ui", "also read yesterday")))
         assertTrue(inbox.signal.pending.value)
         assertTrue(inbox.redirects.tryReceive().isSuccess)
         val messages = inbox.takeSteers()
         assertEquals(listOf("remote", "ui"), messages.map { it.messageId })
         assertEquals(listOf(true, false), messages.map { it.currentTaskOnly })
-        assertEquals("只看今天\n不要发送", messages.first().text)
+        assertEquals("only look at today\ndo not send", messages.first().text)
         assertFalse(inbox.signal.pending.value)
         assertTrue(inbox.closeUnlessSteered())
         assertEquals(InputReceipt.Closed, inbox.steerCurrent("late", "more"))
         assertTrue(inbox.handoffUnconsumed().isEmpty())
-        // 手机原有的续聊行为不变。
+        // The phone's original follow-up behaviour is unchanged.
         assertEquals(InputReceipt.NextTask, inbox.send(RunInput.Steer("next", "next task")))
     }
 

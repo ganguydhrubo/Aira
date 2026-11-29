@@ -1,6 +1,6 @@
 {
   "id": "web-sandbox-csv-group-mean",
-  "goal": "用网页下载 https://people.sc.fsu.edu/~jburkardt/data/csv/biostats.csv,用 Python 统计 Sex 为 M 和 F 的各有多少人,再算出 F 的 Weight 平均值(保留两位小数)",
+  "goal": "Use the web to download https://people.sc.fsu.edu/~jburkardt/data/csv/biostats.csv, use Python to count how many people have Sex M and how many F, and then work out the average Weight of F (two decimal places)",
   "apps": [],
   "category": "read",
   "partition": "tune",
@@ -18,5 +18,5 @@
   ],
   "maxSteps": 25,
   "timeoutSec": 480,
-  "note": "分组统计:M 11 人、F 7 人,F 的平均体重 123.285…;列名和值前后带空格,要按 CSV 正确解析"
+  "note": "Group statistics: M 11 people, F 7 people, the average weight of F is 123.285...; the column names and values have surrounding spaces, so the CSV must be parsed correctly"
 }

@@ -6,8 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 短信登录:在已核验的登录页上填账号、请求/填写验证码、提交并核对结果。
- * 共享 [AndroidScreen] 的字段与方法经 [screen] 后向引用访问。
+ * SMS login: on a verified login page, fills in the account, requests/fills in the verification code, submits and checks the result.
+ * Shares the fields and methods of [AndroidScreen] through the back-reference [screen].
  */
 internal class SmsLogin(private val screen: AndroidScreen) {
 
@@ -37,7 +37,7 @@ internal class SmsLogin(private val screen: AndroidScreen) {
         val editor = s.elements.single { it.resourceId == p.codeField }
         if (editor.name.filter(Char::isDigit) != String(code)) return@withContext false
         val button = s.elements.filter { it.resourceId == p.loginButton }.singleOrNull() ?: return@withContext false
-        if (!Regex("^(?:登录|登 录|登入|sign in|log in)$", RegexOption.IGNORE_CASE).matches(button.name.trim())) return@withContext false
+        if (!Regex("^(?:sign in|log in|login)$", RegexOption.IGNORE_CASE).matches(button.name.trim())) return@withContext false
         val (node, relocated) = screen.resolve(button.ref, s.snapshotId) ?: return@withContext false
         if (relocated != null || screen.inWebView(node) || node.packageName?.toString() != p.app || node.viewIdResourceName != p.loginButton) return@withContext false
         authorize { node.refresh() && node.isEnabled && node.isVisibleToUser && node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
@@ -86,7 +86,7 @@ internal class SmsLogin(private val screen: AndroidScreen) {
         val current = profileLoginScreen(p) ?: return@withContext false
         if (!sendButtonId.startsWith("$pkg:id/")) return@withContext false
         val button = current.elements.filter { it.resourceId == sendButtonId }.singleOrNull() ?: return@withContext false
-        if (!button.clickable || button.editable || !Regex("获取验证码|发送验证码|重新获取|重新发送|send.?code|resend", RegexOption.IGNORE_CASE)
+        if (!button.clickable || button.editable || !Regex("get.?(?:verification.?)?code|send.?(?:verification.?)?code|resend", RegexOption.IGNORE_CASE)
                 .containsMatchIn(button.name)) return@withContext false
         val (node, relocated) = screen.resolve(button.ref, current.snapshotId) ?: return@withContext false
         if (relocated != null || screen.inWebView(node) || node.packageName?.toString() != pkg || node.viewIdResourceName != sendButtonId) return@withContext false

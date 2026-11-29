@@ -7,20 +7,20 @@ import org.junit.Test
 class VoiceCallConversationTest {
     private val parents = mapOf("task-1" to "main")
 
-    @Test fun `聊天页开着一条普通会话,通话接着它`() {
-        assertEquals("main", VoiceCallConversation.pick("main", parents::get) { error("不该新开") })
+    @Test fun `the chat page has an ordinary session open, the call continues it`() {
+        assertEquals("main", VoiceCallConversation.pick("main", parents::get) { error("should not open a new one") })
     }
 
-    @Test fun `聊天页停在前台派出的任务会话里,通话接回它的前台会话,之前的通话还在`() {
-        assertEquals("main", VoiceCallConversation.pick("task-1", parents::get) { error("不该新开") })
+    @Test fun `the chat page sits in a task session dispatched by the front desk, the call returns to its front-desk session, and earlier calls remain`() {
+        assertEquals("main", VoiceCallConversation.pick("task-1", parents::get) { error("should not open a new one") })
     }
 
-    @Test fun `聊天页是空白新对话,占下一条,聊天页也停到这条上,下次打开还是它`() {
+    @Test fun `the chat page is a blank new conversation, it takes the next one and the chat page stays on it, so it is the same next time it opens`() {
         var showing: String? = null
         val claim = { "fresh".also { showing = it } }
         val first = VoiceCallConversation.pick(showing, parents::get, claim)
         assertEquals("fresh", first)
         assertTrue(showing == "fresh")
-        assertEquals(first, VoiceCallConversation.pick(showing, parents::get) { error("第二次不该再新开") })
+        assertEquals(first, VoiceCallConversation.pick(showing, parents::get) { error("should not open a new one the second time") })
     }
 }

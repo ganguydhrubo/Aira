@@ -7,37 +7,37 @@ import com.ganguydhrubo.aira.core.proactive.NoticeInbox
 import com.ganguydhrubo.aira.core.proactive.NoticeRecord
 
 /**
- * 「应用访问」那份设置此刻的样子:[known] 是读不读得出来,读得出来时 [blocked] 是禁用了的包名。
- * 读不出来不等于一个都没禁用:那时不知道哪些 App 不让碰,主动能力整个停着(不读、不发、不带进任务),攒下的不动。
+ * State of the "App access" setting right now: [known] says whether it could be read; when it could, [blocked] holds the disabled package names.
+ * Not being able to read it is not the same as nothing being disabled: then we do not know which apps are off limits, so the proactive feature stays fully stopped (no reading, no sending, nothing brought into tasks); what was already collected stays untouched.
  */
 data class AppGate(val known: Boolean, val blocked: Set<String>) {
     companion object {
-        /** 从「应用访问」存着的那份来:连读不读得出来一起带上(只带禁用的那份会把读不出来当成一个都没禁用)。 */
+        /** From what "App access" has stored: carries whether it could be read along (carrying only the disabled list would treat "unreadable" as "nothing disabled"). */
         fun of(state: AppAccessState) = AppGate(state.available, state.blocked)
     }
 }
 
-/** 「应用访问」里禁用的 App 在主动能力里的样子:不归纳;禁用之后,已经收下的一并去掉。都在 ProactiveRuntime 那条串行协程上调。 */
+/** How apps disabled in "App access" look to the proactive feature: no digesting; once disabled, what was already received is removed too. All called on the serial coroutine of ProactiveRuntime. */
 internal object BlockedApps {
-    /** 这个 App 的通知现在能不能读(包名这一关,在读内容之前):「应用访问」读不出来时一个都不读。 */
+    /** Whether this app's notifications may be read now (the package-name gate, before reading content): when "App access" is unreadable, none are read. */
     fun readable(pkg: String, allowed: Set<String>, gate: AppGate): Boolean =
         gate.known && NoticeFilter.decidePackage(pkg, allowed, gate.blocked) == NoticeDecision.Keep
 
-    /** 这条通知现在收不收(清洗、拆好之后再过一遍);「应用访问」读不出来时一条都不收。 */
+    /** Whether this notification is accepted now (checked again after cleaning and splitting): when "App access" is unreadable, none are accepted. */
     fun admits(r: NoticeRecord, allowed: Set<String>, gate: AppGate): Boolean =
         gate.known && NoticeFilter.decide(r, allowed, gate.blocked) == NoticeDecision.Keep
 
     /**
-     * 这个 App 现在能不能归纳:勾选了、不是「不从它归纳」、没在「应用访问」里禁用、不是 Aira 自己。
-     * 「应用访问」读不出来不在这里管([blocked] 那时是空的):归纳那边拿这个去清待归纳的事件,读不出来时只该停着,不该清。
+     * Whether this app may be digested now: ticked, not set to "do not learn from it", not disabled in "App access", not Aira itself.
+     * An unreadable "App access" is not handled here ([blocked] is empty then): the digest side uses this to clear pending events, and when it is unreadable it should only stay paused, not clear.
      */
     fun learnEligible(pkg: String, allowed: Set<String>, optOut: Set<String>, blocked: Set<String>): Boolean =
         pkg in allowed && pkg !in optOut && pkg !in blocked && !NoticeFilter.isSelf(pkg)
 
     /**
-     * 禁用的 App 变了([blocked] 是现在的整份):它们的记录从收件箱里去掉(判定结果、提醒跟着收件箱走),
-     * 正在发的判定请求是它们的就取消,待归纳的事件去掉、正在发的归纳请求取消(归纳那边按 [learnEligible] 认),
-     * 它们存着的通知原文和归纳出的句子也去掉。
+     * The disabled apps changed ([blocked] is the whole current set): their records are removed from the inbox (verdicts and reminders follow the inbox),
+     * in-flight triage requests for them are cancelled, pending events are dropped and in-flight digest requests cancelled (the digest side uses [learnEligible]),
+     * and their stored raw notifications and derived sentences are removed too.
      */
     fun purge(blocked: Set<String>, inbox: NoticeInbox, triage: TriageRunner, learn: LearnRunner) {
         inbox.removePackages { it !in blocked }
@@ -46,8 +46,8 @@ internal object BlockedApps {
     }
 
     /**
-     * 「应用访问」变了([gate] 是现在的):读得出来就按禁用的那份清一遍([purge]);读不出来什么都不删(不知道禁用了哪些)。
-     * 两种情况都让判定和归纳重新看一遍:读不出来时它们停下在发的请求、停着等,读得出来了接着做——先清后看,禁用的不会又发出去。
+     * "App access" changed ([gate] is the current one): if readable, purge according to the disabled set ([purge]); if unreadable, delete nothing (we do not know which are disabled).
+     * In both cases triage and digest look again: when unreadable they stop in-flight requests and wait; once readable they continue. Purge first, then look, so disabled apps are never sent out again.
      */
     fun accessChanged(gate: AppGate, inbox: NoticeInbox, triage: TriageRunner, learn: LearnRunner) {
         if (gate.known) purge(gate.blocked, inbox, triage, learn) else learn.poke()

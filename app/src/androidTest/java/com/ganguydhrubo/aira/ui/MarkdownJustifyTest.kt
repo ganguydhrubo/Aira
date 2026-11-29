@@ -14,8 +14,8 @@ import org.junit.runner.RunWith
 import com.ganguydhrubo.aira.memory.ui.Row
 
 /**
- * 回答正文的两端对齐:排版要在真机上正常渲染,尤其是引用块——它外面是按内容量高的 Row,
- * 取宽度不能走子组合(BoxWithConstraints),否则会拿不到 intrinsic 而崩。
+ * Justified answer body: the layout must render correctly on a real device, especially block quotes -- they sit in a Row sized by content,
+ * and width must not be obtained through a subcomposition (BoxWithConstraints), otherwise intrinsics cannot be read and it crashes.
  */
 @RunWith(AndroidJUnit4::class)
 class MarkdownJustifyTest {
@@ -25,27 +25,27 @@ class MarkdownJustifyTest {
 
     @Test
     fun quoteInJustifiedAnswerRenders() {
-        val quote = "引用里的中文段落也应该正常显示，不能因为量不到宽度就崩掉。"
+        val quote = "A paragraph inside the quote should also display normally and must not crash just because the width cannot be measured."
         compose.setContent {
             AiraTheme {
                 MarkdownText(
-                    "开头一段足够长的中文，用来确认两端对齐不影响原来的换行。\n\n> $quote\n\n- 列表项一\n- 列表项二",
+                    "An opening paragraph long enough to confirm that justification does not affect the original line breaks.\n\n> $quote\n\n- List item one\n- List item two",
                     answerStyle,
                 )
             }
         }
         compose.onNodeWithText(quote, substring = true).assertIsDisplayed()
-        compose.onNodeWithText("列表项二", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("List item two", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun headingsAndTablesStayUnjustified() {
-        val heading = "小标题"
-        val cell = "单元格"
+        val heading = "Small heading"
+        val cell = "Cell"
         compose.setContent {
             AiraTheme {
                 MarkdownText(
-                    "## $heading\n\n| 一 | 二 |\n| --- | --- |\n| $cell | 二 |",
+                    "## $heading\n\n| One | Two |\n| --- | --- |\n| $cell | Two |",
                     answerStyle,
                 )
             }

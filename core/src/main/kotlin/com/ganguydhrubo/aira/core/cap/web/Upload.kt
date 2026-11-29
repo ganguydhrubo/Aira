@@ -22,13 +22,13 @@ import com.ganguydhrubo.aira.core.workspace.WorkspacePathCheck
 import com.ganguydhrubo.aira.core.screen.uistate.action
 import com.ganguydhrubo.aira.core.screen.uistate.session
 
-/** 页面脚本给文件选择控件(input type=file)的角色。 */
+/** The role the page script gives a file chooser control (input type=file). */
 private const val FILE_ROLE = "file"
 
-/** 把工作区里的文件交给页面上的文件控件;要点文件控件,和点击一样判不可逆。 */
+/** Hands a file in the workspace to the file control on the page; the file control has to be tapped, and irreversibility is judged like a tap. */
 internal object Upload : WebTool {
     override val verb = Verb.Upload
-    override val label = "上传文件"
+    override val label = "Upload file"
     override val risk = Risk.External
     override val gateTarget = GateTarget.FileControl
     override val logged = true
@@ -51,7 +51,7 @@ internal object Upload : WebTool {
         if (target != null && target.role != FILE_ROLE) {
             throw ArgError("ref", "${ref.first} is a ${target.role}, not a file control; pass the ref of the file input (role $FILE_ROLE)")
         }
-        // 没接工作区检查时一律当越界:宁可传不了,不能把工作区外的文件交给页面
+        // When no workspace check is connected it always counts as out of bounds: better to be unable to upload than to hand a file outside the workspace to the page
         val pathCheck = ctx.workspacePath ?: { WorkspacePathCheck.Outside }
         for (p in paths) {
             val check = if (!workspaceShaped(p)) WorkspacePathCheck.Outside else pathCheck(p)
@@ -65,7 +65,7 @@ internal object Upload : WebTool {
         return ctx.action(ctx.web!!.upload(ref.first, ref.second, paths))
     }
 
-    /** /workspace/ 下、没有 . 和 .. 段、没有连续斜杠的路径;其余交给 app 侧规范化后再判。 */
+    /** A path under /workspace/ with no . and .. segments and no consecutive slashes; the rest is normalised on the app side and then judged. */
     private fun workspaceShaped(p: String): Boolean {
         if (!p.startsWith(WORKSPACE_PREFIX) || "//" in p) return false
         return p.removePrefix(WORKSPACE_PREFIX).split('/').none { it == "." || it == ".." || it.isEmpty() }

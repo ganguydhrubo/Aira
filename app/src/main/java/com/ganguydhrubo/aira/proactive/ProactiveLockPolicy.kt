@@ -1,29 +1,29 @@
 package com.ganguydhrubo.aira.proactive
 
 /**
- * 锁屏 / 解锁时监听该做什么:纯逻辑,[ProactiveRuntime] 只照着返回的动作做。
+ * What the listener should do on screen lock / unlock: pure logic; [ProactiveRuntime] only does the action returned.
  *
- * 一次「锁着」从第一次看到锁着开始,到看到解锁为止;锁屏时间只在这一段的开头记一次。
- * 服务因为锁着而略过一条通知时也算看到了锁着,并且把锁屏时间往前挪到这条通知之前:
- * 广播晚到时,锁屏后、记下锁屏时间前发出的通知也能在解锁后补上。
- * 进程是在锁着时起来的:沿用存着的锁屏时间(更早,只会多补,重复的由去重挡掉)。
+ * One "locked" stretch runs from the first time locked is seen until unlock is seen; the lock time is recorded once only, at the start of this stretch.
+ * When the service skips a notification because of the lock it also counts as seeing locked, and moves the lock time earlier to before that notification:
+ * when the broadcast arrives late, notifications posted after the lock but before the lock time was recorded can still be caught up after unlock.
+ * If the process started while locked: reuse the stored lock time (earlier, so at most more catch-up, and duplicates are blocked by deduplication).
  *
- * 补收是「欠着」的:一段锁着开始时、和 [start] 时就欠下。给出 [Action.CatchUp] 只是让调用方去读通知栏,
- * 读成了、由调用方说一声([caughtUp])才算还上——读通知栏可能失败(监听刚断开、系统抛异常),那一次等于没补:
- * 给出动作就算还上的话,下一次锁屏把锁屏时间往后一挪,还在通知栏里的那批就落在它之前,再也补不回来。
- * 欠着时有机会就再试([retry])。
- * 欠着时新的一段锁着不把锁屏时间往后挪(解锁后、监听连上之前又锁了,那次补收还没做,往后挪就漏了中间发出的通知);
- * 略过的通知照样能把它往前挪。
+ * Catch-up is "owed": it is owed when a locked stretch starts and at [start]. Returning [Action.CatchUp] only lets the caller go read the shade;
+ * it is paid only when the caller says so ([caughtUp]) after reading succeeded -- reading the shade may fail (listener just disconnected, system threw), and that attempt is as if not done:
+ * if giving the action counted as paid, the next lock would move the lock time later, and the batch still in the shade would fall before it and could never be caught up.
+ * While owed, try again whenever there is a chance ([retry]).
+ * While owed, a new locked stretch does not move the lock time later (locked again after unlock but before the listener connected, that catch-up is not done, and moving later would miss notifications posted in between);
+ * skipped notifications can still move it earlier.
  */
 class ProactiveLockPolicy(lockedAtMs: Long) {
     sealed interface Action {
-        /** 把锁屏时间存下来(补收按它算)。 */
+        /** Store the lock time (the catch-up is computed from it). */
         data class PersistLockedAt(val atMs: Long) : Action
-        /** 请系统解绑监听(只在连着时有意义)。 */
+        /** Ask the system to unbind the listener (meaningful only while connected). */
         data object Unbind : Action
-        /** 请系统重新绑上监听。 */
+        /** Ask the system to bind the listener again. */
         data object Rebind : Action
-        /** 读一遍通知栏,补收锁屏期间发出的。 */
+        /** Read the shade once and catch up what was posted during the lock. */
         data object CatchUp : Action
     }
 
@@ -31,13 +31,13 @@ class ProactiveLockPolicy(lockedAtMs: Long) {
         private set
     var inLockedSpell: Boolean = false
         private set
-    /** 有一次补收还没做:[lockedAtMs] 是最早那段还没补收的锁着的开头。 */
+    /** A catch-up is not done yet: [lockedAtMs] is the start of the earliest locked stretch not yet caught up. */
     var catchUpOwed: Boolean = true
         private set
 
-    /** 开始看着锁屏状态(功能打开、或进程起来时功能开着)。 */
+    /** Start watching the lock state (feature turned on, or the process started with the feature on). */
     fun start(locked: Boolean, connected: Boolean): List<Action> {
-        // 存着的锁屏时间之后的还没补收过
+        // Those after the stored lock time have not been caught up yet
         catchUpOwed = true
         if (locked) {
             inLockedSpell = true
@@ -51,7 +51,7 @@ class ProactiveLockPolicy(lockedAtMs: Long) {
         val out = mutableListOf<Action>()
         if (!inLockedSpell) {
             inLockedSpell = true
-            // 上一次补收还欠着:锁屏时间留在那段的开头
+            // The last catch-up is still owed: keep the lock time at the start of that stretch
             if (!catchUpOwed) {
                 catchUpOwed = true
                 lockedAtMs = nowMs
@@ -65,17 +65,17 @@ class ProactiveLockPolicy(lockedAtMs: Long) {
     fun unlocked(connected: Boolean): List<Action> {
         if (!inLockedSpell) return emptyList()
         inLockedSpell = false
-        // 没解绑成功(还连着)就不会再有「连上」,直接补收
+        // Unbind did not succeed (still connected) so there will be no more "connected", catch up directly
         return listOf(if (connected) catchUp() else Action.Rebind)
     }
 
-    /** 服务读到锁着,略过了一条 [postedAtMs] 发出的通知。 */
+    /** The service read locked and skipped a notification posted at [postedAtMs]. */
     fun ignoredWhileLocked(postedAtMs: Long, connected: Boolean): List<Action> {
         val before = postedAtMs - 1
         val out = mutableListOf<Action>()
         if (!inLockedSpell) {
             inLockedSpell = true
-            // 欠着补收时只往前挪
+            // While owed to catch up, only move earlier
             if (!catchUpOwed || before < lockedAtMs) {
                 lockedAtMs = before
                 out += Action.PersistLockedAt(before)
@@ -89,19 +89,19 @@ class ProactiveLockPolicy(lockedAtMs: Long) {
         return out
     }
 
-    /** 系统把监听连上了:锁着就请它解绑,没锁就补收。 */
+    /** The system connected the listener: if locked ask it to unbind, if not locked catch up. */
     fun connected(locked: Boolean, nowMs: Long): List<Action> =
         if (locked) locked(nowMs, connected = true) else listOf(catchUp())
 
-    /** 让调用方去补收;还没还上,等它说读成了([caughtUp])。 */
+    /** Let the caller go catch up; while not yet paid, wait for it to say the read succeeded ([caughtUp]). */
     private fun catchUp(): Action = Action.CatchUp
 
-    /** 调用方读通知栏读成了(读出来是空的也算):欠着的还上了。 */
+    /** The caller read the shade successfully (an empty result also counts): what was owed is paid. */
     fun caughtUp() {
         catchUpOwed = false
     }
 
-    /** 还欠着补收、现在没锁、监听连着:再试一次。别的情况什么都不做(锁着的等解锁,没连上的等连上,那时自会补收)。 */
+    /** Still owing a catch-up, not locked now, listener connected: try again. Do nothing otherwise (when locked wait for unlock, when not connected wait for connection; the catch-up happens then). */
     fun retry(locked: Boolean, connected: Boolean): List<Action> =
         if (catchUpOwed && !locked && !inLockedSpell && connected) listOf(catchUp()) else emptyList()
 }

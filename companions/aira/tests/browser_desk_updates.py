@@ -22,7 +22,7 @@ from test_aira_desk import desk
 
 
 @contextmanager
-def browser_desk(respond, locale="zh-CN"):
+def browser_desk(respond, locale="en-US"):
     with tempfile.TemporaryDirectory() as directory, api(respond) as phone, sync_playwright() as pw:
         token = Path(directory) / "credential"
         token.write_text(TOKEN)
@@ -32,7 +32,7 @@ def browser_desk(respond, locale="zh-CN"):
             except PlaywrightError as exc:
                 raise unittest.SkipTest(f"Playwright's Chromium is unavailable: {exc}")
             try:
-                # The assertions read the Chinese strings; test_aira_desk checks both languages exist.
+                # The assertions read the English strings.
                 page = browser.new_context(locale=locale).new_page()
                 page.goto(url.geturl())
                 yield page, phone
@@ -80,8 +80,8 @@ class DeskUpdatesTest(unittest.TestCase):
                     return read_tasks([] if location == "older" else tasks, path)
 
                 with browser_desk(respond) as (page, _):
-                    expect(page.locator("#connection-line")).to_have_text("在线")
-                    page.locator("#goal").fill("核对本周清单")
+                    expect(page.locator("#connection-line")).to_have_text("Online")
+                    page.locator("#goal").fill("Check this week's list")
                     page.locator("#submit-goal").click()
                     expect(page.locator("#pending-run")).to_be_visible()
                     page.reload()
@@ -90,7 +90,7 @@ class DeskUpdatesTest(unittest.TestCase):
                         expect(page.locator("#pending-label")).to_contain_text(requests[0]["request_id"])
                         page.locator("#lookup-run").click()
                     if not accepted:
-                        expect(page.locator("#notice")).to_contain_text("暂未查到")
+                        expect(page.locator("#notice")).to_contain_text("does not have this ID yet")
                         page.locator("#retry-run").click()
                     expect(page.locator(".answer")).to_have_text("Recovered")
                     expect(page.locator("#pending-run")).to_be_hidden()
@@ -153,18 +153,18 @@ class DeskUpdatesTest(unittest.TestCase):
             expect(inline).to_be_visible()
             expect(inline).to_be_in_viewport()
             expect(inline).to_contain_text("Missing source")
-            expect(inline).to_contain_text("手机未提供这轮的历史步骤")
+            expect(inline).to_contain_text("The phone did not provide past steps")
             expect(page.locator("#thread")).to_contain_text("Second result")
             expect(page.locator("#goal")).to_have_value("continue the first conversation")
-            earlier.get_by_role("button", name="展开要求").click()
+            earlier.get_by_role("button", name="Show full request").click()
             expect(inline).to_be_visible()
             newer = page.locator('.turn[data-id="b"]')
-            newer.get_by_role("button", name="查看过程", exact=True).click()
+            newer.get_by_role("button", name="View process", exact=True).click()
             expect(inline).to_be_hidden()
             expect(newer.locator("#process-content")).to_be_visible()
             expect(newer.locator("#process-content")).not_to_contain_text("Missing source")
             expect(earlier.locator(".turn-process")).to_have_attribute("aria-expanded", "false")
-            newer.get_by_role("button", name="收起过程", exact=True).click()
+            newer.get_by_role("button", name="Hide process", exact=True).click()
             expect(newer.locator("#process-content")).to_be_hidden()
             expect(sidebar).to_be_hidden()
             page.locator("#goal").press("Enter")
@@ -260,21 +260,21 @@ class DeskUpdatesTest(unittest.TestCase):
             page.get_by_role("button", name="Monday", exact=True).click()
             expect(page.locator("#goal")).to_have_value("Monday")
             self.assertEqual([], mutations(phone))
-            page.get_by_role("button", name="发送回答", exact=True).click()
-            expect(page.locator("#compose-mode")).to_contain_text("追加要求")
+            page.get_by_role("button", name="Send answer", exact=True).click()
+            expect(page.locator("#compose-mode")).to_contain_text("Add instructions")
             page.locator("#goal").fill("only the first page")
             page.locator("#goal").press("Enter")
             expect(page.locator(".extra-input")).to_have_count(2)
             page.locator("#toggle-process").click()
-            expect(page.locator(".turn #process-content")).to_contain_text("已加入任务上下文")
+            expect(page.locator(".turn #process-content")).to_contain_text("Added to the task context")
             page.once("dialog", lambda d: d.accept())
-            page.get_by_role("button", name="取消本轮").click()
-            expect(page.locator("#notice")).to_contain_text("已送出取消请求")
-            expect(page.locator(".state[data-tone]")).to_have_text("进行中")
+            page.get_by_role("button", name="Cancel turn").click()
+            expect(page.locator("#notice")).to_contain_text("Cancellation requested")
+            expect(page.locator(".state[data-tone]")).to_have_text("Running")
             task.update(status="cancelled")
             page.locator("#connection-details summary").click()
             page.locator("#refresh").click()
-            expect(page.locator(".state[data-tone]")).to_have_text("已取消")
+            expect(page.locator(".state[data-tone]")).to_have_text("Cancelled")
             self.assertEqual(
                 [
                     ("/api/v1/tasks/a/answer", {"text": "Monday"}),
@@ -370,19 +370,6 @@ class DeskUpdatesTest(unittest.TestCase):
             logo = page.locator(".brand img")
             self.assertGreater(logo.evaluate("async e=>{await e.decode();return e.naturalWidth}"), 0)
 
-    def test_language_override_keeps_draft_and_survives_a_reload(self):
-        task = snapshot("t", "mcp-example", "Example", answer="Result")
-        with browser_desk(lambda m, p, b: read_tasks([task], p), locale="en-US") as (page, phone):
-            expect(page.locator("#toggle-process")).to_have_text("View process")
-            page.locator("#goal").fill("draft")
-            page.locator("#connection-details summary").click()
-            page.locator("#language").select_option("zh")
-            expect(page.locator("#toggle-process")).to_have_text("查看过程")
-            expect(page.locator("#goal")).to_have_value("draft")
-            page.reload()
-            expect(page.locator("#toggle-process")).to_have_text("查看过程")
-            self.assertEqual([], mutations(phone))
-
     def test_switching_language_does_not_add_a_phone_update(self):
         task = snapshot("live", "mcp-example", "Example", "running", step=1)
         with browser_desk(lambda method, path, body: read_tasks([task], path)) as (page, _):
@@ -438,9 +425,9 @@ class DeskUpdatesTest(unittest.TestCase):
                 page.locator("#new-chat").click()
                 page.locator("#goal").fill("uncertain")
                 page.locator("#submit-goal").click()
-                expect(page.locator("#error")).to_contain_text("操作可能已到达手机")
+                expect(page.locator("#error")).to_contain_text("The request may have reached the phone")
                 expect(page.locator("#threads")).to_contain_text("uncertain", timeout=12000)
-                expect(page.locator("#error")).to_contain_text("操作可能已到达手机")
+                expect(page.locator("#error")).to_contain_text("The request may have reached the phone")
                 self.assertEqual(["new task", "uncertain"], [b["goal"] for _, b in mutations(phone)])
             finally:
                 release.set()

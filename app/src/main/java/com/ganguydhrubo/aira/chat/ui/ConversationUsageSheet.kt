@@ -61,11 +61,11 @@ import kotlinx.coroutines.flow.map
 @Composable
 internal fun ConversationUsageSheet(
     id: String?, onDismiss: () -> Unit,
-    /** 「查看 Token 用量」:跳到设置里的 Token 用量页;不传时这行照常显示,点了只关面板。 */
+    /** "View Token usage": jumps to the Token usage page in settings; when not passed, the row still shows as usual and tapping only closes the sheet. */
     onOpenUsage: () -> Unit = {},
-    /** 依赖注入留给设备测试;不传用应用里那份。 */
+    /** Dependency injection left for device tests; when not passed, the app instance is used. */
     store: ProviderStore? = null,
-    /** 本对话自己存的主模型选择(输入框上方的主模型入口);不传按全局主模型算。 */
+    /** The main model choice stored by this conversation itself (the main-model entry above the input box); when not passed, the global main model is used. */
     mainOverride: ModelChoice? = null,
 ) {
     val c = AiraTheme.colors
@@ -76,7 +76,7 @@ internal fun ConversationUsageSheet(
     }
 }
 
-/** 面板正文:面板本身只是 ModalBottomSheet 的薄壳,正文单独一层让设备测试不进对话框也能测。 */
+/** Panel body: the panel itself is only a thin shell around ModalBottomSheet, and the body is a separate layer so device tests can test it without going into a dialog. */
 @Composable
 internal fun ConversationUsageContent(
     id: String?, onDismiss: () -> Unit, onOpenUsage: () -> Unit, store: ProviderStore?, mainOverride: ModelChoice? = null,
@@ -107,7 +107,7 @@ internal fun ConversationUsageContent(
             result == null -> CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp))
             else -> Text(stringResource(R.string.usage_allowance_unavailable), color = c.ink2)
         }
-        // 明细、历史和各家全量额度都留在「Token 用量」页,面板只给一个就近入口
+        // Details, history and each provider full quota all stay on the Token usage page; the panel gives only a nearby entry
         UsageDetailLink { onDismiss(); onOpenUsage() }
     }
 }
@@ -125,7 +125,7 @@ private fun ConversationTokens(usage: ConversationUsage) {
         UsageCopy.compactTokens(usage.cacheReportedInput)), style = AiraType.Hint, color = c.ink2)
 }
 
-/** 本对话的主模型和它服务商的余额:面板打开时现查,不缓存旧值;没有可用的主模型时整个区不显示。 */
+/** This conversation main model and its provider balance: queried fresh when the panel opens, with no cached old value; the whole section is hidden when there is no usable main model. */
 @Composable
 private fun CurrentModelSection(store: ProviderStore, mainOverride: ModelChoice?) {
     val roles by store.roles.collectAsState()
@@ -133,7 +133,7 @@ private fun CurrentModelSection(store: ProviderStore, mainOverride: ModelChoice?
     val groups by store.groups.collectAsState()
     val providers by store.providers.collectAsState()
     val revisions by store.providerKeyRevisions.collectAsState()
-    // 收集这四个流只为在全局选择、配置、组、服务商变化时重算;取值与解析覆盖走 store 同一刻的快照
+    // These four flows are collected only to recompute when the global choice, configuration, group or provider changes; values and resolution overrides come from the store snapshot at the same moment
     val current = remember(roles, configs, groups, providers, mainOverride) { currentModelAllowance(store, mainOverride) }
         ?: return
     GroupLabel(stringResource(R.string.chat_current_model), Modifier.padding(top = 12.dp))

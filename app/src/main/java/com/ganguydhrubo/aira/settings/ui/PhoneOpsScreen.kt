@@ -44,7 +44,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraIcons
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.memory.ui.Link
 
-/** 设置 › 手机操作:权限与配对的状态,重新配对、解除配对。Root 能力集中在高级与其他的独立页面。 */
+/** Settings > Phone operation: status of permissions and pairing, re-pair, unpair. Root capability is in its own page under Advanced and other. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhoneOpsScreen(
@@ -71,14 +71,14 @@ fun PhoneOpsScreen(
                 onClick = check.problems.firstOrNull { it is Problem.Accessibility }?.let { { onProblem(it) } },
                 modifier = Modifier.focusHighlightTarget(SettingsFocusKey.ACCESSIBILITY),
             ) { RowValue(a11yText, a11yTone) }
-            // 安卓 12 以下手机功能不可用,不列这一行(系统版本那一行已说明)
+            // On phones below Android 12 the phone function is unavailable, this row is not listed (the OS version row already explains)
             if (status.sdkInt >= Prerequisites.MIN_SDK) {
                 val helper = status.builtinShell
                 val (hText, hTone) = PhoneSetupCopy.statusValue(helper)
                 val reconnect = PhoneSetupCopy.canReconnect(helper)
                 ListRow(
                     AiraIcons.Link, PhoneSetupCopy.ROW_TITLE,
-                    // 右边的值已说明状态;只有连不上时才在下面说原因
+                    // The value on the right already explains the status; only when it cannot connect is the reason given below
                     if (reconnect && helper is BuiltinShellStatus.Failed) PhoneSetupCopy.failure(helper.reason).title else null,
                     onClick = { onProblem(Problem.PhoneHelper(helper)) },
                 ) { if (reconnect) RowValue(PhoneSetupCopy.RECONNECT, ValueTone.Link) else RowValue(hText, hTone) }
@@ -131,7 +131,7 @@ fun PhoneOpsScreen(
             GroupLabel(stringResource(R.string.phone_transport_title))
             GroupCard {
                 Box(Modifier.fillMaxWidth().focusHighlightTarget(SettingsFocusKey.SHELL_TRANSPORT)) {
-                    // 固定三选一,和其它页面一样用分段控件
+                    // A fixed choice of three, use a segmented control like the other pages
                     val options = listOf(
                         ShellTransport.Auto to stringResource(R.string.phone_transport_auto),
                         ShellTransport.WirelessDebugging to stringResource(R.string.phone_transport_wireless),
@@ -206,4 +206,4 @@ fun PhoneOpsScreen(
     }
 }
 
-// ---------- 通知 ----------
+// ---------- ---------- Notifications ----------

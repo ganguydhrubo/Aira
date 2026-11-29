@@ -16,33 +16,33 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 
 /**
- * 任务从 App 拿的:模型从哪来、评测钩子、显示中的任务此刻有没有屏幕画面。整个进程一份,由 App 给出;
- * 测试换掉里面的模型来源与钩子。
+ * What the task gets from the app: where the model comes from, evaluation hooks, whether the displayed task has screen content right now. One per process, supplied by the app;
+ * tests swap out the model source and hooks inside.
  */
 class TaskEnvironment {
-    /** 显示中的任务的虚拟屏编号;没有任务、或还没建过屏(用到系统命令、事件工具或第一次打开 App 时才建)时为 -1。 */
+    /** Virtual screen ID of the displayed task; -1 when there is no task, or no screen has been built yet (built only when a system command, an event tool or the first app open is used). */
     val agentDisplayId = MutableStateFlow(-1)
-    /** 显示中的任务已经在虚拟屏上打开过 App(屏建好了不算:只跑系统命令时屏是空的)。 */
+    /** The displayed task has already opened an app on the virtual screen (a built screen does not count: with only system commands the screen is empty). */
     val agentAppShown = MutableStateFlow(false)
-    /** 显示中的任务正在用内置浏览器(画中画要显示网页画面)。 */
+    /** The displayed task is using the built-in browser (picture-in-picture shows the web picture). */
     val webScreenOpen = MutableStateFlow(false)
-    /** 画中画有画面可看:虚拟屏上打开过 App,或在用内置浏览器。只建了空屏的任务不算。 */
+    /** Picture-in-picture has something to show: an app was opened on the virtual screen, or the built-in browser is in use. A task that built only an empty screen does not count. */
     val previewOpen: Flow<Boolean> = combine(agentAppShown, webScreenOpen) { app, web -> app || web }
 
-    // 三个工厂的 ModelSession 是这次调用属于的对话(ModelSession.of(对话 id)):同一段对话里建的模型都给同一个,
-    // 服务商要会话号的就照它路由、复用缓存
+    // The ModelSession of the three factories is the conversation this call belongs to (ModelSession.of(conversation id)): models built in the same conversation all get the same one,
+    // and a provider that needs a session ID routes by it and reuses the cache
 
-    /** 主模型来自设置里的模型配置;测试可换成脚本模型。 */
+    /** The main model comes from the model configuration in settings; tests can swap in a scripted model. */
     @Volatile var modelFactory: (Context, ModelSession) -> ChatModel? = defaultModelFactory
-    /** 轻量模型(列成功标准等);为空时由主模型兼任。测试换主模型时一并换掉,免得调到设置里的真模型。 */
+    /** Light model (listing success criteria, etc.); when empty the main model fills in. When tests swap the main model this is swapped too, so the real model in settings is not called. */
     @Volatile var lightModelFactory: (Context, ModelSession) -> ChatModel? = defaultLightModelFactory
-    /** 视觉模型(核查时看截图);设置里没有能看图的模型时为空。 */
+    /** Vision model (looks at screenshots when verifying); empty when settings have no model that can see images. */
     @Volatile var visionModelFactory: (Context, ModelSession) -> ChatModel? = defaultVisionModelFactory
-    /** 视觉模型备援链 */
+    /** Vision model fallback chain */
     @Volatile var visionFallbackFactory: (Context, ModelSession) -> List<ChatModel> = defaultVisionFallbackFactory
-    /** 轻量模型备援链 */
+    /** Light model fallback chain */
     @Volatile var lightFallbackFactory: (Context, ModelSession) -> List<ChatModel> = defaultLightFallbackFactory
-    /** 独立的决策接口,不占主/视觉/轻量用途。测试可注入;替换主模型时不隐式调用真实决策服务。 */
+    /** A separate decision interface that does not take up the main/vision/light roles. Tests can inject it; when the main model is replaced the real decision service is not called implicitly. */
     @Volatile var decisionModelFactory: (Context) -> DecisionModel? = defaultDecisionModelFactory
 
     fun decisionModel(context: Context): DecisionModel? =
@@ -50,8 +50,8 @@ class TaskEnvironment {
         else decisionModelFactory(context)
 
     /**
-     * 任务开始唯一的模型快照。默认来源按对话覆盖解析；替换主模型的测试/评测完全不触真实 ProviderStore，
-     * 只使用显式注入的其余工厂，避免默认工厂偷偷回调设置里的服务商。
+     * The only model snapshot at task start. The default source is resolved by per-conversation override; tests/evaluation that replace the main model never touch the real ProviderStore,
+     * and use only the other factories explicitly injected, so the default factory does not quietly call back the providers in settings.
      */
     fun modelSnapshot(context: Context, session: ModelSession, mainOverride: ModelChoice? = null): TaskModelSnapshot {
         if (modelFactory !== defaultModelFactory) {
@@ -74,10 +74,10 @@ class TaskEnvironment {
         )
     }
 
-    /** 评测跑器用的钩子;产品里全是默认值。 */
+    /** Hooks used by the evaluation runner; all defaults in the product. */
     val evalHooks = EvalHooks()
 
-    /** 给出进程里那一份的 Application。 */
+    /** Gives the Application, the one in the process. */
     interface Owner {
         val tasks: TaskEnvironment
     }

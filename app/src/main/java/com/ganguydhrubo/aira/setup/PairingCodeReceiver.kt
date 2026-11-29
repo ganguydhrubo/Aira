@@ -2,5 +2,5 @@ package com.ganguydhrubo.aira.setup
 
 import com.ganguydhrubo.aira.cap.phone.setup.PairingCodeInput
 
-/** 配对通知输入框的落点:清单与通知里用的是这个全名;实现在手机能力里。 */
+/** Landing point for the pairing-notification input box: the manifest and the notification use this full name; the implementation is in the phone capabilities. */
 class PairingCodeReceiver : PairingCodeInput()

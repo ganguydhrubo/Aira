@@ -144,7 +144,7 @@ class VoiceAdapterRegistryTest {
                 java.io.File("/nonexistent"), com.ganguydhrubo.aira.voice.model.adapters.FakeOnDeviceBackend(),
             ),
         )
-        // 本机语音包要用 App 的文件目录,不在不依赖设备的默认列表里,由 VoiceModelEnvironment.get 加上
+        // The local voice pack needs the app's file directory, so it is not in the device-independent default list, and is added by VoiceModelEnvironment.get
         assertTrue(VoiceAdapterRegistry.defaultSttAdapters().none { it.protocol == SttProtocol.OnDevice })
 
         SttProtocol.entries.forEach { protocol ->

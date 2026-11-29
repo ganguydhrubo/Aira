@@ -9,7 +9,7 @@ import com.ganguydhrubo.aira.core.safety.gate.IrrevAction
 import com.ganguydhrubo.aira.core.tool.*
 import kotlinx.serialization.json.*
 
-/** [ownerConversationId] 是这次运行所在的对话:拨出的电话归这件任务,电话里的前台看得到它的状态。 */
+/** [ownerConversationId] is the conversation this run belongs to: a call placed belongs to this task, and the front desk in the call can see its state. */
 internal class PhoneCallsCapability(val port: PhoneCallPort, val ownerConversationId: String? = null) : Capability {
     override val id = "calls"
     override fun status(): CapabilityStatus = CapabilityStatus.Available
@@ -34,7 +34,7 @@ private class CallAgentTool(private val action: String, override val verb: Verb)
     override val offScreen = true
     override val risk = if (action == "state") Risk.Read else Risk.Write
     override val logged = action != "state"
-    override val label = when (action) { "state" -> "通话状态"; "dial" -> "拨打电话"; "answer" -> "AI 接听"; "hangup" -> "挂断电话"; else -> "人工接管" }
+    override val label = when (action) { "state" -> "Call status"; "dial" -> "Place a call"; "answer" -> "AI answers"; "hangup" -> "Hang up"; else -> "Manual takeover" }
     override val def = ToolDef("phone_call_$action", Prompts.tool("phone_call_$action"),
         when (action) {
             "dial" -> mapOf("number" to str("Explicitly requested telephone number. No emergency, USSD or MMI codes."),
@@ -59,15 +59,15 @@ private class CallAgentTool(private val action: String, override val verb: Verb)
                     val content = buildString {
                         append(label).append(' ').append(number)
                         if (task != null) {
-                            append("\n本次目标：").append(task.goal)
-                            if (task.constraints.isNotEmpty()) append("\n本次边界：").append(task.constraints)
-                            task.questions.forEachIndexed { index, question -> append("\n必问 ").append(index + 1).append("：").append(question) }
-                            if (task.context.isNotEmpty()) append("\n本次背景：").append(task.context)
+                            append("\nGoal for this call: ").append(task.goal)
+                            if (task.constraints.isNotEmpty()) append("\nLimits for this call: ").append(task.constraints)
+                            task.questions.forEachIndexed { index, question -> append("\nMust ask ").append(index + 1).append(": ").append(question) }
+                            if (task.context.isNotEmpty()) append("\nBackground for this call: ").append(task.context)
                         }
                     }
-                    ConfirmationRequest(IrrevAction.other, "SIM ${simId ?: "（仅一张可用时自动选择）"}", content, null, capability)
+                    ConfirmationRequest(IrrevAction.other, "SIM ${simId ?: "(chosen automatically when only one is available)"}", content, null, capability)
                 }
-                "answer", "hangup" -> ConfirmationRequest(IrrevAction.other, "通话 ${callId(a)}", label, null, capability)
+                "answer", "hangup" -> ConfirmationRequest(IrrevAction.other, "Call ${callId(a)}", label, null, capability)
                 else -> null
             }
         } catch (_: ArgError) {

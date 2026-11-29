@@ -15,7 +15,7 @@ import java.io.File
 class FileRouteStoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun route(id: String, pkg: String, used: Long) = Route(id, "模板$id", 0, listOf(pkg), emptyMap(), emptyList(), lastUsedMs = used)
+    private fun route(id: String, pkg: String, used: Long) = Route(id, "Template $id", 0, listOf(pkg), emptyMap(), emptyList(), lastUsedMs = used)
 
     @Test fun evictsLeastRecentlyUsedBeyondMax() {
         val dir = tmp.newFolder("routes")
@@ -26,7 +26,7 @@ class FileRouteStoreTest {
         assertEquals(setOf("a", "c"), store.all().map { it.id }.toSet())
         assertEquals(2, store.count())
         assertTrue(File(dir, "com.a/c.json").isFile)
-        // 换一个实例读回来也一样
+        // Reading back with another instance gives the same
         assertEquals(setOf("a", "c"), FileRouteStore(dir, max = 2).all().map { it.id }.toSet())
     }
 
@@ -50,8 +50,8 @@ class FileRouteStoreTest {
 
     @Test fun putReplacingKeepsSuccessesAndDropsOld() {
         val store = FileRouteStore(tmp.newFolder("routes"))
-        store.put(route("old", "com.a", 1).copy(template = "打开A", successes = 3))
-        store.putReplacing(route("new", "com.b", 2).copy(template = "打开A"))
+        store.put(route("old", "com.a", 1).copy(template = "Open A", successes = 3))
+        store.putReplacing(route("new", "com.b", 2).copy(template = "Open A"))
         val r = store.all().single()
         assertEquals("new", r.id); assertEquals(3, r.successes)
     }
@@ -73,7 +73,7 @@ class FileRouteStoreTest {
         assertEquals(listOf("a"), store.all().map { it.id })
     }
 
-    // 两个任务同时给同一条路线记数:读改写一次完成,一次也不丢
+    // Two tasks record a count on the same route at the same time: a read-modify-write is done in one step, and not one is lost
     @Test fun updateIsAtomicAcrossThreads() {
         val store = FileRouteStore(tmp.newFolder("routes"))
         store.put(route("a", "p.one", 1))
@@ -81,7 +81,7 @@ class FileRouteStoreTest {
         threads.forEach(Thread::start)
         threads.forEach(Thread::join)
         assertEquals(100, store.all().single().successes)
-        // 没有这条、或不改时什么也不做
+        // When there is no such route, or when nothing changes, nothing is done
         store.update("missing") { error("not called") }
         store.update("a") { null }
         assertEquals(100, store.all().single().successes)

@@ -22,9 +22,9 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.animationsOff
 import kotlinx.coroutines.delay
 
-// 胶囊:卡片、语音面板与胶囊本体的界面
-/** 卡片窗口里:展开时是卡片,收起时窗口先显式隐藏、内容随后清空。标题栏的电源按钮点过时换成退出的确认。
- * 非标准档时整张卡换 [Density.zoomed] 的密度渲染:宽、字、间距等比缩放;高度上限仍按真实屏幕高换算(在 Provider 里 toDp)。 */
+// Capsule: the UI of the card, the voice panel and the capsule itself
+/** Inside the card window: the card when expanded; when collapsed, the window is first hidden explicitly and the content is cleared afterwards. After the power button in the title bar has been tapped, it turns into an exit confirmation.
+ * For a non-standard scale the whole card is rendered with the [Density.zoomed] density: width, text and spacing scale proportionally; the height cap is still converted from the real screen height (toDp in the Provider). */
 @Composable
 internal fun CapsuleController.CardOverlay() {
     val c = card ?: return
@@ -52,7 +52,7 @@ internal fun CapsuleController.CardOverlay() {
     }
 }
 
-/** 面板窗口里:按着说话时整屏的那一层,贴着一颗此刻的位置;平时什么都没有。 */
+/** Inside the panel window: the full-screen layer while pressing to talk, sticking to the current position of the dot; nothing at other times. */
 @Composable
 internal fun CapsuleController.VoicePanelOverlay() {
     if (!talk.active) return
@@ -64,7 +64,7 @@ internal fun CapsuleController.VoicePanelOverlay() {
     }
 }
 
-/** 边上那个窗口里:一颗、胶囊或那一条;卡片出来后是空的,卡片往回缩时一颗同时从边上冒出来。胶囊上闪着一句时显示那句。 */
+/** Inside the window at the edge: the dot, the capsule or the strip; empty once the card is out, and when the card shrinks back the dot pops out from the edge at the same time. Shows the sentence when one flashes on the capsule. */
 @Composable
 internal fun CapsuleController.CapsuleOverlay() {
     val shown = view ?: return
@@ -74,8 +74,8 @@ internal fun CapsuleController.CapsuleOverlay() {
         else shown.copy(kind = n.kind, text = n.text, detail = null, count = 0, needCount = 0, pill = true, widthEpoch = -n.id)
     if (edgeHidden) {
         AiraTheme(reduceMotion = animationsOff(context)) {
-            // 窗口和一颗一样大,藏起来时整块挪到屏幕外,只留下贴着实边的那 20dp 半圆:
-            // 换状态时窗口尺寸不变,系统就不会跑窗口缩放过渡(那会让胶囊先钉在边上、过一会儿才跟手)
+            // The window is as big as the dot, and when hidden the whole thing moves off screen, leaving only the 20dp half circle against the solid edge:
+            // the window size does not change when the state changes, so the system runs no window resize transition (which would make the capsule stay pinned to the edge first and only follow the finger after a moment)
             Box(
                 Modifier.size(CapsuleController.BALL_DP.dp),
                 contentAlignment = if (dock.side == DockSide.Right) Alignment.CenterStart else Alignment.CenterEnd,
@@ -91,8 +91,8 @@ internal fun CapsuleController.CapsuleOverlay() {
     }
     val talking = talk.active && !talk.released
     AiraTheme(reduceMotion = animationsOff(context)) {
-        // 收起时放收起动效,播完才换成贴边半圆([finishTuck]);[tuckPending] 那一帧也别把一颗再放出来。
-        // 从半圆拖出来这一下直接到位(instant)
+        // When collapsing, play the collapse animation, and only after it finishes switch to the edge-hugging half circle ([finishTuck]); on the [tuckPending] frame do not release the dot again either.
+        // Dragging out from the half circle goes straight to position (instant)
         OverlayMotion(open = !tucking && !tuckPending, origin = { TransformOrigin(if (dock.side == DockSide.Right) 1f else 0f, 0.5f) },
             onClosed = { finishTuck() }, instant = revealInstant) {
             CapsuleContent(
@@ -119,7 +119,7 @@ internal fun CapsuleController.CapsuleOverlay() {
     }
 }
 
-/** 用时,每秒更新;不显示用时时为 null。 */
+/** Elapsed time, updated every second; null when elapsed time is not shown. */
 @Composable
 internal fun CapsuleController.elapsed(startedAt: Long?): String? {
     if (startedAt == null) return null
@@ -139,6 +139,6 @@ internal fun CapsuleController.reasonLabel(reason: String): String? = when (reas
     "login" -> R.string.takeover_reason_login
     "access_blocked" -> R.string.takeover_reason_access_blocked
     "payment" -> R.string.takeover_reason_payment
-    // 「需要你决定」接在「需要你：」后面重复了,用模型写的话
+    // "Needs your decision" repeated after "Needs you:", so use the words the model wrote
     else -> null
 }?.let(context::getString)

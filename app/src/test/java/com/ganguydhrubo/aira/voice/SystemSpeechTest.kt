@@ -24,7 +24,7 @@ class SystemSpeechTest {
             SystemSpeech.Outcome.Fail(SpeechFailure.Unavailable(SpeechEngineSpec.Why.SystemNoResponse)),
             SystemSpeech.afterSilence(answered = false),
         )
-        // 回过话的服务只是这一段卡住:按已听到的收尾,不记成不响应
+        // A service that replied has only this one segment stuck: it finishes with what was heard, and is not recorded as not responding
         assertEquals(SystemSpeech.Outcome.Finish, SystemSpeech.afterSilence(answered = true))
     }
 
@@ -39,10 +39,10 @@ class SystemSpeechTest {
 
     @Test
     fun languageTagsFollowAppLanguage() {
-        assertEquals("en-US", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.English, java.util.Locale.CHINA))
+        assertEquals("en-US", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.English, java.util.Locale.JAPAN))
         assertEquals("ar-MA", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.Arabic, java.util.Locale.US))
         assertEquals("fr-FR", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.System, java.util.Locale.FRANCE))
-        // 选的语言和系统不同时用这种语言最常见的地区;相同时沿用系统的地区
+        // When the chosen language differs from the system's, the most common region of that language is used; when they are the same, the system's region is kept
         assertEquals("ja-JP", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.Japanese, java.util.Locale.US))
         assertEquals("pt-BR", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.Portuguese, java.util.Locale.US))
         assertEquals("pt-PT", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.Portuguese, java.util.Locale.forLanguageTag("pt-PT")))
@@ -55,7 +55,7 @@ class SystemSpeechTest {
 
     @Test
     fun appLanguageWithoutRegionFallsBackToItsUsualRegion() {
-        // 在 App 里选了英语后进程默认语言是不带地区的 en:没有地区可沿用,不能只送 en
+        // After English is chosen in the app, the process default language is en without a region: there is no region to keep, and only en must not be sent
         assertEquals("en-US", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.English, java.util.Locale.forLanguageTag("en")))
         assertEquals("ja-JP", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.Japanese, java.util.Locale.forLanguageTag("ja")))
         assertEquals("en-GB", SystemSpeech.speechTag(com.ganguydhrubo.aira.i18n.AppLanguage.English, java.util.Locale.UK))
@@ -63,18 +63,17 @@ class SystemSpeechTest {
 
     @Test
     fun installedTagMatchesTheSameLanguageWrittenDifferently() {
-        // Pixel 10 Pro 的本机识别实际报的:装了台湾中文,但登记的写法带文字子标签
-        val pixel = listOf("en-US", "zh-Hant-TW", "cmn-Hant-TW")
-        assertEquals("zh-Hant-TW", SystemSpeech.installedTag("zh-TW", pixel))
+        // On-device recognition may register a regional variant with a script subtag
+        val pixel = listOf("en-US", "sr-Latn-RS")
+        assertEquals("sr-Latn-RS", SystemSpeech.installedTag("sr-RS", pixel))
         assertEquals("en-US", SystemSpeech.installedTag("en-US", pixel))
         assertEquals("en-US", SystemSpeech.installedTag("en", pixel))
-        assertEquals("cmn-Hans-CN", SystemSpeech.installedTag("zh-CN", listOf("en-US", "cmn-Hans-CN")))
         assertEquals("id-ID", SystemSpeech.installedTag("in-ID", listOf("id-ID")))
-        // 地区不同、语言不同的不算
-        assertNull(SystemSpeech.installedTag("zh-CN", pixel))
+        // A different region or a different language does not count
+        assertNull(SystemSpeech.installedTag("sr-ME", pixel))
         assertNull(SystemSpeech.installedTag("en-GB", pixel))
         assertNull(SystemSpeech.installedTag("ja-JP", pixel))
-        assertNull(SystemSpeech.installedTag("zh-TW", emptyList()))
+        assertNull(SystemSpeech.installedTag("sr-RS", emptyList()))
     }
 
     @Test
@@ -91,14 +90,14 @@ class SystemSpeechTest {
 
     private fun svc(name: String, open: Boolean = true) = RecognizerService("a.b/.$name", open, null)
 
-    /** 只有一个识别服务时它就是默认的:只试默认的,不点名再试一遍白等。 */
+    /** When there is only one recognition service it is the default: only the default is tried, with no pointless second wait by name. */
     @Test
     fun aSingleServiceIsOnlyTriedAsTheDefault() {
         assertEquals(listOf<String?>(null), SystemSpeech.attempts(listOf(svc("One")), remembered = null))
         assertEquals(listOf<String?>(null), SystemSpeech.attempts(emptyList(), remembered = null))
     }
 
-    /** 默认的不回话时,再点名试其余的,对别的 App 开放的在前;总数有上限。 */
+    /** When the default does not reply, the others are tried by name, those open to other apps first; the total has a limit. */
     @Test
     fun otherServicesFollowTheDefaultOpenOnesFirst() {
         val services = listOf(svc("Closed", open = false), svc("Open"), svc("Third"))
@@ -106,7 +105,7 @@ class SystemSpeechTest {
         assertEquals(SystemSpeech.MAX_ATTEMPTS, SystemSpeech.attempts(services + svc("Fourth"), null).size)
     }
 
-    /** 之前点名试通的排最前、不重复;它已经不在手机上了就不管它。 */
+    /** The one tried by name that worked before goes first and is not repeated; if it is no longer on the phone it is ignored. */
     @Test
     fun theServiceThatAnsweredBeforeGoesFirst() {
         val services = listOf(svc("One"), svc("Two"))

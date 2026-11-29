@@ -27,13 +27,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 判定要用的、App 别处的东西,都由 AiraApp 经 lambda 给:判定关着时一样都不碰(服务商配置、用量账本)。
- * [target] 是现在会用的服务商和模型(不建模型,给界面和门口的检查);[model] 建模型,连同建它用的那个目标
- * (同一次读配置,发请求前对着它查同意);[busy] 是「有任务在跑」。
+ * Everything triage needs from elsewhere in the app is given by AiraApp through lambdas: while triage is off none of it is touched (provider config, usage ledger).
+ * [target] is the provider and model that would be used now (no model is built; for the UI and the gate check); [model] builds the model, together with the target it was built for
+ * (one read of the config, checked against consent before sending); [busy] means "a task is running".
  */
 class TriageHooks(
     val target: () -> TriageTarget?,
-    /** 建模型。参数是这次要发哪一种请求(回复上限跟着它定)。 */
+    /** Build the model. The argument is which kind of request will be sent (the reply limit follows it). */
     val model: (ProactiveCall) -> TargetedModel?,
     val tokensToday: () -> Long,
     val callsToday: () -> Long,
@@ -43,29 +43,29 @@ class TriageHooks(
 
 enum class TriageStatus {
     Off,
-    /** 判定开着,但主动能力没在看守(完全退出期间):什么都不做。 */
+    /** Triage is on, but the proactive feature is not watching (during a full exit): do nothing. */
     Paused,
     NoModel,
     NeedsConsent,
-    /** 「应用访问」设置读不出来:不知道哪些 App 不让碰,停着;待判定的留着。 */
+    /** The "App access" setting cannot be read: we do not know which apps are off limits, so stay paused; pending items stay. */
     Suspended,
-    /** 连不上模型(或等到超时也没回应),整个停一阵再试;待判定的留着。 */
+    /** Cannot reach the model (or no response even after waiting until timeout): pause everything for a while and try again; pending items stay. */
     Unreachable,
     Locked,
-    /** 有任务在跑,等它结束。 */
+    /** A task is running; wait for it to finish. */
     Busy,
-    /** 判定那份 Token 今天用完了(或请求时被拒、按 Token 算):明天继续。 */
+    /** Triage's share of tokens is used up today (or the request was refused, counted by tokens): continue tomorrow. */
     TokensUsedUp,
-    /** 判定那份请求次数今天用完了:明天继续。 */
+    /** Triage's share of request count is used up today: continue tomorrow. */
     CallsUsedUp,
-    /** 有待判定的在等这个 App 凑一批,或判过的通知有了新内容、在等冷却到点。 */
+    /** Some pending items are waiting for this app to fill a batch, or a notification already judged has new content and is waiting for the cooldown to end. */
     Waiting,
     Sending,
     Idle,
 }
 
 /**
- * 给界面的:现在的状态、各条的结果(按通知键;发出时间对上的是这次的结果,比记录旧的是冷却前那次的结果)、几个数。
+ * For the UI: the current state, the result of each item (by notification key; one whose post time matches is this result, one older than the record is the result from before the cooldown), and a few counts.
  */
 data class TriageState(
     val status: TriageStatus = TriageStatus.Off,
@@ -74,14 +74,14 @@ data class TriageState(
 )
 
 /**
- * 判定的调度:在 [ProactiveRuntime] 那条串行协程上跑,只在看守期间([watch])活着。
+ * Triage scheduling: runs on the serial coroutine of [ProactiveRuntime] and is alive only while watching ([watch]).
  *
- * 省电:不轮询。收件箱变了、锁屏状态变了、[TriageHooks.busy] 变了、外部改了开关或预算([poke])时才看一遍([evaluate]);
- * 计时(凑批、判过或判失败的通知冷却到点)只在解锁时才有,一看到锁着就取消,锁着时到点的解锁后再看;锁着时正在发的请求也取消,那一批照旧待判定(不算失败),解锁后再发。
- * 一次只发一批,一批只有一个 App。不自动重试:失败的那批记成失败,按连续失败的次数停一段,停着期间的更新不发,
- * 停完有新内容才再判;没有新内容就等用户点「再试一次」([retryFailed])才再发一次。
- * 预算用完(请求时被拒,或账本那边已到上限)就当天安静停下。
- * 结果只在内存里([TriagePlanner]);日志([log])只记结果类别和条数,不记通知文字和理由。
+ * Power saving: no polling. It looks ([evaluate]) only when the inbox changed, the lock state changed, [TriageHooks.busy] changed, or something outside changed the switch or budget ([poke]);
+ * timers (filling a batch, the cooldown of judged or failed notifications) exist only while unlocked and are cancelled as soon as locked is seen; ones due while locked are looked at after unlock; a request in flight is also cancelled when locked, and that batch stays pending (not a failure) and is sent after unlock.
+ * One batch at a time, a batch holds one app. No automatic retry: a failed batch is recorded as failed, and it pauses for a while by the number of consecutive failures; updates during the pause are not sent,
+ * and after the pause it judges again only if there is new content; without new content it waits for the user to tap "Try again" ([retryFailed]) before sending once more.
+ * When the budget is used up (a request was refused, or the ledger is already at the limit) it stops quietly for the day.
+ * Results are only in memory ([TriagePlanner]); the log ([log]) records only the result category and counts, not notification text or reasons.
  */
 internal class TriageRunner(
     private val inbox: NoticeInbox,
@@ -93,11 +93,11 @@ internal class TriageRunner(
     private val clock: () -> Long = System::currentTimeMillis,
     private val planner: TriagePlanner = TriagePlanner(),
     private val log: (String) -> Unit = {},
-    /** 每个 App 每天最多提醒几个不同的会话(跟着激进程度变)。 */
+    /** At most how many different conversations to remind about per app per day (follows aggressiveness). */
     private val surfaceCap: () -> Int = { TriagePlanner.SURFACE_CAP_PER_APP },
-    /** 「应用访问」读不出来:停着,不发请求;待判定的照旧留着,读得出来了接着判。 */
+    /** "App access" cannot be read: stay paused and send no requests; pending items stay as they are, and judging continues once readable. */
     private val suspended: () -> Boolean = { false },
-    /** 和归纳共用的请求位(一次只发一个后台请求);不给就是自己一个。 */
+    /** The request slot shared with digest (one background request at a time); if not given, it has its own. */
     private val slot: RequestSlot = RequestSlot(),
 ) {
     private val mutable = MutableStateFlow(TriageState())
@@ -109,14 +109,14 @@ internal class TriageRunner(
     private var inFlight: Job? = null
 
     /**
-     * 连不上模型(网络不通、代理不通),或连上了却等到超时也没回应时,整个停一阵,不是只停这一批的那几条通知:这和通知的内容无关,
-     * 只按会话各自冷却的话,每来一个新会话都会再连一次(新会话不在冷却里),来得多的时候就是不停地重连、白耗请求次数。
-     * 连续连不上几次停得越久([TriagePlanner.failureHoldMs])。判成一批、用户点了重试、换了服务商或模型、重新开始看守,都清掉。
-     * 没连上的那一批照旧待判定,不算失败;超时的那一批算失败(可能是这一批本身的问题,不自动重发,用户可以手动再试)。
+     * When the model cannot be reached (network down, proxy down), or it connected but no response came until timeout, pause everything for a while, not only the notifications of this batch: this has nothing to do with notification content,
+     * and if only per-conversation cooldowns applied, every new conversation would connect again (a new conversation is not in cooldown), and when many arrive that is endless reconnecting and wasted request count.
+     * The more consecutive failures to connect, the longer the pause ([TriagePlanner.failureHoldMs]). Cleared when a batch is judged, the user taps retry, the provider or model is changed, or watching restarts.
+     * The batch that did not connect stays pending and is not a failure; the batch that timed out counts as a failure (it may be this batch's own problem; no automatic resend, the user can retry by hand).
      */
     private var unreachable = 0
     private var unreachableUntilMs = 0L
-    /** 停下时用的是哪一家的哪个模型:换了就不再停。按服务商 id 和模型名认(和同意一样),不看显示名、不比对象。 */
+    /** Which provider's which model was in use when it paused: if changed, it no longer pauses. Compared by provider id and model name (as with consent), not by display name or object. */
     private var unreachableTarget: TriageConsent? = null
 
     private fun reachableAgain() {
@@ -125,27 +125,27 @@ internal class TriageRunner(
         unreachableTarget = null
     }
 
-    /** 测试看:计时(凑批或冷却到点)在不在。 */
+    /** For tests: whether the timer (filling a batch or cooldown) exists. */
     internal val timerActive: Boolean get() = timer?.isActive == true
     internal val requestActive: Boolean get() = inFlight?.isActive == true
 
     /**
-     * 看守期间一直跑;被取消(锁屏不取消它,关掉功能、完全退出才取消)时计时和请求随之取消,正在发的那批照旧待判定。
-     * [readLocked] 每次从系统读一次锁屏状态(发请求前也读一次,不只看 [locked] 的旧值)。
+     * Runs throughout watching; when cancelled (screen lock does not cancel it; only turning the feature off or a full exit does), the timer and request are cancelled with it, and the batch in flight stays pending.
+     * [readLocked] reads the lock state from the system each time (also once before sending a request, not only looking at the old value of [locked]).
      */
     suspend fun watch(locked: StateFlow<Boolean>, readLocked: () -> Boolean) {
         var mine: CoroutineScope? = null
         try {
             coroutineScope {
                 mine = this
-                // 上一次看守留下的(它的收尾可能还没轮到)不算数:那一批照旧待判定
+                // What the last watch left behind (its cleanup may not have had its turn yet) does not count: that batch stays pending
                 timer?.cancel()
                 timer = null
                 inFlight?.cancel()
                 inFlight = null
                 slot.release(this@TriageRunner)
                 planner.abort()
-                // 重新开始看守(开关关了又开、回到前台):上一次因为连不上而停着的不接着停
+                // Watching restarts (switch turned off and on, back to the foreground): a pause from last time because of being unable to connect does not continue
                 reachableAgain()
                 host = this
                 slot.listen(this@TriageRunner) { evaluate() }
@@ -156,7 +156,7 @@ internal class TriageRunner(
                 awaitCancellation()
             }
         } finally {
-            // 停了又马上重新开始看守时,新的那次可能已经接手:只收拾自己的
+            // When it stopped and watching restarted right away, the new one may already have taken over: only tidy up one's own
             if (host === mine) {
                 host = null
                 timer = null
@@ -170,14 +170,14 @@ internal class TriageRunner(
         }
     }
 
-    /** 开关、同意、预算之类变了:重新看一遍。要在串行协程上调。 */
+    /** Switch, consent, budget and the like changed: look again. Must be called on the serial coroutine. */
     fun poke() {
         if (host != null) evaluate() else publish(if (on()) TriageStatus.Paused else TriageStatus.Off)
     }
 
     /**
-     * 不再收的 App(「应用访问」里禁用了):正在发的是它的那一批就取消(照旧待判定;记录随后从收件箱里去掉,也就不再发),
-     * 再看一遍。要在串行协程上调,在收件箱去掉记录之后。
+     * An app no longer accepted (disabled in "App access"): if the batch in flight is theirs, cancel it (it stays pending; the records are then removed from the inbox so they are not sent again),
+     * then look again. Must be called on the serial coroutine, after the inbox has removed the records.
      */
     fun dropApps(keep: (String) -> Boolean) {
         val pkg = planner.inFlightApp ?: return
@@ -186,21 +186,21 @@ internal class TriageRunner(
         poke()
     }
 
-    /** 「判定失败的再试一次」:点一次只多试一次。要在串行协程上调。 */
+    /** "Retry what failed to judge": one tap gives only one more try. Must be called on the serial coroutine. */
     fun retryFailed() {
         planner.retryFailed(clock())
-        // 用户在等结果:连不上而停着的也不再停,马上再试
+        // The user is waiting for a result: one paused because it could not connect is also no longer held back, and tries again at once
         reachableAgain()
         poke()
     }
 
-    /** 用户改了预算:不再认今天请求时被拒的那次,按账本重新算。 */
+    /** The user changed the budget: no longer honour the refusal received today, and recompute from the ledger. */
     fun budgetChanged() {
         planner.clearBudgetLatch()
         poke()
     }
 
-    /** 主动能力关掉时:结果一并清掉(和收件箱同生同灭)。 */
+    /** When the proactive feature is turned off: results are cleared too (they live and die with the inbox). */
     fun clear() {
         stopRequest()
         timer?.cancel()
@@ -210,8 +210,8 @@ internal class TriageRunner(
     }
 
     /**
-     * 看一遍现在该做什么。用到的外部东西(模型配置、用量账本)抛了异常也不能带垮看守(它和锁屏的看守在同一个作业里):
-     * 记下类别,当作这次什么都不做。
+     * Look at what to do now. An exception from the outside things used (model config, usage ledger) must not take down the watcher (it is in the same job as the screen-lock watcher):
+     * record the category and treat it as doing nothing this time.
      */
     private fun evaluate() {
         try {
@@ -220,10 +220,10 @@ internal class TriageRunner(
             throw e
         } catch (e: Exception) {
             log("triage evaluate failed: ${e.javaClass.simpleName}")
-            // 已开了一批、请求却没发出去:算这批失败,免得一直卡在「正在发」
+            // A batch was opened but the request never went out: count this batch as failed, so it does not stay stuck at "sending"
             if (inFlight == null && planner.inFlightNow) planner.fail(clock())
-            // 已经在发的请求不动:读一下配置出错不说明它该停(停了它已经算过钱,回头还得再发一遍)。只是这一回不发新的。
-            // 但只在确实没锁屏时才留着:锁屏状态读不出来、或锁着,照旧停——锁屏不发是硬规矩
+            // A request already in flight is left alone: an error reading the config does not mean it should stop (stopping it would waste what it already cost, and it would have to be sent again). Only no new request this time.
+            // But keep it only when the screen is really unlocked: if the lock state is unreadable, or locked, stop as usual -- never sending while locked is a hard rule
             val unlocked = try { !readLocked() } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             if (inFlight != null && unlocked) publish(TriageStatus.Sending) else stopAndPublish(TriageStatus.Idle)
         }
@@ -243,7 +243,7 @@ internal class TriageRunner(
             TriageGate.NeedsConsent -> return stopAndPublish(TriageStatus.NeedsConsent)
             else -> {}
         }
-        // 连不上模型、正停着:到点再看(钟被往回拨了、剩下的比最长的一级还长的不算;换了服务商或模型的不再停)
+        // Cannot reach the model and paused: look again when time is up (not if the clock was turned back and what remains is longer than the longest tier; one whose provider or model changed no longer pauses)
         if (unreachable > 0 && unreachableTarget?.covers(hooks.target()) != true) reachableAgain()
         val offlineFor = unreachableUntilMs - now
         if (unreachable > 0 && offlineFor > 0 && offlineFor <= TriagePlanner.BACKOFF_MS.last()) {
@@ -255,7 +255,7 @@ internal class TriageRunner(
             return publish(TriageStatus.Unreachable)
         }
         when (val plan = planner.plan(unlocked = true, busy = hooks.busy.value, budgetLeft = budgetLeft(), nowMs = now)) {
-            // 归纳那边正在发:等它发完(它发完会叫这边再看一遍)
+            // Digest is sending: wait for it to finish (it will call us to look again when done)
             is TriagePlan.Send -> if (slot.heldByOther(this)) publish(TriageStatus.Waiting) else send(scope, plan.packageName)
             is TriagePlan.WaitUntil -> {
                 timer = scope.launch {
@@ -278,9 +278,9 @@ internal class TriageRunner(
     private fun send(scope: CoroutineScope, packageName: String) {
         val items = planner.begin(packageName)
         if (items.isEmpty()) return publish(TriageStatus.Idle)
-        // 同意是对着这一家的这个模型给的:对着建模型用的那个目标再对一次,回来时再对一次
+        // Consent was given for this provider's this model: check again against the target used to build the model, and once more when it comes back
         val consented = consent()
-        // 建模型(要解密 Key)出错算这一批失败,不留着待判定:否则每来一条都再出一次错
+        // An error building the model (decrypting the key) counts as this batch failing, and it is not left pending: otherwise every new item would raise the error again
         val built = try {
             hooks.model(ProactiveCall.Triage)
         } catch (e: Exception) {
@@ -292,7 +292,7 @@ internal class TriageRunner(
             planner.abort()
             return publish(TriageStatus.NoModel)
         }
-        // 门口查过之后配置可能变了:建模型用的不是同意过的那个,就不发(照旧待判定,等用户重新确认)
+        // The config may have changed since the gate check: if the model to be built is not the one consented to, do not send (stays pending, waiting for the user to reconfirm)
         if (!consented.covers(built.target)) {
             planner.abort()
             log("triage not sent: target is not the consented one")
@@ -301,9 +301,9 @@ internal class TriageRunner(
         val model = built.model
         val lang = language()
         publish(TriageStatus.Sending)
-        // 先记下作业再开始跑:请求体里要拿它和 inFlight 比
+        // Record the job first, then start: the request body compares it with inFlight
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            // 这里抛出去会带垮整个看守(锁屏、归纳都在里面):读回复时出了意外也只算这批失败
+            // Throwing here would take down the whole watcher (screen lock and digest are in it): an unexpected error while reading the reply also only counts as this batch failing
             val result = try {
                 NoticeTriage(model, lang).triage(items)
             } catch (e: CancellationException) {
@@ -312,11 +312,11 @@ internal class TriageRunner(
                 log("triage request failed: ${e.javaClass.simpleName}")
                 TriageResult.Failed()
             }
-            // 已经不是在发的那一个(被取消了,模型却还是回来了;新的一批可能已经在发):什么都不动
+            // No longer the one in flight (it was cancelled but the model still replied; a new batch may already be in flight): touch nothing
             if (inFlight !== coroutineContext.job) return@launch
             inFlight = null
             slot.release(this@TriageRunner)
-            // 用上结果时也一样:出了意外就当这批失败
+            // The same when applying the result: an unexpected error is treated as this batch failing
             try {
                 val now = clock()
                 planner.sync(inbox.state.value, now)
@@ -331,9 +331,9 @@ internal class TriageRunner(
                         reachableAgain()
                     }
                     is TriageResult.Failed -> {
-                        // 没连上:和这一批的内容无关,这一批照旧待判定。别的失败记在这一批上
+                        // Not connected: nothing to do with this batch's content, so this batch stays pending. Other failures are recorded on this batch
                         if (result.unreachable) planner.abort() else planner.fail(now)
-                        // 没连上、或等到超时也没回应:整个停一阵再试(见 unreachable)
+                        // Not connected, or no response even after waiting until timeout: pause everything for a while and try again (see unreachable)
                         if (result.unreachable || result.unanswered) {
                             unreachable++
                             unreachableUntilMs = now + TriagePlanner.failureHoldMs(unreachable)
@@ -342,7 +342,7 @@ internal class TriageRunner(
                     }
                     TriageResult.BudgetExhausted -> planner.budgetExhausted(now)
                 }
-                // 失败的写明是哪一种(没连上 / 回复读不懂),只有这几个字,没有内容
+                // A failure states which kind it was (not connected / reply not understood), only those few words, no content
                 val why = (result as? TriageResult.Failed)
                     ?.let { if (it.unreachable) " unreachable" else if (it.unanswered) " unanswered" else if (it.unreadable) " unreadable" else "" }.orEmpty()
                 log("triage batch: ${result.javaClass.simpleName}$why, ${items.size} items")
@@ -352,7 +352,7 @@ internal class TriageRunner(
                 log("triage apply failed: ${e.javaClass.simpleName}")
                 if (planner.inFlightNow) planner.fail(clock())
             }
-            // 先看自己还有没有要发的(判定先),再叫等着的归纳
+            // First look whether we have anything left to send (triage goes first), then call the waiting digest
             evaluate()
             slot.wakeOthers(this@TriageRunner)
         }
@@ -361,15 +361,15 @@ internal class TriageRunner(
         job.start()
     }
 
-    /** 判定那份([ProactiveBudget.TRIAGE_SHARE_PERCENT]%)还有没有;整份里余下的留给主动能力的其他用途。 */
+    /** Whether triage's share ([ProactiveBudget.TRIAGE_SHARE_PERCENT]%) remains; what is left of the whole is kept for the proactive feature's other uses. */
     private fun budgetLeft(): Boolean = triageExhausted() == null
 
     private fun triageExhausted(): ProactiveBudget.Limit? =
         ProactiveBudget.triageExhausted(hooks.tokensToday(), hooks.callsToday(), budgetLimit())
 
     /**
-     * 停下是因为哪一项:先看判定那份;那份还有、却是请求时被拒(当天记着,别的用途把整份用完了)的,看整份里哪项用完;
-     * 都看不出(账本还没跟上)按 Token 算。
+     * Which item it stopped for: look at triage's share first; if that share remains but the request was refused (remembered for the day, other uses used up the whole), look at which item of the whole is used up;
+     * if neither shows (the ledger has not caught up), count by tokens.
      */
     private fun budgetStatus(): TriageStatus {
         val limit = triageExhausted()
@@ -378,7 +378,7 @@ internal class TriageRunner(
         return if (limit == ProactiveBudget.Limit.Calls) TriageStatus.CallsUsedUp else TriageStatus.TokensUsedUp
     }
 
-    /** 取消正在发的请求(锁屏、关掉、换了服务商):那一批照旧待判定。 */
+    /** Cancel the request in flight (screen lock, turned off, provider changed): that batch stays pending. */
     private fun stopRequest() {
         val job = inFlight ?: return
         inFlight = null

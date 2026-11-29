@@ -1,5 +1,5 @@
 #!/bin/sh
-# 参数在 $AIRA_ARGS_FILE 里(JSON)。这里只用 sed 抠字段,不依赖 jq。
+# Arguments are in $AIRA_ARGS_FILE (JSON). Only sed is used here to pull out fields, with no dependency on jq.
 args="$1"
 [ -n "$args" ] || args="$AIRA_ARGS_FILE"
 
@@ -27,16 +27,16 @@ if [ ! -d "$dir" ]; then
 fi
 
 echo "scan: $dir"
-echo "pattern: system prompt / persona / instructions / 你是 / You are"
+echo "pattern: system prompt / persona / instructions / You are"
 echo
 
-# 只看文本类文件,跳过 .git、node_modules 之类的噪音
+# Look only at text-type files, skipping noise such as .git and node_modules
 work="$dir/.aira-scan"
 found=0
 list=$(mktemp 2>/dev/null || echo "/tmp/aira-scan.$$")
 find "$dir" -type f \( -name '*.md' -o -name '*.txt' -o -name '*.json' -o -name '*.yml' -o -name '*.yaml' -o -name '*.js' -o -name '*.ts' -o -name '*.py' \) 2>/dev/null | head -2000 > "$list"
 while IFS= read -r f; do
-    hits=$(grep -c -i -E 'system prompt|systemPrompt|persona|instructions|you are an? |你是|提示词' "$f" 2>/dev/null)
+        hits=$(grep -c -i -E 'system prompt|systemPrompt|persona|instructions|you are an? ' "$f" 2>/dev/null)
     [ -n "$hits" ] || hits=0
     [ "$hits" -gt 0 ] || continue
     size=$(wc -l < "$f" 2>/dev/null)

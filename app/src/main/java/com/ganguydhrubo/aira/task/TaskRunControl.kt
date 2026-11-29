@@ -20,8 +20,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * 一个任务的生命周期控制与用户交互(取消、接管、问答、确认、收尾)。原 TaskRun 里的对应函数整体搬到这里。
- * 需要读/写的 TaskRun 瞬时字段经 lambda 注入。
+ * Lifecycle control and user interaction of one task (cancel, takeover, Q&A, confirmation, wrap-up). The matching functions of the old TaskRun moved here as a whole.
+ * The transient TaskRun fields it needs to read/write are injected through lambdas.
  */
 internal class TaskRunControl(
     private val service: TaskService,
@@ -50,7 +50,7 @@ internal class TaskRunControl(
             t != null -> scope.launch { t.cancel() }
             running != null -> inbox.cancel()
             else -> {
-                // 刚从队里放出来、协程还没挂上时点的取消:挂上时立即取消
+                // A cancel tapped just after being released from the queue and before the coroutine is attached: cancel as soon as it is attached
                 setCancelRequested(true)
                 job()?.cancel()
             }
@@ -61,7 +61,7 @@ internal class TaskRunControl(
         val g = gate() ?: return
         val wasOnPage = g.userOnPagePending
         g.resume()
-        // 用户在页面上操作的那种暂停:循环可能还没走到关卡(还在想),按它此刻的状态重新显示,不再写着暂停
+        // The kind of pause where the user operates on the page: the loop may not have reached the gate yet (still thinking), so show it again by its state right now and no longer say paused
         if (wasOnPage) loop()?.state?.value?.takeIf { it is TaskState.Running }?.let(publish)
     }
 
@@ -71,7 +71,7 @@ internal class TaskRunControl(
     fun skip(waitKey: Int?) { takeover()?.let { t -> scope.launch { t.skip(waitKey) } } }
     fun putAside(waitKey: Int?) { takeover()?.let { t -> scope.launch { t.putAside(waitKey) } } }
 
-    /** 回答提问;已经不在等(超时后才答、已答过)时调 [tooLate] 告诉用户这条回答没用上。 */
+    /** Answer a question; when it is no longer waiting (answered after the timeout, or already answered) call [tooLate] to tell the user this answer was not used. */
     fun answer(text: String, tooLate: () -> Unit) {
         if (loop() == null) return
         if (state._state.value is TaskState.WaitingInput) scope.launch {
@@ -80,16 +80,16 @@ internal class TaskRunControl(
         else tooLate()
     }
 
-    /** 渠道已经核对过提问编号；仍由同一个收件箱回答，避免绕过运行生命周期。 */
+    /** The channel has already checked the question ID; it is still answered through the same inbox, so as not to bypass the run lifecycle. */
     suspend fun answerFromChannel(text: String, askId: String): Boolean =
         inbox.send(RunInput.Answer(text, askId)) == InputReceipt.Accepted
 
-    /** 新指令取代尚未回答的普通提问；旧任务按取消收尾，排队的新指令随后执行。 */
+    /** A new instruction replaces an ordinary question not yet answered; the old task wraps up as cancelled, and the queued new instruction then runs. */
     fun cancelAsk(askId: String): Boolean = loop()?.cancelInput(askId) == true
 
     val activeAsk: Delivery.Ask? get() = loop()?.activeAsk
 
-    /** 通知和卡片的按钮都带着它所属的申报 [key];点在已经换掉的旧通知、旧卡片上不算数。 */
+    /** The buttons of notifications and cards both carry the declaration [key] they belong to; a tap on an old notification or card that has been replaced does not count. */
     fun confirm(choice: ConfirmChoice, key: Int?) {
         val running = loop()
         val waiting = state._state.value as? TaskState.WaitingConfirmation
@@ -99,8 +99,8 @@ internal class TaskRunControl(
     }
 
     /**
-     * 任务的终态:[execute] 收尾之后才写,不经 [publish]。不论显示的是不是自己,都先把本次的运行编号记到
-     * 自己对话名下([TaskService.endedRunIds]),界面收到结束状态时按对话取;显示中时也写 [TaskService.endedRunId]。
+     * The task's terminal state: written only after [execute] wraps up, not through [publish]. Whether or not the displayed one is itself, first record this run's ID
+     * under its own conversation ([TaskService.endedRunIds]), which the UI takes by conversation when it receives the ended state; when displayed it also writes [TaskService.endedRunId].
      */
     fun end(end: TaskState) = synchronized(service.taskState.shownLock) {
         service.taskState._endedRunIds.value = service.taskState._endedRunIds.value + (conversationId to state._runId.value)
@@ -108,11 +108,11 @@ internal class TaskRunControl(
         state.setState(end)
     }
 
-    /** 超出并行上限在排队;放出来开跑时 [dequeue]。 */
+    /** Queued because it is over the parallel limit; [dequeue] when released to start running. */
     fun queue(position: Int) { state.setState(TaskState.Held(GateReason.queued(trPlural(R.plurals.queue_ahead, position)))) }
     fun dequeue() { state.setState(TaskState.Running(0, TaskService.PREPARING)) }
 
-    /** 网页接管界面顶部的说明:接管原因的话,付款时再带上商品、金额、地址。 */
+    /** The note at the top of the web takeover UI: the words of the takeover reason, and for payment it also carries the item, amount and address. */
     fun takeoverMessage(state: TaskState): String? {
         val w = state as? TaskState.WaitingTakeover ?: return null
         return listOfNotNull(

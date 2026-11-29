@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 聊天页走前台:前台回话的工具小标签、任务卡片、输入栏上方的「在办」 -->
+    <!-- Chat page foreground mode: tool chips on foreground replies, task cards, and the "In progress" strip above the input bar -->
     <string name="desk_tool_added">Added to “%1$s”</string>
     <string name="desk_tool_answered">Answered “%1$s”</string>
     <string name="desk_tool_cancelled">Cancelled “%1$s”</string>

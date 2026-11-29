@@ -58,13 +58,13 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * 离线语音包页:卡片随下载走(未下载 → 下载中、读屏读得到进度 → 已安装),按流量计费先问;
- * 选择列表里文件不在的语音包标「需要下载」;没引擎时的说明页给「下载离线语音包」。
- * 不联网:下载由假的安装操作驱动,文件是测试自己写进临时目录的。
+ * The offline voice pack page: the card follows the download (not downloaded -> downloading, with progress readable by the screen reader -> installed), and a metered network is asked about first;
+ * a voice pack in the selection list whose files are not there is marked "Needs download"; the explanation page when there is no engine offers "Download offline voice pack".
+ * It does not go online: the download is driven by a fake install operation, and the files are written into a temporary directory by the test itself.
  */
 @RunWith(AndroidJUnit4::class)
 class VoicePacksScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createComposeRule()
 
@@ -76,13 +76,13 @@ class VoicePacksScreenTest {
     }
 
     private val pack = VoicePackEntry(
-        id = "test-pack", version = 1, backend = "fake", family = "f", displayName = "测试语音包",
+        id = "test-pack", version = 1, backend = "fake", family = "f", displayName = "Test voice pack",
         languages = listOf("zh", "en"), recommendedFor = listOf("zh-Hans"),
         files = listOf(VoicePackFile("m.onnx", "model", 100, "00".repeat(32))),
         license = VoicePackLicense("MIT", "LICENSE", "test"), upstream = "https://example.invalid/",
     )
 
-    /** 假的安装操作:下载只把进度置成「下载中」,之后由测试推。 */
+    /** A fake install operation: a download only sets the progress to "Downloading", and the test pushes it afterwards. */
     private class FakeOps(override val packs: List<VoicePackEntry>) : VoicePackOps {
         var preflightResult: VoicePackInstaller.Preflight = VoicePackInstaller.Preflight.Ready
         val statuses = mutableMapOf<String, VoicePackStatus>()
@@ -133,7 +133,7 @@ class VoicePacksScreenTest {
         val ops = FakeOps(listOf(pack))
         showSection(ops)
         compose.onNodeWithTag("voice-pack-recommended-test-pack").assertExists()
-        compose.onNodeWithTag("voice-pack-status-test-pack").assertTextEquals("未下载")
+        compose.onNodeWithTag("voice-pack-status-test-pack").assertTextEquals("Not downloaded")
 
         compose.onNodeWithTag("voice-pack-download-test-pack").performClick()
         assertEquals(listOf("test-pack"), ops.started)
@@ -149,40 +149,40 @@ class VoicePacksScreenTest {
         ops.flow.value = DownloadProgress(DownloadPhase.Ready, 100, 100)
         waitTag("voice-pack-delete-test-pack")
         compose.onNodeWithTag("voice-pack-progress-test-pack").assertDoesNotExist()
-        compose.onNodeWithText("已安装", substring = true).assertExists()
+        compose.onNodeWithText("Installed", substring = true).assertExists()
     }
 
-    /** 装好的包(内容坏了也还是「已安装」):除了删除还能「重新下载」,点了开始下载、不删,选择照留。 */
+    /** An installed pack (even with corrupt content still "Installed"): besides delete it can also be "Download again", and tapping starts a download without deleting, and the choice is kept. */
     @Test fun installedCardOffersDownloadAgainWithoutDeleting() {
         val ops = FakeOps(listOf(pack)).apply { statuses["test-pack"] = VoicePackStatus.Installed }
         showSection(ops)
         compose.onNodeWithTag("voice-pack-delete-test-pack").assertExists()
-        compose.onNodeWithTag("voice-pack-redownload-test-pack").assertTextEquals("重新下载")
+        compose.onNodeWithTag("voice-pack-redownload-test-pack").assertTextEquals("Download again")
         compose.onNodeWithTag("voice-pack-redownload-test-pack").performClick()
         assertEquals(listOf("test-pack"), ops.started)
         assertEquals(emptyList<String>(), ops.deleted)
         waitTag("voice-pack-cancel-test-pack")
-        // 下载中不再给删除、重新下载;下完回到已安装
+        // While downloading, delete and download again are no longer given; when done it goes back to installed
         compose.onNodeWithTag("voice-pack-redownload-test-pack").assertDoesNotExist()
         ops.flow.value = DownloadProgress(DownloadPhase.Ready, 100, 100)
         waitTag("voice-pack-redownload-test-pack")
-        compose.onNodeWithText("已安装", substring = true).assertExists()
+        compose.onNodeWithText("Installed", substring = true).assertExists()
         assertEquals(emptyList<String>(), ops.deleted)
     }
 
-    /** 下载失败、没开镜像:提示指向页面上的「通过镜像下载」;打开后回到普通的失败提示。 */
+    /** Download failed with the mirror off: the hint points to "Download via mirrors" on the page; after turning it on it goes back to the ordinary failure hint. */
     @Test fun failedDownloadPointsToTheMirrorSwitchUntilItIsOn() {
         val ops = FakeOps(listOf(pack))
         showSection(ops)
-        compose.onNodeWithText("通过镜像下载").assertExists()
+        compose.onNodeWithText("Download via mirrors").assertExists()
         ops.flow.value = DownloadProgress(DownloadPhase.Failed, 0, 100)
         waitTag("voice-pack-failed-test-pack")
-        compose.onNodeWithTag("voice-pack-failed-test-pack").assertTextContains("打开上面的「通过镜像下载」", substring = true)
+        compose.onNodeWithTag("voice-pack-failed-test-pack").assertTextContains("turn on “Download via mirrors” above", substring = true)
 
         compose.onNodeWithTag("voice-pack-mirror-switch").performClick()
         assertEquals(true, ops.mirrorEnabled.value)
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("下载没成功，可以重试", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("The download didn’t finish", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("voice-pack-download-test-pack").assertExists()
     }
@@ -191,7 +191,7 @@ class VoicePacksScreenTest {
         val ops = FakeOps(listOf(pack)).apply { preflightResult = VoicePackInstaller.Preflight.ConfirmMetered(pack.totalBytes) }
         showSection(ops)
         compose.onNodeWithTag("voice-pack-download-test-pack").performClick()
-        compose.onNodeWithText("用流量下载？").assertExists()
+        compose.onNodeWithText("Download over mobile data?").assertExists()
         assertEquals(emptyList<String>(), ops.started)
         compose.onNodeWithTag("voice-pack-metered-confirm").performClick()
         assertEquals(listOf("test-pack"), ops.started)
@@ -201,7 +201,7 @@ class VoicePacksScreenTest {
         override val id = "fake"
         override fun supports(family: String) = true
         override fun abiSupported() = true
-        override fun load(pack: InstalledVoicePack, options: EngineOptions): OnDeviceSttEngine = error("测试不加载模型")
+        override fun load(pack: InstalledVoicePack, options: EngineOptions): OnDeviceSttEngine = error("the test does not load models")
     }
 
     private fun environment(): VoiceModelEnvironment {
@@ -225,7 +225,7 @@ class VoicePacksScreenTest {
         )
     }
 
-    /** 选择里留着本机语音包、文件却被删了(比如从备份恢复):回到页面后那一项标「需要下载」。 */
+    /** The local voice pack is kept in the choice but its files were deleted (for example restored from a backup): after returning to the page that item is marked "Needs download". */
     @Test fun pickerMarksAMissingPackNeedsDownload() {
         val modelFile = File(root, "test-pack/1/m.onnx").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(100)) }
         val env = environment()
@@ -237,18 +237,18 @@ class VoicePacksScreenTest {
                 val option = voiceOptions(VoiceCapability.STT, snapshot, emptyList()).single { OnDeviceCatalog.isOnDevice(it.ref) }
                 assertEquals(VoiceSource.OnDevice, option.source)
                 val badge = voicePackBadge(env, snapshot, resumed)
-                Text(badge(option) ?: "无", Modifier.testTag("badge"))
+                Text(badge(option) ?: "none", Modifier.testTag("badge"))
             }
         }
-        compose.onNodeWithTag("badge").assertTextEquals("无")
+        compose.onNodeWithTag("badge").assertTextEquals("none")
         modelFile.delete()
         resumed++
-        compose.onNodeWithTag("badge").assertTextEquals("需要下载")
+        compose.onNodeWithTag("badge").assertTextEquals("Needs download")
     }
 
     private class UnavailableVoice(val why: SpeechEngineSpec.Why) : com.ganguydhrubo.aira.voice.VoiceSource {
         override fun spec(): SpeechEngineSpec = SpeechEngineSpec.Unavailable(why)
-        override fun start(language: String?): SpeechSession = error("不可用的引擎不该起会话")
+        override fun start(language: String?): SpeechSession = error("an unavailable engine must not start a session")
     }
 
     private fun showSheet(why: SpeechEngineSpec.Why, opened: MutableList<String>) = compose.setContent {
@@ -263,7 +263,7 @@ class VoicePacksScreenTest {
         val opened = mutableListOf<String>()
         showSheet(SpeechEngineSpec.Why.VoicePackMissing, opened)
         waitTag("voice-sheet")
-        compose.onNodeWithText("下载离线语音包").performClick()
+        compose.onNodeWithText("Download offline voice pack").performClick()
         compose.waitUntil(5_000) { opened.isNotEmpty() }
         assertEquals(listOf("packs"), opened)
     }

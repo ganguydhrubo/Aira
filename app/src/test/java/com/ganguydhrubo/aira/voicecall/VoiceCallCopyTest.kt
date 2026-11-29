@@ -3,7 +3,7 @@ package com.ganguydhrubo.aira.voicecall
 import com.ganguydhrubo.aira.core.frontdesk.DESK_RESULT_MAX_CHARS
 import com.ganguydhrubo.aira.core.frontdesk.DeskEvent
 import com.ganguydhrubo.aira.core.frontdesk.DeskReport
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -11,13 +11,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** 通话页的错误/结束/状态文案映射:8+1 类错误、5 种结束原因各占一条;RESUMED 超时落的 Ended(Background) 也有独立说法。 */
+/** Mapping of the call page's error / end / status texts: 8+1 error types and 5 end reasons each get one entry; the Ended(Background) set by a RESUMED timeout also has its own wording. */
 class VoiceCallCopyTest {
 
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @Test
-    fun `每类错误各占一条文案`() {
+    fun `each error type has its own text`() {
         assertEquals("The voice credentials were rejected — check the setup", voiceCallErrorText(VoiceCallError.Auth))
         assertEquals("Connection timed out — try again", voiceCallErrorText(VoiceCallError.ConnectTimeout))
         assertEquals("The connection dropped", voiceCallErrorText(VoiceCallError.Disconnected))
@@ -31,7 +31,7 @@ class VoiceCallCopyTest {
     }
 
     @Test
-    fun `每种结束原因各占一条文案`() {
+    fun `each end reason has its own text`() {
         assertEquals("Call ended", voiceCallEndText(EndReason.Hangup))
         assertEquals("Ended from the notification", voiceCallEndText(EndReason.Notification))
         assertEquals("A phone call came in — call ended", voiceCallEndText(EndReason.IncomingCall))
@@ -42,25 +42,25 @@ class VoiceCallCopyTest {
     }
 
     @Test
-    fun `进行中的状态词`() {
+    fun `the in-progress status words`() {
         assertEquals("Connecting…", voiceCallStatusText(VoiceCallState.Connecting))
         assertEquals("Checking the microphone…", voiceCallStatusText(VoiceCallState.MicCheck))
         assertEquals("Connected", voiceCallStatusText(VoiceCallState.Active(1_000L)))
-        // 终态的状态词就是结束/错误文案
+        // The status word of a final state is the end / error text
         assertEquals("Call ended", voiceCallStatusText(VoiceCallState.Ended(EndReason.Hangup)))
         assertEquals("Connection timed out — try again", voiceCallStatusText(VoiceCallState.Failed(VoiceCallError.ConnectTimeout, 1)))
     }
 
     @Test
-    fun `前台汇报说成一句话,正文截到上限`() {
-        assertEquals("About 订日料: Done: 七点两位", deskReportSpeech(DeskReport(DeskEvent.Succeeded("t1", "七点两位"), "订日料")))
-        assertEquals("About 订日料: Asking you: 几点？", deskReportSpeech(DeskReport(DeskEvent.NeedsAnswer("t1", "几点？", null), "订日料")))
-        val long = deskReportSpeech(DeskReport(DeskEvent.Succeeded("t1", "字".repeat(DESK_RESULT_MAX_CHARS)), "订日料"))
-        assertTrue(long.length <= "About 订日料: ".length + DESK_RESULT_MAX_CHARS)
+    fun `a front-desk report is spoken as one sentence, with the body cut to the limit`() {
+        assertEquals("About sushi booking: Done: six, two people", deskReportSpeech(DeskReport(DeskEvent.Succeeded("t1", "six, two people"), "sushi booking")))
+        assertEquals("About sushi booking: Asking you: what time?", deskReportSpeech(DeskReport(DeskEvent.NeedsAnswer("t1", "What time?", null), "sushi booking")))
+        val long = deskReportSpeech(DeskReport(DeskEvent.Succeeded("t1", "x".repeat(DESK_RESULT_MAX_CHARS)), "sushi booking"))
+        assertTrue(long.length <= "About sushi booking:".length + DESK_RESULT_MAX_CHARS)
     }
 
     @Test
-    fun `打字派单的结果回到本地`() {
+    fun `the result of a typed dispatch comes back locally`() {
         fun result(status: String) = buildJsonObject { put("status", status) }
         assertEquals("Working on it", typedDeskResult(result("started")))
         assertEquals("Working on it", typedDeskResult(result("queued")))

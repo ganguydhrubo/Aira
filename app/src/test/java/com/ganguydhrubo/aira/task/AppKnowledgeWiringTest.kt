@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.task
 
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.core.agent.FailKind
 import com.ganguydhrubo.aira.core.agent.RunOutcome
 import com.ganguydhrubo.aira.core.agent.TaskState
@@ -25,16 +25,16 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class AppKnowledgeWiringTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @get:Rule val tmp = TemporaryFolder()
     private val knowledge = KnowledgeStore(KnowledgeStore.loadBundled())
-    private val facts = "- 首页顶部的搜索框进入搜索页,结果分商品和用户两个标签。"
-    private val more = "$facts\n- 「我的」页里的「我发布的」列出自己挂出的商品。"
-    private val unreviewed = TaskState.Succeeded("已查看", verified = false, reviewed = false)
+    private val facts = "- The search box at the top of the home page opens the search page; results are split into Products and Users tabs."
+    private val more = "$facts\n- The \"My\" page has \"My listings\", which lists the items the user has put up for sale."
+    private val unreviewed = TaskState.Succeeded("Checked", verified = false, reviewed = false)
 
     private fun runEvents(trial: Boolean = false, steps: Int = 5): List<RunEvent> {
-        val out = mutableListOf<RunEvent>(RunEvent.Observed(1, 1, "Reddit 首页", place = Place.app("com.reddit.frontpage")))
+        val out = mutableListOf<RunEvent>(RunEvent.Observed(1, 1, "Reddit home", place = Place.app("com.reddit.frontpage")))
         listOf("phone_launch_app", "phone_tap", "phone_tap", "phone_scroll", "phone_tap").take(steps).forEachIndexed { i, name ->
             out += RunEvent.ModelReply((i + 2).toLong(), i + 1, "", name,
                 if (i == 0) """{"package":"com.reddit.frontpage"}""" else """{"x":500,"y":500}""", null, null, null)
@@ -46,7 +46,7 @@ class AppKnowledgeWiringTest {
     }
 
     private fun aftermath(events: List<RunEvent>, end: TaskState = unreviewed, outcome: RunOutcome = RunOutcome.Done, origin: RunOrigin = RunOrigin.Ui) =
-        RunAftermath("c1", "r1", "查看 Reddit", end, emptyList(), emptyList(), emptyList(), emptySet(), knownTools(), { events },
+        RunAftermath("c1", "r1", "Check Reddit", end, emptyList(), emptyList(), emptyList(), emptySet(), knownTools(), { events },
             origin = origin, knowledge = knowledge, outcome = outcome)
 
     private var seq = 0
@@ -62,25 +62,25 @@ class AppKnowledgeWiringTest {
         assertTrue(files.notes().isEmpty())
         files.approve(files.all().single().id)
         assertTrue(files.notes().getValue("reddit").trial)
-        // 判下来办成、没跑核查:试用转正式
+        // Judged as done, no verification run: trial becomes official
         learning.learn(aftermath(runEvents(trial = true, steps = 1)))
         assertEquals(AppKnowledgeStage.Verified, files.all().single().stage)
     }
 
     @Test fun failedRunLearnsALessonAndLaterRevisionReplaces() = runBlocking {
         val files = AppKnowledgeFiles(tmp.root)
-        val gaveUp = TaskState.Failed("找不到「我发布的」入口", FailKind.GaveUp)
+        val gaveUp = TaskState.Failed("Could not find the \"My listings\" entry", FailKind.GaveUp)
         learning(files, TextModel(facts)).learn(aftermath(runEvents(steps = 3), gaveUp, RunOutcome.Unknown))
         val first = files.all().single()
         assertTrue(first.lesson)
         files.approve(first.id)
-        // 再来一次:对在用的那份起草修订
+        // Once more: draft a revision of the one in use
         val notes = learning(files, TextModel(more)).learn(aftermath(runEvents()))
         assertEquals("Aira revised its notes on Reddit for you to review", notes.skillNotes.single().text)
         val ui = SkillsUi.of(MapSkills(), files).appKnowledge.single { it.stage == AppKnowledgeStage.Draft }
         assertTrue(ui.revision)
-        assertEquals(listOf("+ - 「我的」页里的「我发布的」列出自己挂出的商品。"), ui.changedLines)
-        // 已有一份待确认的:不再请模型
+        assertEquals(listOf("+ - The \"My\" page has \"My listings\", which lists the items the user has put up for sale."), ui.changedLines)
+        // One is already waiting for confirmation: do not ask the model again
         val idle = TextModel()
         learning(files, idle).learn(aftermath(runEvents()))
         assertTrue(idle.requests.isEmpty())

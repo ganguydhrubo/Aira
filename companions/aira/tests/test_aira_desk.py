@@ -79,10 +79,10 @@ class DeskTest(unittest.TestCase):
             self.assertEqual([SNAPSHOT], overview["tasks"])
             self.assertIn("task_steer", overview["capabilities"])
             self.assertEqual({}, overview["device"])
-            self.assertEqual((200, SNAPSHOT), request(url, {"action": "run", "goal": "中文任务"}))
+            self.assertEqual((200, SNAPSHOT), request(url, {"action": "run", "goal": "task"}))
             self.assertEqual((200, SNAPSHOT), request(url, {"action": "status", "task_id": "t1"}))
             for action in ["answer", "steer", "cancel"]:
-                fields = {} if action == "cancel" else {"text": "补充"}
+                fields = {} if action == "cancel" else {"text": "extra"}
                 code, receipt = request(url, {"action": action, "task_id": "t1", **fields})
                 self.assertEqual(200, code)
                 self.assertTrue(receipt["accepted"])
@@ -140,19 +140,19 @@ class DeskTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(2, result.returncode)
 
-    def test_every_text_has_chinese_and_english(self):
+    def test_every_text_is_present(self):
         desk_dir = SCRIPT.parent / "aira_desk"
         script = (desk_dir / "desk.js").read_text(encoding="utf-8")
         table = script[script.index("const STRINGS = {"):script.index("\n};", script.index("const STRINGS = {"))]
-        strings = dict(re.findall(r'^  (\w+): \["([^"]+)", "[^"]+"\],$', table, re.M))
-        self.assertEqual(len(strings), table.count("\n  "), "every entry needs non-empty Chinese and English text")
+        strings = dict(re.findall(r'^  (\w+): "([^"]+)",$', table, re.M))
+        self.assertEqual(len(strings), table.count("\n  "), "every entry needs non-empty English text")
         used = set(re.findall(r'\bt\("(\w+)"', script + (desk_dir / "notifications.js").read_text(encoding="utf-8")))
         used |= set(re.findall(r'data-i18n(?:-placeholder|-label)?="(\w+)"', (desk_dir / "index.html").read_text(encoding="utf-8")))
         used |= set(re.findall(r'"(err[A-Z]\w*)"', script))
         self.assertEqual(set(), used - strings.keys())
         tones = script[script.index("const tones = {"):script.index("};", script.index("const tones = {"))]
         self.assertEqual(set(), set(re.findall(r"(\w+):", tones)) - strings.keys())
-        self.assertIsNone(re.search(r"[\u4e00-\u9fff]", script.replace(table, "")), "Chinese text outside the table")
+        self.assertIsNone(re.search(r"[\u4e00-\u9fff]", script.replace(table, "")), "CJK text outside the table")
 
     def test_lost_write_is_not_retried_and_old_phones_cannot_steer(self):
         def respond(method, path, body):

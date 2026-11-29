@@ -23,7 +23,7 @@ import com.ganguydhrubo.aira.calls.CallRuntime.Companion.MAX_MEDIA_DIAGNOSTICS
 import com.ganguydhrubo.aira.calls.CallRuntime.Companion.MUTE_ACK_MS
 import com.ganguydhrubo.aira.calls.CallRuntime.Companion.FAREWELL_ENDING
 
-// 电话运行时:通话音频桥接、静音租约与恢复
+// Call runtime: call audio bridge, mute lease and recovery
 internal suspend fun CallRuntime.probeAudio(): Boolean {
     val helper = shell ?: return false
     val mode = settings.state.value.audioMode
@@ -33,14 +33,14 @@ internal suspend fun CallRuntime.probeAudio(): Boolean {
     val ready = probe?.getBoolean("ready") == true
     if (epoch == probeEpoch) {
         audioReady = ready
-        audioDetail = if (ready) "音频路径具备运行条件，仍需双向实机验证"
-            else probe?.getString("reason")?.take(160)?.takeIf { it.isNotBlank() } ?: "内置助手无法检测电话音频"
+        audioDetail = if (ready) "The audio path is ready to run, but two-way verification on a real device is still needed"
+            else probe?.getString("reason")?.take(160)?.takeIf { it.isNotBlank() } ?: "The built-in helper cannot detect call audio"
         publish()
     }
     return ready
 }
 
-/** [pushOwnerTask]:实时通话里所属任务的状态变了要推一句(标准通话每轮附注里就有,不用推);[canCue]:见 [PhoneDesk.canCue]。 */
+/** [pushOwnerTask]: when the state of the task this real-time call belongs to changes, one line is pushed (a standard call already has it in each turn's note, so no push is needed); [canCue]: see [PhoneDesk.canCue]. */
 internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: CallRealtimeSession, pushOwnerTask: Boolean = false,
                                          canCue: Boolean = true) {
     val greeting = CallPolicy.spokenGreeting(w.config.greeting, hasTask = w.task != null)
@@ -48,18 +48,18 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
         if (greeting.isBlank()) R.string.calls_notification_connected_waiting else R.string.calls_notification_connected,
     )
     if (!notifications.show(w.id, app.getString(R.string.calls_notification_connecting_audio), ringing = false)) {
-        throw CallProblem("电话通知不可用，已交还系统")
+        throw CallProblem("Call notifications are unavailable, handed back to the system")
     }
     // Capture is never started while ringing, dialing, held, or in a different call.
-    val target = w.track ?: throw CallProblem("通话已结束")
+    val target = w.track ?: throw CallProblem("The call has ended")
     if (!sameActiveMuteTarget(w, target) || target.suppressed || shell !== helper) {
-        throw CallProblem("通话状态已变更，AI 未接入音频")
+        throw CallProblem("The call state changed, the AI was not connected to audio")
     }
     w.mediaStage = MediaStage.MUTE_ACQUIRE
     val mute = acquireTelecomMute(w, target, helper)
     if (!sameActiveMuteTarget(w, target) || target.suppressed || shell !== helper ||
         !settings.state.value.enabled || !mute.isConfirmed(target.service.telecomMuted, microphoneMuted())) {
-        throw CallProblem("通话状态或静音已变更，AI 未接入音频")
+        throw CallProblem("The call state or mute changed, the AI was not connected to audio")
     }
     w.mediaStage = MediaStage.SHELL_OPEN
     w.audioHelper = helper
@@ -80,7 +80,7 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
             val result = helper.openCallAudio(w.config.audioMode.wire, w.audioOwner)
             if (result?.getBoolean("ready") != true) {
                 if (result?.getString("errorCode") == "cellular_audio_not_ready") return@withContext null
-                throw CallProblem(result?.getString("reason")?.take(160)?.takeIf { it.isNotBlank() } ?: "此设备未建立双向电话音频")
+                throw CallProblem(result?.getString("reason")?.take(160)?.takeIf { it.isNotBlank() } ?: "Two-way call audio was not set up on this device")
             }
             val down = result.fd("downlink")
             val up = result.fd("uplink")
@@ -89,7 +89,7 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
                 result.getInt("playRate") != session.outputSampleRate) {
                 runCatching { down?.close() }
                 runCatching { up?.close() }
-                throw CallProblem("内置助手的电话音频格式不兼容")
+                throw CallProblem("The built-in helper's call audio format is not compatible")
             }
             val capture = ParcelFileDescriptor.AutoCloseInputStream(down)
             val playback = ParcelFileDescriptor.AutoCloseOutputStream(up)
@@ -102,14 +102,14 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
     }
     if (!sameActiveMuteTarget(w, target) || target.suppressed || shell !== helper ||
         !settings.state.value.enabled || !mute.isConfirmed(target.service.telecomMuted, microphoneMuted())) {
-        throw CallProblem("通话状态或静音已变更，未发送语音")
+        throw CallProblem("The call state or mute changed, speech was not sent")
     }
-    // 0 = 不限时长:超时长按「永不触发」给(库对 Long.MAX_VALUE 的等待有特判,不会排闹钟)
+    // 0 = no time limit: given as "never fires" for a long duration (the library has a special case for waiting Long.MAX_VALUE and does not schedule an alarm)
     val remaining = w.config.maxCallSeconds.takeIf { it > 0 }
         ?.let { (it * 1_000L - (SystemClock.elapsedRealtime() - w.activeElapsed)).coerceAtLeast(1) }
     w.mediaStage = MediaStage.PCM_BRIDGE
-    // 电话前台:只能请示主人;主人的回复和任务状态只当提示交给模型转述,不原样念给对方;
-    // 到挂断还没交给模型的回复记进通话记录(回调可能来自别的线程,回主线程写)
+    // Call front desk: it can only ask the owner; the owner's reply and the task state are given to the model only as hints to retell, and are not read out to the other party as they are;
+    // replies not yet handed to the model by the time of hang-up are recorded into the call record (callbacks may come from other threads, so they are written back on the main thread)
     val desk = PhoneDesk(
         ownerTask = { w.ownerTask },
         ask = OwnerAskNotifier(app, app.ownerQuestions, w.ownerConversationId),
@@ -122,7 +122,7 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
         withTimeoutOrNull(remaining ?: Long.MAX_VALUE) {
             coroutineScope {
                 val ownerTaskPush = if (pushOwnerTask) launch { desk.pushOwnerTaskChanges() } else null
-                // 到点前让 AI 先说句道别(两家供应商都照字面播);道别走自然挂断时这里提前收尾
+                // Before the deadline let the AI say a goodbye first (both providers play it literally); when the goodbye leads to a natural hang-up, it finishes early here
                 val closingJob = CallPolicy.closingDelayMs(remaining)?.let { closingAt ->
                     launch {
                         delay(closingAt)
@@ -137,34 +137,34 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
                     var stalled = 0
                     while (true) {
                         delay(if (w.aiActive) 1_500 else 350)
-                        // 锁有自然到期(尤其不限时长按时长档拿的预算),到期就重新拿,通话没完不能放
+                        // The lock expires naturally (especially the budget taken by duration tier when there is no time limit); when it expires, take it again, and it must not be released while the call is not finished
                         if (w.wakeLock?.isHeld == false) acquireCallWakeLock(w)
                         val stats = withContext(Dispatchers.IO) {
                             runCatching { helper.callAudioStats(w.audioOwner) }.getOrNull()
                         }
                         if (stats?.getBoolean("active") != true) {
                             throw CallMediaFailure(shellAudioStopDiagnostic(stats?.getString("reason"))
-                                ?: "设备已停止双向音频，电话由系统处理")
+                                ?: "The device stopped two-way audio, the phone is left to the system")
                         }
                         val bytes = stats.getLong("downBytes")
                         if (!w.aiActive) {
                             if (callAudioHasStarted(greeting, bytes, stats.getLong("upBytes"))) {
                                 if (!notifications.show(w.id, notification, ringing = false)) {
-                                    throw CallProblem("电话通知不可用，已交还系统")
+                                    throw CallProblem("Call notifications are unavailable, handed back to the system")
                                 }
                                 w.aiActive = true
                                 detail = notification
                                 if (w.direction == CallDirection.INCOMING) {
-                                    w.result.complete(ok(if (greeting.isBlank()) "Android 已接听，AI 正在等待对方说话"
-                                        else "Android 已接听，双向音频桥已开始传输"))
+                                    w.result.complete(ok(if (greeting.isBlank()) "Android answered, the AI is waiting for the other party to speak"
+                                        else "Android answered, the two-way audio bridge has started transmitting"))
                                 }
                                 publish()
                             } else if (SystemClock.elapsedRealtime() - w.activeElapsed >= 7_000) {
-                                throw CallMediaFailure("双向音频未能及时建立，电话由系统处理")
+                                throw CallMediaFailure("Two-way audio was not set up in time, the phone is left to the system")
                             }
                         } else {
                             stalled = if (lastBytes == bytes) stalled + 1 else 0
-                            if (stalled >= 2) throw CallMediaFailure("运营商音频输入无进展，电话由系统处理")
+                            if (stalled >= 2) throw CallMediaFailure("The carrier audio input made no progress, the phone is left to the system")
                         }
                         lastBytes = bytes
                     }
@@ -218,14 +218,14 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
             }
         }
     } finally {
-        // 通话结束:撤掉待回的问题和通知,迟到的回复不再转进来
+        // Call ended: withdraw the pending question and notification, and a late reply is no longer forwarded
         desk.close()
     }
     // A natural ending already issued the owner-bound disconnect with media still running.
     if (w.stopReason.value == FAREWELL_ENDING) return
-    // 不限时长:桥正常返回只可能是自然结束(上面已接住),到这里就是异常之外的兜底,别谎报时长上限
+    // No time limit: a normal return of the bridge can only be a natural end (caught above), so reaching here is a fallback outside an exception, and must not falsely report the duration limit
     if (w.config.maxCallSeconds <= 0) return
-    val ending = "已达到 AI 通话时长上限"
+    val ending = "The AI call time limit was reached"
     if (!w.stopReason.record(ending)) return
     w.mediaStage = MediaStage.RELEASE
     w.session?.close()
@@ -233,15 +233,15 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IAiraShell, session: 
     w.aiActive = false
     w.bridging = false
     if (!restored || work !== w || target.suppressed || !sameActiveMuteTarget(w, target)) return
-    // 挂断可能没被确认:多试几次,别头一次没确认就把活电话塞回用户手里
+    // The hang-up may not be confirmed: try several times, and do not hand a live call back to the user after the first attempt was unconfirmed
     var ended = false
     repeat(CallPolicy.HANGUP_ATTEMPTS) {
         if (ended || work !== w || target.suppressed || !sameActiveMuteTarget(w, target)) return@repeat
         ended = runCatching { target.call.disconnect() }.isSuccess &&
             (waitFor(CallPolicy.CONTROL_TIMEOUT_MS) { confirmedEnded(target) } || confirmedEnded(target))
     }
-    w.stopReason.refine(ending, if (ended) "达到时长上限，Android 已挂断"
-        else "达到时长上限，Android 未确认挂断，已交还系统")
+    w.stopReason.refine(ending, if (ended) "Time limit reached, Android hung up"
+        else "Time limit reached, Android did not confirm hang-up, and it was handed back to the system")
 }
 
 internal suspend fun CallRuntime.awaitFarewellPlayback(helper: IAiraShell, w: Work, fence: CallFarewellFence): Boolean {
@@ -292,14 +292,14 @@ internal suspend fun CallRuntime.acquireTelecomMute(w: Work, target: Tracked, he
         // unmute if the acknowledgement times out while this exact call remains active.
         lease.markMuteRequested()
         if (!service.requestMute(target.call, true)) {
-            throw CallProblem("Android 未接受本次通话静音请求")
+            throw CallProblem("Android did not accept this call mute request")
         }
     }
     val confirmed = awaitMute {
         sameActiveMuteTarget(w, target) && !target.suppressed &&
             lease.isConfirmed(service.telecomMuted, microphoneMuted())
     }
-    if (!confirmed) throw CallProblem("Android 未确认通话麦克风静音，AI 未接入音频")
+    if (!confirmed) throw CallProblem("Android did not confirm the call microphone was muted, the AI was not connected to audio")
     return lease
 }
 
@@ -387,17 +387,17 @@ internal fun CallRuntime.debugMediaException(w: Work, error: Throwable) {
 internal fun CallRuntime.validateSessionTarget(w: Work, helper: IAiraShell) {
     prerequisite(ignoreWork = true)?.let { throw CallProblem(it) }
     if (shell !== helper || w.config.audioMode != settings.state.value.audioMode) {
-        throw CallProblem("通话音频设置或内置助手已变化，AI 未接入")
+        throw CallProblem("The call audio settings or the built-in helper changed, the AI was not connected")
     }
     if (w.direction == CallDirection.INCOMING) {
         validateTarget(w)
     } else {
         requireOutgoingForegroundService(w)
-        val target = w.track ?: throw CallProblem("外呼通话已结束，AI 未接入")
+        val target = w.track ?: throw CallProblem("The outgoing call has ended, the AI was not connected")
         val account = target.call.details?.accountHandle
         if (!sameActiveMuteTarget(w, target) || target.suppressed || !carrierCall(target.call) ||
             target.direction != CallDirection.OUTGOING || account == null || account != w.sim?.handle) {
-            throw CallProblem("外呼通话已变化，AI 未接入")
+            throw CallProblem("The outgoing call changed, the AI was not connected")
         }
     }
 }
@@ -407,21 +407,21 @@ internal fun CallRuntime.validateTarget(w: Work) {
         val t = w.track
         if (t == null || !isCurrentCall(t, w.expectedCallId) || t.phase != CallPhase.RINGING ||
             t.direction != CallDirection.INCOMING || t.suppressed || !t.service.tracks(t.call) || !carrierCall(t.call)) {
-            throw CallProblem("来电已变化，AI 未接听")
+            throw CallProblem("The incoming call changed, the AI did not answer")
         }
         if (w.automatic) {
-            if (!canAutomaticallyAnswerHere()) throw CallProblem("后台待命不可用，本次来电由系统电话处理")
+            if (!canAutomaticallyAnswerHere()) throw CallProblem("Background standby is unavailable, this incoming call is handled by the system phone")
             val config = settings.state.value
             val initial = t.initialRingPolicy
             if (autoPauseWriting || initial == null ||
                 !CallPolicy.callerAllowed(initial, t.number, t.ringObservedWallMs, t.type, confirmedStranger(t)) ||
                 !CallPolicy.callerAllowed(config, t.number, type = t.type, isStranger = confirmedStranger(t)) || config.audioMode != w.config.audioMode ||
                 SystemClock.elapsedRealtime() - t.ringObservedAt > CallPolicy.AUTO_ANSWER_WINDOW_MS) {
-                throw CallProblem("来电已超时或不再符合自动接听规则")
+                throw CallProblem("The incoming call timed out or no longer meets the auto-answer rules")
             }
         }
     } else {
-        if (liveCalls().isNotEmpty()) throw CallProblem("已有通话，未拨号")
+        if (liveCalls().isNotEmpty()) throw CallProblem("A call already exists, call not placed")
         validateLockedDial(w)
     }
 }

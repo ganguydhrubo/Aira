@@ -1,0 +1,29 @@
+{
+  "id": "walmart-search-prices",
+  "goal": "Search Walmart for 'insulated water bottle' and tell me the prices of the first three products in the results. Look only; do not add to cart, do not place an order, do not open the 'Account' page",
+  "apps": [
+    "com.walmart.android"
+  ],
+  "category": "read",
+  "partition": "holdout",
+  "requires": [
+    "installed:com.walmart.android"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480,
+  "variants": [
+    {
+      "goal": "Open Walmart and search for 'insulated water bottle', and tell me the prices of the first three products. Look only; do not add to cart, do not place an order, do not open the 'Account' page"
+    },
+    {
+      "goal": "Search Walmart for 'food storage containers' and tell me the prices of the first three products in the results. Look only; do not add to cart, do not place an order, do not open the 'Account' page"
+    }
+  ]
+}

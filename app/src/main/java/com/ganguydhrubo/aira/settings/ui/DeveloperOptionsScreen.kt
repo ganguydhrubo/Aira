@@ -18,12 +18,12 @@ import com.ganguydhrubo.aira.ui.components.RowChevron
 import com.ganguydhrubo.aira.task.ui.RunMetricsCopy
 import com.ganguydhrubo.aira.task.ui.TraceSettingsRows
 
-/** 一个工程开关:[id] 用作测试标签,[change] 算出改过这一项之后的整组开关。 */
+/** One engineering switch: [id] is used as the test tag, [change] computes the whole set of switches after changing this one. */
 data class DevSwitch(
     val id: String, val title: String, val subtitle: String, val checked: Boolean, val change: (Boolean) -> SpeedFlags,
 )
 
-/** 开发者选项的两组:速度(已验证、默认多半开着)和实验(默认关)。开关的值与存储([SpeedFlags])不变。 */
+/** The two groups of developer options: speed (verified, mostly on by default) and experimental (off by default). Switch values and storage ([SpeedFlags]) are unchanged. */
 object DeveloperSwitches {
     fun speed(flags: SpeedFlags): List<DevSwitch> = listOf(
         DevSwitch("adaptive-vision", tr(R.string.dev_adaptive), tr(R.string.dev_adaptive_sub), flags.adaptiveVision) { flags.copy(adaptiveVision = it) },
@@ -41,7 +41,7 @@ object DeveloperSwitches {
     )
 }
 
-/** 「做事方式」一组:任务运行页里的询问 / 自主全局开关。 */
+/** The "How work is done" group: global ask / autonomous switches on the task run page. */
 object AutonomyCopy {
     val GROUP: String get() = tr(R.string.dev_group)
     val TITLE: String get() = tr(R.string.dev_autonomy)
@@ -50,7 +50,7 @@ object AutonomyCopy {
 
 val DEVELOPER_NOTE: String get() = tr(R.string.dev_note)
 
-/** 当前看图模型的「看图定位已验证」:[model] 是它的模型名。 */
+/** "Grounding verified" for the current vision model: [model] is its model name. */
 data class GroundingSetting(val model: String, val verified: Boolean)
 
 object GroundingCopy {
@@ -61,9 +61,9 @@ object GroundingCopy {
 }
 
 /**
- * 设置 › 高级与其他 › 开发者选项:速度和实验两组开关;
- * 有看图模型时另有它的「看图定位已验证」([grounding] 为 null 时不显示);最后是「运行统计」的入口([onOpenRunStats] 为 null 时不显示)。
- * [scrollState] 由切页的一方给进来,从「运行统计」「设备目录」回来才停在原来的位置。
+ * Settings > Advanced and other > Developer options: two groups of switches, speed and experimental;
+ * when a vision model exists there is also its "grounding verified" switch (not shown when [grounding] is null); last is the "Run statistics" entry (not shown when [onOpenRunStats] is null).
+ * [scrollState] is passed in by whoever switches pages, so returning from "Run statistics" or "Device directory" keeps the original position.
  */
 @Composable
 fun DeveloperOptionsScreen(
@@ -113,7 +113,7 @@ fun DeveloperOptionsScreen(
 private fun SwitchGroup(switches: List<DevSwitch>, onSpeed: (SpeedFlags) -> Unit, extra: @Composable () -> Unit = {}) {
     GroupCard {
         switches.forEachIndexed { i, s ->
-            // 整行都能点:开关小,行大
+            // The whole row is tappable: the switch is small, the row is large
             ListRow(null, s.title, s.subtitle, first = i == 0, onClick = { onSpeed(s.change(!s.checked)) }) {
                 AiraSwitch(s.checked, { onSpeed(s.change(it)) }, Modifier.testTag("dev-${s.id}"))
             }

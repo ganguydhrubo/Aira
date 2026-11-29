@@ -32,7 +32,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraShapes
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 输入框上方的主模型入口；有任务在跑时明确说明改动从下一件开始。 */
+/** Entry for the main model above the input box; while a task is running it says clearly that the change applies from the next task. */
 @Composable
 fun MainModelChip(ui: MainModelUi, busy: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!ui.available) return
@@ -67,7 +67,7 @@ fun MainModelChip(ui: MainModelUi, busy: Boolean, onClick: () -> Unit, modifier:
     }
 }
 
-/** 本对话的主模型选择；失效选择留在对话文件里，但这里只列当前能解析的项。 */
+/** Main model choice for this conversation; an invalid choice stays in the conversation file, but only items that can currently be resolved are listed here. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainModelSheet(

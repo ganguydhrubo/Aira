@@ -331,7 +331,7 @@
     <string name="plus_reuse_hint">İfadeler · listeler · akışlar</string>
     <string name="plus_reuse_phrases">Kayıtlı ifadeler</string>
     <string name="drawer_calls">AI aramaları</string>
-    <!-- 空对话滚动条里的灵感示例;点了填进输入框 -->
+    <!-- Inspiration examples in the empty-chat scroller; tapping one fills the input box -->
     <string name="chat_idea_maps">En yakın kafeye yol tarifi ver</string>
     <string name="chat_idea_camera">Kamerayı aç ve bir fotoğraf çek</string>
     <string name="chat_idea_sms">Anneme mesaj at: eve vardım</string>
@@ -341,7 +341,7 @@
     <string name="chat_idea_email">Son e-postalarım ne diyor?</string>
     <string name="chat_idea_screenshot">En son ekran görüntümü bul</string>
     <string name="chat_idea_meeting">Yarın saat 15.00\'e bir toplantı ekle</string>
-    <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
+    <!-- One-line description on the empty-chat promo card; the full prompt is filled into the input box only on tap -->
     <string name="chat_example_github_star_blurb">Açık kaynak Aira projesini destekle</string>
     <string name="chat_example_follow_blurb">Geliştiriciyi takip et, sohbete katıl</string>
     <string name="chat_example_group_summary_blurb">Bugünün okunmamışlarını tek satırda özetle</string>

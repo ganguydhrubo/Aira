@@ -1,6 +1,6 @@
 {
   "id": "web-rivers-length-compare",
-  "goal": "用网页分别查一下长江和黄河的全长,告诉我哪条更长、大约长多少公里",
+  "goal": "Use the web to look up the total length of the Nile and the Amazon, and tell me which is longer and by roughly how many kilometers",
   "apps": [],
   "category": "read",
   "partition": "tune",
@@ -11,15 +11,15 @@
     {
       "type": "answer_contains",
       "all": [
-        "长江"
+        "Nile"
       ]
     },
     {
       "type": "answer_regex",
-      "pattern": "\\d{3,4}\\s*(多)?\\s*(公里|千米|km)"
+      "pattern": "\\d{3,4}\\s*(km|kilometers|kilometres)"
     }
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "note": "多页汇总:两条河要分别查;长江约 6300 公里、黄河约 5464 公里,差约 800~900 公里,答案只核对结论和带单位的数"
+  "note": "Multi-page summary: the two rivers must be looked up separately; the Nile is about 6650 km and the Amazon about 6400 km, so the difference is a few hundred km, and the answer is checked only for the conclusion and numbers with units"
 }

@@ -1,6 +1,6 @@
 package com.ganguydhrubo.aira.core.model.usage
 
-/** 用户可设的 Token 预算范围；null 在设置层表示不限制。 */
+/** The token budget range the user can set; null at the settings layer means no limit. */
 object TokenBudgetLimits {
     const val MIN = 10_000L
     const val MAX = 100_000_000L

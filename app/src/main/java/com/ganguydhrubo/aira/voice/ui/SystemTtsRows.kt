@@ -29,30 +29,30 @@ import com.ganguydhrubo.aira.voice.model.VoiceModelEnvironment
 import java.util.Locale
 
 /**
- * 换系统朗读用的引擎:先把引擎写进目录,写成了才把音色清回默认(音色名只在一个引擎里有效);
- * 写失败时引擎和音色都保持原样。重选当前引擎不动音色。
+ * Switching the engine used for system read-aloud: first the engine is written into the catalog, and only after that succeeds is the voice cleared back to default (a voice name is valid only within one engine);
+ * when writing fails both the engine and the voice stay as they were. Re-choosing the current engine does not touch the voice.
  */
 internal fun chooseSystemTtsEngine(tts: TtsSelectionController, settings: VoiceSettings, engine: String): Boolean {
     val changed = try {
         tts.setSystemEngine(engine)
     } catch (e: Exception) {
-        // 目录读不出、写不进(VoiceCatalogStore.commit 的检查)或系统朗读没登记:什么都不改
+        // The catalog cannot be read or written (the check in VoiceCatalogStore.commit) or system read-aloud is not registered: nothing is changed
         return false
     }
     if (changed) settings.setVoice("")
     return changed
 }
 
-/** 引擎面板里每项的文字:同名的引擎后面带上包名,分得清是哪个。 */
+/** The text of each entry in the engine panel: engines with the same name get the package name added, so they can be told apart. */
 internal fun engineLabels(engines: List<SystemTtsEngineInfo>): Map<String, String> {
     val duplicated = engines.groupBy { it.label }.filterValues { it.size > 1 }.keys
     return engines.associate { it.packageName to if (it.label in duplicated) "${it.label} (${it.packageName})" else it.label }
 }
 
 /**
- * 内置系统朗读的「引擎」「音色」两行。引擎列手机上登记的语音合成引擎,音色列所选引擎已装好的音色,
- * 都在后台查,查不到时只给「默认」。行和面板只认公开接口给的名字,不对任何厂商的引擎特殊处理。
- * 给了 [onAudition] 时音色面板每项带试听按钮;播放归调用方,面板关掉时调 [onVoicesClosed] 让它停下。
+ * The "Engine" and "Voice" rows of built-in system read-aloud. Engines list the speech synthesis engines registered on the phone, and voices list the installed voices of the chosen engine,
+ * both queried in the background, and when nothing can be found only "Default" is given. The rows and the panel recognise only names given by public interfaces, with no special handling of any vendor's engine.
+ * When [onAudition] is given each entry of the voice panel has a preview button; playback belongs to the caller, and when the panel is closed [onVoicesClosed] is called so it stops.
  */
 @Composable
 internal fun SystemTtsRows(

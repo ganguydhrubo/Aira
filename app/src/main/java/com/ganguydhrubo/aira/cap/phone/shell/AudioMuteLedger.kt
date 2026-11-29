@@ -3,9 +3,9 @@ package com.ganguydhrubo.aira.cap.phone.shell
 import java.io.File
 
 /**
- * 被 Aira 静音的 App → 静音前的 PLAY_AUDIO 模式,同时落在文件里:内置助手进程在静音中被杀、
- * 手机重启后,下次启动靠这份记录把声音还回去。静音时记、恢复成功后删;文件读写失败时退回只在内存里记。
- * 只有记录里的包会被恢复,别人设的值一概不碰。记录的键见 [AppAudioKey]:另一份用户里的那份单独一项。
+ * App muted by Aira -> its PLAY_AUDIO mode before muting, also written to a file: if the built-in helper process is killed while muting, or the phone restarts,
+ * the next start uses this record to give the sound back. Recorded on muting, deleted after a successful restore; when file reads and writes fail it falls back to recording in memory only.
+ * Only packages in the record are restored, and values set by others are never touched. For the record keys see [AppAudioKey]: the copy in another user is its own item.
  */
 class AudioMuteLedger(private val file: File?) {
     private val modes = LinkedHashMap<String, String>()
@@ -28,7 +28,7 @@ class AudioMuteLedger(private val file: File?) {
         if (modes.remove(packageName) != null) save()
     }
 
-    /** 把记录里的每个包恢复成 [restoreMode];[write] 返回 true 才删记录,失败的留着下次再试。返回是否全部恢复。 */
+    /** Restores every package in the record to [restoreMode]; the record is deleted only when [write] returns true, and failed ones stay for the next try. Returns whether all were restored. */
     fun restoreAll(write: (packageName: String, mode: String) -> Boolean): Boolean {
         packages().forEach { pkg -> if (write(pkg, restoreMode(modes.getValue(pkg)))) remove(pkg) }
         return modes.isEmpty()
@@ -51,17 +51,17 @@ class AudioMuteLedger(private val file: File?) {
         private val LINE = Regex("""([A-Za-z0-9_.]+(?:@[0-9]+)?) ([a-z_]+)""")
 
         /**
-         * 恢复时写回的模式。原来明确是 allow/ignore/deny 等的照原样写回;没设置过(解析出 default)的写 allow:
-         * 安卓里音频系统只认 PLAY_AUDIO 为 allow 才放声音,显式的 default 会让 App 一直没声音,
-         * 而没设置过时系统取的默认值本来就是 allow,写 allow 后 `appops get` 也回到「没设置」。
-         * 记录里出现 default 只有两种来源:静音前没设置过,或旧版本写坏后又被记下,两种改成 allow 都不会误伤。
+         * The mode written back on restore. One that was explicitly allow/ignore/deny and the like is written back as it was; one that was never set (parsed as default) is written as allow:
+         * in Android the audio system lets sound through only when PLAY_AUDIO is allow, and an explicit default would leave the app with no sound all the time,
+         * while when never set the system's default value is allow anyway, and after writing allow `appops get` also goes back to "not set".
+         * default appears in the record from only two sources: never set before muting, or written badly by an old version and then recorded; changing both to allow does no harm.
          */
         fun restoreMode(prior: String?): String = if (prior.isNullOrEmpty() || prior == "default") "allow" else prior
 
-        /** `appops get <pkg> PLAY_AUDIO` 的输出:"PLAY_AUDIO: ignore; time=..." → "ignore";"No operations." → null(没设置过)。 */
+        /** The output of `appops get <pkg> PLAY_AUDIO`: "PLAY_AUDIO: ignore; time=..." -> "ignore"; "No operations." -> null (never set). */
         fun parseSetMode(output: String): String? = Regex("""PLAY_AUDIO:\s*([a-z_]+)""").find(output)?.groupValues?.get(1)
 
-        /** 回读时区分未设置(默认 allow)与显式的 default。 */
+        /** On reading back, tells unset (default allow) apart from an explicit default. */
         internal fun readMode(output: String): String? = parseSetMode(output)
             ?: Regex("""(?m)^Default mode: ([a-z_]+)$""").find(output)?.groupValues?.get(1)
             ?: "allow".takeIf { output.trim() == "No operations." }
@@ -75,16 +75,16 @@ class AudioMuteLedger(private val file: File?) {
 }
 
 /**
- * 一项静音的键。PLAY_AUDIO 按「包 + 用户」分开设:本来那份(Aira 所在用户里的)就是包名,
- * 装在另一份用户里的那份(分身、工作资料)是「包名@用户编号」,两份各记各的原值、各自恢复。
+ * The key of a mute. PLAY_AUDIO is set separately by "package + user": the original copy (in Aira's user) is just the package name,
+ * and the copy installed in another user (clone, work profile) is "package name@user id", each recording its own original value and each restored separately.
  */
 object AppAudioKey {
     private val KEY = Regex("""([A-Za-z0-9_.]+)(?:@([0-9]+))?""")
 
-    /** [user] 为空是本来那份。 */
+    /** An empty [user] is the original copy. */
     fun of(packageName: String, user: Int?): String = if (user == null) packageName else "$packageName@$user"
 
-    /** 拆回(包名, 用户);本来那份用户为空。不合格式的为 null。 */
+    /** Splits back into (package name, user); the original copy's user is empty. Null if the format is wrong. */
     fun parse(key: String): Pair<String, Int?>? =
         KEY.matchEntire(key)?.destructured?.let { (pkg, user) -> pkg to user.takeIf { it.isNotEmpty() }?.toIntOrNull() }
 }

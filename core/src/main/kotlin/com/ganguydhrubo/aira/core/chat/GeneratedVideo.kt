@@ -1,9 +1,9 @@
 package com.ganguydhrubo.aira.core.chat
 
 /**
- * 一轮对话里 Aira 生成并留在工作区的一段视频。路径是沙箱路径 `/workspace/out/video/…`；
- * [durationMs]/[width]/[height] 从成品里读，读不出来时为 null / 0；[prompt] 是当时的描述（只给界面看）；
- * [atMs] 是生成时刻。只记路径，不把视频字节存进对话文件。
+ * A video that Aira generated in one conversation turn and left in the workspace. The path is a sandbox path `/workspace/out/video/...`;
+ * [durationMs]/[width]/[height] are read from the finished product, and are null / 0 when they cannot be read; [prompt] is the description at that time (shown only in the UI);
+ * [atMs] is the time of generation. Only the path is recorded, and the video bytes are not stored in the conversation file.
  */
 data class GeneratedVideo(
     val path: String,

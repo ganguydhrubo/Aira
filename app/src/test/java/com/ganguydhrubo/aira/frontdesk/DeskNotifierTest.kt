@@ -5,7 +5,7 @@ import com.ganguydhrubo.aira.core.agent.Turn
 import com.ganguydhrubo.aira.core.frontdesk.ActionKind
 import com.ganguydhrubo.aira.core.frontdesk.DeskEvent
 import com.ganguydhrubo.aira.core.frontdesk.DeskReport
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,57 +16,57 @@ import org.junit.rules.TemporaryFolder
 
 class DeskNotifierTest {
     @get:Rule val tmp = TemporaryFolder()
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @Test fun sinkAppendsTurnAndNotifies() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
-        store.append("p", Turn("帮我订票", "好的", "desk", deskTasks = listOf("c1")))
+        store.append("p", Turn("Book me a ticket", "OK", "desk", deskTasks = listOf("c1")))
         val notices = mutableListOf<DeskNotice>()
         val notifier = DeskNotifier(store) { notices += it }
 
-        notifier.record("p", DeskReport(DeskEvent.Succeeded("c1", "订好了明早 8 点的票"), "订票"))
+        notifier.record("p", DeskReport(DeskEvent.Succeeded("c1", "Booked the 8 am ticket for tomorrow morning"), "Book ticket"))
 
         val last = store.turns("p").last()
         assertEquals(DeskNotifier.STATUS, last.status)
         assertEquals("", last.userText)
         assertEquals(listOf("c1"), last.deskTasks)
-        // 办好了写后台给的结果原文,不加任务名、不截断
-        assertEquals("订好了明早 8 点的票", last.outcome)
+        // When done, the result text the background gave is written as it is, without the task name and without truncation
+        assertEquals("Booked the 8 am ticket for tomorrow morning", last.outcome)
         val notice = notices.single()
         assertEquals("p", notice.conversationId)
-        assertEquals("订票", notice.title)
+        assertEquals("Book ticket", notice.title)
         assertFalse(notice.needsYou)
     }
 
-    // 要用户回答、确认、接管的:任务自己发带按钮的「需要你处理」通知;前台兜底不写行(聊天页对话末尾有问题卡),也不发第二条。
+    // For ones needing an answer, confirmation or takeover: the task itself sends the "needs your attention" notification with buttons; the front desk fallback writes no line (the chat page has a question card at the end of the conversation) and sends no second one.
     @Test fun needsYouWritesNoRowAndNoSecondNotification() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         val notices = mutableListOf<DeskNotice>()
         val notifier = DeskNotifier(store) { notices += it }
-        notifier.record("p", DeskReport(DeskEvent.NeedsAnswer("c1", "要几点的车?", null), "订票"))
-        notifier.record("p", DeskReport(DeskEvent.NeedsAction("c1", ActionKind.Confirm), "订票"))
-        notifier.record("p", DeskReport(DeskEvent.NeedsAction("c1", ActionKind.Takeover), "订票"))
+        notifier.record("p", DeskReport(DeskEvent.NeedsAnswer("c1", "What time should the train be?", null), "Book ticket"))
+        notifier.record("p", DeskReport(DeskEvent.NeedsAction("c1", ActionKind.Confirm), "Book ticket"))
+        notifier.record("p", DeskReport(DeskEvent.NeedsAction("c1", ActionKind.Takeover), "Book ticket"))
         assertTrue(store.turns("p").isEmpty())
         assertTrue(notices.isEmpty())
     }
 
-    // 前置条件不满足:任务不另发提醒,前台这一条就是「需要你处理」。
+    // Precondition not met: the task sends no separate reminder, and this front desk one is the "needs your attention".
     @Test fun prerequisiteStillNotifiesAsNeedsYou() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         val notices = mutableListOf<DeskNotice>()
-        DeskNotifier(store) { notices += it }.record("p", DeskReport(DeskEvent.NeedsAction("c1", ActionKind.Prerequisite), "订票"))
+        DeskNotifier(store) { notices += it }.record("p", DeskReport(DeskEvent.NeedsAction("c1", ActionKind.Prerequisite), "Book ticket"))
         assertTrue(notices.single().needsYou)
     }
 
-    // 每种事件都有一句非空的话(包括排队位置)。
+    // Every kind of event has one non-empty sentence (including the queue position).
     @Test fun everyEventHasCopy() {
         val events = listOf(
-            DeskEvent.Started("c"), DeskEvent.Queued("c", 2), DeskEvent.Progress("c", "打开日历"),
-            DeskEvent.NeedsAnswer("c", "哪天?", listOf("今天", "明天")),
+            DeskEvent.Started("c"), DeskEvent.Queued("c", 2), DeskEvent.Progress("c", "Open calendar"),
+            DeskEvent.NeedsAnswer("c", "Which day?", listOf("Today", "Tomorrow")),
             DeskEvent.NeedsAction("c", ActionKind.Confirm),
             DeskEvent.NeedsAction("c", ActionKind.Takeover),
             DeskEvent.NeedsAction("c", ActionKind.Prerequisite),
-            DeskEvent.Succeeded("c", "好了"), DeskEvent.Failed("c", "没网"), DeskEvent.Cancelled("c"),
+            DeskEvent.Succeeded("c", "Done"), DeskEvent.Failed("c", "No network"), DeskEvent.Cancelled("c"),
         )
         val lines = events.map(DeskNotifier::line)
         lines.forEach { assertTrue(it.isNotBlank()) }
@@ -74,41 +74,41 @@ class DeskNotifierTest {
         assertEquals(events.size, lines.toSet().size)
     }
 
-    // 页面不在时:排队、开始、进度都不写行也不发通知(聊天页的进度条看任务的实时状态)。
+    // When the page is not there: queue, start and progress write no line and send no notification (the chat page's progress bar looks at the task's live state).
     @Test fun queueStartAndProgressWriteNothing() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         val notices = mutableListOf<DeskNotice>()
         val notifier = DeskNotifier(store) { notices += it }
-        notifier.record("p", DeskReport(DeskEvent.Queued("c1", 1), "查天气"))
-        notifier.record("p", DeskReport(DeskEvent.Started("c1"), "查天气"))
-        notifier.record("p", DeskReport(DeskEvent.Progress("c1", "打开天气"), "查天气"))
+        notifier.record("p", DeskReport(DeskEvent.Queued("c1", 1), "Check weather"))
+        notifier.record("p", DeskReport(DeskEvent.Started("c1"), "Check weather"))
+        notifier.record("p", DeskReport(DeskEvent.Progress("c1", "Open weather"), "Check weather"))
         assertTrue(store.turns("p").isEmpty())
         assertTrue(notices.isEmpty())
     }
 
-    // 一件事从开始到收尾,会话里只留收尾那一行:办好了是原文,没办成是「这件:…」一句。
+    // From start to finish of one thing, only the final line stays in the conversation: when done it is the original text, when not done it is one line "This one: ...".
     @Test fun onlyTheEndingIsWritten() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         val notifier = DeskNotifier(store) { }
-        notifier.record("p", DeskReport(DeskEvent.Started("c1"), "订票"))
-        notifier.record("p", DeskReport(DeskEvent.NeedsAnswer("c1", "要几点的车?", null), "订票"))
-        notifier.record("p", DeskReport(DeskEvent.Progress("c1", "填乘车人"), "订票"))
-        notifier.record("p", DeskReport(DeskEvent.Succeeded("c1", "订好了"), "订票"))
-        notifier.record("p", DeskReport(DeskEvent.Failed("c2", "没网"), "查汇率"))
+        notifier.record("p", DeskReport(DeskEvent.Started("c1"), "Book ticket"))
+        notifier.record("p", DeskReport(DeskEvent.NeedsAnswer("c1", "What time should the train be?", null), "Book ticket"))
+        notifier.record("p", DeskReport(DeskEvent.Progress("c1", "Fill in passenger"), "Book ticket"))
+        notifier.record("p", DeskReport(DeskEvent.Succeeded("c1", "Booked"), "Book ticket"))
+        notifier.record("p", DeskReport(DeskEvent.Failed("c2", "No network"), "Check exchange rate"))
         val rows = store.turns("p").map { it.outcome }
         assertEquals(2, rows.size)
-        assertEquals("订好了", rows[0])
-        assertTrue(rows[1], rows[1].contains("查汇率") && rows[1].contains("没网"))
+        assertEquals("Booked", rows[0])
+        assertTrue(rows[1], rows[1].contains("Check exchange rate") && rows[1].contains("No network"))
     }
 
-    // 通知正文是纯文字:任务回答里的 Markdown 记号不原样出现在通知里;写回会话的那行照旧保留(聊天页会渲染)。
+    // The notification body is plain text: Markdown markup in the task's answer does not appear as it is in the notification; the line written back into the conversation keeps it as before (the chat page renders it).
     @Test fun notificationTextHasNoMarkdown() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         val notices = mutableListOf<DeskNotice>()
         DeskNotifier(store) { notices += it }
-            .record("p", DeskReport(DeskEvent.Succeeded("c1", "安卓版本号是 **14**,见 `关于手机`"), "查看安卓版本号"))
+            .record("p", DeskReport(DeskEvent.Succeeded("c1", "The Android version is **14**, see `About phone`"), "Check Android version"))
         val text = notices.single().text
-        assertTrue(text, text.contains("安卓版本号是 14,见 关于手机"))
+        assertTrue(text, text.contains("The Android version is 14, see About phone"))
         assertFalse(text, text.contains("*") || text.contains("`"))
         assertTrue(store.turns("p").last().outcome.contains("**14**"))
     }

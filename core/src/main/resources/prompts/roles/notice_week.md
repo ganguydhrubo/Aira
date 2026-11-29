@@ -30,7 +30,7 @@ Rules:
   empty list is right only when the lines say nothing worth keeping.
 - Also give "brief": one plain sentence saying what this digest is mostly
   about, for a list of digests the user will scan. At most 50 characters when
-  writing in Chinese, Japanese or Korean; at most 16 words in other languages.
+  writing in Japanese or Korean; at most 16 words in other languages.
   It may only say what your lines say, and the same things must stay out of
   it. Leave it out when there are no lines.
 

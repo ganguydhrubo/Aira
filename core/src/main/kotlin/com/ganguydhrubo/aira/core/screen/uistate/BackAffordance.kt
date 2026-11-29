@@ -1,21 +1,21 @@
 package com.ganguydhrubo.aira.core.screen.uistate
 
 /**
- * 从一屏的可交互元素里认出「返回」控件,给 back 注入失效时的降级用。
+ * Recognise a "back" control among a screen's interactive elements, used as the fallback when back injection fails.
  *
- * 识别顺序(越靠前越可信):名字精确命中返回词 → 名字包含返回词 → 左上角无名字的图标型控件。
- * 认不到就返回 null,让调用方决定要不要硬点——不在这里盲目点。
+ * Recognition order (the earlier the more trustworthy): the name exactly hits a back word -> the name contains a back word -> an icon-type control with no name at the top left.
+ * If none is recognised it returns null, and the caller decides whether to force a tap, with no blind tap here.
  */
 object BackAffordance {
     private val EXACT = setOf(
-        "返回", "后退", "回退", "返回键", "向上导航",
+        "go back", "back button",
         "back", "navigate up", "previous",
-        "←", "↩", "‹", "＜",
+        "←", "↩", "‹", "<",
     )
-    // 不含 "back":它的子串会误伤 feedback/backup/background
-    private val CONTAINS = listOf("返回", "后退", "回退", "向上导航", "previous", "navigate up")
+    // Does not include "back": its substrings would wrongly hit feedback/backup/background
+    private val CONTAINS = listOf("go back", "previous", "navigate up")
     private val ICON_ROLES = setOf("ImageButton", "AppCompatImageButton", "ImageView", "Image")
-    // 返回控件的资源 id 末段(去掉包名和 /id/ 前缀)
+    // The last segment of the back control's resource id (with the package name and the /id/ prefix removed)
     private val RESOURCE_SEGMENTS = setOf("back", "navigate_up", "arrow_back", "btn_back", "toolbar_back", "action_bar_up")
 
     fun find(elements: List<UiElement>, screenWidth: Int, screenHeight: Int): UiElement? {

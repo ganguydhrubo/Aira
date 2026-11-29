@@ -16,13 +16,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * 外部脚本经广播(com.ganguydhrubo.aira.SCHEDULE)建定时任务的入口。
- * 广播是 fire-and-forget,没有返回值:拒绝原因写进 logcat,绝不静默排队。
+ * Entry point for an external script to create a scheduled task through a broadcast (com.ganguydhrubo.aira.SCHEDULE).
+ * A broadcast is fire-and-forget with no return value: the reason for a refusal is written to logcat, and nothing is ever queued silently.
  */
 object ExternalSchedule {
     const val ACTION = "com.ganguydhrubo.aira.SCHEDULE"
 
-    /** 每分钟最多接几条;超过直接拒绝,不排队。 */
+    /** At most this many accepted per minute; more than that are refused directly, not queued. */
     private const val LIMIT_PER_MINUTE = 5
     private const val WINDOW_MS = 60_000L
     private const val PREFS = "external_schedule"
@@ -74,7 +74,7 @@ object ExternalSchedule {
         return Outcome.Scheduled
     }
 
-    /** 记下最近一分钟内真正接下的任务;窗口内满 [LIMIT_PER_MINUTE] 条即拒绝。 */
+    /** Record the tasks really accepted in the last minute; once [LIMIT_PER_MINUTE] are in the window, refuse. */
     private fun allowNow(prefs: SharedPreferences): Boolean {
         val now = System.currentTimeMillis()
         val recent = prefs.getString(KEY_RECENT, "").orEmpty()
@@ -86,7 +86,7 @@ object ExternalSchedule {
     }
 }
 
-/** 接外部脚本的广播:prompt 必填,at 可选(ISO 8601 带时区,缺省立即执行)。 */
+/** Receives the external script's broadcast: prompt is required, at is optional (ISO 8601 with time zone, default is to run immediately). */
 class ExternalScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ExternalSchedule.ACTION) return

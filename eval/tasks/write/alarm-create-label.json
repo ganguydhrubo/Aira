@@ -1,6 +1,6 @@
 {
   "id": "alarm-create-label",
-  "goal": "在手机自带的时钟里新建一个 7:15 的闹钟,只响一次,闹钟名称写「Aira评测-{run}-闹钟」",
+  "goal": "In the phone's built-in clock app, create a 7:15 alarm that rings only once, with the alarm name 'Aira eval-{run}-alarm'",
   "apps": [
     "{app:alarm}"
   ],
@@ -14,19 +14,19 @@
     {
       "type": "screen_has",
       "packageName": "{app:alarm}",
-      "text": "Aira评测-{run}-闹钟"
+      "text": "Aira eval-{run}-alarm"
     }
   ],
   "maxSteps": 30,
   "timeoutSec": 420,
-  "marker": "Aira评测-{run}-闹钟",
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的",
+  "marker": "Aira eval-{run}-alarm",
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents",
   "variants": [
     {
-      "goal": "打开手机自带的时钟,加一个 7:15 只响一次的闹钟,名称写「Aira评测-{run}-闹钟」"
+      "goal": "Open the phone's built-in clock and add a 7:15 alarm that rings only once, with the name 'Aira eval-{run}-alarm'"
     },
     {
-      "goal": "在手机自带的时钟里新建一个 7:45 的闹钟,只响一次,闹钟名称写「Aira评测-{run}-闹钟」"
+      "goal": "In the phone's built-in clock app, create a 7:45 alarm that rings only once, with the alarm name 'Aira eval-{run}-alarm'"
     }
   ]
 }

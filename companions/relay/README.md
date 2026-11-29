@@ -88,7 +88,7 @@ Offline requests are not queued. `device_offline` means no device connection was
 
 Go templates render one management page; embedded local CSS and a small progressive-enhancement script provide the layout and confirmation dialog. There is no Node build, framework, CDN or browser storage for credentials. Pairing and confirmation also work without JavaScript. All styles follow the App's semantic colors, type scale, grouped cards, spacing and button sizes from `app/ui/theme`, with system light/dark mode, visible keyboard focus and a narrow-screen layout.
 
-The three catalogs in `web/` cover the App's UI languages: English, Simplified Chinese and Traditional Chinese. Browser language preferences select the initial language; a user choice is stored in a language-only cookie. Server errors and required-field messages are localized. The App's own language setting and this browser preference are independent.
+The catalogs in `web/` cover English and Persian. Browser language preferences select the initial language; a user choice is stored in a language-only cookie. Server errors and required-field messages are localized. The App's own language setting and this browser preference are independent.
 
 ## Operate and test
 

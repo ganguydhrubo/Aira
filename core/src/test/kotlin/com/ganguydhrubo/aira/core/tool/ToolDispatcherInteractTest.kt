@@ -66,15 +66,15 @@ class ToolDispatcherInteractTest {
         assertEquals("true", t.interact("""{"action":"hover","x":500,"y":0}""").s("ok"))
         assertEquals("true", t.interact("""{"action":"drag","ref":"@e1","snapshotId":"$sid","toX":999,"toY":999,"steps":5}""").s("ok"))
         assertEquals("true", t.interact("""{"action":"drag","x":0,"y":0,"toRef":"@e2","snapshotId":"$sid"}""").s("ok"))
-        assertEquals("true", t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"上海"}""").s("ok"))
+        assertEquals("true", t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"Shanghai"}""").s("ok"))
         assertEquals("true", t.interact("""{"action":"key","key":"Control+A"}""").s("ok"))
         assertEquals(listOf(
             "hover Ref(ref=@e1, snapshotId=$sid)",
-            // 0–999 按最近一屏(1080×2400)换成 view 像素
+            // 0-999 is converted to view pixels by the latest screen (1080x2400)
             "hover Xy(x=540, y=0)",
             "drag Ref(ref=@e1, snapshotId=$sid) Xy(x=1079, y=2399) 5",
             "drag Xy(x=0, y=0) Ref(ref=@e2, snapshotId=$sid) 10",
-            "select @e2 $sid 上海",
+            "select @e2 $sid Shanghai",
             "combo Control+a",
         ), web.calls.filter { it.startsWith("hover") || it.startsWith("drag") || it.startsWith("select") || it.startsWith("combo") })
     }
@@ -113,7 +113,7 @@ class ToolDispatcherInteractTest {
     @Test fun phoneSnapshotsAreRefusedOnTheWeb() = runTest {
         val web = FakeWebPort()
         val t = toolDispatcher(FakeScreen(), web = web)
-        // 手机的编号交给网页的工具:不交给端口,说明它是手机的
+        // A phone id handed to a web tool: not handed to the port, and it says it belongs to the phone
         val phoneSid = t.execute(call("phone_observe")).content.s("snapshotId")
         t.execute(call("web_navigate", """{"url":"https://shop.example.com/cart"}"""))
         val r = t.interact("""{"action":"hover","ref":"@e1","snapshotId":"$phoneSid"}""")
@@ -128,9 +128,9 @@ class ToolDispatcherInteractTest {
         web.result = ActionResult.Failed(DEVTOOLS_UNAVAILABLE)
         val r = t.interact("""{"action":"hover","ref":"@e1","snapshotId":"$sid"}""")
         assertEquals("devtools_unavailable", r.s("error")); assertTrue(r.s("message"), r.s("message").contains("web_tap"))
-        web.result = ActionResult.Failed("no_such_option", hint = "Options: \"北京\", \"上海\".")
-        val o = t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"广州"}""")
-        assertEquals("no_such_option", o.s("error")); assertTrue(o.s("message"), o.s("message").contains("\"上海\""))
+        web.result = ActionResult.Failed("no_such_option", hint = "Options: \"Beijing\", \"Shanghai\".")
+        val o = t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"Guangzhou"}""")
+        assertEquals("no_such_option", o.s("error")); assertTrue(o.s("message"), o.s("message").contains("\"Shanghai\""))
         for (code in listOf("not_a_select", "option_disabled", "select_disabled", "select_not_applied", "obscured", "offscreen")) {
             web.result = ActionResult.Failed(code)
             val f = t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"x"}""")
@@ -145,7 +145,7 @@ class ToolDispatcherInteractTest {
         val (t, sid) = onWeb(web, stableRefs = true)
         assertEquals("true", t.interact("""{"action":"drag","ref":"@e1","snapshotId":"$sid","toRef":"@e2"}""").s("ok"))
         assertEquals("drag Ref(ref=@e1, snapshotId=wt1-1) Ref(ref=@e2, snapshotId=wt1-1) 10", web.calls.last())
-        // 退役的编号不交给端口,hover/drag 也保留 stabilizer 给出的原因
+        // A retired id is not handed to the port, and hover/drag also keep the reason given by the stabilizer
         assertPointRefCause(t, "@e9", sid, "ref_retired")
         assertEquals("ref_expired", t.interact("""{"action":"select","ref":"@e9","snapshotId":"$sid","option":"x"}""").s("error"))
         assertTrue(web.calls.last().startsWith("drag"))
@@ -161,7 +161,7 @@ class ToolDispatcherInteractTest {
         run {
             val web = FakeWebPort()
             val (t, first) = onWeb(web, stableRefs = true)
-            web.elements += UiElement("@e3", "button", "新增", 800, 900, listOf(0, 0, 10, 10), null, true, false, false)
+            web.elements += UiElement("@e3", "button", "Add", 800, 900, listOf(0, 0, 10, 10), null, true, false, false)
             t.execute(call("web_observe"))
             assertPointRefCause(t, "@e3", first, "ref_not_in_snapshot")
         }
@@ -179,32 +179,32 @@ class ToolDispatcherInteractTest {
     @Test fun actionsAreLogged() = runTest {
         val (t, sid) = onWeb()
         t.interact("""{"action":"key","key":"Escape"}""")
-        t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"上海"}""")
+        t.interact("""{"action":"select","ref":"@e2","snapshotId":"$sid","option":"Shanghai"}""")
         val log = t.evidence().actions
-        assertTrue(log.toString(), log.any { "web_interact(key Escape) 生效" in it })
-        assertTrue(log.toString(), log.any { "web_interact(select 「上海」 选择文件) 生效" in it })
+        assertTrue(log.toString(), log.any { "web_interact(key Escape) took effect" in it })
+        assertTrue(log.toString(), log.any { "web_interact(select \"Shanghai\" " in it && it.endsWith(" took effect") })
     }
 
-    // ---------- 不可逆确认 ----------
+    // ---------- Irreversible confirmation ----------
 
-    /** 购物车页,屏上有应付金额:这里命中不可逆判定的动作都要花钱,询问时要先同意(只有花钱才问)。 */
+    /** A cart page with an amount due on the screen: actions here that hit the irreversibility judgement all cost money, and asking needs consent first (only spending money is asked). */
     private fun shop(vararg e: UiElement) = FakeWebPort().apply { elements = e.toList() + total }
-    private val total = UiElement("@e9", "text", "合计 ¥25", 300, 1700, listOf(0, 800, 600, 860), null, false, false, false)
-    private val field = UiElement("@e1", "edit", "留言", 500, 500, listOf(0, 400, 999, 600), null, true, true, false, focused = true)
-    private val trash = UiElement("@e2", "button", "删除", 900, 2300, listOf(700, 940, 990, 990), null, true, false, false)
+    private val total = UiElement("@e9", "text", "Order total ¥25", 300, 1700, listOf(0, 800, 600, 860), null, false, false, false)
+    private val field = UiElement("@e1", "edit", "Message", 500, 500, listOf(0, 400, 999, 600), null, true, true, false, focused = true)
+    private val trash = UiElement("@e2", "button", "Delete", 900, 2300, listOf(700, 940, 990, 990), null, true, false, false)
 
     private suspend fun gated(web: FakeWebPort, args: String): JsonObject {
         val m = FakeModel(
             reply(call("web_navigate", """{"url":"https://shop.example.com/cart"}""")),
             reply(call("web_observe")),
             reply(call(INTERACT_TOOL, args)),
-            reply(call("end_not_done", """{"message":"停"}""")),
+            reply(call("end_not_done", """{"message":"stop"}""")),
         )
-        AgentLoop(m, toolDispatcher(FakeScreen(), web = web), "BASE", confirmations = ConfirmationGate()).run("做")
+        AgentLoop(m, toolDispatcher(FakeScreen(), web = web), "BASE", confirmations = ConfirmationGate()).run("do it")
         return m.result(3)
     }
 
-    // 在留言框里回车是发送:发消息不花钱,屏上有金额也直接做
+    // Enter in the message box is a send: sending a message costs no money, and it goes ahead even with an amount on the screen
     @Test fun enterInAFieldSendsWithoutAsking() = runTest {
         for (key in listOf("Enter", "Control+Enter")) {
             val web = shop(field)
@@ -221,18 +221,18 @@ class ToolDispatcherInteractTest {
         assertTrue(web.calls.none { it.startsWith("drag") })
     }
 
-    private val city = UiElement("@e3", "combobox", "城市", 500, 1500, listOf(0, 600, 999, 700), null, true, false, false)
+    private val city = UiElement("@e3", "combobox", "City", 500, 1500, listOf(0, 600, 999, 700), null, true, false, false)
 
     @Test fun harmlessInteractionsPassTheGate() = runTest {
         for (args in listOf("""{"action":"key","key":"Escape"}""", """{"action":"key","key":"Control+A"}""",
-            """{"action":"hover","ref":"@e2","snapshotId":"wt1-1"}""", """{"action":"select","ref":"@e3","snapshotId":"wt1-1","option":"北京"}""")) {
+            """{"action":"hover","ref":"@e2","snapshotId":"wt1-1"}""", """{"action":"select","ref":"@e3","snapshotId":"wt1-1","option":"Beijing"}""")) {
             val web = shop(field, trash, city)
             assertEquals(args, "true", gated(web, args).s("ok"))
         }
     }
 
     @Test fun selectThatMaySubmitNeedsConfirmation() = runTest {
-        for (args in listOf("""{"action":"select","ref":"@e3","snapshotId":"wt1-1","option":"删除账户"}""",
+        for (args in listOf("""{"action":"select","ref":"@e3","snapshotId":"wt1-1","option":"Delete account"}""",
             """{"action":"select","ref":"@e2","snapshotId":"wt1-1","option":"x"}""")) {
             val web = shop(field, trash, city)
             val r = gated(web, args)
@@ -241,7 +241,7 @@ class ToolDispatcherInteractTest {
         }
     }
 
-    private val focusedTrash = UiElement("@e2", "button", "删除", 900, 2300, listOf(700, 940, 990, 990), null, true, false, false, focused = true)
+    private val focusedTrash = UiElement("@e2", "button", "Delete", 900, 2300, listOf(700, 940, 990, 990), null, true, false, false, focused = true)
 
     @Test fun activationKeysOnAFocusedDeleteButtonNeedConfirmation() = runTest {
         for (key in listOf("Space", "Shift+Space", "Control+Enter")) {
@@ -253,13 +253,13 @@ class ToolDispatcherInteractTest {
     }
 
     @Test fun commandKeysNeedConfirmation() = runTest {
-        // 焦点在「删除」上按删除键;页面本身(没有焦点元素)上按退格
+        // Delete key with focus on "Delete"; backspace on the page itself (no focused element)
         for ((elements, key) in listOf(listOf(focusedTrash) to "Delete", listOf(trash) to "Backspace", listOf(focusedTrash) to "d")) {
             val web = shop(*elements.toTypedArray())
             assertEquals(key, "confirmation_required", gated(web, """{"action":"key","key":"$key"}""").s("error"))
             assertTrue(web.calls.none { it.startsWith("combo") })
         }
-        // 输入框里是编辑;页面本身上没声明的字母放行
+        // In an input box it is editing; letters the page itself did not declare are let through
         assertEquals("true", gated(shop(field, trash), """{"action":"key","key":"Delete"}""").s("ok"))
         assertEquals("true", gated(shop(trash), """{"action":"key","key":"d"}""").s("ok"))
     }
@@ -272,8 +272,8 @@ class ToolDispatcherInteractTest {
     }
 
     @Test fun arrowOnAListThatCanSelectDeleteNeedsConfirmation() = runTest {
-        val list = UiElement("@e1", "listbox", "操作", 500, 500, listOf(0, 100, 999, 400), null, true, false, false, focused = true)
-        val del = UiElement("@e2", "option", "删除", 500, 600, listOf(0, 200, 999, 300), null, true, false, false)
+        val list = UiElement("@e1", "listbox", "Actions", 500, 500, listOf(0, 100, 999, 400), null, true, false, false, focused = true)
+        val del = UiElement("@e2", "option", "Delete", 500, 600, listOf(0, 200, 999, 300), null, true, false, false)
         val web = shop(list, del)
         val r = gated(web, """{"action":"key","key":"ArrowDown"}""")
         assertEquals("confirmation_required", r.s("error")); assertEquals("delete", r.s("action"))

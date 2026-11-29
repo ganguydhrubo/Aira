@@ -74,9 +74,9 @@ import com.ganguydhrubo.aira.voice.ui.rememberVoiceHold
 import com.ganguydhrubo.aira.voice.ui.voiceState
 
 /**
- * 玻璃胶囊输入栏:左边「＋」,右边发送(没内容时灰);任务在跑时多一个停止,补充消息先排在输入栏上方。
- * 聊天走前台:前台在办的事在输入栏上方一条([DeskTray]),输入栏不因为后台任务变忙。
- * 「＋」打开功能面板([onPlus],对话页里是从底部升起的列表)。待发的附件在输入栏上方一排([PendingTray])。
+ * Glass capsule input bar: "+" on the left, send on the right (grey when empty); while a task runs there is an extra stop, and extra messages queue above the input bar first.
+ * Chat runs in the foreground: what the foreground is handling is a strip above the input bar ([DeskTray]), the input bar does not turn busy because of background tasks.
+ * "+" opens the feature panel ([onPlus], on the conversation page a list rising from the bottom). Pending attachments are in a row above the input bar ([PendingTray]).
  */
 @Composable
 internal fun Composer(
@@ -87,17 +87,17 @@ internal fun Composer(
     hasHistory: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
-    /** 前台在回话或它派出的事还在跑:和 [ComposerMode.Busy] 一样,没字时右边是停止。 */
+    /** The foreground is replying or the work it dispatched is still running: like [ComposerMode.Busy], with no text the right side is stop. */
     working: Boolean = false,
-    /** 这个对话明确排队、还没开始的下一件。 */
+    /** The next item of this conversation that is explicitly queued and not started yet. */
     queued: List<com.ganguydhrubo.aira.task.QueuedFollowUp> = emptyList(),
     onQueueActions: (com.ganguydhrubo.aira.task.QueuedFollowUp) -> Unit = {},
     onCancelQueued: (String) -> Unit = {},
     onEditQueued: (String) -> Unit = {},
     onStartQueued: () -> Unit = {},
-    /** 沙箱就绪时就有「＋」;点开是功能面板。 */
+    /** When the sandbox is ready there is a "+"; tapping opens the feature panel. */
     onPlus: (() -> Unit)? = null,
-    /** 附件已启用但此刻不能加:「＋」还在,点了只给提示。 */
+    /** Attachments are enabled but cannot be added now: "+" stays, tapping only shows a hint. */
     attachBlocked: Boolean = false,
     attachments: List<PendingAttachment> = emptyList(),
     importing: Boolean = false,
@@ -105,47 +105,47 @@ internal fun Composer(
     overLimit: Int = 0,
     onRemove: (String) -> Unit = {},
     onDismissRejected: () -> Unit = {},
-    /** 输入框上方的本对话主模型入口。 */
+    /** Entry above the input box for the main model of this conversation. */
     mainModel: MainModelUi = MainModelUi(),
     onMainModel: () -> Unit = {},
-    /** 要随下一句话发出去的引用;有时输入框上方一张小条,× 去掉。 */
+    /** Quote to send with the next message; sometimes a small strip above the input box, x removes it. */
     quote: QuoteMessage.Quote? = null,
     onRemoveQuote: () -> Unit = {},
     editRequest: Int = 0,
-    /** 输入栏后面那层内容的画面;为 null 时输入栏不做模糊、用不透明底。 */
+    /** Picture of the layer behind the input bar; when null the input bar does no blur and uses an opaque background. */
     backdrop: GlassBackdrop? = null,
     reduceMotion: Boolean = false,
-    /** 按住说话从这里开会话;null 时输入框只能打字。 */
+    /** Hold to talk opens a session from here; when null the input box can only type. */
     voice: VoiceSource? = null,
-    /** 说完的字;调用方把它接在已有的字后面,不自动发送。 */
+    /** Text after speaking; the caller appends it after the existing text, no auto send. */
     onVoiceText: (String) -> Unit = {},
-    /** 松开在「在听」卡片里(「松开 发送」)说完的字:调用方接上已有的字直接发出。没给时没有「松开 发送」。 */
+    /** Text spoken after release in the "Listening" card ("Release to send"): the caller appends it to the existing text and sends directly. Without it there is no "Release to send". */
     onVoiceSend: ((String) -> Unit)? = null,
-    /** 「还不能语音输入」里的「去选」:到设置里选转文字。 */
+    /** The "Choose" in "Voice input is not available yet": go to settings to choose speech to text. */
     onPickSpeech: () -> Unit = {},
-    /** 「还不能语音输入」里的「下载离线语音包」:到离线语音包那一页。 */
+    /** The "Download offline voice pack" in "Voice input is not available yet": go to the offline voice pack page. */
     onOpenVoicePacks: () -> Unit = {},
-    /** 听筒按钮:进语音通话;为 null 时不显示。 */
-    /** 任务在跑时说的话交给谁:卡片顶上写「插话给『…』」。 */
+    /** Earpiece button: enter a voice call; not shown when null. */
+    /** Who the words spoken while a task runs go to: the top of the card reads "Interject to ...". */
     steerTarget: String? = null,
-    /** 按着说话时为 true:对话内容跟着虚化。 */
+    /** True while holding to talk: the conversation content is blurred along with it. */
     onVoiceHolding: (Boolean) -> Unit = {},
     sendFromIme: Boolean = false,
     draftKey: String? = null,
-    /** 这条会话前台派过的任务:有在办的就在输入栏上方一条进度条。 */
+    /** Tasks the foreground dispatched for this session: when some are in progress there is a progress strip above the input bar. */
     deskTasks: List<com.ganguydhrubo.aira.core.frontdesk.DeskTaskView> = emptyList(),
-    /** 进度条里一件的「停止」。 */
+    /** "Stop" for one item in the progress strip. */
     onStopTask: (String) -> Unit = {},
-    /** 进度条里一件的「查看详细过程」。 */
+    /** "View detailed process" for one item in the progress strip. */
     onTaskDetail: (String) -> Unit = {},
 ) {
     val c = AiraTheme.colors
     var fieldFocused by remember { mutableStateOf(false) }
-    // 底部从页面底色淡出到透明,输入栏是浮在上面的玻璃
+    // The bottom fades from the page background to transparent; the input bar is glass floating above it
     val fade = remember(c) { Brush.verticalGradient(0f to c.bg.copy(alpha = 0f), 0.25f to c.bg, 1f to c.bg) }
     val busy = mode == ComposerMode.Busy
     val context = LocalContext.current
-    // 附件功能开着就保留「＋」;此刻不能加时只提示,不展开面板
+    // With the attachment feature on keep "+"; when it cannot add now only show a hint, do not expand the panel
     val showAttach = onPlus != null || attachBlocked
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
@@ -153,7 +153,7 @@ internal fun Composer(
     val field = remember { FocusRequester() }
     val ime = WindowInsets.ime
     val nav = WindowInsets.navigationBars
-    // 「松开 发送」和发送键一样直接发出
+    // "Release to send" sends directly, like the send key
     val vh = androidx.compose.runtime.key(draftKey) { rememberVoiceHold(voice, onVoiceText, onVoiceSend?.let { send -> { text -> send(text) } }) }
     val vState = voiceState(vh)
     val voiceHolding = vh?.holding == true
@@ -164,9 +164,9 @@ internal fun Composer(
             keyboard?.show()
         }
     }
-    // 输入框聚焦时长按留给系统的选字、粘贴(悬浮、分体、实体键盘也一样);没聚焦时输入框上盖一层按住说话的手势
+    // While the input box is focused, long press is left to the system text selection and paste (also floating, split and physical keyboard); when not focused, a hold-to-talk gesture is laid over the input box
     val voiceGesture = vh != null && (!fieldFocused || voiceHolding)
-    // 键盘从弹着到收起(返回键、键盘自己的收起键):输入框跟着失焦,又能按住说话。只看键盘的变化,实体键盘(从不弹出)不受影响
+    // Keyboard from shown to hidden (back key, the keyboard own hide key): the input box loses focus too, and hold to talk works again. Only the keyboard change is watched, physical keyboards (never shown) are unaffected
     LaunchedEffect(ime, density, vh != null) {
         if (vh == null) return@LaunchedEffect
         var wasUp = false
@@ -175,7 +175,7 @@ internal fun Composer(
             wasUp = up
         }
     }
-    // 输入框外面的字一变(说完填进来、点了示例),光标放到末尾,接着说或接着打都在后面
+    // When the text outside the input box changes (filled in after speaking, tapped an example), the cursor goes to the end, so talking or typing continues after it
     var fieldValue by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     val shownValue = if (fieldValue.text == text) fieldValue else TextFieldValue(text, TextRange(text.length))
     Box(
@@ -197,7 +197,7 @@ internal fun Composer(
                 Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (importing) Text(AttachCopy.IMPORTING, style = AiraType.Caption, color = c.ink3)
                     if (rejected.isNotEmpty() || overLimit > 0) {
-                        // 超限提示写当前档位,不再硬编码 200 MiB
+                        // The over-limit hint states the current tier, no more hard-coded 200 MiB
                         val ctx = LocalContext.current
                         val attachmentLimitLabel = remember(ctx) {
                             trPlural(R.plurals.settings_attachment_file_limit_mb_n, com.ganguydhrubo.aira.settings.FeatureFlags.get(ctx).attachmentMaxMb())
@@ -226,12 +226,12 @@ internal fun Composer(
                 VoiceFloat(vh, vState, title, backdrop, reduceMotion)
             }
             Box(Modifier.fillMaxWidth()) {
-            // 实底卡片:半透明玻璃在两行身后衬的底不一致会显出两个色,输入栏不走高斯模糊
+            // Solid card: translucent glass would show two colours when the backing behind the two rows differs, the input bar does not use Gaussian blur
             GlassBar(Modifier.fillMaxWidth().keepsKeyboard()) {
                 val canSend = AttachTray.canSend(text, attachments, importing)
-                // 两行:第一行纯输入,第二行按钮;字再多按钮排布也不动
+                // Two rows: the first is pure input, the second is buttons; however much text, the button layout does not move
                 Column(Modifier.weight(1f)) {
-                    // start 14dp:文字左缘对齐＋图标可视左缘(40dp 按钮内 20dp 图标居中,字形自身再内缩约 4dp)
+                    // start 14dp: the left edge of the text aligns with the visible left edge of the + icon (20dp icon centred in the 40dp button, the glyph itself inset about another 4dp)
                     Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 4.dp)) {
                         val converting = vState is HoldToTalk.State.Converting
                         if (text.isEmpty() && !converting) {
@@ -252,7 +252,7 @@ internal fun Composer(
                                 if (AttachTray.canSend(text, attachments, importing)) onSend()
                             }) else KeyboardActions.Default,
                         )
-                        // 服务商松开后在转:输入框里转圈,转好的字填进来
+                        // After the provider is released it is transcribing: a spinner in the input box, the transcribed text is filled in
                         if (converting) VoiceConverting(Modifier.align(Alignment.CenterStart))
                         if (voiceGesture && vh != null) {
                             Box(Modifier.matchParentSize().holdToTalk(vh) { field.requestFocus(); keyboard?.show() })
@@ -275,7 +275,7 @@ internal fun Composer(
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        // 话筒常驻:按住才听,点一下提示按住(引擎不可用则直接弹说明页);键盘出来以后长按输入框留给系统选字
+                        // The mic is always there: hold to listen, tap to hint to hold (if the engine is unavailable the explanation page pops up directly); once the keyboard is out, long press on the input box is left to the system text selection
                         if (vh != null) {
                             val hint = stringResource(R.string.voice_hold_to_talk)
                             Box(
@@ -285,7 +285,7 @@ internal fun Composer(
                                 Icon(AiraIcons.Mic, hint, Modifier.size(AiraSize.Icon), tint = c.ink)
                             }
                         }
-                        // 在干活时(任务在跑、Aira 在回话或派出的事在跑)没字就停止;写了字停止让位给发送,发出去的话交给 Aira
+                        // While working (task running, Aira replying or dispatched work running) with no text it is stop; once text is written stop yields to send, and the message sent is handed to Aira
                         if ((busy || working) && !canSend) {
                             Box(
                                 Modifier.size(AiraSize.IconButton).clip(CircleShape)
@@ -296,7 +296,7 @@ internal fun Composer(
                             }
                         }
                         if (!(busy || working) || canSend) {
-                            // 可发时黑底白箭头(主操作);空输入灰底灰箭头——发送是主行动,空态也有圆底和＋/话筒拉开层级,但灰箭头表明还不可用。全用 token,深色主题自动反转
+                        // Black background with white arrow when sendable (primary action); grey background with grey arrow when input is empty: send is the primary action, the empty state also has a round background and +/mic to separate the levels, but the grey arrow shows it is not usable yet. All tokens, dark theme inverts automatically
                             Box(
                                 Modifier.size(AiraSize.IconButton)
                                     .clip(CircleShape)

@@ -83,7 +83,7 @@ fun TaskPlaybackScreen(vm: TaskReportViewModel, initialScreenshotId: Int?, onBac
     val frames = report?.frames.orEmpty()
     LaunchedEffect(frames, initialScreenshotId) {
         if (position < 0 && frames.isNotEmpty()) {
-            // 关键页直接打开对应截图；普通回放从首张可用画面开始。
+            // A key page opens the matching screenshot directly; an ordinary playback starts from the first usable picture.
             position = TaskReportViewModel.framePosition(frames, initialScreenshotId)
         }
     }
@@ -187,7 +187,7 @@ fun TaskPlaybackScreen(vm: TaskReportViewModel, initialScreenshotId: Int?, onBac
     }
 }
 
-/** 拖动超过阈值后按主方向翻一帧；短拖动、取消和边界不误触放大或跳多帧。 */
+/** After a drag passes the threshold, flip one frame in the main direction; a short drag, a cancel and the edges do not mis-trigger zoom or jump several frames. */
 internal fun replaySwipeDirection(dx: Float, dy: Float, threshold: Float): Int {
     val distance = if (abs(dx) >= abs(dy)) dx else dy
     return when { abs(distance) < threshold -> 0; distance < 0 -> 1; else -> -1 }
@@ -220,7 +220,7 @@ private fun AnimatedPlaybackImage(vm: TaskReportViewModel, frame: ReplayFrame, m
         displayed = LoadedPlayback(frame, bitmap)
         ready()
     }
-    // 已解码的图片及其自身标记一起交叉淡入，手动/自动走同一路径，不闪空、不串标记。
+    // The decoded image and its own markers cross-fade in together, manual/automatic use the same path, with no blank flash and no mixing of markers.
     Crossfade(displayed, modifier, animationSpec = tween(TaskReportViewModel.TRANSITION_MS), label = "replay-frame") { loaded ->
         if (loaded?.bitmap != null) Box(Modifier.fillMaxSize().testTag("playback-frame-${loaded.frame.frame.screenshotId}")) {
             FittedPlaybackImage(loaded.bitmap, loaded.frame.mark, Modifier.fillMaxSize())

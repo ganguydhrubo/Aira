@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.task.ui
 
 import com.ganguydhrubo.aira.core.run.record.PlaybackMark
 import com.ganguydhrubo.aira.core.run.record.RunEvent
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.record.RunStore
 import org.junit.Assert.*
 import org.junit.Rule
@@ -10,23 +10,23 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class TaskReportViewModelTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
     @get:Rule val tmp = TemporaryFolder()
     private val store by lazy { RunStore(tmp.root, { null }, 30, { 1_760_000_000_000L }) { it } }
 
     @Test fun reportPreservesFullMarkdownAndOutcome() {
-        val answer = "## 结果\n" + "完整回答".repeat(200) + "\n| 车次 | 票价 |\n| --- | --- |\n| G6042 | 302 |"
-        val h = store.open("查询车票")
-        h.event(RunEvent.TaskStarted(1, "查询车票", "m"))
+        val answer = "## Result\n" + "Full answer".repeat(200) + "\n| Train | Fare |\n| --- | --- |\n| G6042 | 302 |"
+        val h = store.open("Check train tickets")
+        h.event(RunEvent.TaskStarted(1, "Check train tickets", "m"))
         h.event(RunEvent.TaskEnded(2001, "succeeded", answer))
-        h.event(RunEvent.OutcomeJudged(2002, "partial", "部分车次未查到"))
+        h.event(RunEvent.OutcomeJudged(2002, "partial", "Some trains were not found"))
         h.close()
         val report = TaskReportViewModel(store, h.runId).load()!!
         assertEquals(answer, report.answer)
         assertEquals("Only partly done", report.header.outcome)
         assertTrue(report.playback.isEmpty())
         assertEquals(241, TaskReportViewModel.excerpt(answer).length)
-        assertEquals("简短回答", TaskReportViewModel.excerpt("简短回答"))
+        assertEquals("Short answer", TaskReportViewModel.excerpt("Short answer"))
     }
 
     @Test fun preservesBeforeAfterAndBatchActionsInTheSameStep() {
@@ -58,23 +58,23 @@ class TaskReportViewModelTest {
         ))
         assertTrue(steps.all { it.mark == null })
         assertNull(TaskReportViewModel(store, "../../other").load())
-        val h = store.open("失败测试")
-        h.event(RunEvent.TaskEnded(2, "failed", "请求受限")); h.close()
+        val h = store.open("Failure test")
+        h.event(RunEvent.TaskEnded(2, "failed", "Request limited")); h.close()
         val r = TaskReportViewModel(store, h.runId).load()!!
-        assertEquals("请求受限", r.answer)
-        assertNotEquals("办成了", r.header.outcome)
+        assertEquals("Request limited", r.answer)
+        assertNotEquals("Done", r.header.outcome)
         assertNull(TaskReportViewModel(store, h.runId).screen(12))
     }
     @Test fun launchWithoutBeforeFrameAndUnavailableFilesNeverCreateBlankPlaybackItems() {
-        val h = store.open("有真实记录的任务")
+        val h = store.open("Task with a real record")
         h.media(2, byteArrayOf(1)); h.media(4, byteArrayOf(2))
         h.event(RunEvent.TaskPlayback(1, 1, "phone_launch_app", "a", null, 2))
         h.event(RunEvent.TaskPlayback(2, 2, "phone_tap", "b", 3, 4, PlaybackMark("tap", 500, 500)))
-        h.event(RunEvent.TaskEnded(3, "succeeded", "完成")); h.close()
+        h.event(RunEvent.TaskEnded(3, "succeeded", "Done")); h.close()
         val r = TaskReportViewModel(store, h.runId).load()!!
         assertEquals(listOf(2, 4), r.frames.map { it.frame.screenshotId })
-        assertEquals(1, r.missingFrames) // null 从未采集，不计入缺失文件
-        assertTrue(r.frames.all { it.mark == null }) // 只剩后帧，不得把点击圈移到后帧
+        assertEquals(1, r.missingFrames) // null was never captured, so it is not counted as a missing file
+        assertTrue(r.frames.all { it.mark == null }) // only the after frame is left; the tap circle must not move to the after frame
         assertEquals("Final recorded page", r.pages.single().title)
     }
 
@@ -86,15 +86,15 @@ class TaskReportViewModelTest {
         )
         val frames = steps.flatMapIndexed { i, s -> s.frames.map { ReplayFrame(i, it, null) } }
         val events = listOf(
-            RunEvent.Observed(1, 1, "清空了输入框", id = 1),
+            RunEvent.Observed(1, 1, "Cleared the input box", id = 1),
             RunEvent.Activity(2, 1, "act", "phone_clear_text", obsIds = listOf(1), callId = "clear"),
-            RunEvent.Observed(3, 2, "作者\n前海石公园迎来最佳citywalk时期\n无关正文", id = 2),
+            RunEvent.Observed(3, 2, "Author\nBest citywalk season at Marine Park\nUnrelated body text", id = 2),
             RunEvent.Activity(4, 2, "act", "phone_tap", obsIds = listOf(2), callId = "read"),
-            RunEvent.Observed(5, 2, "前海石公园迎来最佳citywalk时期", id = 3),
+            RunEvent.Observed(5, 2, "Best citywalk season at Marine Park", id = 3),
             RunEvent.Activity(6, 2, "act", "phone_tap", obsIds = listOf(3), callId = "read"),
         )
-        val pages = TaskReportViewModel.keyPages(events, "推荐「前海石公园迎来最佳 citywalk 时期」这篇笔记。", steps, frames)
-        assertEquals(listOf(ReportPage("前海石公园迎来最佳citywalk时期", 1, 4)), pages)
+        val pages = TaskReportViewModel.keyPages(events, "Recommend \"Best citywalk season at Marine Park\", this note.", steps, frames)
+        assertEquals(listOf(ReportPage("Best citywalk season at Marine Park", 1, 4)), pages)
         assertEquals(listOf(0, 1), TaskReportViewModel.stages(steps, frames, pages).map { it.stepIndex })
         assertTrue(TaskReportViewModel.FRAME_DURATION_MS >= 2400)
     }

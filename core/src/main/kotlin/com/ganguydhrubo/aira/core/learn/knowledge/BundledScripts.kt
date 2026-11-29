@@ -1,16 +1,16 @@
 package com.ganguydhrubo.aira.core.learn.knowledge
 
-/** 知识或技能目录里的一个脚本此刻能不能跑;不能跑时 [reason] 写原因。 */
+/** Whether a script in a knowledge or skill directory can run right now; when it cannot, [reason] gives the reason. */
 data class ScriptState(val file: String, val runnable: Boolean, val reason: String?)
 
-/** 能跑自带脚本的能力交给 knowledge_read、skill_read 与参考资料附注的。 */
+/** The capability that can run bundled scripts hands them to knowledge_read, skill_read and the reference-material note. */
 interface BundledScripts {
-    /** 本任务提供跑脚本的工具(运行环境可能还在准备)。 */
+    /** This task provides a tool for running scripts (the runtime may still be getting ready). */
     fun offered(): Boolean
 
-    /** 运行环境此刻就绪时先把技能目录核对成打包的那份,返回 true;没就绪为 false。 */
+    /** When the runtime is ready right now, first checks the skill directory against the packaged copy and returns true; false when not ready. */
     suspend fun ready(): Boolean
 
-    /** [skillDir] 下清单里的脚本与此刻能不能跑。 */
+    /** The scripts listed in the manifest under [skillDir], and whether each can run right now. */
     fun scripts(skillDir: String): List<ScriptState>
 }

@@ -14,13 +14,13 @@ import org.junit.Test
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
 /**
- * 运行记录里记下本任务提示词的版本:每组都展开时发给模型的系统提示词加工具定义的摘要,
- * 和这次实际展开了哪几组无关(只有手机时,展开了手机一组后看到的就是它)。
+ * The run record stores the version of this task's prompt: a digest of the system prompt plus tool definitions sent to the model when all groups are expanded,
+ * independent of which groups were actually expanded this time (with only the phone, what is seen after expanding the phone group is that).
  */
 class PromptVersionRecordTest {
     private suspend fun run(tools: ToolDispatcher): Pair<String, String> {
         val events = mutableListOf<RunEvent>()
-        val m = fakeModel("main") { call("phone_observe"); answer("好了") }
+        val m = fakeModel("main") { call("phone_observe"); answer("done") }
         AgentLoop(m, tools, SystemPrompt.identity(), sink = object : RunSink {
             override fun event(e: RunEvent) { events += e }
         }).run("t")

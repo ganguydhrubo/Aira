@@ -27,10 +27,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 一次动作落在哪里,由界面一侧给出,执行入口的不可逆判定与审批只读它:
- * [args] 是判定用的参数(点看图找到的 @vN 时换成它登记的坐标与所见),[aimed] 是模型那一眼(按 snapshotId 找到的那次读屏,
- * 没给编号时是坐标换算会用的那一屏),[bySight] 表示点的是看图得来的位置,[seen] 是视觉模型复看确认过的所见文字,
- * [readAgeMs] 是那次读屏距今多久(不知道为 null)。[now] 此刻重新看一眼(只在要判不可逆时读;不登记编号)。
+ * Where one action lands, given by the UI side; the irreversible check and approval at the execution entry read only this:
+ * [args] are the arguments used for judging (when tapping an @vN found by looking at the image, replaced by the coordinates and the seen text it registered), [aimed] is the model's view (the read found by snapshotId,
+ * or when no id was given, the screen the coordinate conversion would use), [bySight] means the tapped position came from looking at the image, [seen] is the seen text the vision model confirmed on a second look,
+ * [readAgeMs] is how long ago that read was (null if unknown). [now] looks again right now (read only when an irreversible check is needed; refs are not registered).
  */
 class ActionTarget internal constructor(
     val args: JsonObject,
@@ -43,45 +43,45 @@ class ActionTarget internal constructor(
     suspend fun now(): ScreenSnapshot? = look()
 }
 
-/** 按描述指目标的参数:元素显示的字、名字或输入框提示语;可再加角色。 */
+/** Arguments that point at a target by description: the text the element shows, its name or the input hint; a role may be added. */
 const val DESCRIBED_ELEMENT = "element"
 const val DESCRIBED_ROLE = "role"
-/** 和描述同时给就不知道该按哪个。 */
+/** If given together with the description, it is unclear which to follow. */
 private val DESCRIBED_CONFLICTS = listOf("ref", "snapshotId", "x", "y")
-/** 页面弹框挂着时的错误码(见 cap/web 的 DIALOG_OPEN)。 */
+/** Error code when a page dialog is up (see DIALOG_OPEN in cap/web). */
 private const val DIALOG_OPEN_CODE = "dialog_open"
-/** 不止一个对得上时最多列几个。 */
+/** The most to list when more than one matches. */
 private const val DESCRIBED_LISTED = 6
-/** 看图找过、没找到或没确认的原因(其余是画面拿不到、不能看)。 */
+/** Reasons for having looked at the image and found nothing or not confirmed (the rest are picture unavailable or cannot look). */
 private val SIGHT_MISSED = setOf("not_found", "name_mismatch", "not_confirmed", "unverified_grounding", "vision_unavailable")
 
-/** 按描述找目标的结果:[Resolved] 是换成编号后的参数和找到的元素,[Failed] 是给模型的失败结果。 */
+/** Result of finding a target by description: [Resolved] is the arguments with the ref substituted and the element found, [Failed] is the failure result for the model. */
 sealed interface Described {
     /**
-     * [note]:按开头或包含对上时附进动作结果的说明(描述了什么、实际对上了谁);完全相同为 null。
-     * [element] 为 null:树里没有,看图找到的点(参数换成 @vN)。
+     * [note]: note attached to the action result when the match was by prefix or containment (what was described, what it actually matched); null when identical.
+     * [element] null: not in the tree, a point found by looking at the image (arguments replaced with @vN).
      */
     class Resolved(val args: JsonObject, val element: UiElement?, val note: JsonObject? = null) : Described
     class Failed(val result: ToolExecution) : Described
 }
 
 /**
- * 一个任务里有界面的能力(手机、网页)共用的界面状态:每块屏一份读屏状态、在操作哪块屏、给执行入口看的动作目标、路线要的目标与锚点。
- * 分发器在每次调用前后经它做界面上的收尾(动作前看一眼、比出实际效果、附上动作之后的界面、清掉看图得来的点);
- * 分发器和核心的循环不认识它,只经 [SurfaceLayer] 用到它。开局由 [attach] 放进工具上下文,有界面的工具从上下文里取。
+ * UI state shared by the capabilities that have a UI in one task (phone, web): one read state per screen, which screen is being operated, the action target shown to the execution entry, the target and anchor the route needs.
+ * The dispatcher does the UI wrap-up through it before and after each call (look before the action, work out the actual effect, attach the UI after the action, clear points found by looking at the image);
+ * the dispatcher and the core loop do not know it and use it only through [SurfaceLayer]. It is put into the tool context by [attach] at the start, and tools with a UI take it from the context.
  */
 internal class Interfaces(
     surfaces: List<Surface>,
     stableRefs: Boolean,
     private val config: ToolConfig,
     val shots: Shots,
-    /** 最近一次读到的界面文字(几块屏共用);动作之后读到的和它一样就不再记一遍。 */
+    /** The latest UI text read (shared by several screens); what is read after an action is not recorded again if it is the same. */
     lastRead: () -> String?,
 ) : SurfaceLayer {
     companion object {
         /**
-         * 本任务的界面状态:[surfaces] 是接上了端口的屏,[stableRefs] 开着时跨读屏用稳定编号(动作自带屏幕、元素优先时总是开着)。
-         * 放进 [ctx],有界面的工具从那里取。
+         * UI state of this task: [surfaces] are the screens with a port attached, [stableRefs] when on uses stable refs across reads (always on when actions bring their own screen and elements come first).
+         * Put into [ctx], and tools with a UI take it from there.
          */
         fun attach(ctx: ToolContext, surfaces: List<Surface>, stableRefs: Boolean): Interfaces =
             Interfaces(surfaces, stableRefs || ctx.config.inlineScreen || ctx.config.adaptiveVision, ctx.config, ctx.shots) {
@@ -100,7 +100,7 @@ internal class Interfaces(
         sessionFor(tool).checkAppAccess(current = after || tool.verb !in APP_TARGET_VERBS)
     }
 
-    /** 此刻在操作的那块屏的读屏状态。 */
+    /** Read state of the screen being operated right now. */
     val session: ScreenSession get() = sessions.getValue(focus.current.id)
 
     override val current: String get() = focus.current.id
@@ -109,18 +109,18 @@ internal class Interfaces(
 
     override fun leave(succeeded: Boolean) = focus.leave(succeeded)
 
-    /** 开着时写操作执行前取目标元素与锚点(回放开关打开时由循环设置)。 */
+    /** When on, fetch the target element and anchor before a write runs (set by the loop when the replay switch is on). */
     override var captureTargets: Boolean = false
 
-    /** 工具 [tool] 那块屏的读屏状态;不是屏幕工具时是最近操作的那块。 */
+    /** Read state of the screen of tool [tool]; for a tool that is not a screen tool, the most recently operated screen. */
     private fun sessionFor(tool: AgentTool?): ScreenSession = tool?.capability?.let(sessions::get) ?: session
 
-    /** 这个工具作用在哪块屏上;不是屏幕工具为 null。 */
+    /** Which screen this tool acts on; null if it is not a screen tool. */
     override fun surfaceOf(tool: AgentTool?): String? = tool?.capability?.takeIf { it in sessions }
 
     /**
-     * 用另一块屏的编号操作这块屏的工具:结果是 wrong_surface,说明编号属于哪块屏、该用哪个工具。
-     * 认不出编号是哪块屏的(过期太久、拼错)时为 null,照常交给工具(按过期处理)。
+     * A tool of this screen is operated with a ref of another screen: the result is wrong_surface, saying which screen the ref belongs to and which tool to use.
+     * Null when the screen of the ref cannot be recognised (expired too long ago, misspelled), and the tool gets it as usual (treated as expired).
      */
     override fun misaimed(tool: AgentTool, args: JsonObject, tools: ToolIndex): ToolExecution? {
         val own = tool.capability?.let(sessions::get) ?: return null
@@ -137,20 +137,20 @@ internal class Interfaces(
             "observe" to (tools.nameOf(Verb.Observe, own.surface.id) ?: tool.name)))
     }
 
-    /** 一次调用之前在界面上做的:路线要的目标、改变界面的动作前先看一眼。由 [finish] 收尾。 */
+    /** What is done on the UI before a call: the target the route needs, and a look before an action that changes the UI. Wrapped up by [finish]. */
     private class Prep(
         val session: ScreenSession,
         val probe: ScreenSession.EffectProbe?,
         val aimed: Pair<UiElement?, List<Int>?>?,
         val playback: com.ganguydhrubo.aira.core.run.record.PlaybackCapture? = null,
     ) {
-        /** 这次调用由界面一侧报实际效果(effect)。 */
+        /** For this call, the UI side reports the actual effect (effect). */
         val reportsEffect: Boolean get() = probe != null
     }
 
     override suspend fun around(tool: AgentTool, args: JsonObject, inlineScreen: Boolean, body: suspend (reportsEffect: Boolean) -> ToolExecution): ToolExecution {
         if (tool.offScreen || tool.verb == Verb.ListApps) return body(false)
-        // 按目标启动可离开受限应用;此时不采集旧页面,只在启动后附上允许的页面。
+        // Launching by target may leave a restricted app; the old page is not collected then, and only the allowed page is attached after launch.
         if (tool.verb in APP_TARGET_VERBS) {
             val raw = body(false)
             return finish(tool, args, Prep(session, null, null), raw, inlineScreen)
@@ -162,7 +162,7 @@ internal class Interfaces(
     private suspend fun prepare(tool: AgentTool, o: JsonObject): Prep {
         val session = this.session
         gateView.capture = if (captureTargets && tool.routable) gateView.captureTarget(session, tool.verb, o) else null
-        // 改变界面的动作:动作前先看一眼(元素表 + 画面),动作后比出实际效果
+        // An action that changes the UI: look first before the action (element table + picture), and compare the actual effect after the action
         val probe = if (tool.reportsEffect) session.probe(o.argStr("snapshotId")) else null
         val aimed = probe?.let { effectTarget(session, tool.verb, o, it.before) }
         val playback = if (config.recordFrames && tool.writesScreen) {
@@ -176,12 +176,12 @@ internal class Interfaces(
         return Prep(session, probe, aimed, playback)
     }
 
-    /** 调用不是界面上的(或没走到 [prepare]):路线目标不留。 */
+    /** The call is not a UI call (or did not reach [prepare]): the route target is not kept. */
     override fun skip() { gateView.capture = null }
 
     /**
-     * 一次调用之后:成功的动作按 [inlineScreen] 附界面差异;画面按观察策略附上,并报回实际效果;
-     * 动过这块屏之后(失败的也算,参数不对没执行的不算),这块屏上之前看图得来的点就不再可信。
+     * After a call: a successful action gets the UI diff attached per [inlineScreen]; the picture is attached per the observation policy, and the actual effect is reported back;
+     * after this screen was touched (a failed action also counts, one not executed because of wrong arguments does not), points found earlier on this screen by looking at the image are no longer trusted.
      */
     private suspend fun finish(tool: AgentTool, o: JsonObject, prep: Prep, raw: ToolExecution, inlineScreen: Boolean): ToolExecution {
         val session = prep.session
@@ -190,7 +190,7 @@ internal class Interfaces(
         var result = raw
         val ok = result.content["ok"] == JsonPrimitive(true)
         if (inlineScreen && tool.showsScreenAfter && ok) result = session.withScreen(result)
-        // 旧模式的视觉主模型直接看动作后画面；分级模式只在界面差异或下次 observe 需要时补图。
+        // In the old mode a vision main model looks at the post-action picture directly; in tiered mode a picture is added only when the UI diff or the next observe needs it.
         if (tool.showsScreenAfter && ok && !config.adaptiveVision && result.images.isEmpty() && "screen" !in result.content) result = session.withFrame(result)
         val probe = prep.probe
         val aimed = prep.aimed
@@ -198,7 +198,7 @@ internal class Interfaces(
             val typed = if (tool.verb == Verb.TypeText) o.argStr("text") else null
             result = session.withEffect(result, probe, tool.verb, readsAtAction, aimed.first, aimed.second, typed)
         }
-        // 动作前的地点用于归因，打开应用和网页则读它们各自返回的目的地。
+        // The place before the action is used for attribution; opening an app or a web page reads the destination each returns.
         if (ok && tool.verb != Verb.LaunchApp && tool.verb != Verb.Navigate) {
             probe?.before?.let { before ->
                 val location = if (before.web != null) UrlHost.of(before.web.url)?.let { "actionSite" to JsonPrimitive(it) }
@@ -208,7 +208,7 @@ internal class Interfaces(
         }
         if (tool.writesScreen && result.content["error"] != JsonPrimitive("invalid_arguments")) session.clearLocated()
         if (config.recordFrames && tool.writesScreen && result.content["error"] != JsonPrimitive("invalid_arguments")) {
-            // 重新核对当前页权限和防截屏状态；只采集这次动作所在的屏。
+            // Re-check the current page's permission and screenshot-protection state; only the screen this action happened on is collected.
             result = result.with(playback = com.ganguydhrubo.aira.core.run.record.PlaybackCapture(
                 prep.playback?.before, result.frame ?: result.image ?: session.playbackFrame(), if (ok) prep.playback?.mark else null))
         }
@@ -216,8 +216,8 @@ internal class Interfaces(
     }
 
     /**
-     * 判效果用的目标:按编号的动作是模型那一屏里的那个元素,输入、清空没给编号时是动作前有焦点的输入框;
-     * 画面区域是目标的范围,坐标动作(含看图找到的点)是落点周围一小块。都没有为 (null, null)。
+     * Target used to judge the effect: for an action by ref it is that element in the screen the model holds; for typing or clearing without a ref it is the input field that had focus before the action;
+     * the picture region is the extent of the target, and for a coordinate action (including a point found by looking at the image) a small area around the landing point. If neither, (null, null).
      */
     private fun effectTarget(session: ScreenSession, verb: Verb, o: JsonObject, before: ScreenSnapshot?): Pair<UiElement?, List<Int>?> {
         val ref = o.argStr("ref")?.takeIf { !LOCATED_REF.matches(it) }
@@ -236,10 +236,10 @@ internal class Interfaces(
     }
 
     /**
-     * 按描述指目标的点击、打字([DESCRIBED_ELEMENT] 参数,没有编号和坐标):此刻重读一屏(登记编号),找唯一对上的元素,
-     * 把参数换成它的 ref + snapshotId,之后的判定、审批、执行、核实都和按编号的一样。
-     * 打字时树缺了一块或不能用、里面没有对得上的输入框,就看图找(见 [bySight])。
-     * 不是这类调用为 null;找不到、不止一个、参数冲突时是给模型的失败结果,不执行。
+     * A tap or typing that points at the target by description ([DESCRIBED_ELEMENT] argument, no ref and no coordinates): re-read one screen now (registering refs), find the single matching element,
+     * replace the arguments with its ref + snapshotId, and after that the judging, approval, execution and verification are the same as for a ref.
+     * When typing and the tree of this screen is missing a piece or unusable and has no matching input field, look at the image instead (see [bySight]).
+     * Null if the call is not of this kind; when nothing is found, more than one is found, or the arguments conflict, a failure result for the model is returned and nothing is executed.
      */
     suspend fun described(tool: AgentTool?, args: JsonObject): Described? {
         val verb = tool?.verb
@@ -254,10 +254,10 @@ internal class Interfaces(
             return Described.Failed(fail("invalid_arguments", "$DESCRIBED_ELEMENT: give either $DESCRIBED_ELEMENT or $it, not both"))
         }
         val role = args.argStr(DESCRIBED_ROLE)?.trim()?.ifEmpty { null }
-        // 内部读的一屏:模型没看到,不算它读过(不清掉「手里那屏已过时」);这一屏留给接着的动作当「动作前」
+        // The screen read internally: the model did not see it, so it does not count as read by it (does not clear "the screen it holds is stale"); this screen is kept as the "before action" for the following action
         val snap = screenAttempt { session.snapshot(internal = true) }
             ?: return Described.Failed(fail("screen_unavailable", Feedback["screen_unavailable"]))
-        // 页面弹框挂着:页面停着,什么都点不到
+        // A page dialog is up: the page is stopped and nothing can be tapped
         if (snap.web?.dialog != null) {
             session.clearPrimed()
             return Described.Failed(failCode(DIALOG_OPEN_CODE))
@@ -271,19 +271,19 @@ internal class Interfaces(
                 JsonObject(args.filterKeys { it != DESCRIBED_ELEMENT && it != DESCRIBED_ROLE } +
                     mapOf("ref" to JsonPrimitive(m.element.ref), "snapshotId" to JsonPrimitive(snap.snapshotId))),
                 m.element,
-                // 不是完全相同的名字:如实说出按描述对上的是哪个
+                // Not an identical name: say honestly which one matched by description
                 if (m.exact) null else JsonObject(mapOf("resolvedFrom" to JsonPrimitive(shown), "matched" to JsonPrimitive(m.element.name.take(80)),
                     "matchedRef" to JsonPrimitive(m.element.ref), "snapshotId" to JsonPrimitive(snap.snapshotId))),
             )
             is DescribedMatch.Ambiguous -> Described.Failed(fail("element_ambiguous", Feedback.format("described.ambiguous",
                 "text" to shown, "count" to m.candidates.size, "snapshot" to snap.snapshotId,
                 "candidates" to m.candidates.take(DESCRIBED_LISTED).joinToString("; ") { e ->
-                    val near = DescribedTarget.neighbour(e, snap.elements)?.let { " near 「${it.take(30)}」" }.orEmpty()
+                    val near = DescribedTarget.neighbour(e, snap.elements)?.let { " near '${it.take(30)}'" }.orEmpty()
                     val off = if (DescribedTarget.usable(e, verb == Verb.TypeText)) "" else " (not actionable)"
-                    "${e.ref} ${e.role} 「${e.name.take(40)}」 at ${e.bounds}$near$off"
+                    "${e.ref} ${e.role} '${e.name.take(40)}' at ${e.bounds}$near$off"
                 })))
             DescribedMatch.None -> {
-                // 打字而这一屏的树缺了一块或不能用:树里对不上不等于屏上没有,改看图找这个框
+                // Typing while the tree of this screen is missing a piece or unusable: not matching in the tree does not mean it is not on the screen, so look at the image to find this field
                 val locator = session.locator
                 val named = DescribedTarget.match(snap.elements, ElementQuery(text, role)) as? DescribedMatch.Found
                 val unexposedField = named?.exact == true && !named.element.role.endsWith("Button", ignoreCase = true)
@@ -295,12 +295,12 @@ internal class Interfaces(
     }
 
     /**
-     * 看图找按描述指的输入框(和 find_visually 同一套核对:红框复看,没佐证的标出来),参数换成找到的 @vN:
-     * 之后和模型自己传 @vN 一样,先核对画面没变、那一下点击过不可逆判定,粘贴后按屏上文字核对点没点中。
+     * Find, by looking at the image, the input field pointed at by description (verified the same way as find_visually: second look with a red box, unconfirmed ones flagged), and replace the arguments with the found @vN:
+     * after that, like an @vN passed by the model itself, first check the picture has not changed, that tap goes through the irreversible check, and after pasting, check by on-screen text whether the tap hit.
      */
     private suspend fun bySight(session: ScreenSession, locator: Locator, args: JsonObject, shown: String): Described =
         when (val r = locator.locate(shown, null)) {
-            // 看了没找到(或看图这一下出错):换个说法或给点;画面拿不到、不能看(受保护、还没开 App)照 find_visually 的说明
+            // Looked and found nothing (or the look itself failed): rephrase or give a point; when the picture is unavailable or cannot be looked at (protected, no app open yet) follow the find_visually note
             is LocateResult.NotFound -> Described.Failed(fail("element_not_found", Feedback.format("described.not_seen",
                 "text" to shown, "reason" to r.reason,
                 "next" to if (r.reason in SIGHT_MISSED) Feedback["described.not_seen.retry"] else r.message)))
@@ -316,7 +316,7 @@ internal class Interfaces(
             }
         }
 
-    /** 执行入口看的这一步的目标(见 [ActionTarget]);只读,不执行任何动作。 */
+    /** The target of this step as seen by the execution entry (see [ActionTarget]); read only, does no action. */
     fun actionTarget(tool: AgentTool?, args: JsonObject): ActionTarget {
         val session = sessionFor(tool)
         val verb = tool?.verb
@@ -325,41 +325,41 @@ internal class Interfaces(
             gateView.confirmedSeen(session, verb, args), snapshotAgeMs(args.argStr("snapshotId")), ::peek)
     }
 
-    /** 那次读屏距今多少毫秒;不在任何一块屏最近几次里为 null。 */
+    /** How many milliseconds ago that read was; null if it is not among the last few of any screen. */
     private fun snapshotAgeMs(snapshotId: String?): Long? = sessions.values.firstNotNullOfOrNull { s ->
         s.recentSnapshots.firstOrNull { it.snapshotId == snapshotId }?.let { snap -> s.readAt[snap.snapshotId]?.let { System.currentTimeMillis() - it } }
     }
 
-    /** 那次读屏(按工具 [tool] 那块屏、参数里的 snapshotId 找);不在最近几次里为 null。 */
+    /** That read (found by the screen of tool [tool] and the snapshotId in the arguments); null if not among the last few. */
     fun snapshotFor(tool: AgentTool?, args: JsonObject): ScreenSnapshot? = gateView.snapshotFor(sessionFor(tool), args)
 
-    /** 运行记录用:模型编号此刻对应的端口编号;稳定编号关着、没有 @eN 或编号已过期时为空。 */
+    /** For the run log: the port ref the model's ref corresponds to right now; empty when stable refs are off, there is no @eN, or the ref has expired. */
     override fun portRecord(tool: AgentTool?, args: JsonObject): JsonObject = gateView.portRecord(sessionFor(tool), args)
 
-    /** 上一次调用是写操作时,它的目标元素(没有或认不出为 null)与动作前锚点;否则为 null。 */
+    /** When the previous call was a write, its target element (null if none or unrecognised) and the pre-action anchor; otherwise null. */
     fun lastActionTarget(): Pair<Selector?, Anchors>? = gateView.capture?.let { it.target to it.before }
 
-    /** 上一次写操作前的那一屏受系统防截屏保护。 */
+    /** The screen before the previous write was protected from screenshots by the system. */
     fun lastActionProtected(): Boolean = gateView.capture?.snapshot?.protected == true
 
-    /** 上一次写操作之后此刻读一屏(不登记编号),取动作后新出现的文字;不是写操作或读不到为 null。 */
+    /** After the previous write, read one screen now (refs not registered) to get the text newly appeared after the action; null if it was not a write or cannot be read. */
     suspend fun actionAfter(): Anchors? {
         if (gateView.capture == null) return null
         return peek()?.let(::anchorsAfter)
     }
 
-    /** 同上,用调用方已经读好的动作后一屏。 */
+    /** Same as above, using the post-action screen the caller already read. */
     fun anchorsAfter(after: ScreenSnapshot): Anchors? = gateView.anchorsAfter(after)
 
-    /** 此刻重新读最近操作的那块屏,不登记编号、不改模型手里的读屏;读不到为 null。 */
+    /** Re-read the most recently operated screen now, without registering refs or changing the model's read; null when it cannot be read. */
     suspend fun peek(): ScreenSnapshot? = session.peek()
 
-    /** 等最近操作的那块屏稳定,最多 [timeoutMs];读不到状态也照常返回。 */
+    /** Wait for the most recently operated screen to settle, up to [timeoutMs]; returns as usual even when the state cannot be read. */
     override suspend fun settle(timeoutMs: Long) {
         screenAttempt { session.screen.waitStable(timeoutMs) }
     }
 
-    /** 最近操作的那块屏此刻的一帧(原图)和它的画面编号,登记进回看;受保护页面、付款页不截,截不到为 null。 */
+    /** One frame (original image) of the most recently operated screen now and its picture id, registered into look-back; protected pages and payment pages are not captured, null if it cannot be captured. */
     override suspend fun visibleText(): List<String> = peek()?.elements?.map { it.name }.orEmpty()
 
     override suspend fun waitUntil(until: Until, clock: () -> Long, interrupted: () -> Boolean): UntilOutcome =
@@ -367,13 +367,13 @@ internal class Interfaces(
 
     override suspend fun imageNow(): Pair<ByteArray, Int>? = session.currentFrame()
 
-    /** 主模型能看图时动作之后发的一屏:画面和元素表是同一时刻的;屏上还没有 App 时为 null。 */
+    /** The screen sent after an action when the main model can see images: the picture and element table are from the same moment; null when there is no app on the screen yet. */
     override suspend fun viewNow(): ToolDispatcher.Glance? = session.currentView()
 
-    /** 模型此刻还看得到哪些读屏(裁剪、压缩之后);差异的 base 不在其中时发全量。 */
+    /** Which reads the model can still see (after trimming and compaction); when the diff's base is not among them a full screen is sent. */
     override fun setVisible(ids: Set<String>) { sessions.values.forEach { it.visible = ids } }
 
-    /** 运行状态里写的这块屏此刻的版本(网页的手机版、电脑版);没有或读不到为 null。 */
+    /** The version of this screen written in the run state right now (mobile or desktop version of a web page); null if none or unreadable. */
     override suspend fun mode(): String? = focus.surfaces.firstNotNullOfOrNull { it.mode }?.invoke()
 }
 

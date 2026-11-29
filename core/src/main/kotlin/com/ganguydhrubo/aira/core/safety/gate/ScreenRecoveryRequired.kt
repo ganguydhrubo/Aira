@@ -1,4 +1,4 @@
 package com.ganguydhrubo.aira.core.safety.gate
 
-/** 等待期间发生过锁屏周期:准备好的写屏动作按旧屏幕排的,先重读现在的屏幕再决定怎么做。 */
+/** A lock-screen cycle happened while waiting: the prepared screen-writing action was planned on the old screen, so read the current screen again before deciding what to do. */
 class ScreenRecoveryRequired : Exception()

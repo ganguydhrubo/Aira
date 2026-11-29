@@ -4,7 +4,7 @@ import org.commonmark.renderer.html.DefaultUrlSanitizer
 import org.commonmark.renderer.html.UrlSanitizer
 import java.net.URLEncoder
 
-/** HTML 里所有来自对话、网页、工具或文件的文字都从这里过。 */
+/** All text in the HTML that comes from conversations, web pages, tools or files passes through here. */
 internal object HtmlText {
     fun escape(text: String): String = buildString(text.length) {
         for (ch in text) {
@@ -19,20 +19,20 @@ internal object HtmlText {
         }
     }
 
-    /** 外部链接只允许 http/https，返回值已经过属性转义。 */
+    /** External links allow only http/https, and the returned value has already been attribute-escaped. */
     fun link(url: String): String? {
         val trimmed = url.trim()
         if (!isRemote(trimmed)) return null
         return escape(trimmed)
     }
 
-    /** 包内路径保留单段文件名，分隔符和 HTML 字符全部百分号编码。 */
+    /** A path inside the package keeps a single-segment file name, and the separators and HTML characters are all percent-encoded. */
     fun assetPath(fileName: String): String =
         "assets/" + URLEncoder.encode(fileName, "UTF-8").replace("+", "%20")
 
     /**
-     * CommonMark 自带的 sanitizer 会保留相对地址。模型正文只允许明确的 http/https 链接，
-     * 以及本类白名单内的安全 data 图片；相对路径只由本后端为包内资产生成。
+     * CommonMark's own sanitizer keeps relative addresses. The model body allows only explicit http/https links,
+     * and the safe data images on this class's allowlist; relative paths are generated only by this backend for the assets inside the package.
      */
     fun urlSanitizer(): UrlSanitizer {
         val delegate = DefaultUrlSanitizer(listOf("http", "https"))

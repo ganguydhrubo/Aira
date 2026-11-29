@@ -121,35 +121,35 @@ import com.ganguydhrubo.aira.chat.ui.Spinner
 import com.ganguydhrubo.aira.settings.ui.models.edit
 
 /**
- * 对话输入栏的按住说话:输入框上的手势([holdToTalk])、按住时整条变蓝的输入栏([VoiceBarCover])、
- * 输入栏上方的「在听」卡片和「上滑 发送/取消」提示、没听清之类的轻提示([VoiceFloat])、
- * 「还不能语音输入」和录音权限的说明([VoiceSheetHost])。状态都在 [HoldToTalk] 里,这里只管画和接线。
+ * Hold-to-talk for the chat input bar: the gesture on the input field ([holdToTalk]), the input bar that turns blue while held ([VoiceBarCover]),
+ * the "listening" card above the input bar with the "swipe up to send/cancel" hint and light hints such as "not understood" ([VoiceFloat]),
+ * and the explanations for "voice input not available yet" and the recording permission ([VoiceSheetHost]). All state lives in [HoldToTalk]; this file only draws and wires.
  */
 
-/** 按住约这么久(毫秒)才开始听;不到就是点一下打字。 */
+/** Hold for about this long (milliseconds) before listening starts; shorter is just a tap to type. */
 private const val HOLD_MS = 300L
 
-/** 从手指按下算,不到这么久(毫秒)松开就当误触、没听清。 */
+/** Measured from finger down: releasing before this many milliseconds counts as an accidental touch, "not understood". */
 private const val MIN_TOTAL_MS = 500L
 
-/** 一次最多听这么久;最后 [COUNTDOWN_MS] 卡片右下角倒数。 */
+/** Listen at most this long; the last [COUNTDOWN_MS] show a countdown at the card's bottom right. */
 private const val MAX_MS = 60_000L
 private const val COUNTDOWN_MS = 10_000L
 
-/** 「在听」卡片还没排好版时:手指往上滑过这么多就是「松开取消」。 */
+/** While the "listening" card is not laid out yet: swiping up this far means "release to cancel". */
 private val CancelLift = 80.dp
 
-/** 手指要往上滑过这么多,停在「在听」卡片里才是「松开 发送」;拇指稍微一动不会就直接发出去。 */
+/** The finger must swipe up this far and stay inside the "listening" card for "release to send"; a small thumb movement does not send straight away. */
 private val SendLift = 32.dp
 
-/** 松开时手指落在哪:取消、直接发送,或都不是(字填进输入框)。 */
+/** Where the finger lands on release: cancel, send directly, or neither (the text goes into the input field). */
 internal enum class VoiceAim { Fill, Send, Cancel }
 
 /**
- * 按着说话时手指的落点。[finger] 和 [card](「在听」卡片)都是根布局坐标,[upPx] 是从按下处往上移了多少。
- * 卡片还没排好版(空的)时照旧只看上滑距离:过了 [cancelLiftPx] 是取消。
- * 排好版后:手指在卡片上沿以上是取消(「上滑 发送/取消」的小胶囊就在那里);在卡片里、且上滑过 [sendLiftPx] 是直接发送;
- * 其余(还在输入栏上、或卡片和输入栏之间)是填进输入框。只看纵向,卡片本来就差不多和屏幕一样宽。
+ * Where the finger lands while holding to talk. [finger] and [card] (the "listening" card) are root-layout coordinates, and [upPx] is how far it moved up from the press point.
+ * While the card is not laid out yet (empty), only the swipe-up distance counts as before: past [cancelLiftPx] is cancel.
+ * Once laid out: a finger above the card's top edge is cancel (the small "swipe up send/cancel" capsule is there); inside the card and past [sendLiftPx] is send directly;
+ * anything else (still on the input bar, or between the card and the input bar) fills the input field. Only the vertical position counts, since the card is about as wide as the screen.
  */
 internal fun voiceAim(finger: Offset, card: Rect, upPx: Float, cancelLiftPx: Float, sendLiftPx: Float): VoiceAim = when {
     card.isEmpty -> if (upPx > cancelLiftPx) VoiceAim.Cancel else VoiceAim.Fill
@@ -158,19 +158,19 @@ internal fun voiceAim(finger: Offset, card: Rect, upPx: Float, cancelLiftPx: Flo
     else -> VoiceAim.Fill
 }
 
-/** 底部弹层:哪种说明。 */
+/** Bottom sheet: which explanation. */
 internal sealed interface VoiceSheet {
     data object Permission : VoiceSheet
-    /** 已经允许录音,识别服务仍说没有权限或录音出错:说明系统的麦克风总开关和权限管理,或被别的应用占用。 */
+    /** Recording is already allowed, yet the recognition service still says no permission or recording fails: explains the system microphone master switch and permission manager, or that another app is using it. */
     data object MicBlocked : VoiceSheet
     data class Unavailable(val why: SpeechEngineSpec.Why) : VoiceSheet
-    /** 缺录音权限的是识别服务(另一个应用),不是 Aira:说明这一点,「去设置」打开的是它的设置页。 */
+    /** The recognition service (another app), not Aira, lacks the recording permission: explains this, and "Go to settings" opens that service's settings page. */
     data class ServicePermission(val service: com.ganguydhrubo.aira.voice.SpeechServiceTarget) : VoiceSheet
 }
 
 /**
- * 按着时听到的字:定下的深色、还在变的浅色。放不下 [maxLines] 行时按 [VoiceCopy.fitHeard] 去掉前面说完的整句,
- * 最新的字一直看得见。输入框和悬浮胶囊共用。
+ * Words heard while holding: settled ones in dark, still-changing ones in light. When they do not fit in [maxLines] lines, whole finished sentences at the front are dropped per [VoiceCopy.fitHeard],
+ * so the newest words stay visible. Shared by the input field and the floating capsule.
  */
 @Composable
 internal fun HeardText(stable: String, tail: String, style: androidx.compose.ui.text.TextStyle, maxLines: Int, modifier: Modifier = Modifier) {
@@ -197,8 +197,8 @@ internal fun HeardText(stable: String, tail: String, style: androidx.compose.ui.
 }
 
 /**
- * 本机识别失败给用户的那一句:原因链里是「文件损坏」([OnDeviceSttException.Kind.Corrupt])才说「语音包已损坏,请重新下载」;
- * 超时、内存不足、解码出错([OnDeviceSttException.Kind.Failed])、取消、模型被释放、清单读不了等重新下载没用,只说「离线识别失败,请重试」。
+ * The sentence shown to the user when on-device recognition fails: only when the cause chain is a "corrupt file" ([OnDeviceSttException.Kind.Corrupt]) does it say "The voice pack is damaged, please download it again";
+ * timeouts, out of memory, decode errors ([OnDeviceSttException.Kind.Failed]), cancel, model released, unreadable manifest and the like are not fixed by downloading again, so it only says "Offline recognition failed, please try again".
  */
 internal fun onDeviceFailureText(error: VoiceModelError.OnDeviceFailed): Int {
     val corrupt = generateSequence<Throwable>(error) { it.cause }.take(8)
@@ -206,15 +206,15 @@ internal fun onDeviceFailureText(error: VoiceModelError.OnDeviceFailed): Int {
     return if (corrupt) R.string.voice_pack_corrupt_error else R.string.voice_on_device_failed
 }
 
-/** 按住说话时界面上要的文字;不碰界面,单测直接测。 */
+/** The text the UI needs while holding to talk; it does not touch the UI, so unit tests can test it directly. */
 internal object VoiceCopy {
-    /** 一句说完的地方:这些标点之后断开。 */
-    private val sentenceEnd = setOf('。', '！', '？', '；', '!', '?', ';', '.', '…', '\n')
+    /** Where a sentence ends: break after these marks. */
+    private val sentenceEnd = setOf('!', '?', ';', '.', '…', '\n')
 
     /**
-     * 按着时听到的字太多、卡片里放不下时:从前面去掉已经说完的整句([stable] 里句号、问号等之后断开),前面加「…」,
-     * 留下最近的几句和还在说的 [tail];只剩还在说的那句也放不下时,留它的末尾。[fits] 量一段字(定下的、还在变的)放不放得下。
-     * 只改显示,交出去的文字不变。
+     * When too many words were heard to fit in the card: drop already finished whole sentences from the front (break after full stops, question marks and so on in [stable]) and put "..." in front,
+     * keeping the latest few sentences and the [tail] still being spoken; if only the sentence still being spoken is left and still does not fit, keep its end. [fits] measures whether a piece of text (settled, still changing) fits.
+     * This only changes the display; the text handed on is unchanged.
      */
     fun fitHeard(stable: String, tail: String, fits: (String, String) -> Boolean): Pair<String, String> {
         if (fits(stable, tail)) return stable to tail
@@ -224,7 +224,7 @@ internal object VoiceCopy {
             if (fits(rest, tail)) return rest to tail
         }
         if (fits(ELLIPSIS, tail)) return ELLIPSIS to tail
-        // 还在说的那句自己就放不下:找能放下的最长末尾
+        // The sentence still being spoken does not fit by itself: find the longest end that fits
         var lo = 0
         var hi = tail.length
         while (lo < hi) {
@@ -236,7 +236,7 @@ internal object VoiceCopy {
 
     private const val ELLIPSIS = "…"
 
-    /** 卡片顶上的小标签:用的是哪个转文字。 */
+    /** The small label at the top of the card: which speech-to-text is in use. */
     fun engine(spec: SpeechEngineSpec): String = when (spec) {
         is SpeechEngineSpec.Doubao -> tr(R.string.speech_doubao_model)
         is SpeechEngineSpec.FunAsr -> tr(R.string.speech_funasr_model)
@@ -248,17 +248,17 @@ internal object VoiceCopy {
         is SpeechEngineSpec.Unavailable -> ""
     }
 
-    /** 失败时输入栏上方那一句;权限、引擎用不了平时走说明弹层,这里只给一句标题兜底。 */
+    /** The single line above the input bar on failure; permission and engine-unavailable cases normally use the explanation sheet, so this is only a fallback headline. */
     fun failure(why: SpeechFailure): String = when (why) {
         SpeechFailure.Busy -> tr(R.string.voice_busy)
         SpeechFailure.Network -> tr(R.string.voice_network)
         SpeechFailure.MicUnavailable, SpeechFailure.AudioError -> tr(R.string.voice_mic_unavailable)
         is SpeechFailure.Provider -> when (why.error) {
-            // 本机语音包没装:和开不了会话时同一句「需要下载」
+            // On-device voice pack not installed: the same "needs a download" line as when the session cannot open
             is VoiceModelError.PackMissing -> unavailable(SpeechEngineSpec.Why.VoicePackMissing)
-            // 本机识别失败:说该怎么办,不露英文的原因(只有文件坏了才叫人重新下载)
+            // On-device recognition failed: say what to do, without showing the English cause (only a corrupt file tells the person to download again)
             is VoiceModelError.OnDeviceFailed -> tr(onDeviceFailureText(why.error))
-            // 服务商的错沿用模型出错时的说法(额度、Key、找不到模型……)
+            // A provider error reuses the wording of a model error (quota, key, model not found...)
             else -> tr(R.string.voice_provider_failed, why.error.message.orEmpty())
         }
         SpeechFailure.NoPermission -> tr(R.string.voice_permission_title)
@@ -281,13 +281,13 @@ internal object VoiceCopy {
         SpeechEngineSpec.Why.OnDeviceUnsupported -> tr(R.string.voice_unavailable_on_device_unsupported)
     }
 
-    /** 「还不能语音输入」里要不要给「下载离线语音包」:没有能用的识别、自带识别不响应、选的语音包没装。 */
+    /** Whether "Voice input not available yet" should offer "Download offline voice pack": no usable recognition, built-in recognition not responding, or the chosen voice pack not installed. */
     fun offersVoicePacks(why: SpeechEngineSpec.Why): Boolean = when (why) {
         SpeechEngineSpec.Why.NoSystemNoModel, SpeechEngineSpec.Why.SystemNoResponse, SpeechEngineSpec.Why.VoicePackMissing -> true
         else -> false
     }
 
-    /** 最后十秒的倒数;还早时为 null。 */
+    /** The countdown for the last ten seconds; null while it is still early. */
     fun countdown(elapsedMs: Long): String? {
         val left = MAX_MS - elapsedMs
         if (left > COUNTDOWN_MS) return null
@@ -295,7 +295,7 @@ internal object VoiceCopy {
     }
 }
 
-/** 录音权限被拒过的记号:系统不再弹框时(拒过、也不该再解释)改弹说明,按钮直达 App 的权限页。 */
+/** Marker that recording permission was denied: once the system no longer shows the dialog (denied, and explaining again would not help), show the explanation instead, with a button straight to the app's permission page. */
 private object MicPermission {
     private const val PREFS = "voice_input"
     private const val DENIED = "mic_denied"
@@ -307,24 +307,24 @@ private object MicPermission {
 }
 
 /**
- * 输入栏一次按住说话的界面状态:手指是不是还按着([holding])、卡片上的引擎标签、弹层和轻提示。
- * 开会话、转事件、收尾都交给 [hold]。
+ * UI state for one hold-to-talk on the input bar: whether the finger is still down ([holding]), the engine label on the card, the sheet and the light hint.
+ * Opening the session, turning events and finishing are all left to [hold].
  */
 @Stable
 internal class VoiceHold(private val voice: VoiceSource, private val scope: CoroutineScope) {
-    // 「太短」按手指按下算不到半秒:开始听时已经按了 HOLD_MS,状态机只再数剩下的
+    // "Too short" is measured from finger down, under half a second: HOLD_MS has already passed when listening starts, so the state machine only counts the rest
     val hold = HoldToTalk(clock = SystemClock::elapsedRealtime, maxMs = MAX_MS, minMs = MIN_TOTAL_MS - HOLD_MS)
 
-    /** 引擎现在不可用(识别服务没响应/没配服务商)。手势照常进语音流程(begin 弹说明页),这只决定点话筒是提示还是直接弹说明。 */
+    /** The engine is not available now (recognition service not responding or no provider set up). The gesture still enters the voice flow (begin shows the explanation page); this only decides whether tapping the microphone shows a hint or the explanation directly. */
     internal val engineUsable: Boolean get() = voice.spec() !is SpeechEngineSpec.Unavailable
 
-    /** 点话筒时引擎不可用:弹「还不能语音输入」说明页(原因 + 去选引擎的路),功能不可用也不装死。 */
+    /** Tapping the microphone while the engine is unavailable: show the "Voice input not available yet" page (the reason plus the way to choose an engine); a missing function must not pretend to be dead. */
     fun explainUnavailable() {
         toast = null
         (voice.spec() as? SpeechEngineSpec.Unavailable)?.let { sheet = VoiceSheet.Unavailable(it.why) }
     }
 
-    /** 长按开始以后手指还没离开。 */
+    /** The finger has not left since the long press began. */
     var holding by mutableStateOf(false)
         private set
     var engine by mutableStateOf("")
@@ -332,22 +332,22 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
     var sheet by mutableStateOf<VoiceSheet?>(null)
     var toast by mutableStateOf<String?>(null)
 
-    /** 有录音权限时返回 true;没有时去要(或弹说明)并返回 false,这一次不开始。由界面装上(要 Activity)。 */
+    /** Returns true when recording permission is held; otherwise asks for it (or shows the explanation) and returns false, and listening does not start this time. Installed by the UI (needs an Activity). */
     internal var ensureMic: () -> Boolean = { true }
     internal var haptic: () -> Unit = {}
     private var collector: Job? = null
 
     /**
-     * 「在听」卡片在根布局里的位置,卡片排好版后报上来。松开后卡片还在(在等字)时照样留着:
-     * 这时再按住,卡片没动、不会再报一次。
+     * The position of the "listening" card in the root layout, reported once the card is laid out. If the card is still there after release (waiting for words), it is kept:
+     * pressing again then does not report again, since the card has not moved.
      */
     internal var cardAt = Rect.Zero
-    /** 调用方能直接发出时才有「松开 发送」;不能时手指在卡片里也只是填进输入框。 */
+    /** "Release to send" exists only when the caller can send directly; otherwise a finger inside the card just fills the input field. */
     internal var canSend = false
 
     /**
-     * 长按到时:先看能不能用、有没有权限,都行才开始听。
-     * 上一段松开后还在转(服务商卡住、或自带识别在收尾)也可以重新按:上一段不要了,由 [HoldToTalk.press] 取消。
+     * When the long press fires: first check whether it can be used and whether permission is held, and start listening only if both are fine.
+     * It may also be pressed again while the previous segment is still converting after release (provider stuck, or built-in recognition finishing): the previous segment is discarded, cancelled by [HoldToTalk.press].
      */
     fun begin() {
         if (holding) return
@@ -368,21 +368,21 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
         collector = scope.launch { session.events.collect { hold.onEvent(it) } }
     }
 
-    /** 手指移到了根布局里的 [finger],比按下处往上 [upPx]:算出落点告诉状态机。 */
+    /** The finger moved to [finger] in the root layout, [upPx] above the press point: work out where it landed and tell the state machine. */
     fun move(finger: Offset, upPx: Float, cancelLiftPx: Float, sendLiftPx: Float) {
         if (!holding) return
         val aim = voiceAim(finger, cardAt, upPx, cancelLiftPx, sendLiftPx)
         hold.aim(cancel = aim == VoiceAim.Cancel, send = aim == VoiceAim.Send && canSend)
     }
 
-    /** 手指离开:交给状态机(取消、直接发送、太短、收尾)。 */
+    /** The finger left: hand over to the state machine (cancel, send directly, too short, finish). */
     fun end() {
         if (!holding) return
         holding = false
         hold.release()
     }
 
-    /** 手势被打断、离开页面、转屏、App 到后台:这一段不要了。 */
+    /** The gesture was interrupted, the page left, the screen rotated or the app sent to the background: this segment is discarded. */
     fun abort() {
         holding = false
         hold.dispose()
@@ -394,8 +394,8 @@ internal class VoiceHold(private val voice: VoiceSource, private val scope: Coro
 private val IdleState = MutableStateFlow<HoldToTalk.State>(HoldToTalk.State.Idle)
 
 /**
- * 输入栏要的那一份 [VoiceHold];没有 [voice] 或用户在设置里选了「不用」时为 null(输入框只能打字)。
- * 说完的字交给 [onText];松开在「松开 发送」上时交给 [onSend],直接发出。没有 [onSend] 时没有「松开 发送」。
+ * The [VoiceHold] the input bar needs; null when there is no [voice] or the user chose "off" in settings (the input field can only type).
+ * Finished text goes to [onText]; releasing on "release to send" goes to [onSend] and is sent directly. Without [onSend] there is no "release to send".
  */
 @Composable
 internal fun rememberVoiceHold(voice: VoiceSource?, onText: (String) -> Unit, onSend: ((String) -> Unit)? = null): VoiceHold? {
@@ -415,7 +415,7 @@ internal fun rememberVoiceHold(voice: VoiceSource?, onText: (String) -> Unit, on
     vh.ensureMic = {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) true
         else {
-            // 第一次按住才要权限;拒过且系统不再弹框时,改成说明 + 去系统设置
+            // Permission is needed only on the first hold; if it was denied and the system no longer shows the dialog, show the explanation and a way to system settings instead
             val activity = context.findActivity()
             val blocked = MicPermission.denied(context) && activity != null &&
                 !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.RECORD_AUDIO)
@@ -434,9 +434,9 @@ internal fun rememberVoiceHold(voice: VoiceSource?, onText: (String) -> Unit, on
                 when (val why = s.why) {
                     null -> vh.toast = VoiceCopy.NO_MATCH
                     is SpeechFailure.Unavailable -> vh.sheet = VoiceSheet.Unavailable(why.why)
-                    // 录音权限还没给:照旧弹系统框或「去设置」。已经给了仍报没有权限,或识别服务报录音出错:
-                    // 另弹说明(系统的麦克风总开关、权限管理)。麦克风起不来的其他情况照旧提示可能被占用
-                    // 查得出来是识别服务自己没有录音权限:说明是它,带用户去它的设置页(去 Aira 的权限页是指错了地方)
+                    // Recording permission not granted yet: show the system dialog or "Go to settings" as before. If it is already granted but still reports no permission, or the recognition service reports a recording error:
+                    // show an explanation as well (system microphone master switch, permission manager). Other cases where the microphone cannot start still get the "may be in use" hint as before
+                    // If it can be determined that the recognition service itself lacks recording permission: say it is the service, and take the person to its settings page (going to Aira's permission page would point to the wrong place)
                     is SpeechFailure.ServiceNoPermission -> vh.sheet = VoiceSheet.ServicePermission(why.service)
                     SpeechFailure.NoPermission -> if (vh.ensureMic()) vh.sheet = VoiceSheet.MicBlocked
                     SpeechFailure.AudioError -> vh.sheet = VoiceSheet.MicBlocked
@@ -447,7 +447,7 @@ internal fun rememberVoiceHold(voice: VoiceSource?, onText: (String) -> Unit, on
             else -> Unit
         }
     }
-    // 按着时由界面推着走:计时、到 60 秒收尾(录音到点自己停,不收尾字就丢了)
+    // While holding, the UI drives it: timer, finish at 60 seconds (recording stops by itself at the limit, so without finishing the words would be lost)
     val listening = state is HoldToTalk.State.Listening
     LaunchedEffect(listening) {
         while (listening) {
@@ -460,31 +460,31 @@ internal fun rememberVoiceHold(voice: VoiceSource?, onText: (String) -> Unit, on
         delay(if (t == VoiceCopy.NO_MATCH) 2_000 else 3_500)
         vh.toast = null
     }
-    // 离开页面、转屏、App 到后台:丢掉正在说的这一段
+    // Leaving the page, rotating the screen or going to the background: drop the segment being spoken
     LifecycleStartEffect(vh) { onStopOrDispose { vh.abort() } }
     return vh
 }
 
-/** [vh] 此刻的状态;没有 [vh] 时一直是平时。 */
+/** The state of [vh] now; always normal when there is no [vh]. */
 @Composable
 internal fun voiceState(vh: VoiceHold?): HoldToTalk.State = (vh?.hold?.state ?: IdleState).collectAsState().value
 
 /**
- * 盖在没聚焦的输入框上的手势:点一下照旧打字([onTap] 聚焦弹键盘),按住约 0.3 秒开始听,
- * 按着往上滑进「在听」卡片是直接发送、滑过卡片上沿是取消(见 [voiceAim]),松开交给状态机。
+ * The gesture laid over an unfocused input field: a tap types as before ([onTap] focuses and opens the keyboard), holding for about 0.3 seconds starts listening,
+ * swiping up into the "listening" card means send directly, swiping past the card's top edge means cancel (see [voiceAim]), and releasing hands over to the state machine.
  */
 @Composable
 internal fun Modifier.holdToTalk(vh: VoiceHold, onTap: () -> Unit): Modifier {
     val density = LocalDensity.current
     val cancelLift = with(density) { CancelLift.toPx() }
     val sendLift = with(density) { SendLift.toPx() }
-    // 手势这块在根布局里的位置:手指的坐标是相对它的,卡片的是根布局的
+    // Where this gesture area sits in the root layout: finger coordinates are relative to it, the card's are in root layout coordinates
     val origin = remember { arrayOf(Offset.Zero) }
     return onGloballyPositioned { origin[0] = it.positionInRoot() }.pointerInput(vh, cancelLift, sendLift) {
         awaitEachGesture {
             val down = awaitFirstDown()
             down.consume()
-            // true:点一下;false:手指动了或没了,不算我们的;null:按满了开始听——引擎不可用也由 begin 弹说明页,功能入口不消失
+            // true: a tap; false: the finger moved or is gone, not ours; null: held long enough to start listening - when the engine is unavailable begin also shows the explanation page, so the entry does not disappear
             val tapped = withTimeoutOrNull<Boolean>(HOLD_MS) {
                 var result: Boolean? = null
                 while (result == null) {
@@ -505,8 +505,8 @@ internal fun Modifier.holdToTalk(vh: VoiceHold, onTap: () -> Unit): Modifier {
             }
             vh.begin()
             if (!vh.holding) {
-                // 没起听:说明页/权限框已经弹出来了。按住了就留着说明页——这是用户发现语音入口、被带去设置的路;
-                // 不足半秒松手照旧回退点按:收掉说明页、当点按处理,不吃手势
+                // Listening did not start: the explanation page or permission dialog is already showing. If held, keep the explanation page - this is how a user finds the voice entry and is taken to settings;
+                // releasing before half a second falls back to a tap as before: dismiss the explanation page and treat it as a tap, without swallowing the gesture
                 while (true) {
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                     if (!ch.pressed) {
@@ -525,7 +525,7 @@ internal fun Modifier.holdToTalk(vh: VoiceHold, onTap: () -> Unit): Modifier {
                         ch?.consume()
                         ended = true
                         vh.end()
-                        // 按得太短(多半是想来点按的):状态机已当没听清取消,这里补当点按——开键盘/出提示,不吃手势
+                        // Pressed too briefly (probably meant as a tap): the state machine already cancelled it as "not understood", and here it is treated as a tap - open the keyboard or show the hint - without swallowing the gesture
                         if (ch != null && ch.uptimeMillis - down.uptimeMillis < MIN_TOTAL_MS) onTap()
                         break
                     }
@@ -539,7 +539,7 @@ internal fun Modifier.holdToTalk(vh: VoiceHold, onTap: () -> Unit): Modifier {
     }
 }
 
-/** 按着时整条输入栏变蓝(上滑到取消时变红、滑进卡片要直接发送时变绿),中间波形和「松开 填入」;盖在玻璃输入栏上。 */
+/** While held, the whole input bar turns blue (red when swiped up to cancel, green when swiped into the card to send directly), with a waveform and "Release to fill in" in the middle; laid over the glass input bar. */
 @Composable
 internal fun VoiceBarCover(vh: VoiceHold, state: HoldToTalk.State, reduceMotion: Boolean, modifier: Modifier = Modifier) {
     val s = state as? HoldToTalk.State.Listening
@@ -561,7 +561,7 @@ internal fun VoiceBarCover(vh: VoiceHold, state: HoldToTalk.State, reduceMotion:
     }
 }
 
-/** 波形:14 根细条,高低跟着音量走;关了动画时只跟音量,不自己摆。输入栏和悬浮胶囊的说话面板共用。 */
+/** Waveform: 14 thin bars whose height follows the volume; with animation off it only follows the volume and does not move by itself. Shared by the input bar and the floating capsule's speaking panel. */
 @Composable
 internal fun VoiceWave(level: Float, flat: Boolean, reduceMotion: Boolean, color: Color) {
     val loud by animateFloatAsState(if (flat) 0f else level.coerceIn(0f, 1f), if (reduceMotion) snap() else tween(120), label = "wave-level")
@@ -581,15 +581,15 @@ internal fun VoiceWave(level: Float, flat: Boolean, reduceMotion: Boolean, color
 private const val WAVE_BARS = 14
 
 /**
- * 输入栏上方浮起的那一层,不占布局(放在输入栏前面、高度算 0、往上画):
- * 按着时的「上滑 发送/取消」提示、「在听」卡片,以及没听清之类的轻提示。
- * [title] 是卡片顶上那句(平时「在听」,任务在跑时「插话给『…』」)。
+ * The layer floating above the input bar, taking no layout space (placed before the input bar, height counted as 0, drawn upward):
+ * the "swipe up send/cancel" hint while held, the "listening" card, and light hints such as "not understood".
+ * [title] is the line at the top of the card (normally "Listening", and while a task runs, "Speak to '...'").
  */
 @Composable
 internal fun VoiceFloat(vh: VoiceHold, state: HoldToTalk.State, title: String, backdrop: GlassBackdrop?, reduceMotion: Boolean) {
     val gap = with(LocalDensity.current) { 12.dp.roundToPx() }
     val listening = state as? HoldToTalk.State.Listening
-    // 卡片收起的动画里还要画最后那一刻的内容
+    // The card's collapse animation still needs to draw its last moment's content
     val last = remember { arrayOfNulls<HoldToTalk.State.Listening>(1) }
     if (listening != null) last[0] = listening
     Box(
@@ -617,7 +617,7 @@ internal fun VoiceFloat(vh: VoiceHold, state: HoldToTalk.State, title: String, b
     }
 }
 
-/** 「上滑 发送/取消」的小胶囊:往上滑进卡片是发送、再滑过卡片到这里是取消;滑到这里变红写「松开 取消」。 */
+/** The small "swipe up send/cancel" capsule: swiping up into the card sends, swiping further past the card to here cancels; there it turns red and reads "Release to cancel". */
 @Composable
 private fun CancelHint(armed: Boolean, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -635,9 +635,9 @@ private fun CancelHint(armed: Boolean, modifier: Modifier = Modifier) {
 }
 
 /**
- * 「在听」卡片:顶上一个红点(在录)、说给谁、用的哪个转文字、用时;中间实时的字(末尾还可能变的几个字浅一些);
- * 底下说松开以后会怎样,最后十秒倒数。上滑到取消时字划掉、边框变红;滑进卡片要直接发送时边框变绿。
- * 排好版后把自己在根布局里的位置交给 [onPlaced](手指落在卡片里就是直接发送)。
+ * The "listening" card: a red dot at the top (recording), who is being spoken to, which speech-to-text is used, elapsed time; live words in the middle (the last few words that may still change are lighter);
+ * at the bottom it says what happens on release, and a countdown for the last ten seconds. Swiping up to cancel strikes the words through and turns the border red; swiping into the card to send directly turns the border green.
+ * Once laid out it hands its position in the root layout to [onPlaced] (a finger inside the card means send directly).
  */
 @Composable
 private fun ListenCard(
@@ -685,7 +685,7 @@ private fun ListenCard(
     }
 }
 
-/** 卡片顶上那个点:在录时蓝色一圈一圈往外;要取消时变红、要直接发送时变绿,都不动。 */
+/** The dot at the top of the card: while recording, blue rings spread outward; when about to cancel it turns red, when about to send directly it turns green, and neither moves. */
 @Composable
 private fun RecDot(s: HoldToTalk.State.Listening) {
     val c = AiraTheme.colors
@@ -704,7 +704,7 @@ private fun RecDot(s: HoldToTalk.State.Listening) {
     )
 }
 
-/** 落点的颜色:取消红、直接发送绿,其余 [idle]。输入栏、卡片边框和卡片上的点共用,和取消一个样式。 */
+/** The colour of the landing point: red for cancel, green for send directly, otherwise [idle]. Shared by the input bar, the card border and the dot on the card, and styled the same as cancel. */
 @Composable
 private fun aimTone(s: HoldToTalk.State.Listening, idle: Color): Color {
     val c = AiraTheme.colors
@@ -715,7 +715,7 @@ private fun aimTone(s: HoldToTalk.State.Listening, idle: Color): Color {
     }
 }
 
-/** 输入栏上方的一句轻提示(没听清、识别服务忙……),一会儿自己消失。 */
+/** A light hint above the input bar ("not understood", "recognition service busy"...) that disappears by itself after a moment. */
 @Composable
 private fun VoiceToast(text: String) {
     val c = AiraTheme.colors
@@ -726,7 +726,7 @@ private fun VoiceToast(text: String) {
     )
 }
 
-/** 服务商松开后在转:输入框里转圈加「转文字…」。 */
+/** While the provider is converting after release: a spinner in the input field plus "Converting to text...". */
 @Composable
 internal fun VoiceConverting(modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -736,7 +736,7 @@ internal fun VoiceConverting(modifier: Modifier = Modifier) {
     }
 }
 
-/** 能按住说话时的灰字：左对齐,和光标位置一致(这行第一身份是文本框)。 */
+/** Grey text shown when holding to talk is possible: left aligned, matching the cursor position (this row is first of all a text field). */
 @Composable
 internal fun VoicePlaceholder(mode: ComposerMode, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -745,7 +745,7 @@ internal fun VoicePlaceholder(mode: ComposerMode, modifier: Modifier = Modifier)
     }
 }
 
-/** 按着说话时对话内容虚化变淡,注意力在卡片上;安卓 12 以下只变淡。 */
+/** While holding to talk the conversation content blurs and fades so attention is on the card; below Android 12 it only fades. */
 @Composable
 internal fun Modifier.voiceDim(on: Boolean, reduceMotion: Boolean): Modifier {
     val p by animateFloatAsState(if (on) 1f else 0f, if (reduceMotion) snap() else tween(250), label = "voice-dim")
@@ -759,14 +759,14 @@ internal fun Modifier.voiceDim(on: Boolean, reduceMotion: Boolean): Modifier {
     }
 }
 
-/** 「还不能语音输入」(「去选」到设置里选转文字)和录音权限的说明(「去设置」到系统里 Aira 的权限页)。 */
+/** "Voice input not available yet" ("Choose" goes to settings to pick a speech-to-text) and the recording permission explanation ("Go to settings" opens Aira's permission page in the system). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VoiceSheetHost(
     vh: VoiceHold,
     onPickSpeech: () -> Unit,
     onOpenVoicePacks: () -> Unit = {},
-    /** 这台设备有没有能跑的离线语音包(没有就不给「下载离线语音包」);null 是看 App 里的语音包环境。测试里换掉。 */
+    /** Whether this device has an offline voice pack that can run (if not, "Download offline voice pack" is not offered); null means look at the app's voice pack environment. Replaced in tests. */
     voicePacksAvailable: (() -> Boolean)? = null,
 ) {
     val sheet = vh.sheet ?: return
@@ -776,7 +776,7 @@ internal fun VoiceSheetHost(
         (sheet as? VoiceSheet.Unavailable)?.let { VoiceCopy.offersVoicePacks(it.why) } == true &&
             (voicePacksAvailable?.invoke() ?: VoiceModelEnvironment.get(context).hasRunnableVoicePacks())
     }
-    // 语音包缺了:主按钮就是去下载;别的没引擎的情况在下面再加一个
+    // Voice pack missing: the main button is to download it; other no-engine cases get another button below
     val packFirst = packsHere && (sheet as VoiceSheet.Unavailable).why == SpeechEngineSpec.Why.VoicePackMissing
     val title: String
     val body: String
@@ -794,8 +794,8 @@ internal fun VoiceSheetHost(
             title = stringResource(R.string.voice_service_permission_title)
             body = stringResource(R.string.voice_service_permission_body, service.label)
             action = stringResource(R.string.voice_permission_open)
-            // Aira 不能替别的应用申请权限,只能带用户到它的设置页。回来之后不自己重新录音:下次按住时再试。
-            // 这一页打不开时(有的系统不让看某些应用的详情)告诉用户到哪里找
+            // Aira cannot request permissions for another app, it can only take the user to that app's settings page. After coming back it does not start recording by itself: it tries again at the next hold.
+            // When this page cannot be opened (some systems do not let you view some apps' details), tell the user where to look
             go = {
                 try {
                     context.startActivity(

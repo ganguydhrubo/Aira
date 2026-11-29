@@ -12,7 +12,7 @@ import com.ganguydhrubo.aira.core.tool.ToolConfig
 import com.ganguydhrubo.aira.core.tool.ToolDispatcher
 import com.ganguydhrubo.aira.core.screen.uistate.Interfaces
 
-/** 每个 Run 在开局由 Provider 打开能力；Provider 捕获自己的端口与资源，不进入核心循环。 */
+/** For each Run, the Provider opens capabilities at the start; the Provider captures its own ports and resources and does not enter the core loop. */
 internal interface CapabilityProvider {
     val id: String
     fun open(spec: RunSpec): Capability?

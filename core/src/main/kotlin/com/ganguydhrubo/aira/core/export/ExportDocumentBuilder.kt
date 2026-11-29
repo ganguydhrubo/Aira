@@ -10,8 +10,8 @@ import com.ganguydhrubo.aira.core.screen.user.UserScreenMessage
 import java.util.Locale
 
 /**
- * 把对话、运行记录和资产解析成与渲染无关的 [ExportDocument]。
- * 内容过滤只在这里做一次:后端拿到的就是最终要导出的内容。
+ * Parse conversations, run records and assets into an [ExportDocument] independent of rendering.
+ * Content filtering is done only once, here: what the backend gets is the final content to be exported.
  */
 class ExportDocumentBuilder(
     private val source: ExportSource,
@@ -132,14 +132,14 @@ class ExportDocumentBuilder(
     private fun selected(id: ExportBlockId, selection: ExportSelection) = selection.allSelected || id in selection.blocks
 
     private fun outcomeOf(turn: ExportTurnRecord, content: ExportContent): AnswerOutcome = when (turn.status) {
-        // 前台回的话、前台的汇报都是正常的回话
+        // What the foreground says and its reports are both normal replies
         "succeeded", DeskTurn.STATUS, DeskTurn.REPORT_STATUS -> AnswerOutcome.Succeeded
         "unverified" -> AnswerOutcome.Unverified(
             turn.note?.let { redact(it, content) },
             turn.unconfirmed.map { redact(it, content) },
         )
         "cancelled" -> AnswerOutcome.Cancelled(
-            turn.outcome.takeIf { it.isNotBlank() && it != Conversation.CANCELLED_OUTCOME }?.let { redact(it, content) },
+            turn.outcome.takeIf { it.isNotBlank() && !Conversation.isCancelledOutcome(it) }?.let { redact(it, content) },
         )
         else -> AnswerOutcome.Failed(redact(turn.outcome, content))
     }
@@ -163,7 +163,7 @@ class ExportDocumentBuilder(
         return asset
     }
 
-    /** 失败/取消的原因已经放在 outcome 里,正文不重复;成功的回答和未核实的回答保留原文。 */
+    /** The reason for a failure/cancellation is already in the outcome, so the body does not repeat it; successful answers and unverified answers keep their original text. */
     private fun answerMarkdown(turn: ExportTurnRecord): String = when (turn.status) {
         "failed", "cancelled" -> ""
         else -> turn.outcome
@@ -190,7 +190,7 @@ class ExportDocumentBuilder(
         val attachments: List<Pair<String, String>>,
     )
 
-    /** 组合消息按 网页来源 → 引用 → 屏幕 → 附件 → 正文 的顺序拆,后面的解析只看剩下的字。 */
+    /** A combined message is split in the order web source -> quote -> screen -> attachment -> body, and later parsing looks only at the remaining text. */
     private fun parseMessage(raw: String): ParsedMessage {
         var text = raw
         val page = AttachedPage.parse(text).let { p -> p.page?.also { text = p.words } }

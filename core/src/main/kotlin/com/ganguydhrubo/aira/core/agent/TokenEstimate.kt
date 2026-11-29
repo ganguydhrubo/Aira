@@ -5,16 +5,16 @@ import com.ganguydhrubo.aira.core.model.Part
 import kotlin.math.ceil
 
 /**
- * 不调分词器的粗估:非汉字字符 / 4 + 汉字 × 0.75;图片知道尺寸时按 宽×高/[PIXELS_PER_TOKEN],不知道按 1000 计。
- * 只用来判断要不要压缩，以及上下文预算里按 token 截断。
- * 中日韩标点、全角字符、假名、谚文和汉字一样按 0.75 计。
+ * A rough estimate without calling a tokenizer: non-Han characters / 4 + Han characters x 0.75; an image whose size is known counts as width x height / [PIXELS_PER_TOKEN], and as 1000 when the size is not known.
+ * It is used only to judge whether to compact, and to truncate by tokens in the context budget.
+ * CJK punctuation, full-width characters, kana, hangul and Han characters all count as 0.75.
  */
 object TokenEstimate {
     private const val IMAGE_TOKENS = 1000
-    /** 常见服务商的口径(约 28×28 像素一个 token,各家略有出入)。 */
+    /** The convention of common providers (about 28x28 pixels per token, slightly different between providers). */
     const val PIXELS_PER_TOKEN = 750.0
 
-    /** 一张 [width]×[height] 的图大约多少 token;尺寸不知道时按 1000。 */
+    /** About how many tokens an image of [width]x[height] is; 1000 when the size is not known. */
     fun image(width: Int, height: Int): Int = if (width > 0 && height > 0) ceil(width.toLong() * height / PIXELS_PER_TOKEN).toInt() else IMAGE_TOKENS
 
     fun of(messages: List<Message>): Int {
@@ -31,8 +31,8 @@ object TokenEstimate {
     }
 
     /**
-     * 用真实用量校准粗估:返回新的「真实 / 粗估」比值。[previous] 为 null 时直接取这一次的比值,
-     * 否则和之前的平滑合并;结果限在 [MIN_SCALE]..[MAX_SCALE],一次异常的用量不会把估算带偏太多。
+     * Calibrate the rough estimate with real usage: returns the new "real / rough" ratio. When [previous] is null the ratio of this time is taken directly,
+     * otherwise it is merged smoothly with the earlier one; the result is limited to [MIN_SCALE]..[MAX_SCALE], so one abnormal usage does not throw the estimate off too much.
      */
     fun calibrated(previous: Double?, estimated: Int, actual: Int): Double {
         if (estimated <= 0 || actual <= 0) return previous ?: 1.0
@@ -45,10 +45,10 @@ object TokenEstimate {
     const val MAX_SCALE = 3.0
     private const val SMOOTHING = 0.3
 
-    /** 同一口径估算一段文字,用于不在消息里的固定开销(基础提示词、工具定义)。 */
+    /** Estimate a piece of text on the same basis, for fixed overhead that is not in messages (base prompt, tool definitions). */
     fun of(text: String): Int = ceil(chars(text)).toInt()
 
-    /** 截到不超过 [maxTokens] 个 token 的最长前缀,末尾接 [hint];只在上下文预算处用。 */
+    /** The longest prefix not exceeding [maxTokens] tokens, followed by [hint]; used only at the context budget. */
     fun clip(text: String, maxTokens: Int, hint: String = "…"): String {
         if (maxTokens <= 0 || text.isEmpty()) return ""
         if (of(text) <= maxTokens) return text
@@ -60,7 +60,7 @@ object TokenEstimate {
             val mid = (lo + hi + 1) / 2
             if (of(text.substring(0, mid)) <= room) lo = mid else hi = mid - 1
         }
-        // 不把一个代理对劈成两半
+        // Do not split a surrogate pair in half
         if (lo in 1 until text.length && text[lo - 1].isHighSurrogate() && text[lo].isLowSurrogate()) lo--
         return text.substring(0, lo) + hint
     }

@@ -77,8 +77,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * 一通通话的页面侧持有物:会话、前台有没有任务在办([busy])、免提、转写、上屏的对话流,以及页面此刻显不显;
- * [screens] 是此刻有虚拟屏(或网页)的任务会话,任务卡上据此显示「看画面」;[frames] 按任务给出那块屏的实时画面。
+ * What the page side holds for one call: the session, whether the front desk has a task in progress ([busy]), hands-free, the transcript, the conversation stream put on screen, and whether the page is shown right now;
+ * [screens] are the task sessions that have a virtual screen (or web page) right now, and the task card uses them to show "View screen"; [frames] gives the live picture of that screen per task.
  */
 @Stable
 class VoiceCallHolder(
@@ -89,26 +89,26 @@ class VoiceCallHolder(
     val feed: VoiceCallFeed,
     val screens: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
     val frames: (String) -> StateFlow<Bitmap?>? = { null },
-    /** 这一通接着的会话:通话记录、跳回聊天都按它。 */
+    /** The session this call continues: call records and jumping back to chat both follow it. */
     val conversationId: String = "",
 ) {
-    /** 这一通的编号(通话记录里的那条)。 */
+    /** The id of this call (the entry in the call records). */
     val callId: String get() = transcript.callId
 
-    /** 通话页上正在看哪件任务的画面(任务会话编号);收起再亮回来还接着看。 */
+    /** Which task's picture is being watched on the call page (a task session id); it keeps watching after being collapsed and lit again. */
     var watching by mutableStateOf<String?>(null)
 }
 
-/** 通话页此刻在哪个阶段:门禁(还没通话)或通话中。 */
+/** Which stage the call page is in right now: the gate (no call yet) or in a call. */
 sealed interface VoiceCallStage {
     data class Gate(val stage: VoiceCallGateStage) : VoiceCallStage
     data class InCall(val call: VoiceCallHolder) : VoiceCallStage
 }
 
 /**
- * 通话页的装配与状态控制。生产依赖全部注入([deps]);一通电话从 [start] 开始:
- * 缺凭据/缺权限先进门禁,齐了才建会话。通话接着这条会话的前台:模型调的前台工具由 [VoiceDeskBridge] 执行,
- * 一律在通话协程域里 launch,不在会话事件循环里等;后台任务的汇报由前台交回通话说出来。
+ * Assembly and state control of the call page. All production dependencies are injected ([deps]); a call starts from [start]:
+ * if credentials or permissions are missing it enters the gate first, and only when complete is the session built. The call continues this session's front desk: the front-desk tools the model calls are executed by [VoiceDeskBridge],
+ * always launched in the call coroutine scope and never waited on in the session event loop; the reports of background tasks are handed back by the front desk to the call to be said aloud.
  */
 @Stable
 class VoiceCallController(
@@ -120,12 +120,12 @@ class VoiceCallController(
     var stage by mutableStateOf<VoiceCallStage?>(null)
         private set
 
-    /** 把通话页摆到最上面(它在页面栈里就退回到它,不在就压进去);宿主接导航。 */
+    /** Puts the call page on top (if it is in the page stack it goes back to it, if not it is pushed); the host handles navigation. */
     var showPage: () -> Unit = {}
-    /** 通话页离开页面栈(它在最上面时退一页);宿主接导航。 */
+    /** The call page leaves the page stack (back one page when it is on top); the host handles navigation. */
     var hidePage: () -> Unit = {}
 
-    /** 有一通没结束的通话(在通、在连、出错等重试都算):其他页面顶上据此显示「通话中 · 回到通话」。 */
+    /** There is a call that has not ended (in the call, connecting, retrying after an error all count): other pages use it to show "In a call · Back to call" at the top. */
     val live: VoiceCallHolder?
         get() = (stage as? VoiceCallStage.InCall)?.call?.takeIf { it.session.state.value !is VoiceCallState.Ended }
 
@@ -150,14 +150,14 @@ class VoiceCallController(
         if (realtime.migrated) runCatching { realtime.credentials() }.getOrNull()
         else deps.credentials(profile.id)
 
-    /** 拆掉当前通话的协程域(换新一通、收起终态通话、宿主离开时);会话自身已是终态或会被调用方先落终态。 */
+    /** Tears down the current call's coroutine scope (when a new call replaces it, a final-state call is collapsed, or the host leaves); the session itself is already in a final state or the caller lands a final state first. */
     private fun cancelCallScope() {
         callScope?.cancel()
         callScope = null
         currentRealtime = null
     }
 
-    /** 入口(听筒按钮/胶囊菜单/直开 extra):活的通话只重新亮出,终态的换新一通。 */
+    /** Entry (earpiece button / capsule menu / direct-open extra): a live call is only lit again, and a final-state one is replaced with a new call. */
     fun start() {
         val current = stage
         if (current is VoiceCallStage.InCall && current.call.session.state.value !is VoiceCallState.Ended) {
@@ -181,7 +181,7 @@ class VoiceCallController(
             stage = VoiceCallStage.Gate(VoiceCallGateStage.NeedCredentials)
             return
         }
-        // 应用内通话只用双向实时语音协议:别的协议进不去,也不静默失败,门禁页说明并引到配置
+        // An in-app call uses only the two-way real-time voice protocol: other protocols cannot get in and do not fail silently, and the gate page explains and leads to configuration
         if (profile.protocol != CallVoiceProtocol.VOLC_DUPLEX) {
             stage = VoiceCallStage.Gate(VoiceCallGateStage.UnsupportedProtocol)
             return
@@ -197,7 +197,7 @@ class VoiceCallController(
         }
     }
 
-    /** 系统权限框的结果:给了直接开;没给且不再询问,换「去设置」。 */
+    /** The result of the system permission dialog: if granted it opens directly; if not granted and it will not ask again, it changes to "Go to settings". */
     fun onPermissionResult(granted: Boolean) {
         if (granted) {
             openCall()
@@ -209,13 +209,13 @@ class VoiceCallController(
         }
     }
 
-    /** 回到前台时重查:在设置里开了权限就直接开。 */
+    /** When coming back to the foreground, check again: if the permission was turned on in settings it opens directly. */
     fun onResume() {
         val current = stage
         if (current is VoiceCallStage.Gate && (current.stage == VoiceCallGateStage.NeedPermission || current.stage == VoiceCallGateStage.PermissionDenied) && micGranted()) openCall()
     }
 
-    /** 收起:通话页退出页面栈。通话还活着就接着通(前台服务保活);失败不重试的落 Ended 收场;已结束的直接拆掉。 */
+    /** Collapse: the call page leaves the page stack. If the call is still alive it goes on (the foreground service keeps it alive); one that failed and does not retry lands Ended to wrap up; one already ended is torn down directly. */
     fun collapse() {
         when (val current = stage) {
             is VoiceCallStage.Gate -> stage = null
@@ -227,7 +227,7 @@ class VoiceCallController(
                         cancelCallScope()
                     }
                     is VoiceCallState.Failed -> {
-                        // 失败不重试直接收起:落终态收场后把页面一并拆掉(只 end 不收页,用户得再点一次)
+                        // Collapsed without retrying after a failure: land a final state to wrap up, and tear the page down along with it (if only end without closing the page, the user would have to tap once more)
                         current.call.session.end(EndReason.Hangup)
                         stage = null
                         cancelCallScope()
@@ -240,26 +240,26 @@ class VoiceCallController(
     }
 
     /**
-     * 点了通话页上的任务卡:通话接着通,在通话页上面打开那件任务的「运行过程」,从那里返回就回到通话页;
-     * 还没开跑(排队中)、找不到运行的,退回打开那件任务的会话。
+     * A task card on the call page was tapped: the call goes on, the "run process" of that task is opened on top of the call page, and returning from there goes back to the call page;
+     * one that has not started running (queued) or whose run cannot be found falls back to opening that task's session.
      */
     fun openTask(taskId: String, phase: DeskTaskPhase) {
         val run = VoiceCallTaskLink.runFor(phase, deps.liveRun(taskId)) { deps.turns(taskId) }
         if (run == null) deps.openConversation(taskId) else deps.openRun(run)
     }
 
-    /** 宿主要离开了:没终的通话挂断,转写在 close 里 NonCancellable 写完。 */
+    /** The host is leaving: a call not ended is hung up, and the transcript is fully written inside close under NonCancellable. */
     fun teardown() {
         val current = stage as? VoiceCallStage.InCall ?: return
         if (current.call.session.state.value !is VoiceCallState.Ended) current.call.session.end(EndReason.Hangup)
         stage = null
         cancelCallScope()
-        // 页面销毁后状态收集也随之没了:写回在这里兜底。先等会话收尾(最后一段转写先落进聚合),
-        // close 幂等且 NonCancellable,已写过不重复、域被取消也写完。
+        // After the page is destroyed the state collection goes with it: the write-back is the backstop here. First wait for the session to wrap up (the last stretch of transcript settles into the aggregation first),
+        // close is idempotent and NonCancellable, so what was written is not written again and it is written in full even if the scope is cancelled.
         val session = current.call.session
         val transcript = current.call.transcript
-        // 必须挂在比页面长寿的作用域上:teardown 只在组合销毁时触发,此时 deps.scope 正被取消,
-        // 在那里 launch 的函数体根本轮不到执行、join 也会因父作用域取消而抛掉 close
+        // It must hang on a scope that outlives the page: teardown fires only when the composition is destroyed, and at that time deps.scope is being cancelled,
+        // so a function body launched there never gets its turn to run, and join would also drop close by throwing on the parent scope's cancellation
         deps.appScope.launch {
             session.awaitFinished()
             transcript.close()
@@ -274,9 +274,9 @@ class VoiceCallController(
             stage = VoiceCallStage.Gate(VoiceCallGateStage.UnsupportedProtocol)
             return
         }
-        // 通话接着发起它的会话(停在任务会话里时接回它的前台会话);没有会话时占一条,任务和转写都挂在它下面。
+        // The call continues the session that started it (when sitting in a task session it goes back to its front-desk session); when there is no session one is taken, and tasks and transcript both hang under it.
         val conversation = VoiceCallConversation.pick(deps.conversationId(), deps.deskParent, deps.newConversation)
-        // 边说边存:说完一轮就写进会话(挂在应用级作用域上,通话页没了也写完)
+        // Saving as you speak: once a turn is finished it is written into the session (hung on the app-level scope, so it is fully written even when the call page is gone)
         val transcript = VoiceCallTranscript(
             conversationId = { conversation },
             appendTurn = deps.appendTurn,
@@ -284,13 +284,13 @@ class VoiceCallController(
             recordCall = deps.recordCall,
         )
         val desk = deps.desks.desk(conversation)
-        // 通话页每次从空白开始,只放这一通的;整条对话在聊天页
+        // The call page starts blank every time and holds only this call; the whole conversation is in the chat page
         val feed = VoiceCallFeed()
         val echoWindow = RingBuffer<String>(ECHO_WINDOW_CAPACITY_CHARS)
         val gate = VoiceCallRequest(echoWindow)
         val executor = deps.desks.executor(conversation, gate)
         val bridge = VoiceDeskBridge(desk, executor, { currentRealtime }, ::deskReportSpeech, onSpoken = echoWindow::append)
-        // 会话的回调要回头告诉会话(打字结果已显示):先声明,下面建好
+        // The session's callbacks must tell the session back (the typed result is shown): declared first, built below
         lateinit var session: VoiceCallSession
         val idleMinutes = VoiceModelEnvironment.get(deps.context).catalog.state.value.selections.idleMinutes
         val callScope = CoroutineScope(SupervisorJob(deps.scope.coroutineContext[kotlinx.coroutines.Job]) + Dispatchers.Default)
@@ -318,8 +318,8 @@ class VoiceCallController(
                 val profile = profile!!
                 val credentials = activeCredentials(profile)
                     ?: throw VolcRealtimeException(VolcRealtimeException.Kind.AUTH)
-                // 实时模型没有每轮的背景附注:开场时把任务板和相关记忆放进说明(记忆按这条会话最近一句用户原话检索一次),
-                // 之后的变化由前台汇报念给它听。
+                // The real-time model has no per-turn background note: at the opening the task board and relevant memory go into the instructions (memory is retrieved once by this session's latest user words),
+                // and later changes are read out to it by the front desk's reports.
                 val board = deps.desks.background(conversation).opening(deps.turns(conversation)).orEmpty().take(MAX_OPENING_BOARD_CHARS)
                 VolcRealtimeClient(endpoint = profile.endpoint).connect(
                     credentials,
@@ -335,7 +335,7 @@ class VoiceCallController(
             },
             greeting = tr(R.string.voicecall_greeting),
             echoWindow = echoWindow,
-            // 多久没新内容就挂:「通话方式」里设的分钟数,0 是不自动挂
+            // How long without new content before hanging up: the minutes set in "Call mode", and 0 means no auto hang-up
             idleMs = idleMinutes.takeIf { it > 0 }?.let { it * 60_000L },
             idleCue = VOICECALL_IDLE_CUE,
             idleLine = tr(R.string.voicecall_idle_line),
@@ -348,7 +348,7 @@ class VoiceCallController(
             },
             onTypedText = { text ->
                 callScope.launch {
-                    // 实时会话不收文字:打的字原样派成一件任务,结果在本地说一句
+                    // A real-time session takes no text: the typed text is dispatched as it is as a task, and the result is said locally in one sentence
                     val result = bridge.dispatchTyped(text)
                     startedTask(result)?.let(transcript::onTask)
                     typedDeskResult(result).let {
@@ -368,7 +368,7 @@ class VoiceCallController(
             },
             onAssistantDraft = feed::onAssistantDraft,
         )
-        // 已有活动会话时服务拒第二通:立即销毁新会话,不让它占音频
+        // When there is an active session the service refuses a second call: destroy the new session at once, and do not let it take the audio
         val attached = runCatching { deps.attachService(session) }.getOrElse {
             session.end(EndReason.Hangup)
             return
@@ -377,13 +377,13 @@ class VoiceCallController(
             session.end(EndReason.Hangup)
             return
         }
-        // 通话活着才接着前台;结束了(页面藏着也一样)就松开,聊天页接回去,之后的汇报不再落到兜底
+        // Keep the front desk only while the call is alive; when it has ended (also when the page is hidden) let go, the chat page takes it back, and later reports no longer land on the fallback
         callScope.launch(start = CoroutineStart.UNDISPATCHED) {
             bridge.attachWhileLive(session.state)
-            // 这时已换成下一通的话不动它的会话
+            // By this time it has been replaced by the next call's, so its session is not touched
             if (this@VoiceCallController.callScope === callScope) currentRealtime = null
         }
-        // 前台的任务板进对话流:每件任务一张卡,进展加步骤;任务有了进展也算通话里的新内容,静默挂断重新计时
+        // The front desk's task board goes into the conversation stream: one card per task, with progress adding steps; task progress also counts as new content in the call, and the silence hang-up timer starts over
         callScope.launch {
             desk.active.collect {
                 feed.onTasks(it)
@@ -399,7 +399,7 @@ class VoiceCallController(
         showPage()
     }
 
-    /** 派单结果里开始或排上队的任务编号;别的结果为 null。 */
+    /** The id of the task that started or was queued in the dispatch result; null for other results. */
     private fun startedTask(result: kotlinx.serialization.json.JsonObject): String? {
         val status = (result["status"] as? JsonPrimitive)?.content
         if (status != "started" && status != "queued") return null
@@ -407,54 +407,54 @@ class VoiceCallController(
     }
 
     private companion object {
-        /** 实时会话开场说明里任务板和记忆最多放这么多字(说明总长有上限)。 */
+        /** At most this many characters of the task board and memory go into the real-time session's opening instructions (the total length of the instructions has a cap). */
         const val MAX_OPENING_BOARD_CHARS = 4_000
     }
 }
 
-/** 通话页的生产依赖;都是函数,宿主(ChatScreen 所在层)按 App 容器填。 */
+/** The call page's production dependencies; all are functions, and the host (the layer where ChatScreen sits) fills them from the app container. */
 class VoiceCallDeps(
     val context: android.content.Context,
     val scope: CoroutineScope,
-    /** 应用级作用域(比页面长寿):页面销毁后仍要跑完的收尾用它。 */
+    /** The app-level scope (outliving the page): wrap-up that must run to the end after the page is destroyed uses it. */
     val appScope: CoroutineScope,
     val profile: () -> CallVoiceProfile,
     val credentials: (String) -> VolcRealtimeCredentials?,
     val foregroundResumed: StateFlow<Boolean>,
-    /** 各会话的前台:通话接着发起会话的那一个。 */
+    /** The front desk of each session: the call continues the one of the session that started it. */
     val desks: DeskRegistry,
     val conversationId: () -> String?,
-    /** 没有发起会话时(聊天页是空白新对话、从胶囊直开)占一条会话,聊天页也停到这条上;返回它的编号。 */
+    /** When there is no starting session (the chat page is a blank new conversation, or started directly from the capsule) one session is taken, the chat page also stays on it; returns its id. */
     val newConversation: () -> String,
-    /** 前台派出的任务会话属于哪条前台会话;不是任务会话为 null。 */
+    /** Which front-desk session a task session dispatched by the front desk belongs to; null if it is not a task session. */
     val deskParent: (String) -> String? = { null },
-    /** 一条会话已有的轮次,标准模式开场时给思考模型接上前文。 */
+    /** The turns a session already has; in standard mode the thinking model is given the earlier context at the opening. */
     val turns: (String) -> List<ChatTurn>,
     val appendTurn: suspend (String, ChatTurn) -> Unit,
-    /** 给会话记一条通话记录(接通时一条,挂断时补上结束)。 */
+    /** Records one call record for a session (one at connect, and the end added at hang-up). */
     val recordCall: suspend (String, com.ganguydhrubo.aira.chat.ConversationCall) -> Unit = { _, _ -> },
     val attachService: (VoiceCallSession) -> Boolean,
-    /** 前台此刻用的人格(称呼和人格层),每次接通时取一次。 */
+    /** The persona the front desk uses right now (name and persona layer), taken once at each connection. */
     val persona: () -> DeskPersona = { DeskPersona() },
-    /** 打开一条会话(点任务卡、那件任务还没有运行可看时进它的会话)。 */
+    /** Opens a session (tapping a task card, going into its session when that task has no run to look at yet). */
     val openConversation: (String) -> Unit = {},
-    /** 在通话页上面打开一次运行的「运行过程」;从那页返回就回到通话页。 */
+    /** Opens the "run process" of one run on top of the call page; returning from that page goes back to the call page. */
     val openRun: (runId: String) -> Unit = {},
-    /** 一条会话的通话记录([com.ganguydhrubo.aira.chat.ConversationCall]),写过就更新。 */
+    /** The call records of a session ([com.ganguydhrubo.aira.chat.ConversationCall]), updated once written. */
     val calls: (String) -> kotlinx.coroutines.flow.Flow<List<com.ganguydhrubo.aira.chat.ConversationCall>> = { kotlinx.coroutines.flow.flowOf(emptyList()) },
-    /** 到聊天页里那条会话、那一通开头的地方(通话记录里点一条)。 */
+    /** Go to the place in the chat page's session where that call begins (tapping an entry in the call records). */
     val openCallRecord: (conversationId: String, callId: String) -> Unit = { _, _ -> },
-    /** 这件任务(会话编号)此刻在跑的那次运行;没在跑为 null。 */
+    /** The run this task (session id) is running right now; null when none is running. */
     val liveRun: (String) -> String? = { null },
-    /** 此刻有虚拟屏或网页的任务会话。 */
+    /** The task sessions that have a virtual screen or web page right now. */
     val screens: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
-    /** 这件任务(会话编号)那块屏的实时画面;没有在跑的为 null。 */
+    /** The live picture of that task's (session id) screen; null when none is running. */
     val frames: (String) -> StateFlow<Bitmap?>? = { null },
-    /** 对话用量计量器;标准模式通话记入这条对话。 */
+    /** The conversation usage meter; standard-mode calls are recorded into this conversation. */
     val meter: (String) -> com.ganguydhrubo.aira.core.model.usage.ConversationMeter? = { null },
 )
 
-/** 通话的控制器:宿主([VoiceCallHost])和通话页([VoiceCallScreen])共用这一个,放在导航外面。 */
+/** The call controller: the host ([VoiceCallHost]) and the call page ([VoiceCallScreen]) share this one, placed outside navigation. */
 @Composable
 fun rememberVoiceCallController(deps: VoiceCallDeps): VoiceCallController {
     val context = LocalContext.current
@@ -479,9 +479,9 @@ fun rememberVoiceCallController(deps: VoiceCallDeps): VoiceCallController {
 }
 
 /**
- * 通话的宿主(放在导航外面,一直在):跟着 [openSignal] 的变化开(或回到)通话;门禁的三个按钮、权限回执、
- * 回前台重查都接好。通话页本身是页面栈里的一页([VoiceCallScreen]),[showPage]/[hidePage] 接导航。
- * 宿主不感知前台服务在不在——保活是服务的事,这里只看会话状态。
+ * The call host (placed outside navigation, always present): opens (or returns to) a call following changes of [openSignal]; the gate's three buttons, permission receipts
+ * and the re-check on coming back to the foreground are all wired. The call page itself is a page in the page stack ([VoiceCallScreen]), and [showPage]/[hidePage] connect to navigation.
+ * The host does not know whether the foreground service is there - keeping alive is the service's business, and here only the session state is looked at.
  */
 @Composable
 fun VoiceCallHost(
@@ -503,7 +503,7 @@ fun VoiceCallHost(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { controller.onResume() }
     DisposableEffect(controller) { onDispose { controller.teardown() } }
 
-    // 通话的状态推进:接通接管免提路由并记下这一通,终态恢复路由并写回转写和通话记录(NonCancellable 在 close 内)
+    // Call state progression: on connect it takes over the hands-free route and records this call, and in a final state it restores the route and writes back the transcript and call record (NonCancellable inside close)
     val call = (controller.stage as? VoiceCallStage.InCall)?.call
     LaunchedEffect(call) {
         if (call == null) return@LaunchedEffect
@@ -542,8 +542,8 @@ fun VoiceCallHost(
 }
 
 /**
- * 页面栈里的通话页:只放这一通。返回键、左上收起都是退一页(通话接着通,其他页顶上有「通话中」那条);
- * 点任务卡在上面开「运行过程」,返回回到这里。没有通话可放(进程重建、通话已拆掉)时直接退出这一页,[onGone] 接导航。
+ * The call page in the page stack: holds only this call. The back key and the top-left collapse are both back one page (the call goes on, and other pages show the "In a call" bar at the top);
+ * tapping a task card opens the "run process" above it, and returning goes back here. When there is no call to show (process rebuilt, call already torn down) this page exits directly, and [onGone] connects to navigation.
  */
 @Composable
 fun VoiceCallScreen(controller: VoiceCallController, onGone: () -> Unit) {

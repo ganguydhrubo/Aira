@@ -23,13 +23,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 真机任务里几类失败的通用修法:读不到窗口不等于没打开、网页打不开照实报、搜索框里回车不算发送。 */
+/** General fixes for several kinds of real-device failures: an unreadable window is not the same as not opened, a web page that will not open is reported as it is, and Enter in a search box does not count as sending. */
 class RealTaskFailuresTest {
     private var n = 0
     private fun call(name: String, args: String = "{}") = Part.ToolCall("c${++n}", name, args)
     private fun JsonObject.s(k: String) = this[k]!!.jsonPrimitive.content
 
-    /** 打开了 App、窗口却读不到(安全窗口、启动画面):读屏只有包名,没有元素。 */
+    /** The App was opened but its window cannot be read (a secure window, a splash screen): the screen read gives only the package name and no elements. */
     private class UnreadableScreen(private val inner: FakeScreen = FakeScreen(), var unreadable: String? = "com.bank") : ScreenPort by inner {
         override suspend fun snapshot() = ScreenSnapshot("p${++reads}", null, emptyList(), 1080, 2400, unreadableApp = unreadable)
         override suspend fun peek() = snapshot()
@@ -44,7 +44,7 @@ class RealTaskFailuresTest {
         val hint = o.s("hint")
         assertTrue(hint, "do not launch it again" in hint && "hand_to_user" in hint)
         assertFalse("back once" in hint)
-        // 启动后到了前台却读不到:照实说,不叫人再启动
+        // It reached the foreground after launch but cannot be read: say so as it is, and do not tell anyone to launch again
         val l = d.execute(call("phone_launch_app", """{"package":"com.bank"}""")).content
         assertEquals("true", l.s("ok")); assertEquals("false", l.s("readable"))
         assertTrue(l.s("hint"), "do not launch it again" in l.s("hint"))
@@ -98,20 +98,20 @@ class RealTaskFailuresTest {
         UiElement("@e1", role, name, 540, 50, listOf(0, 0, 999, 100), null, true, true, false, hint = hint, focused = true, placeholder = placeholder, searchField = search)
     private fun snap(vararg e: UiElement) = ScreenSnapshot("p1", "com.app", e.toList(), 1080, 2400)
     private fun args(json: String) = Json.parseToJsonElement(json).jsonObject
-    private val enter = args("""{"text":"耳机","pressEnter":true}""")
+    private val enter = args("""{"text":"headphones","pressEnter":true}""")
 
     @Test fun enterInASearchFieldIsReversibleByElementSemantics() {
-        // 打了字之后名字就是打的字:靠控件自己的提示语、角色或语义认出搜索框
-        assertNull(IrreversibleDetector.classify("phone_type_text", enter, snap(el("耳机", placeholder = "搜索商品"))))
-        assertNull(IrreversibleDetector.classify("phone_type_text", enter, snap(el("耳机", role = "SearchView\$SearchAutoComplete"))))
-        assertNull(IrreversibleDetector.classify("web_type_text", enter, snap(el("耳机", role = "searchbox"))))
-        assertNull(IrreversibleDetector.classify("web_type_text", enter, snap(el("耳机", role = "textbox", search = true))))
-        // 别的输入框里回车照旧按发送
-        assertEquals(IrrevAction.send, IrreversibleDetector.classify("phone_type_text", enter, snap(el("耳机", placeholder = "说点什么")))?.action)
-        assertEquals(IrrevAction.send, IrreversibleDetector.classify("phone_type_text", enter, snap(el("帮我搜索一下")))?.action)
+        // After typing the name is the text typed: the search box is recognised by the control's own hint text, role or semantics
+        assertNull(IrreversibleDetector.classify("phone_type_text", enter, snap(el("headphones", placeholder = "Search products"))))
+        assertNull(IrreversibleDetector.classify("phone_type_text", enter, snap(el("headphones", role = "SearchView\$SearchAutoComplete"))))
+        assertNull(IrreversibleDetector.classify("web_type_text", enter, snap(el("headphones", role = "searchbox"))))
+        assertNull(IrreversibleDetector.classify("web_type_text", enter, snap(el("headphones", role = "textbox", search = true))))
+        // Enter in other input boxes still counts as sending as before
+        assertEquals(IrrevAction.send, IrreversibleDetector.classify("phone_type_text", enter, snap(el("headphones", placeholder = "Say something")))?.action)
+        assertEquals(IrrevAction.send, IrreversibleDetector.classify("phone_type_text", enter, snap(el("Help me search for something")))?.action)
     }
 
-    /** 用错了屏的编号、被拒的调用不改「最近操作的屏」:之后不点名屏幕的确认、接管照旧说的是原来那块。 */
+    /** A wrong screen's id and a refused call do not change "the screen last operated": a later confirmation or takeover that names no screen still refers to the original one. */
     @Test fun misaimedCallsDoNotMoveTheRememberedScreen() = runTest {
         val d = toolDispatcher(FakeScreen(), web = FakeWebPort())
         val ex = com.ganguydhrubo.aira.core.action.ActionExecutor(d, com.ganguydhrubo.aira.core.safety.guard.OperationGuards(), null, gate = {},
@@ -120,7 +120,7 @@ class RealTaskFailuresTest {
         val webSid = d.execute(call("web_observe")).content.s("snapshotId")
         d.execute(call("phone_observe"))
         assertEquals("phone", d.surface)
-        // 交给另一块屏的工具:被拒,不改
+        // Handed to the tool of another screen: refused, no change
         val wrong = ex.run(call("web_tap", """{"ref":"@e1","snapshotId":"${d.execute(call("phone_observe")).content.s("snapshotId")}"}"""), com.ganguydhrubo.aira.core.action.Origin.Model(2))
         assertTrue(wrong.toString(), "wrong_surface" in wrong.toString())
         assertEquals("phone", d.surface)

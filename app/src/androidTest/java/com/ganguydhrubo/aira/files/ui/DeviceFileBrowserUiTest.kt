@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DeviceFileBrowserUiTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
 
     private class FakeDeviceFiles : DeviceFilesPort {
@@ -86,7 +86,7 @@ class DeviceFileBrowserUiTest {
             AiraTheme {
                 DeviceFileBrowserDialog(
                     files = FakeDeviceFiles(),
-                    loadRootDescriptions = { mapOf("/sdcard/Download" to "下载目录") },
+                    loadRootDescriptions = { mapOf("/sdcard/Download" to "Downloads folder") },
                     records = records,
                     onAddSelected = { added += it },
                     onClose = { closed = true },
@@ -96,7 +96,7 @@ class DeviceFileBrowserUiTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Download").assertIsDisplayed()
-        compose.onNodeWithText("下载目录").assertIsDisplayed()
+        compose.onNodeWithText("Downloads folder").assertIsDisplayed()
         compose.onNodeWithTag("device-browser-add").assertIsNotEnabled()
 
         // Drill down 3 levels and verify the current directory name is visible in breadcrumbs
@@ -112,7 +112,7 @@ class DeviceFileBrowserUiTest {
             .assertIsDisplayed()
         compose.onNodeWithText("report.pdf").performClick()
         compose.onNodeWithTag("device-browser-add").assertIsEnabled()
-        compose.onNodeWithText("添加已选文件（2）").assertIsDisplayed()
+        compose.onNodeWithText("Add selected (2)").assertIsDisplayed()
 
         // Jump back via breadcrumb to Download and test search + truncation banner
         compose.onNode(hasText("Download") and hasAnyAncestor(hasTestTag("device-browser-breadcrumbs")))

@@ -42,7 +42,7 @@ import com.ganguydhrubo.aira.ui.AdaptiveLayout
 import com.ganguydhrubo.aira.ui.SplitHandleWidth
 import com.ganguydhrubo.aira.ui.splitNavigationWidth
 
-/** 两个槽位在抽屉和双栏间移动，不重新创建聊天和列表的 remember/rememberSaveable 状态。 */
+/** Two slots move between drawer and two-pane layouts without recreating the remember/rememberSaveable state of the chat and list. */
 @Composable
 internal fun AdaptiveChatNavigation(
     layout: AdaptiveLayout,

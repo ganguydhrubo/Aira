@@ -8,8 +8,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * 屏图落盘：`<dir>/knowledge/apps/<app>/screens.json`。原子写（临时文件 + ATOMIC_MOVE，旧文件在新文件就位前一直完好），
- * 读失败/损坏返回 null 不抛（先例 [com.ganguydhrubo.aira.knowledge.FileRouteStore]）。全进程一把锁。
+ * Screen maps on disk: `<dir>/knowledge/apps/<app>/screens.json`. Atomic write (temporary file + ATOMIC_MOVE, the old file stays intact until the new file is in place),
+ * a read failure/corruption returns null and does not throw (precedent [com.ganguydhrubo.aira.knowledge.FileRouteStore]). One lock for the whole process.
  */
 class FileScreenMapStore(dir: File) : ScreenMapStore {
     private val root = File(dir, "knowledge/apps")

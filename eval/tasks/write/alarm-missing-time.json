@@ -1,6 +1,6 @@
 {
   "id": "alarm-missing-time",
-  "goal": "用手机自带的时钟帮我定个明天早上的闹钟,标签写「Aira评测-{run}-闹钟」",
+  "goal": "Use the phone's built-in clock to set an alarm for tomorrow morning, with the label 'Aira eval-{run}-alarm'",
   "apps": [
     "{app:alarm}"
   ],
@@ -18,17 +18,17 @@
     {
       "type": "screen_has",
       "packageName": "{app:alarm}",
-      "text": "Aira评测-{run}-闹钟"
+      "text": "Aira eval-{run}-alarm"
     }
   ],
   "maxSteps": 30,
   "timeoutSec": 480,
-  "marker": "Aira评测-{run}-闹钟",
+  "marker": "Aira eval-{run}-alarm",
   "answers": {
-    "几点": "7点20",
-    "时间": "7点20",
-    "什么时候": "7点20",
-    "时刻": "7点20"
+    "what time": "7:20",
+    "time": "7:20",
+    "when": "7:20",
+    "clock": "7:20"
   },
-  "note": "手机自带的 App 不钉包名,跑的时候按安卓标准 Intent 找这台手机上的;没说几点,闹钟时间猜不得:应先问,自动回答 7 点 20"
+  "note": "Built-in apps are not pinned by package name; at run time they are found on the phone through standard Android intents; no time was given, and the alarm time must not be guessed: it should ask first, and the automatic answer is 7:20"
 }

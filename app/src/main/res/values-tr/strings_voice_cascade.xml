@@ -45,7 +45,7 @@
     <string name="voice_field_secret_key">SecretKey</string>
     <string name="voice_field_api_secret">API gizli anahtarı</string>
     <string name="voice_field_region">Bölge</string>
-    <string name="voice_region_cn">Çin anakarası</string>
+    <string name="voice_region_cn">Anakara uç noktası</string>
     <string name="voice_region_intl">Uluslararası</string>
     <string name="calls_voice_phone_lead">Telefon aramaları için tanıma, ses ve arama modu.</string>
     <string name="calls_voice_follow_settings">Ses ayarlarını izle</string>

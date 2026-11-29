@@ -298,7 +298,7 @@
         <item quantity="other">%1$d phút</item>
     </plurals>
     <string name="settings_attachment_file_limit">Giới hạn tải lên mỗi tệp</string>
-    <string name="settings_attachment_file_limit_sub">Tệp đơn lớn nhất được chấp nhận từ tệp đính kèm trò chuyện và nhập tệp từ thiết bị. Hình ảnh WeChat và tệp liên kết máy tính giữ giới hạn cố định của chúng. Mặc định là 200 MB.</string>
+    <string name="settings_attachment_file_limit_sub">Tệp đơn lớn nhất được chấp nhận từ tệp đính kèm trò chuyện và nhập tệp từ thiết bị. Hình ảnh từ kênh trò chuyện và tệp liên kết máy tính giữ giới hạn cố định của chúng. Mặc định là 200 MB.</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="other">%1$d MB</item>
     </plurals>

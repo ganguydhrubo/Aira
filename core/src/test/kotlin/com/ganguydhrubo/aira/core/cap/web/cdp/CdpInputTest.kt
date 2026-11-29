@@ -26,7 +26,7 @@ import com.ganguydhrubo.aira.core.screen.uistate.KeyModifier
 class CdpInputTest {
     private fun test(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = runBlocking { withTimeout(30_000) { block() } }
 
-    /** 按方法名回结果;没写的回空对象。 */
+    /** Answers by method name; anything not written gets an empty object. */
     private fun server(handler: (FakeDevTools.Conn, JsonObject) -> JsonElement? = { _, _ -> null }) = FakeDevTools().apply {
         onMessage = { c, m -> c.reply(m, handler(c, m) ?: JsonObject(emptyMap())) }
     }
@@ -42,10 +42,10 @@ class CdpInputTest {
         return r.value
     }
 
-    // ---------- 键表 ----------
+    // ---------- Key table ----------
 
     @Test fun everyWebPressKeyHasACdpKey() {
-        // 网页上 press_key 放行的键(工具层 WEB_KEYS)都要能走 DevTools,且键码对得上
+        // The keys press_key allows on the web (WEB_KEYS in the tool layer) must all work through DevTools, with matching key codes
         val expected = mapOf(
             66 to Triple("Enter", "Enter", 13), 160 to Triple("Enter", "NumpadEnter", 13), 67 to Triple("Backspace", "Backspace", 8),
             112 to Triple("Delete", "Delete", 46), 61 to Triple("Tab", "Tab", 9), 19 to Triple("ArrowUp", "ArrowUp", 38),
@@ -59,7 +59,7 @@ class CdpInputTest {
             assertEquals(android, k.androidKeyCode)
         }
         assertEquals("\r", CdpKeys.forAndroid(66)!!.text)
-        // 系统键不交给网页
+        // System keys are not handed to the web page
         assertNull(CdpKeys.forAndroid(4)); assertNull(CdpKeys.forAndroid(3)); assertNull(CdpKeys.forAndroid(24))
     }
 
@@ -88,25 +88,25 @@ class CdpInputTest {
         }
     }
 
-    // ---------- 坐标 ----------
+    // ---------- Coordinates ----------
 
     @Test fun viewPixelsToCssPixels() {
-        // 手机版:view 1080 宽、视口 411 CSS 像素(dpr 约 2.63)
+        // Mobile version: view 1080 wide, viewport 411 CSS pixels (dpr about 2.63)
         val phone = CdpGeometry.scale(1080, 411.0)
         assertEquals(205.5, CdpGeometry.toCss(540, phone), 0.01)
-        // 桌面版:仿真视口 1280 宽,比 view 还宽,一个 CSS 像素不到一个 view 像素
+        // Desktop version: emulated viewport 1280 wide, wider than the view, so one CSS pixel is under one view pixel
         val desktop = CdpGeometry.scale(1080, 1280.0)
         assertEquals(0.84375, desktop, 1e-9)
         assertEquals(640.0, CdpGeometry.toCss(540, desktop), 1e-9)
         assertEquals(1280.0, CdpGeometry.toCss(1080, desktop), 1e-9)
-        // 和 view 像素 = CSS × scale 互逆
+        // Inverse of view pixels = CSS x scale
         assertEquals(333, Math.round(CdpGeometry.toCss(333, desktop) * desktop).toInt())
-        // 读不到视口宽时不换算
+        // When the viewport width cannot be read no conversion is made
         assertEquals(1.0, CdpGeometry.scale(1080, 0.0), 0.0)
         assertEquals(1.0, CdpGeometry.scale(0, 1280.0), 0.0)
     }
 
-    // ---------- 鼠标、键盘 ----------
+    // ---------- Mouse, keyboard ----------
 
     @Test fun clickIsMoveThenPressThenRelease() = test {
         val srv = server(); val s = session(srv)
@@ -120,7 +120,7 @@ class CdpInputTest {
         s.close()
     }
 
-    /** 不回应 [stuck] 里的命令(按 Input 事件类型或方法名),其余回空对象。 */
+    /** Does not answer the commands in [stuck] (by Input event type or method name), the rest get an empty object. */
     private fun hanging(vararg stuck: String) = FakeDevTools().apply {
         onMessage = { c, m -> if (m.p("type") !in stuck && m.method() !in stuck) c.reply(m, JsonObject(emptyMap())) }
     }
@@ -133,7 +133,7 @@ class CdpInputTest {
         val srv = refusing("mouseMoved"); val s = session(srv)
         val r = s.input(3_000) { mouseClick(1.0, 1.0) }
         assertTrue("$r", r is InputOutcome.NotSent)
-        // 没有接着按下,也不用抬起
+        // Not pressed down afterwards, so no need to release
         assertEquals(listOf("mouseMoved"), srv.sent().map { it.p("type") })
         s.close()
     }
@@ -154,7 +154,7 @@ class CdpInputTest {
     }
 
     @Test fun timeoutOnFirstEventIsUncertain() = test {
-        // 超时的那一发可能已经到了页面:不能当作没发
+        // The one that timed out may already have reached the page: it cannot be treated as not sent
         val srv = hanging("mouseMoved"); val s = session(srv)
         val r = s.input(200) { mouseClick(1.0, 1.0) }
         assertTrue("$r", r is InputOutcome.Uncertain)
@@ -176,14 +176,14 @@ class CdpInputTest {
     @Test fun laterEventRefusedIsUncertain() = test {
         val srv = refusing("mouseReleased"); val s = session(srv)
         assertTrue(s.input(3_000) { mouseClick(1.0, 1.0) } is InputOutcome.Uncertain)
-        // 抬起被拒后再尽力抬一次
+        // After the release is refused, try once more to release as best as possible
         assertEquals(listOf("mouseMoved", "mousePressed", "mouseReleased", "mouseReleased"), srv.sent().map { it.p("type") })
         s.close()
     }
 
     @Test fun comboStuckReleasesKeysInReverse() = test {
         val srv = FakeDevTools().apply {
-            // 主键按下后的抬起不回应
+            // The release after the main key press gets no answer
             onMessage = { c, m -> if (!(m.p("type") == "keyUp" && m.p("key") == "a" && m.p("modifiers") == "2")) c.reply(m, JsonObject(emptyMap())) }
         }
         val s = session(srv)
@@ -251,7 +251,7 @@ class CdpInputTest {
         }
         val s = session(srv)
         assertEquals(1279.5, s.ok { viewportCssWidth() }, 0.0)
-        // 不经页面脚本
+        // Not through the page script
         assertTrue(srv.sent().none { it.method() == "Runtime.evaluate" })
         s.close()
     }
@@ -264,7 +264,7 @@ class CdpInputTest {
         assertEquals(listOf("rawKeyDown:Control:2", "rawKeyDown:a:2", "keyUp:a:2", "keyUp:Control:null"),
             sent.map { "${it.p("type")}:${it.p("key")}:${it.p("modifiers")}" })
         assertEquals("65", sent[1].p("windowsVirtualKeyCode")); assertEquals("KeyA", sent[1].p("code"))
-        // 快捷键不出字
+        // Shortcuts produce no text
         assertNull(sent[1].p("text"))
         s.close()
     }
@@ -290,9 +290,9 @@ class CdpInputTest {
 
     @Test fun insertText() = test {
         val srv = server(); val s = session(srv)
-        s.ok { insertText("hello 你好") }
+        s.ok { insertText("hello café") }
         val m = srv.sent().single()
-        assertEquals("Input.insertText", m.method()); assertEquals("hello 你好", m.p("text"))
+        assertEquals("Input.insertText", m.method()); assertEquals("hello café", m.p("text"))
         s.close()
     }
 
@@ -313,7 +313,7 @@ class CdpInputTest {
         assertEquals("Input.setInterceptDrags", sent.last().method()); assertEquals("false", sent.last().p("enabled"))
         val mouse = sent.filter { it.method() == "Input.dispatchMouseEvent" }
         assertEquals(listOf("mouseMoved", "mousePressed", "mouseMoved", "mouseMoved", "mouseMoved", "mouseMoved", "mouseReleased"), mouse.map { it.p("type") })
-        // 移动时按着左键
+        // Holding the left button while moving
         assertTrue(mouse.drop(2).dropLast(1).all { it.p("buttons") == "1" && it.p("button") == "left" })
         assertEquals("50.0", mouse[3].p("x")); assertEquals("25.0", mouse[3].p("y"))
         assertEquals("100.0", mouse.last().p("x")); assertEquals("50.0", mouse.last().p("y"))
@@ -323,7 +323,7 @@ class CdpInputTest {
     @Test fun nativeDragAndDropIsReplayedAtTarget() = test {
         val data = buildJsonObject { put("items", buildJsonArray { add(buildJsonObject { put("mimeType", "text/plain"); put("data", "x") }) }); put("dragOperationsMask", 1) }
         val srv = server { c, m ->
-            // 第一次按住移动后浏览器把拖动交出来
+            // After the first hold-and-move the browser hands the drag over
             if (m.method() == "Input.dispatchMouseEvent" && m.p("type") == "mouseMoved" && m.p("buttons") == "1") {
                 c.event("Input.dragIntercepted", buildJsonObject { put("data", data) })
             }
@@ -337,7 +337,7 @@ class CdpInputTest {
         assertEquals(listOf("dragEnter", "dragOver", "drop"), drags.map { it.p("type") })
         assertTrue(drags.all { it.p("x") == "100.0" && it.p("y") == "50.0" })
         assertEquals(data, drags.last().getValue("params").jsonObject["data"])
-        // 原生拖放结束于 drop,不再发抬起
+        // Native drag and drop ends at drop, no release is sent
         assertTrue(sent.none { it.p("type") == "mouseReleased" })
         assertEquals("false", sent.last().p("enabled"))
         s.close()
@@ -355,18 +355,18 @@ class CdpInputTest {
         s.close()
     }
 
-    // ---------- 下拉框 ----------
+    // ---------- Drop-down ----------
 
     @Test fun optionMatching() {
-        val o = listOf(SelectOption("请选择", "", false), SelectOption("北京", "bj", false), SelectOption("Shanghai", "sh", false), SelectOption("bj", "x", false))
+        val o = listOf(SelectOption("Please select", "", false), SelectOption("Berlin", "bj", false), SelectOption("Shanghai", "sh", false), SelectOption("bj", "x", false))
         assertEquals(1, SelectMatch.indexOf(o, "bj"))
-        assertEquals(1, SelectMatch.indexOf(o, " 北京 "))
+        assertEquals(1, SelectMatch.indexOf(o, " Berlin "))
         assertEquals(2, SelectMatch.indexOf(o, "shanghai"))
         assertEquals(2, SelectMatch.indexOf(o, "SH"))
-        assertNull(SelectMatch.indexOf(o, "广州"))
+        assertNull(SelectMatch.indexOf(o, "Cairo"))
     }
 
-    /** 假页面上的一个 select:方向键改 selectedIndex(跳过禁用项),[keysWork] 为 false 时页面拦了按键。 */
+    /** A select on a fake page: arrow keys change selectedIndex (skipping disabled items); when [keysWork] is false the page intercepts the keys. */
     private class FakeSelect(val options: List<SelectOption>, var index: Int, val keysWork: Boolean = true, val isSelect: Boolean = true) {
         val log = mutableListOf<String>()
         fun handle(m: JsonObject): JsonElement? {
@@ -415,15 +415,15 @@ class CdpInputTest {
         }
     }
 
-    private val cities = listOf(SelectOption("请选择", "", false), SelectOption("北京", "bj", false), SelectOption("天津", "tj", true), SelectOption("上海", "sh", false))
+    private val cities = listOf(SelectOption("Please select", "", false), SelectOption("Berlin", "bj", false), SelectOption("Madrid", "tj", true), SelectOption("Rome", "sh", false))
 
     @Test fun selectMovesWithArrowKeysAndReadsBack() = test {
         val sel = FakeSelect(cities, 0)
         val srv = server { _, m -> sel.handle(m) }
         val s = session(srv)
-        val r = s.ok { selectOptionAt(100.0, 200.0, "上海") }
-        assertEquals(SelectOutcome.Selected(3, "上海", changed = true, byScript = false), r)
-        // 聚焦后按下两次(第二次跳过禁用的天津),没用脚本
+        val r = s.ok { selectOptionAt(100.0, 200.0, "Rome") }
+        assertEquals(SelectOutcome.Selected(3, "Rome", changed = true, byScript = false), r)
+        // After focusing press twice (the second skips the disabled Madrid), no script used
         assertEquals(listOf("focus", "ArrowDown", "ArrowDown"), sel.log)
         val loc = srv.sent().first { it.method() == "DOM.getNodeForLocation" }
         assertEquals("100", loc.p("x")); assertEquals("200", loc.p("y"))
@@ -434,11 +434,11 @@ class CdpInputTest {
     @Test fun selectUpwardsAndAlreadySelected() = test {
         val sel = FakeSelect(cities, 3)
         val s = session(server { _, m -> sel.handle(m) })
-        assertEquals(SelectOutcome.Selected(1, "北京", changed = true, byScript = false), s.ok { selectOptionAt(1.0, 1.0, "bj") })
-        // 往上一次就跳过禁用的天津
+        assertEquals(SelectOutcome.Selected(1, "Berlin", changed = true, byScript = false), s.ok { selectOptionAt(1.0, 1.0, "bj") })
+        // One step up already skips the disabled Madrid
         assertEquals(listOf("focus", "ArrowUp"), sel.log)
         sel.log.clear()
-        assertEquals(SelectOutcome.Selected(1, "北京", changed = false, byScript = false), s.ok { selectOptionAt(1.0, 1.0, "北京") })
+        assertEquals(SelectOutcome.Selected(1, "Berlin", changed = false, byScript = false), s.ok { selectOptionAt(1.0, 1.0, "Berlin") })
         assertTrue(sel.log.isEmpty())
         s.close()
     }
@@ -446,8 +446,8 @@ class CdpInputTest {
     @Test fun selectFallsBackToScriptWhenKeysAreSwallowed() = test {
         val sel = FakeSelect(cities, 0, keysWork = false)
         val s = session(server { _, m -> sel.handle(m) })
-        assertEquals(SelectOutcome.Selected(3, "上海", changed = true, byScript = true), s.ok { selectOptionAt(1.0, 1.0, "上海") })
-        // 按了一次没动就不再按
+        assertEquals(SelectOutcome.Selected(3, "Rome", changed = true, byScript = true), s.ok { selectOptionAt(1.0, 1.0, "Rome") })
+        // One press that did not move it means no more presses
         assertEquals(listOf("focus", "ArrowDown", "script 3"), sel.log)
         s.close()
     }
@@ -455,13 +455,13 @@ class CdpInputTest {
     @Test fun selectErrors() = test {
         val sel = FakeSelect(cities, 0)
         val s = session(server { _, m -> sel.handle(m) })
-        assertEquals(SelectOutcome.NoSuchOption(listOf("请选择", "北京", "天津", "上海")), s.ok { selectOptionAt(1.0, 1.0, "广州") })
-        assertEquals(SelectOutcome.OptionDisabled("天津"), s.ok { selectOptionAt(1.0, 1.0, "天津") })
+        assertEquals(SelectOutcome.NoSuchOption(listOf("Please select", "Berlin", "Madrid", "Rome")), s.ok { selectOptionAt(1.0, 1.0, "Cairo") })
+        assertEquals(SelectOutcome.OptionDisabled("Madrid"), s.ok { selectOptionAt(1.0, 1.0, "Madrid") })
         assertTrue(sel.log.isEmpty())
         s.close()
         val notSel = FakeSelect(cities, 0, isSelect = false)
         val s2 = session(server { _, m -> notSel.handle(m) })
-        assertEquals(SelectOutcome.NotASelect, s2.ok { selectOptionAt(1.0, 1.0, "北京") })
+        assertEquals(SelectOutcome.NotASelect, s2.ok { selectOptionAt(1.0, 1.0, "Berlin") })
         s2.close()
     }
 }

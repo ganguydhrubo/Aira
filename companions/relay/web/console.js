@@ -1,21 +1,6 @@
 "use strict";
 
-const tx = navigator.language.toLowerCase().startsWith("zh")
-  ? {
-      running: "正在运行", conversations: "对话", logout: "断开", back: "‹ 返回",
-      emptyRunning: "现在没有在跑的任务", emptyConversations: "还没有对话",
-      loadOlder: "加载更早", loginLead: "用「连接电脑」里的访问令牌连接你的手机。",
-      tokenLabel: "访问令牌", connect: "连接",
-      loginNote: "令牌只保存在网关内存里，不会写进浏览器存储；关掉网关即失效。",
-      loginFailed: "连不上手机：检查令牌，并确认手机上「允许远程访问」已打开。",
-      rateLimited: "试得太频繁了，等一分钟再试。",
-      tokenRejected: "令牌不对，或手机的远程访问没有打开。",
-      needsYou: "需要你", step: "第 {n} 步", turns: "{n} 轮",
-      updated: "更新于 {t}", answerEmpty: "（没有回答）", screen: "[屏幕]",
-      unsupported: "手机上的 Aira 还没有只读控制台接口。升级到包含该接口的版本后再打开这一页。",
-      unsupportedShort: "手机端需要升级",
-    }
-  : {
+const tx = {
       running: "Running", conversations: "Conversations", logout: "Disconnect", back: "‹ Back",
       emptyRunning: "Nothing is running", emptyConversations: "No conversations yet",
       loadOlder: "Load earlier", loginLead: "Connect to your phone with the access token from Computer access.",
@@ -30,9 +15,7 @@ const tx = navigator.language.toLowerCase().startsWith("zh")
       unsupportedShort: "Phone update required",
     };
 
-const statusText = navigator.language.toLowerCase().startsWith("zh")
-  ? { running: "进行中", queued: "排队中", paused: "已暂停", waiting_for_answer: "等你回答", waiting_on_phone: "需在手机上处理", starting: "准备中", done: "完成", failed: "没办成", cancelled: "已停止" }
-  : { running: "Running", queued: "Queued", paused: "Paused", waiting_for_answer: "Waiting for you", waiting_on_phone: "On the phone", starting: "Starting", done: "Done", failed: "Failed", cancelled: "Cancelled" };
+const statusText = { running: "Running", queued: "Queued", paused: "Paused", waiting_for_answer: "Waiting for you", waiting_on_phone: "On the phone", starting: "Starting", done: "Done", failed: "Failed", cancelled: "Cancelled" };
 
 const $ = id => document.getElementById(id);
 const login = $("login");
@@ -71,13 +54,13 @@ function clean(text) {
 function formatRelative(ms) {
   if (!ms) return "";
   const diff = Date.now() - ms;
-  if (diff < 60_000) return navigator.language.startsWith("zh") ? "刚刚" : "just now";
+  if (diff < 60_000) return "just now";
   const minutes = Math.floor(diff / 60_000);
-  if (minutes < 60) return navigator.language.startsWith("zh") ? `${minutes} 分钟前` : `${minutes}m ago`;
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return navigator.language.startsWith("zh") ? `${hours} 小时前` : `${hours}h ago`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  if (days < 30) return navigator.language.startsWith("zh") ? `${days} 天前` : `${days}d ago`;
+  if (days < 30) return `${days}d ago`;
   return new Date(ms).toLocaleDateString();
 }
 
@@ -190,7 +173,7 @@ async function refreshAll() {
 
 function offline() {
   online.classList.add("off");
-  $("top-sub").textContent = navigator.language.startsWith("zh") ? "手机不在线" : "Phone offline";
+  $("top-sub").textContent = "Phone offline";
 }
 
 // The gateway can be updated before the phone app. Probe the phone's capability list once and
@@ -308,7 +291,7 @@ function renderTurns() {
   if (!page) return;
   turnsBox.replaceChildren();
   if (!page.turns || !page.turns.length) {
-    turnsBox.appendChild(el("div", "empty", navigator.language.startsWith("zh") ? "这个对话还没有轮次" : "No turns yet"));
+    turnsBox.appendChild(el("div", "empty", "No turns yet"));
     return;
   }
   for (const turn of page.turns) turnsBox.appendChild(renderTurn(turn));
@@ -324,7 +307,7 @@ function renderTurn(turn) {
   const chip = el("span", "status " + statusClass(turn.status), statusText[turn.status] || turn.status);
   meta.appendChild(chip);
   if (turn.note) meta.appendChild(el("span", "", clean(turn.note)));
-  if (turn.truncated) meta.appendChild(el("span", "", navigator.language.startsWith("zh") ? "已截断" : "truncated"));
+  if (turn.truncated) meta.appendChild(el("span", "", "truncated"));
   wrap.appendChild(meta);
   return wrap;
 }

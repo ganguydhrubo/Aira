@@ -88,9 +88,9 @@ class RemoteTaskServiceTest {
     @Test fun steeringKeepsTheTaskAndConversationAndReportsOnlyReceipt() {
         val task = service.start("read messages")
         tasks.set(task.id, TaskState.Running(1, "reading"))
-        val receipt = service.steer(" ${task.id} ", "  only today\n不要发送 👋  ")
+        val receipt = service.steer(" ${task.id} ", "  only today\nDo not send 👋  ")
         assertEquals(task.id, receipt.taskId)
-        assertEquals(listOf(task.id to "only today\n不要发送 👋"), tasks.steered)
+        assertEquals(listOf(task.id to "only today\nDo not send 👋"), tasks.steered)
         val current = service.get(task.id)
         assertEquals(task.conversation, current.conversation)
         assertEquals(task.goal, current.goal)

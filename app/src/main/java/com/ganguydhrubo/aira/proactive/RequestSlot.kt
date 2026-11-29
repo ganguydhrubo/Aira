@@ -1,20 +1,20 @@
 package com.ganguydhrubo.aira.proactive
 
 /**
- * 判定和归纳共用的「请求位」:主动能力的后台请求一次只发一个。
+ * The "request slot" shared by triage and digest: the proactive feature's background requests go one at a time.
  *
- * 两边各管各的在途请求的话,凑巧都到点时会同时各发一个:多占一条连接,预算也是各查各的。所以谁要发先看这个位子
- * 是不是被对方占着,占着就等;对方发完(或被取消)会叫等着的再看一遍([wakeOthers])——没有别的东西会来叫。
- * 不抢占:已经在发的发完为止。一个请求发完之后轮到谁:判定优先(提醒是用户看得见的)——判定发完先看自己还有没有
- * 要发的,再叫归纳;归纳发完先叫判定,再看自己。位子空着时两边同时到点,则是谁先看到谁先发,没有另排先后。
+ * If each side managed its own in-flight request, when both happen to be due they would each send one at once: one more connection used, and each would also check the budget separately. So whoever wants to send first looks at whether this slot
+ * is held by the other side, and waits if so; when the other side finishes (or is cancelled) it tells the waiting one to look again ([wakeOthers]) -- nothing else would.
+ * No preemption: one already sending finishes. Who goes after a request finishes: triage first (reminders are visible to the user) -- after triage finishes it first looks at whether it has anything left
+ * to send, then calls digest; after digest finishes it first calls triage, then looks at itself. When the slot is free and both come due at the same moment, whoever looks first sends first, with no separate order.
  *
- * 不是线程安全的:都在 ProactiveRuntime 那条串行协程上用。各自单独用(测试、或只开了一边)时每边一个自己的位子,互不相干。
+ * Not thread safe: all used on the serial coroutine of ProactiveRuntime. When used alone (tests, or only one side turned on) each side has its own slot, unrelated to the other.
  */
 internal class RequestSlot {
     private var holder: Any? = null
     private val wakers = LinkedHashMap<Any, () -> Unit>()
 
-    /** 位子被别人占着。 */
+    /** The slot is held by someone else. */
     fun heldByOther(who: Any): Boolean = holder != null && holder !== who
 
     fun take(who: Any) {
@@ -22,12 +22,12 @@ internal class RequestSlot {
         holder = who
     }
 
-    /** 放开(不是自己占着的不动)。 */
+    /** Release (does nothing if not held by oneself). */
     fun release(who: Any) {
         if (holder === who) holder = null
     }
 
-    /** [wake]:别人放开位子之后叫 [who] 再看一遍。 */
+    /** [wake]: after someone else releases the slot, tell [who] to look again. */
     fun listen(who: Any, wake: () -> Unit) {
         wakers[who] = wake
     }
@@ -36,7 +36,7 @@ internal class RequestSlot {
         wakers.remove(who)
     }
 
-    /** 叫除 [who] 以外等着的都再看一遍。 */
+    /** Tell everyone waiting other than [who] to look again. */
     fun wakeOthers(who: Any) {
         wakers.filterKeys { it !== who }.values.toList().forEach { it() }
     }

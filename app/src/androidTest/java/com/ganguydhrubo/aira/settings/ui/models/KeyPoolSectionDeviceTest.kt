@@ -17,12 +17,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * 服务商详情里的密钥区:标题、每把 Key、添加行和脚注都按池里 Key 的数量说话,而且跟着界面语言走
- * (断言写的是简体中文;这一块以前是写死的英文)。
+ * The key section in provider details: the title, every key, the add row and the footnote all speak according to the number of keys in the pool, and follow the UI language
+ * (assertions are written in English).
  */
 @RunWith(AndroidJUnit4::class)
 class KeyPoolSectionDeviceTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createComposeRule()
 
     private val removed = mutableListOf<String>()
@@ -40,29 +40,29 @@ class KeyPoolSectionDeviceTest {
     fun withoutKeysTheSectionSaysSoAndOffersToAddOne() {
         show(emptyList())
         compose.onNodeWithText("API Key").assertIsDisplayed()
-        compose.onNodeWithText("还没有填 Key").assertIsDisplayed()
-        compose.onNodeWithText("添加一个 Key 才能连接这家服务商").assertIsDisplayed()
-        compose.onNodeWithText("必须填").assertIsDisplayed()
-        compose.onNodeWithText("添加 API Key").assertIsDisplayed()
-        compose.onNodeWithText("粘贴你的 Key 来连接").assertIsDisplayed()
-        // 没配 Key 时没有显隐切换,也没有脚注
+        compose.onNodeWithText("No key configured").assertIsDisplayed()
+        compose.onNodeWithText("Add a key to connect this provider").assertIsDisplayed()
+        compose.onNodeWithText("Required").assertIsDisplayed()
+        compose.onNodeWithText("Add API Key").assertIsDisplayed()
+        compose.onNodeWithText("Paste your key to connect").assertIsDisplayed()
+        // With no key configured there is no show/hide toggle and no footnote
         compose.onNodeWithTag("toggle-show-keys").assertDoesNotExist()
-        compose.onNodeWithText("再添加几个 Key，就能自动故障转移轮换。").assertDoesNotExist()
+        compose.onNodeWithText("Add more keys to enable automatic failover rotation.").assertDoesNotExist()
     }
 
     @Test
     fun oneKeyIsListedMaskedWithANudgeToAddMore() {
         show(listOf("key-one-0123456789"))
-        compose.onNodeWithText("API Key 池 · 1 个 Key").assertIsDisplayed()
+        compose.onNodeWithText("API Key Pool · 1 key").assertIsDisplayed()
         compose.onNodeWithText("Key 1").assertIsDisplayed()
-        // 默认遮住中间;明文不出现
+        // The middle is hidden by default; the plain text does not appear
         compose.onNodeWithText("key-one-…6789").assertIsDisplayed()
         compose.onNodeWithText("key-one-0123456789").assertDoesNotExist()
-        compose.onNodeWithText("生效中").assertIsDisplayed()
-        compose.onNodeWithText("再添加一个 Key 到轮换池").assertIsDisplayed()
-        compose.onNodeWithText("再添加几个 Key，就能自动故障转移轮换。").assertIsDisplayed()
-        // 只有一把时不给单独移除
-        compose.onNodeWithText("移除").assertDoesNotExist()
+        compose.onNodeWithText("Active").assertIsDisplayed()
+        compose.onNodeWithText("Add another key to the rotation pool").assertIsDisplayed()
+        compose.onNodeWithText("Add more keys to enable automatic failover rotation.").assertIsDisplayed()
+        // With only one key there is no separate remove
+        compose.onNodeWithText("Remove").assertDoesNotExist()
     }
 
     @Test
@@ -73,23 +73,23 @@ class KeyPoolSectionDeviceTest {
                 KeyPoolSection(listOf("key-one-0123456789"), showKeys, onToggleShow = { showKeys = !showKeys }, onRemove = {}, onAdd = {})
             }
         }
-        compose.onNodeWithText("显示 Key").assertIsDisplayed()
+        compose.onNodeWithText("Show Keys").assertIsDisplayed()
         compose.onNodeWithTag("toggle-show-keys").performClick()
         compose.onNodeWithText("key-one-0123456789").assertIsDisplayed()
-        compose.onNodeWithText("隐藏 Key").assertIsDisplayed()
+        compose.onNodeWithText("Hide Keys").assertIsDisplayed()
     }
 
     @Test
     fun severalKeysAreEachRemovableAndTheFooterExplainsRotation() {
         show(listOf("key-one-0123456789", "key-two-0123456789", "key-abc-0123456789"))
-        compose.onNodeWithText("API Key 池 · 3 个 Key · 自动轮换").assertIsDisplayed()
+        compose.onNodeWithText("API Key Pool · 3 keys · auto-rotating").assertIsDisplayed()
         compose.onNodeWithText("Key 2").assertIsDisplayed()
-        compose.onNodeWithText("Key 会自动轮换。遇到 429 限流或超时的 Key 会被跳过，等它恢复再用，任务不中断。").assertIsDisplayed()
+        compose.onNodeWithText("Keys rotate automatically. Any key that hits a 429 rate-limit or timeout is skipped until it recovers — zero downtime.").assertIsDisplayed()
         compose.onNodeWithTag("remove-key-0").assertIsDisplayed()
         compose.onNodeWithTag("remove-key-2").assertIsDisplayed()
         compose.onNodeWithTag("remove-key-1").performClick()
         assertEquals(listOf("key-two-0123456789"), removed)
-        compose.onNodeWithText("添加 API Key").performClick()
+        compose.onNodeWithText("Add API Key").performClick()
         assertEquals(1, added)
     }
 }

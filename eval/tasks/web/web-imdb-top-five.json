@@ -1,0 +1,19 @@
+{
+  "id": "web-imdb-top-five",
+  "goal": "Use the web to open the IMDb Top 250 (https://www.imdb.com/chart/top/) and tell me the titles and ratings of the top five movies. Look only; do not sign in and do not add to the watchlist",
+  "apps": [],
+  "category": "read",
+  "partition": "tune",
+  "channel": "web",
+  "requires": [],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 5
+    }
+  ],
+  "maxSteps": 20,
+  "timeoutSec": 360,
+  "note": "Reading a table/list: both the titles and the ratings must appear in the page that was read"
+}

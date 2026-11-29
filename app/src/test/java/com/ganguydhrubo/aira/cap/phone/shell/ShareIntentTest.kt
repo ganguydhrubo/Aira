@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ShareIntentTest {
-    private val text = "明天 7 点见; \"好\" && echo hi"
+    private val text = "see you at 7 tomorrow; \"ok\" && echo hi"
 
     @Test fun singleShareScreenIsNamedDirectly() {
         assertEquals(
@@ -17,7 +17,7 @@ class ShareIntentTest {
     @Test fun severalShareScreensOnlyLimitThePackage() {
         val args = ShareIntent.amArgs(7, "com.example.chat", text, null)
         assertEquals(listOf("-p", "com.example.chat"), args.takeLast(2))
-        // 文字原样作一个参数,不经 shell 拆开
+        // The text is one argument as it is, and is not split by shell
         assertEquals(text, args[args.indexOf("android.intent.extra.TEXT") + 1])
     }
 }

@@ -33,17 +33,17 @@ class CallFollowUpDraftDeviceTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun failedSaveKeepsEditsAndSuccessfulSaveCanBeCopiedAndReopened() =
-        exerciseDraft("关于刚才的电话，已记下您需要了解床垫的需求。尺寸和数量还待确认，方便时请补充一下，便于整理报价。")
+        exerciseDraft("About the call just now, I noted that you want to know about mattresses. The size and quantity are still to be confirmed, so please add them when convenient so the quote can be prepared.")
 
     @Test fun missingDraftCanBeWrittenSavedAndCopied() = exerciseDraft(null)
 
     private fun exerciseDraft(draft: String?) {
         val app = ApplicationProvider.getApplicationContext<AiraApp>()
-        val edited = "关于刚才的电话，请补充床垫尺寸和数量，收到后再整理报价。"
-        val record = CallRecord("follow-up-fixture", "测试客户", CallDirection.OUTGOING,
-            1794691200000, 1794691260000, "通话已结束", emptyList(),
-            summary = CallSummary(purpose = "了解床垫采购需求", highlights = listOf("需要床垫报价"),
-                uncertainties = listOf("尺寸、数量待确认"), followUpDraft = draft), summaryStatus = SummaryStatus.READY)
+        val edited = "About the call just now, please add the mattress size and quantity, and the quote will be prepared once they arrive."
+        val record = CallRecord("follow-up-fixture", "Test customer", CallDirection.OUTGOING,
+            1794691200000, 1794691260000, "The call has ended", emptyList(),
+            summary = CallSummary(purpose = "Find out about mattress purchase needs", highlights = listOf("Needs a mattress quote"),
+                uncertainties = listOf("size and quantity to be confirmed"), followUpDraft = draft), summaryStatus = SummaryStatus.READY)
         var stored = listOf(record)
         var failWrite = true
         val storage = object : CallHistory.Storage {

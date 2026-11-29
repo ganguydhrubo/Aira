@@ -15,7 +15,7 @@ class HelperRestoreTest {
     fun wishFollowsCapsuleModeTasksAndAccessibility() {
         assertTrue(RestoreWish.of(capsuleAlways = true, taskRunning = false, accessibilityWanted = true, accessibilityOn = false).revive)
         assertTrue(RestoreWish.of(capsuleAlways = false, taskRunning = true, accessibilityWanted = true, accessibilityOn = false).revive)
-        // 无障碍还开着:异常死亡后也要回来并恢复授权,不能只在常驻胶囊或有任务时才修
+        // Accessibility is still on: after an abnormal death it must also come back and restore the authorisation, and it must not be repaired only when the persistent capsule or a task exists
         val accessibility = RestoreWish.of(capsuleAlways = false, taskRunning = false, accessibilityWanted = true, accessibilityOn = true)
         assertTrue(accessibility.revive)
         assertTrue(accessibility.accessibility)
@@ -34,9 +34,9 @@ class HelperRestoreTest {
     @Test
     fun accessibilityOnlyWhenWantedAndOn() {
         assertTrue(RestoreWish.of(true, false, accessibilityWanted = true, accessibilityOn = true).accessibility)
-        // 用户在 Aira 里关掉了替我打开无障碍
+        // The user turned off "turn on accessibility for me" in Aira
         assertFalse(RestoreWish.of(true, false, accessibilityWanted = false, accessibilityOn = true).accessibility)
-        // 用户趁 Aira 活着在系统设置里关掉了
+        // The user turned it off in system settings while Aira was alive
         assertFalse(RestoreWish.of(true, false, accessibilityWanted = true, accessibilityOn = false).accessibility)
     }
 
@@ -55,17 +55,17 @@ class HelperRestoreTest {
         val sender = RestoreWishSender<String> { s, w -> sent += s to w; true }
         val a = "helper-a"
         sender.update(null, yes)
-        assertTrue("没有助手就不交", sent.isEmpty())
+        assertTrue("nothing is handed over when there is no helper", sent.isEmpty())
         sender.update(a, yes)
         sender.update(a, yes)
         assertEquals(listOf(a to yes), sent)
         sender.update(a, RestoreWish.NONE)
         assertEquals(a to RestoreWish.NONE, sent.last())
-        // 助手换了一个(新的 Binder):再交一次,哪怕心愿没变
+        // The helper changed (a new Binder): hand over once more, even if the wish did not change
         val b = String(charArrayOf('h'))
         sender.update(b, RestoreWish.NONE)
         assertEquals(3, sent.size)
-        // 助手没了又回来:再交
+        // The helper was gone and came back: hand over again
         sender.update(null, RestoreWish.NONE)
         sender.update(b, RestoreWish.NONE)
         assertEquals(4, sent.size)
@@ -80,15 +80,15 @@ class HelperRestoreTest {
         ok = true
         sender.update("h", yes)
         sender.update("h", yes)
-        assertEquals("失败的不算交过,下次再交;交到了就不重复", 2, calls)
+        assertEquals("a failed one does not count as handed over and is handed again next time; one that was delivered is not repeated", 2, calls)
     }
 
     @Test
     fun policyDoesNotRestoreForceStopButRecoversAfterManualLaunch() {
         val p = HelperRestorePolicy()
         assertEquals(HelperRestorePolicy.Decision.ForceStopped, p.decide(yes, appBack = false, now = 1_000, forceStopped = true))
-        assertTrue("强停不消耗异常恢复次数", p.report(1_000).empty)
-        // 手动打开会由系统清掉 stopped 标记;之后再次发生异常死亡,正常恢复仍然可用
+        assertTrue("a force stop does not use up the abnormal recovery attempts", p.report(1_000).empty)
+        // Turning on by hand makes the system clear the stopped flag; if an abnormal death happens again later, normal recovery is still available
         assertEquals(HelperRestorePolicy.Decision.Restore, p.decide(yes, appBack = false, now = 2_000, forceStopped = false))
     }
 
@@ -97,7 +97,7 @@ class HelperRestoreTest {
         val p = HelperRestorePolicy()
         assertEquals(HelperRestorePolicy.Decision.NotWanted, p.decide(RestoreWish.NONE, appBack = false, now = 1_000))
         assertEquals(HelperRestorePolicy.Decision.AppBack, p.decide(yes, appBack = true, now = 1_000))
-        assertTrue("没拉过", p.report(1_000).empty)
+        assertTrue("never pulled", p.report(1_000).empty)
         assertEquals(HelperRestorePolicy.Decision.Restore, p.decide(yes, appBack = false, now = 2_000))
         assertEquals(HelperRestoreReport(2_000, 1, 0), p.report(2_000))
     }
@@ -106,10 +106,10 @@ class HelperRestoreTest {
     fun policyBacksOffWithinWindowThenAllowsAgain() {
         val p = HelperRestorePolicy(maxAttempts = 3, windowMs = 600_000)
         repeat(3) { assertEquals(HelperRestorePolicy.Decision.Restore, p.decide(yes, false, now = 10_000L + it * 30_000)) }
-        // 拉起来又马上死:窗口内第四次不拉
+        // Brought up and died again at once: the fourth time within the window is not pulled
         assertEquals(HelperRestorePolicy.Decision.BackedOff, p.decide(yes, false, now = 100_000))
         assertEquals(HelperRestoreReport(70_000, 3, 100_000), p.report(100_000))
-        // 第一次滑出窗口后又能拉一次
+        // After the first one slides out of the window, it can be pulled once more
         assertEquals(HelperRestorePolicy.Decision.Restore, p.decide(yes, false, now = 610_000))
         assertEquals(3, p.report(610_000).recent)
         assertEquals(0, p.report(10 * 600_000L).recent)
@@ -132,7 +132,7 @@ class HelperRestoreTest {
             listOf("settings put secure enabled_accessibility_services '$aira'", "settings put secure accessibility_enabled 1"),
             RestoreCommands.accessibility("null", aira),
         )
-        // 已经在列表里(哪种写法都算):不重写列表,只开总开关
+        // Already in the list (whichever way it is written): do not rewrite the list, only turn on the master switch
         assertEquals(listOf(RestoreCommands.ENABLE_ACCESSIBILITY), RestoreCommands.accessibility("$aira:$other", aira))
         assertEquals(
             listOf(RestoreCommands.ENABLE_ACCESSIBILITY),
@@ -146,11 +146,11 @@ class HelperRestoreTest {
         val unbound = A11yObservation(enabled = true, connected = false)
         val fine = A11yObservation(enabled = true, connected = true)
         assertEquals(A11yLoss.Removed, A11yStartCheck.loss(removed, connectedSoon = false, expected = true))
-        // 起来时被拿掉,随后修好了:照样记一次被拿掉
+        // Taken out at start, then fixed later: still records one removal
         assertEquals(A11yLoss.Removed, A11yStartCheck.loss(removed, connectedSoon = true, expected = true))
         assertEquals(A11yLoss.Unbound, A11yStartCheck.loss(unbound, connectedSoon = false, expected = true))
-        assertNull("几秒内系统自己绑上了", A11yStartCheck.loss(unbound, connectedSoon = true, expected = true))
+        assertNull("the system bound it by itself within a few seconds", A11yStartCheck.loss(unbound, connectedSoon = true, expected = true))
         assertNull(A11yStartCheck.loss(fine, connectedSoon = true, expected = true))
-        assertNull("从没连上过(还没设置)不算", A11yStartCheck.loss(removed, connectedSoon = false, expected = false))
+        assertNull("never connected (not set up yet) does not count", A11yStartCheck.loss(removed, connectedSoon = false, expected = false))
     }
 }

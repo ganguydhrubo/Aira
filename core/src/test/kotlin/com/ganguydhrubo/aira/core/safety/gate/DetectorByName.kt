@@ -6,7 +6,7 @@ import com.ganguydhrubo.aira.core.tool.FakeScreen
 import kotlinx.serialization.json.JsonObject
 import com.ganguydhrubo.aira.core.assembly.toolDispatcher
 
-/** 测试里按工具名判:目标取工具声明的那个(和执行入口传给判定的一样)。 */
+/** In tests judged by tool name: the target is the one the tool declares (the same as the execution entry passes to the judgment). */
 private val declarations by lazy { toolDispatcher(FakeScreen()) }
 
 internal fun gateTargetOf(tool: String): GateTarget? = declarations.gateTarget(tool)

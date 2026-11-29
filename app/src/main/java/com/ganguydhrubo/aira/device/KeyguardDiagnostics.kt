@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.device
 
 import com.ganguydhrubo.aira.core.device.CredentialKind
 
-/** 锁屏识别诊断只保留系统控件的技术属性;资源名和类名也限制字符与长度,不接纳屏上文字。 */
+/** Lock-screen recognition diagnostics keep only technical attributes of system controls; resource names and class names are also limited in characters and length, and on-screen text is not admitted. */
 internal object KeyguardDiagnostics {
     fun name(value: CharSequence?): String = value?.toString().orEmpty().take(160).map { c ->
         if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "_.\$:/-") c else '_'

@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.chat.ui
 
 import org.junit.Rule
 import com.ganguydhrubo.aira.core.agent.AttachmentLines
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,56 +10,59 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AttachmentMessageTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
+
+    /** The attachment line prefix written by [AttachmentLines], so these tests do not depend on its exact wording. */
+    private val pfx = AttachmentLines.line("", "").removeSuffix("()")
 
     @Test fun photosAndFilesAreSplitOutOfTheWords() {
-        val text = "帮我看看这两张图和合同\n附件:/workspace/inbox/IMG_1.jpg(1.2 MB)\n附件:/workspace/inbox/租房合同（草稿）.pdf(48 KB)\n附件:/workspace/inbox/b.HEIC(900 KB)"
+        val text = "Take a look at these two pictures and the contract\n$pfx/workspace/inbox/IMG_1.jpg(1.2 MB)\n$pfx/workspace/inbox/Rental contract (draft).pdf(48 KB)\n$pfx/workspace/inbox/b.HEIC(900 KB)"
         val p = AttachmentMessage.parse(text)
-        assertEquals("帮我看看这两张图和合同", p.words)
+        assertEquals("Take a look at these two pictures and the contract", p.words)
         assertEquals(listOf("IMG_1.jpg", "b.HEIC"), p.photos.map { it.name })
         assertEquals(listOf("1.2 MB", "900 KB"), p.photos.map { it.size })
-        assertEquals(listOf(AttachmentMessage.Item("/workspace/inbox/租房合同（草稿）.pdf", "48 KB")), p.files)
+        assertEquals(listOf(AttachmentMessage.Item("/workspace/inbox/Rental contract (draft).pdf", "48 KB")), p.files)
         assertTrue(p.hasAttachments)
     }
 
-    /** 旧对话里存下的写法:名字里带括号、只有附件没有话、大小是字节。 */
+    /** The format saved in old conversations: names with parentheses, only attachments and no words, and sizes in bytes. */
     @Test fun oldMessagesParseTheSameWay() {
-        val p = AttachmentMessage.parse("附件:/workspace/inbox/报表 (1).csv(2 KB)\n附件:/workspace/inbox/x(512 B)")
+        val p = AttachmentMessage.parse("$pfx/workspace/inbox/Report (1).csv(2 KB)\n$pfx/workspace/inbox/x(512 B)")
         assertEquals("", p.words)
-        assertEquals(listOf("/workspace/inbox/报表 (1).csv", "/workspace/inbox/x"), p.files.map { it.path })
+        assertEquals(listOf("/workspace/inbox/Report (1).csv", "/workspace/inbox/x"), p.files.map { it.path })
         assertEquals(listOf("2 KB", "512 B"), p.files.map { it.size })
         assertTrue(p.photos.isEmpty())
     }
 
     @Test fun linesThatOnlyLookLikeAttachmentsStayInTheWords() {
-        for (t in listOf("附件:/etc/passwd(1 KB)", "附件:/workspace/inbox/a.pdf", "附件:/workspace/inbox/a.pdf(很大)", "看看附件:/workspace/inbox/a.pdf(1 KB)")) {
+        for (t in listOf("$pfx/etc/passwd(1 KB)", "$pfx/workspace/inbox/a.pdf", "$pfx/workspace/inbox/a.pdf(huge)", "Look at $pfx/workspace/inbox/a.pdf(1 KB)")) {
             val p = AttachmentMessage.parse(t)
             assertFalse(t, p.hasAttachments)
             assertEquals(t, p.words)
         }
-        assertEquals("普通的一句话", AttachmentMessage.parse("  普通的一句话 ").words)
+        assertEquals("An ordinary sentence", AttachmentMessage.parse("  An ordinary sentence ").words)
     }
 
     @Test fun composeWritesWhatParseReads() {
-        val text = AttachmentLines.compose("查一下", listOf("/workspace/inbox/a.png" to "3 KB", "/workspace/inbox/b.docx" to "1.0 MB"))
-        assertEquals("查一下\n附件:/workspace/inbox/a.png(3 KB)\n附件:/workspace/inbox/b.docx(1.0 MB)", text)
+        val text = AttachmentLines.compose("Look it up", listOf("/workspace/inbox/a.png" to "3 KB", "/workspace/inbox/b.docx" to "1.0 MB"))
+        assertEquals("Look it up\n$pfx/workspace/inbox/a.png(3 KB)\n$pfx/workspace/inbox/b.docx(1.0 MB)", text)
         val p = AttachmentMessage.parse(text)
-        assertEquals("查一下", p.words)
+        assertEquals("Look it up", p.words)
         assertEquals(1, p.photos.size)
         assertEquals(1, p.files.size)
-        assertEquals("附件:/workspace/inbox/a.png(3 KB)", AttachmentLines.compose("", listOf("/workspace/inbox/a.png" to "3 KB")))
-        // 交给任务的写法和以前一样
-        assertEquals(text, ChatViewModel.withAttachments("查一下", listOf("/workspace/inbox/a.png" to 3072L, "/workspace/inbox/b.docx" to 1024L * 1024)))
+        assertEquals("$pfx/workspace/inbox/a.png(3 KB)", AttachmentLines.compose("", listOf("/workspace/inbox/a.png" to "3 KB")))
+        // What is handed to the task is written the same as before
+        assertEquals(text, ChatViewModel.withAttachments("Look it up", listOf("/workspace/inbox/a.png" to 3072L, "/workspace/inbox/b.docx" to 1024L * 1024)))
     }
 
     @Test fun plainDropsThePathLines() {
-        assertEquals("查车次", AttachmentMessage.plain("查车次\n附件:/workspace/inbox/a.pdf(1 KB)"))
-        assertEquals("Photo", AttachmentMessage.plain("附件:/workspace/inbox/a.jpg(1 KB)"))
-        assertEquals("2 photos", AttachmentMessage.plain("附件:/workspace/inbox/a.jpg(1 KB)\n附件:/workspace/inbox/b.png(1 KB)"))
-        assertEquals("a.pdf", AttachmentMessage.plain("附件:/workspace/inbox/a.pdf(1 KB)"))
-        assertEquals("a.pdf and 2 more files", AttachmentMessage.plain("附件:/workspace/inbox/a.pdf(1 KB)\n附件:/workspace/inbox/b.zip(1 KB)"))
-        assertEquals("Photos and files", AttachmentMessage.plain("附件:/workspace/inbox/a.jpg(1 KB)\n附件:/workspace/inbox/b.zip(1 KB)"))
-        assertEquals("没有附件\n第二行", AttachmentMessage.plain("没有附件\n第二行"))
+        assertEquals("Check trains", AttachmentMessage.plain("Check trains\n$pfx/workspace/inbox/a.pdf(1 KB)"))
+        assertEquals("Photo", AttachmentMessage.plain("$pfx/workspace/inbox/a.jpg(1 KB)"))
+        assertEquals("2 photos", AttachmentMessage.plain("$pfx/workspace/inbox/a.jpg(1 KB)\n$pfx/workspace/inbox/b.png(1 KB)"))
+        assertEquals("a.pdf", AttachmentMessage.plain("$pfx/workspace/inbox/a.pdf(1 KB)"))
+        assertEquals("a.pdf and 2 more files", AttachmentMessage.plain("$pfx/workspace/inbox/a.pdf(1 KB)\n$pfx/workspace/inbox/b.zip(1 KB)"))
+        assertEquals("Photos and files", AttachmentMessage.plain("$pfx/workspace/inbox/a.jpg(1 KB)\n$pfx/workspace/inbox/b.zip(1 KB)"))
+        assertEquals("No attachment\nSecond line", AttachmentMessage.plain("No attachment\nSecond line"))
     }
 
     @Test fun gridColumnsByCount() {
@@ -72,8 +75,8 @@ class AttachmentMessageTest {
     }
 
     @Test fun badgeByExtension() {
-        assertEquals("PDF", FileBadge.text("合同.pdf"))
-        assertEquals("XLSX", FileBadge.text("表.xlsx"))
+        assertEquals("PDF", FileBadge.text("contract.pdf"))
+        assertEquals("XLSX", FileBadge.text("table.xlsx"))
         assertEquals("Files", FileBadge.text("README"))
         assertEquals(FileBadge.Kind.Pdf, FileBadge.kind("a.PDF"))
         assertEquals(FileBadge.Kind.Sheet, FileBadge.kind("a.csv"))
@@ -96,7 +99,7 @@ class AttachmentMessageTest {
         val full = AttachTray.toggle(items, photo(99))
         assertTrue(full.full)
         assertEquals(items, full.items)
-        // 取消一张后又能选
+        // After deselecting one, selecting is possible again
         items = AttachTray.toggle(items, photo(3)).items
         assertEquals(AttachTray.LIMIT - 1, items.size)
         assertNull(AttachTray.order(items, "content://m/3"))
@@ -109,7 +112,7 @@ class AttachmentMessageTest {
         assertEquals(AttachTray.LIMIT, items.size)
         assertEquals(listOf("content://m/0", "content://f/1"), items.take(2).map { it.uri })
         assertEquals(2, dropped)
-        // 照片的序号只数照片
+        // The photo number counts photos only
         assertEquals(2, AttachTray.order(items, "content://m/1"))
         assertNull(AttachTray.order(items, "content://f/1"))
         assertFalse(file.photo)

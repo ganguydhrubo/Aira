@@ -11,7 +11,7 @@ class WavTest {
     private fun ascii(b: ByteArray, off: Int) = String(b, off, 4, Charsets.US_ASCII)
 
     @Test
-    fun `一秒 16k 单声道编码出 44 字节头加 32000 字节数据`() {
+    fun `one second of 16k mono encodes to a 44-byte header plus 32000 bytes of data`() {
         val wav = Wav.encode(ShortArray(16000))
         assertEquals(44 + 32000, wav.size)
         val buf = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
@@ -31,13 +31,13 @@ class WavTest {
     }
 
     @Test
-    fun `采样按小端写入`() {
+    fun `samples are written little-endian`() {
         val wav = Wav.encode(shortArrayOf(0x0102, -2))
         assertArrayEquals(byteArrayOf(0x02, 0x01, 0xFE.toByte(), 0xFF.toByte()), wav.copyOfRange(44, 48))
     }
 
     @Test
-    fun `静音同长度且数据全零`() {
+    fun `silence has the same length and all-zero data`() {
         val wav = Wav.silence(1000)
         assertEquals(44 + 32000, wav.size)
         assertTrue(wav.drop(44).all { it == 0.toByte() })
@@ -50,7 +50,7 @@ class WavTest {
     }
 
     @Test
-    fun `解码跳过 data 之前的其他块`() {
+    fun `decoding skips other chunks before data`() {
         val wav = Wav.encode(shortArrayOf(7, -7))
         val extra = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
             .put("LIST".toByteArray(Charsets.US_ASCII)).putInt(4).put("INFO".toByteArray(Charsets.US_ASCII)).array()
@@ -59,7 +59,7 @@ class WavTest {
     }
 
     @Test
-    fun `data 块长度超出文件时读到文件末尾`() {
+    fun `when the data chunk length exceeds the file it reads to the end of the file`() {
         for (len in intArrayOf(Int.MAX_VALUE, -1, 1_000)) {
             val wav = Wav.encode(shortArrayOf(1, 2, 3))
             ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN).putInt(40, len)
@@ -68,12 +68,12 @@ class WavTest {
     }
 
     @Test
-    fun `其他块长度很大时不越界`() {
+    fun `a very large length in another chunk does not go out of bounds`() {
         val wav = Wav.encode(shortArrayOf(5))
         val junk = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
             .put("JUNK".toByteArray(Charsets.US_ASCII)).putInt(-8).array()
         val bad = wav.copyOfRange(0, 36) + junk + wav.copyOfRange(36, wav.size)
-        Wav.decode(bad)    // 不抛异常就行:找不到 data 块时按 44 字节头之后处理
+        Wav.decode(bad)    // Not throwing is enough: when no data chunk is found it is handled as the data after the 44-byte header
         assertArrayEquals(ShortArray(0), Wav.decode(ByteArray(10)))
     }
 }

@@ -55,13 +55,13 @@ import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 import kotlin.math.roundToInt
 
-/** 分组小标题:13 / 500,辅助文字色。 */
+/** Small group heading: 13 / 500, auxiliary text colour. */
 @Composable
 fun GroupLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.padding(top = 8.dp, bottom = 8.dp), style = AiraType.Label, color = AiraTheme.colors.ink3)
 }
 
-/** 分组下面的说明,和卡片里的文字对齐。 */
+/** Note below a group, aligned with the text in the card. */
 @Composable
 fun FooterNote(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     Text(
@@ -70,7 +70,7 @@ fun FooterNote(text: String, modifier: Modifier = Modifier, color: Color = Color
     )
 }
 
-/** 一行摘要 + 可展开的「详情」:默认只显示 [summary],点「详情」展开 [detail] 全文。间距由调用方用 [modifier] 给。 */
+/** A one-line summary plus an expandable "Details": by default only [summary] is shown, and tapping "Details" expands the full [detail]. The caller gives the spacing through [modifier]. */
 @Composable
 fun DetailNote(summary: String, detail: String, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -98,7 +98,7 @@ fun DetailNote(summary: String, detail: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 图标块的底色和图形色。默认中性;只有状态才上色。 */
+/** Background and glyph colours of the icon block. Neutral by default; only status gets colour. */
 enum class TileTone {
     Neutral, Accent, Ok, Warn, Bad;
 
@@ -112,13 +112,13 @@ enum class TileTone {
 }
 
 /**
- * 行左边的图标块:30dp、圆角 9,里面图形 18dp。
- * [brandTile] 非空时是自着色的品牌标:底色用它(两种模式一致),图形保留自身颜色。
+ * Icon block at the left of a row: 30dp, corner radius 9, glyph 18dp inside.
+ * When [brandTile] is non-null it is a self-coloured brand mark: the background uses it (the same in both modes) and the glyph keeps its own colour.
  */
 @Composable
 fun IconTile(icon: ImageVector, tone: TileTone = TileTone.Neutral, brandTile: Color? = null) {
     val (bg, fg) = if (brandTile != null) (brandTile to Color.Unspecified) else tone.colors(AiraTheme.colors)
-    // 简约列表:图标直接画,不垫底块;占位宽度不变,分隔线和文字仍对齐
+    // Simple list: the icon is drawn directly without a block behind it; the placeholder width is unchanged, so dividers and text still line up
     if (brandTile == null && LocalPlainList.current) {
         Box(Modifier.size(AiraSize.Tile), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(22.dp), tint = if (tone == TileTone.Neutral || tone == TileTone.Ok) AiraTheme.colors.ink else fg)
@@ -130,7 +130,7 @@ fun IconTile(icon: ImageVector, tone: TileTone = TileTone.Neutral, brandTile: Co
     }
 }
 
-/** 行与行之间的分隔线,从 [start] 画到右边;分组首行([first])不画。 */
+/** Divider between rows, drawn from [start] to the right; not drawn for the first row of a group ([first]). */
 private fun Modifier.topHairline(first: Boolean, start: Dp, color: Color): Modifier =
     if (first) this
     else drawBehind {
@@ -138,14 +138,14 @@ private fun Modifier.topHairline(first: Boolean, start: Dp, color: Color): Modif
         drawLine(color, Offset(start.toPx(), y), Offset(size.width, y), strokeWidth = 0.5.dp.toPx())
     }
 
-/** 有图标块时文字从这里开始:左边距 16 + 图标块 30 + 间距 14。 */
+/** Where text starts when there is an icon block: left padding 16 + icon block 30 + spacing 14. */
 private val TextStartWithIcon = 60.dp
 private val TextStartPlain = 16.dp
 
 /**
- * 列表行:左边图标块可选,中间标题和说明,右边是 [trailing](值、胶囊、开关、箭头)。
- * [detail] 是说明下面再一行的小字(如「上次结果」),颜色由 [detailColor] 定。
- * [first] 为分组首行时不画上分隔线;[onClick] 为空时整行不可点。
+ * List row: an optional icon block at the left, title and note in the middle, and [trailing] at the right (value, capsule, switch, arrow).
+ * [detail] is a small line under the note (such as "Last result"), its colour set by [detailColor].
+ * When [first] marks the first row of a group no top divider is drawn; when [onClick] is null the whole row is not clickable.
  */
 @Composable
 fun ListRow(
@@ -160,9 +160,9 @@ fun ListRow(
     detailColor: Color = Color.Unspecified,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    /** 标题最多几行,超出省略(列表里的长标题用 1)。 */
+    /** Maximum lines for the title, ellipsised beyond that (use 1 for long titles in lists). */
     titleMaxLines: Int = Int.MAX_VALUE,
-    /** 解释这一行是什么的说明:简约列表里收到卡片下面当脚注,别处照旧显示在标题下。 */
+    /** Note explaining what this row is: in the simple list it moves below the card as a footnote, elsewhere it still shows under the title. */
     note: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -188,7 +188,7 @@ fun ListRow(
             if (!sub.isNullOrEmpty()) Text(sub, Modifier.padding(top = 2.dp), style = AiraType.Caption, color = c.ink3)
             if (!detail.isNullOrEmpty()) Text(detail, Modifier.padding(top = 2.dp), style = AiraType.Hint, color = detailColor.takeOrElse { c.ink3 })
         }
-        // 行尾最多占标题旁可用宽度的一半出头:值再长也只省略值,标题不被挤没
+        // The row end takes at most a little over half the width available beside the title: however long the value, only the value is ellipsised and the title is not squeezed out
         Row(
             Modifier.trailingSlot(TrailingMaxFraction, RowGap),
             verticalAlignment = Alignment.CenterVertically,
@@ -198,15 +198,15 @@ fun ListRow(
     }
 }
 
-/** 行里图标块、标题、行尾之间的间距。 */
+/** Spacing between the icon block, title and row end in a row. */
 private val RowGap = 14.dp
 
-/** 行尾([ListRow] 的 trailing)最多占图标块以外宽度的比例。 */
+/** The most that the row end ([ListRow] trailing) takes, as a fraction of the width outside the icon block. */
 private const val TrailingMaxFraction = 0.52f
 
 /**
- * 行尾的位置:宽度不超过父布局给的最大宽度的 [fraction](宽度不受限时不管),有内容时前面空出 [gap],
- * 没内容时整块不占地方(和以前一样,标题一直排到行尾)。一次测量,不用子组合。
+ * Position of the row end: its width is at most [fraction] of the maximum width given by the parent layout (ignored when the width is unbounded), with [gap] left in front when there is content,
+ * and when there is no content the whole block takes no space (as before, the title is laid out to the row end). One measurement, no child composition.
  */
 private fun Modifier.trailingSlot(fraction: Float, gap: Dp) = layout { measurable, constraints ->
     val gapPx = gap.roundToPx()
@@ -221,7 +221,7 @@ private fun Modifier.trailingSlot(fraction: Float, gap: Dp) = layout { measurabl
 
 enum class ValueTone { Plain, Ok, Warn, Bad, Link }
 
-/** 行尾的值。放不下时省略,把位置先让给同一行尾的开关、箭头。 */
+/** Value at the row end. When it does not fit it is ellipsised, giving the space first to the switch or arrow at the same row end. */
 @Composable
 fun RowScope.RowValue(text: String, tone: ValueTone = ValueTone.Plain, modifier: Modifier = Modifier) {
     val c = AiraTheme.colors
@@ -230,7 +230,7 @@ fun RowScope.RowValue(text: String, tone: ValueTone = ValueTone.Plain, modifier:
         fontWeight = if (tone == ValueTone.Link) FontWeight.Medium else FontWeight.Normal,
         color = when (tone) {
             ValueTone.Plain -> c.ink3
-            // 简约列表里「正常」不上色,只有要你处理的才有颜色
+            // In the simple list "normal" is not coloured; only items that need you get a colour
             ValueTone.Ok -> if (LocalPlainList.current) c.ink3 else c.ok
             ValueTone.Warn -> c.warn
             ValueTone.Bad -> c.bad
@@ -241,13 +241,13 @@ fun RowScope.RowValue(text: String, tone: ValueTone = ValueTone.Plain, modifier:
     )
 }
 
-/** 行尾的小箭头:点进去还有一页。 */
+/** Small arrow at the row end: tapping goes into another page. */
 @Composable
 fun RowChevron() {
     DirectionalIcon(AiraIcons.Chevron, null, Modifier.size(AiraSize.SmallIcon), tint = AiraTheme.colors.ink3)
 }
 
-/** 单选行:左边圆圈,选中时实心强调色。分隔线从文字处开始。 */
+/** Single-choice row: a circle at the left, solid accent colour when selected. The divider starts at the text. */
 @Composable
 fun RadioRow(
     title: String,
@@ -257,10 +257,10 @@ fun RadioRow(
     first: Boolean = false,
     enabled: Boolean = true,
     titleStyle: TextStyle = AiraType.Body,
-    /** 标题下面的附加内容(例如能力小标签)。 */
+    /** Extra content under the title (for example small capability tags). */
     below: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
-    /** 这一项的说明:简约列表里只在选中时显示在卡片下面,别处显示在标题下。 */
+    /** Note for this item: in the simple list it shows under the card only when selected, elsewhere under the title. */
     note: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -290,7 +290,7 @@ fun RadioRow(
 private fun RadioMark(selected: Boolean, enabled: Boolean = true) {
     val c = AiraTheme.colors
     if (selected && enabled) {
-        // 简约列表里选中用正文色(和黑色开关一致),别处用强调色
+        // In the simple list the selected state uses the body colour (consistent with the black switch), elsewhere the accent colour
         val fill = if (LocalPlainList.current) c.ink else c.accent
         Box(Modifier.size(22.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
             Box(Modifier.size(10.dp).background(if (LocalPlainList.current) c.surface else c.onAccent, CircleShape))
@@ -301,9 +301,9 @@ private fun RadioMark(selected: Boolean, enabled: Boolean = true) {
 }
 
 /**
- * 卡片里的输入行:左边固定宽的标题,右边单行输入框(空时显示 [placeholder])。
- * [secret] 为真时按密码显示;[trailing] 放在输入框右边(例如「显示」)。
- * [onClear] 非空且输入框里有字时,在文字右边放一个清空按钮(和搜索框的叉同一套)。
+ * Input row in a card: a fixed-width title at the left, a single-line input box at the right (showing [placeholder] when empty).
+ * When [secret] is true it is shown as a password; [trailing] goes to the right of the input box (for example "Show").
+ * When [onClear] is non-null and the box has text, a clear button is placed at the right of the text (the same as the x of a search box).
  */
 @Composable
 fun InputRow(
@@ -346,8 +346,8 @@ fun InputRow(
 }
 
 /**
- * 卡片里和 [InputRow] 排成一列的选择行:左边同样宽的标题,现在选的值从输入框里文字的位置起排,行尾一个小箭头;
- * 点了由调用方弹出选择。同一张卡片里既有输入行又有选择行时用它,两种行的内容上下对齐。
+ * Choice row lined up in a column with [InputRow] in a card: a title of the same width at the left, the currently selected value starting at the position of the text in the input box, and a small arrow at the row end;
+ * tapping lets the caller pop up the choice. Use it when one card has both input rows and choice rows, so the content of both kinds of row lines up.
  */
 @Composable
 fun PickRow(
@@ -374,7 +374,7 @@ fun PickRow(
     }
 }
 
-/** 输入框末尾的叉:点一下清空。和搜索框的清空按钮同一套大小和颜色,只在有内容时由调用方放出来。 */
+/** The x at the end of the input box: tap once to clear. Same size and colour as the clear button of the search box, placed by the caller only when there is content. */
 @Composable
 fun FieldClearButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -386,7 +386,7 @@ fun FieldClearButton(description: String, onClick: () -> Unit, modifier: Modifie
     }
 }
 
-/** 卡片里自己排版的块之间的分隔线,从 [start] 画到右边。 */
+/** Divider between blocks laid out by hand in a card, drawn from [start] to the right. */
 @Composable
 fun Hairline(start: Dp = TextStartWithIcon) {
     Box(Modifier.fillMaxWidth().padding(start = start).height(0.5.dp).background(AiraTheme.colors.hair))

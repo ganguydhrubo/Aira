@@ -50,8 +50,8 @@ import java.util.Locale
 import com.ganguydhrubo.aira.settings.ui.models.Page
 
 /**
- * 设置 › 模型 › 声音模型:选服务商、模型、接口、音色、语速;打开朗读/自动朗读/主动说话。
- * 不在 [com.ganguydhrubo.aira.core.model.ModelRole] 里;和语音转写、图片模型一样独立。
+ * Settings > Models > Voice model: choose the provider, model, interface, voice and speed; turn on read-aloud / auto read-aloud / proactive speaking.
+ * It is not in [com.ganguydhrubo.aira.core.model.ModelRole]; like speech transcription and image models it is independent.
  */
 @Composable
 fun VoiceModelScreen(store: ProviderStore, onBack: () -> Unit, onOpenServices: (() -> Unit)? = null) {
@@ -202,7 +202,7 @@ internal fun VoiceModelContent(store: ProviderStore, settings: VoiceSettings, on
     }
 }
 
-/** 迁移后只选择目录里声明了 TTS 的模型;音色、语速、流式等使用偏好仍由 [VoiceSettings] 保存。 */
+/** After migration only models declared TTS in the catalog are chosen; usage preferences such as voice, speed and streaming are still saved by [VoiceSettings]. */
 @Composable
 private fun MigratedVoiceModelContent(
     voiceModels: VoiceModelEnvironment,
@@ -231,8 +231,8 @@ private fun MigratedVoiceModelContent(
 
     val previewScope = key(selection) { rememberCoroutineScope() }
 
-    // 音色面板里的试听:和「测试」共用 [player],同一时间只播一条(新的替换旧的);
-    // 面板关掉、换了模型、离开页面都停。合成和播放在 VoicePlayer 里挂起进行,不占主线程。
+    // Preview in the voice panel: shares [player] with "Test", only one is played at a time (a new one replaces the old);
+    // it stops when the panel is closed, the model is changed or the page is left. Synthesis and playback are suspended inside VoicePlayer and do not occupy the main thread.
     fun audition(voice: String, locale: Locale? = null) {
         val ref = selection ?: return
         val protocol = selectedModel?.tts?.protocol ?: return
@@ -250,7 +250,7 @@ private fun MigratedVoiceModelContent(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 失败原因已经在 player.state 里,页面底下的播放状态会显示
+                // The failure reason is already in player.state, and the playback state at the bottom of the page will show it
             }
         }
     }

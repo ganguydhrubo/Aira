@@ -57,16 +57,16 @@ class TaskAttachmentImportTest {
     @Test fun injectedLimitsRaiseAndLowerBothCaps() = runBlocking {
         val ws = temp.newFolder()
         val twoMiB = 2L shl 20
-        // 单文件上限收到 1 MiB 档:2 MiB 的文件被拒
+        // The single-file limit is set to the 1 MiB tier: a 2 MiB file is refused
         val lowered = AttachmentLimits(maxFileBytes = 1L shl 20, workspaceMaxBytes = Attachments.WORKSPACE_MAX)
         val refused = Attachments.importOne(ws, JVM_GATE, "a", { Attachments.MIN_FREE }, { 0 }, { bytes(twoMiB) }, limits = lowered)
         assertEquals(listOf(AttachmentFailure("a", AttachmentFailureReason.TOO_LARGE)), refused.failures)
-        // 放宽到 4 MiB 档后同一个文件放行
+        // After relaxing to the 4 MiB tier the same file is let through
         val raised = AttachmentLimits(maxFileBytes = 4L shl 20, workspaceMaxBytes = Attachments.WORKSPACE_MAX)
         val accepted = Attachments.importOne(ws, JVM_GATE, "a", { Attachments.MIN_FREE }, { 0 }, { bytes(twoMiB) }, limits = raised)
         assertEquals(listOf("/workspace/inbox/a" to twoMiB), accepted.added)
         assertTrue(accepted.failures.isEmpty())
-        // 工作区占用 5 GB:默认 4 GB 档拒绝,调到 8 GB 档放行
+        // The workspace takes 5 GB: the default 4 GB tier refuses, and raising to the 8 GB tier lets it through
         val overDefaultWorkspace = 5L shl 30
         val workspaceRefused = Attachments.importOne(ws, JVM_GATE, "b", { Attachments.MIN_FREE }, { overDefaultWorkspace }, { bytes(1) })
         assertEquals(AttachmentFailureReason.WORKSPACE_LIMIT, workspaceRefused.failures.single().reason)
@@ -93,8 +93,8 @@ class TaskAttachmentImportTest {
     @Test fun collisionNamesReferToTheRightBytesAndRefusedTasksRollBackOnlyTheirOwnCopies() = runBlocking {
         val ws = temp.newFolder()
         val inbox = File(ws, "inbox").apply { mkdir() }
-        val earlier = File(inbox, "清单.csv").apply { writeText("original") }
-        val items = listOf("A", "B").map { "清单.csv" to temp.newFile().apply { writeText(it) } }
+        val earlier = File(inbox, "list.csv").apply { writeText("original") }
+        val items = listOf("A", "B").map { "list.csv" to temp.newFile().apply { writeText(it) } }
         val tree = SandboxTree()
         val result = Attachments.withTaskFiles(items, ws, JVM_GATE, tree, { true }) { records ->
             records.map { (path, size) ->
@@ -104,7 +104,7 @@ class TaskAttachmentImportTest {
         }
         assertEquals(listOf("A", "B"), result)
         val before = inbox.list()!!.toSet()
-        assertEquals(setOf("清单.csv", "清单 (2).csv", "清单 (3).csv"), before)
+        assertEquals(setOf("list.csv", "list (2).csv", "list (3).csv"), before)
         val refused = runCatching {
             Attachments.withTaskFiles(items, ws, JVM_GATE, tree, { true }) { throw IOException("refused") }
         }.exceptionOrNull()

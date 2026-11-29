@@ -252,8 +252,8 @@ class VolcRealtimeSession internal constructor(
     }
 
     /**
-     * 前台的汇报:代码拼好的一句话原样念出(和开场白同一条路),排队由服务端管。
-     * 交出去之后开播的那段回复播完才算说完;在那之前用户开口、回复被取消或通话断了,都算没说完。
+     * The front desk's report: a sentence assembled by code is read out as it is (the same route as the opening line), with queueing managed by the server.
+     * It counts as fully said only once the reply that starts playing after it is handed over finishes playing; if before that the user speaks, the reply is cancelled or the call drops, it all counts as not fully said.
      */
     @Synchronized override fun sendNotice(text: String, ended: (spoken: Boolean) -> Unit): Boolean {
         if (phase != Phase.ACTIVE || text.isBlank() || text.length > VolcRealtimeProtocol.MAX_TOOL_RESULT_CHARS) return false
@@ -264,9 +264,9 @@ class VolcRealtimeSession internal constructor(
     }
 
     /**
-     * 给模型的提示,由它转述:能加 system 文字项的实时协议加一项再请它回话,说没说完和汇报一样跟踪。
-     * 双工对话协议能交给模型的文字只有照念的 speech_text_buffer,没有让模型接着回话的文字输入:返回 false
-     * (电话前台据此改让模型再请示去取回复,见 [PhoneDesk.canCue])。
+     * A hint for the model, to be retold by it: a real-time protocol that can add a system text item adds one and then asks it to reply, and whether it was fully said is tracked the same way as a report.
+     * A duplex dialogue protocol can hand the model only the speech_text_buffer that is read out as it is, and has no text input that lets the model carry on replying: returns false
+     * (the call front desk then makes the model ask again to fetch the reply, see [PhoneDesk.canCue]).
      */
     @Synchronized override fun sendCue(text: String, ended: (spoken: Boolean) -> Unit): Boolean {
         if (!openAi || phase != Phase.ACTIVE || text.isBlank() || text.length > VolcRealtimeProtocol.MAX_TOOL_RESULT_CHARS) return false
@@ -276,13 +276,13 @@ class VolcRealtimeSession internal constructor(
         return true
     }
 
-    /** 只当背景的提示:能加 system 文字项的实时协议加一项,不请它开口;双工对话协议没有这种输入,返回 false。 */
+    /** A hint only as background: a real-time protocol that can add a system text item adds one without asking it to speak; a duplex dialogue protocol has no such input and returns false. */
     @Synchronized override fun sendContext(text: String): Boolean {
         if (!openAi || phase != Phase.ACTIVE || text.isBlank() || text.length > VolcRealtimeProtocol.MAX_TOOL_RESULT_CHARS) return false
         return send(OpenAiCallProtocol.systemNote(text))
     }
 
-    /** 未确认播完的汇报;只认服务端明确关联的回复,不把下一段音频猜成自己的。 */
+    /** A report not confirmed as fully played; only a reply the server explicitly associates is accepted, and the next piece of audio is not guessed to be its own. */
     private class PendingNotice(val id: String, val ended: (Boolean) -> Unit) {
         var responseId: String? = null
         var playing = false
@@ -294,7 +294,7 @@ class VolcRealtimeSession internal constructor(
     private fun trackNotice(id: String, ended: (Boolean) -> Unit) {
         val pending = PendingNotice(id, ended)
         notices.addLast(pending)
-        // 可选关联字段缺失、或关联后一直不开播时,交回上层写回会话,不堵住后续汇报。
+        // When an optional association field is missing, or playback never starts after association, hand it back to the upper layer to write back into the conversation, and do not block later reports.
         pending.timeout = cleanupScope.launch {
             while (true) {
                 delay(noticeMatchTimeoutMs)
@@ -337,7 +337,7 @@ class VolcRealtimeSession internal constructor(
         pending.ended(spoken)
     }
 
-    /** 用户开口、回复被取消、通话断了:交出去的汇报都算没说完。 */
+    /** The user speaks, the reply is cancelled or the call drops: the reports handed over all count as not fully said. */
     private fun cutNotices() {
         while (notices.isNotEmpty()) finishNotice(notices.first(), false)
     }
@@ -579,7 +579,7 @@ class VolcRealtimeSession internal constructor(
                 } else publish(VolcRealtimeEvent.Audio(pcm))
             }
             VolcRealtimeProtocol.AUDIO_DONE -> if (!isRetiredResponse(responseId)) {
-                // 匿名结束仍按原规则处理播放,但不能证明某条汇报已经播完。
+                // An anonymous end is still processed per the original rule for playback, but cannot prove that some report finished playing.
                 if (!openAi) noticeResponseDone(responseId, completed = true)
                 if (audioActive && (responseId == null || responseId == audioId || audioId == null)) {
                     audioActive = false

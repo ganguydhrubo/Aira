@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.ui
 
 import com.ganguydhrubo.aira.core.assembly.knownTools
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.i18n.ResFileTexts
 import com.ganguydhrubo.aira.i18n.UiText
 import com.ganguydhrubo.aira.i18n.tr
@@ -11,9 +11,9 @@ import org.junit.Rule
 import org.junit.Test
 
 class ToolLabelsTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
-    /** 每个声明了 label 的工具都有界面文字,中文和声明一字不差;英文另有一份。 */
+    /** Every tool that declares a label has UI text, and it matches the declaration exactly; the other languages have their own copy. */
     @Test
     fun everyDeclaredLabelIsLocalized() {
         val tools = knownTools()
@@ -22,7 +22,7 @@ class ToolLabelsTest {
         assertTrue(declared.size > 40)
         for ((name, label) in declared) {
             assertTrue("$name: $label", label in ToolLabels.TOOL_LABELS)
-            // the declared (Chinese) label is shown through its UI text, now English
+            // the declared label is shown through its UI text
             assertEquals(name, tr(ToolLabels.TOOL_LABELS.getValue(label)), labels.label(name))
         }
         UiText.source = ResFileTexts.english
@@ -32,7 +32,7 @@ class ToolLabelsTest {
         assertEquals("Copy device file", labels.label("copy_device_file"))
     }
 
-    /** 没声明 label 的工具按工具名查界面文字;查不到才显示工具名本身。 */
+    /** A tool without a declared label looks up its UI text by tool name; only when none is found is the tool name itself shown. */
     @Test
     fun toolWithoutDeclaredLabelIsLocalizedByName() {
         val labels = ToolLabels(knownTools())

@@ -28,13 +28,13 @@ class PageBookmarksTest {
     @Test
     fun sameAddressMovesToTopOnce() {
         val b = store()
-        b.add("https://a.example.com/x", "旧"); now += 10
+        b.add("https://a.example.com/x", "Old"); now += 10
         b.add("https://b.example.com/", "B"); now += 10
-        b.add("https://a.example.com/x#section", "新")
+        b.add("https://a.example.com/x#section", "New")
         val list = b.entries.value
         assertEquals(2, list.size)
         assertEquals("https://a.example.com/x#section", list[0].url)
-        assertEquals("新", list[0].title)
+        assertEquals("New", list[0].title)
     }
 
     @Test
@@ -71,24 +71,24 @@ class PageBookmarksTest {
     fun renameChangesTitle() {
         val b = store()
         b.add("https://a.example.com/", "A")
-        b.rename("https://a.example.com/", "  新标题 ")
-        assertEquals("新标题", b.entries.value.single().title)
+        b.rename("https://a.example.com/", "  New title ")
+        assertEquals("New title", b.entries.value.single().title)
         b.rename("https://a.example.com/", "   ")
-        assertEquals("新标题", b.entries.value.single().title)
+        assertEquals("New title", b.entries.value.single().title)
     }
 
     @Test
     fun userRenamedTitlesSurvivePageRetitleAndRestart() {
         val b = store()
         b.add("https://a.example.com/", "A")
-        b.rename("https://a.example.com/", "买鞋")
-        b.retitle("https://a.example.com/", "商品详情")
-        assertEquals("买鞋", b.entries.value.single().title)
+        b.rename("https://a.example.com/", "Buy shoes")
+        b.retitle("https://a.example.com/", "Product details")
+        assertEquals("Buy shoes", b.entries.value.single().title)
         val reloaded = store()
-        assertEquals("买鞋", reloaded.entries.value.single().title)
+        assertEquals("Buy shoes", reloaded.entries.value.single().title)
         assertTrue(reloaded.entries.value.single().edited)
-        reloaded.retitle("https://a.example.com/", "又变了")
-        assertEquals("买鞋", reloaded.entries.value.single().title)
+        reloaded.retitle("https://a.example.com/", "Changed again")
+        assertEquals("Buy shoes", reloaded.entries.value.single().title)
     }
 
     @Test

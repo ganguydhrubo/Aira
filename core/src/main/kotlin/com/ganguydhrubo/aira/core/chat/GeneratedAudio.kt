@@ -1,9 +1,9 @@
 package com.ganguydhrubo.aira.core.chat
 
 /**
- * 一轮对话里 Aira 生成并留在工作区的一段音频。路径是沙箱路径 `/workspace/out/audio/…`；
- * [durationMs] 读不出来时为 null；[text] 是当时合成的稿子（只给界面看）；[atMs] 是生成时刻。
- * 只记路径，不把音频字节存进对话文件。
+ * An audio clip that Aira generated in one conversation turn and left in the workspace. The path is a sandbox path `/workspace/out/audio/...`;
+ * [durationMs] is null when it cannot be read; [text] is the script synthesised at that time (shown only in the UI); [atMs] is the time of generation.
+ * Only the path is recorded, and the audio bytes are not stored in the conversation file.
  */
 data class GeneratedAudio(
     val path: String,

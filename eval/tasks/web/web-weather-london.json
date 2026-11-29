@@ -1,0 +1,19 @@
+{
+  "id": "web-weather-london",
+  "goal": "Look up tomorrow's weather in London and tell me the high and low temperature",
+  "apps": [],
+  "category": "read",
+  "partition": "tune",
+  "channel": "web",
+  "requires": [],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_regex",
+      "pattern": "-?\\d+\\s*(°|degrees)"
+    }
+  ],
+  "maxSteps": 25,
+  "timeoutSec": 360,
+  "note": "Never touches the virtual display; web_read_page reads the result and it passes the check"
+}

@@ -7,23 +7,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 前台写进会话的轮次重读出来:前台的一问一答带着它派出的任务,汇报是一句正常的回话,不是失败。 */
+/** A turn the foreground wrote into the conversation, read back: the foreground question and answer carry the tasks it dispatched, and a report is an ordinary reply, not a failure. */
 class ChatReduceDeskReportTest {
     @Test fun deskReportRowRendersAsAReply() {
-        val exchange = ChatReduce.fromTurn(Turn(userText = "", outcome = "订票：办好了：明早 8 点", status = DeskNotifier.STATUS))
+        val exchange = ChatReduce.fromTurn(Turn(userText = "", outcome = "Book tickets: done: 8 am tomorrow", status = DeskNotifier.STATUS))
         val status = exchange.status
-        assertTrue("desk_report 不能显示成失败: $status", status is ExchangeStatus.Done)
-        assertEquals("订票：办好了：明早 8 点", (status as ExchangeStatus.Done).answer)
+        assertTrue("desk_report must not be shown as a failure: $status", status is ExchangeStatus.Done)
+        assertEquals("Book tickets: done: 8 am tomorrow", (status as ExchangeStatus.Done).answer)
         assertEquals("", exchange.goal)
-        // 画成一句前台回话
-        assertEquals("订票：办好了：明早 8 点", exchange.deskReply)
+        // Drawn as one foreground reply
+        assertEquals("Book tickets: done: 8 am tomorrow", exchange.deskReply)
     }
 
     @Test fun deskTurnRestoresBubbleReplyAndCards() {
-        val ex = ChatReduce.fromTurn(Turn("帮我订日料,再查汇率", "好,两件都交给后面了。", DeskTurn.STATUS, runId = "desk:1",
+        val ex = ChatReduce.fromTurn(Turn("Book Japanese food, and check the exchange rate", "OK, both are handed over to the back.", DeskTurn.STATUS, runId = "desk:1",
             deskTasks = listOf("c1", "c2")))
-        assertEquals("帮我订日料,再查汇率", ex.goal)
-        assertEquals("好,两件都交给后面了。", ex.deskReply)
+        assertEquals("Book Japanese food, and check the exchange rate", ex.goal)
+        assertEquals("OK, both are handed over to the back.", ex.deskReply)
         assertEquals(listOf("c1", "c2"), ex.deskTasks)
         assertTrue(ex.status is ExchangeStatus.Done)
         assertEquals("desk:1", ex.runId)
@@ -32,18 +32,18 @@ class ChatReduceDeskReportTest {
 
     @Test fun restoredDeskRowsKeepOrderAndNoEmptyDoneBubble() {
         val turns = listOf(
-            Turn("帮我订日料", "好,我让后面去订。", DeskTurn.STATUS, runId = "desk:1", deskTasks = listOf("c1")),
-            // 只派了单、前台一句话没说(通话里常见):只有用户气泡,不画空的「完成」
-            Turn("顺便查汇率", "", DeskTurn.STATUS, deskTasks = listOf("c2")),
-            Turn("", "订日料:办好了", DeskTurn.REPORT_STATUS, deskTasks = listOf("c1")),
-            Turn("谢谢", "不客气。", DeskTurn.STATUS, runId = "desk:3"),
+            Turn("Book Japanese food", "OK, I will have the back book it.", DeskTurn.STATUS, runId = "desk:1", deskTasks = listOf("c1")),
+            // Only dispatched tasks and the foreground said nothing (common in calls): there is only the user bubble, and no empty "Done" is drawn
+            Turn("Also check the exchange rate", "", DeskTurn.STATUS, deskTasks = listOf("c2")),
+            Turn("", "Book Japanese food: done", DeskTurn.REPORT_STATUS, deskTasks = listOf("c1")),
+            Turn("Thanks", "You are welcome.", DeskTurn.STATUS, runId = "desk:3"),
         )
         val exchanges = turns.map(ChatReduce::fromTurn)
-        assertEquals(listOf("好,我让后面去订。", "", "订日料:办好了", "不客气。"), exchanges.map { it.deskReply })
+        assertEquals(listOf("OK, I will have the back book it.", "", "Book Japanese food: done", "You are welcome."), exchanges.map { it.deskReply })
         assertTrue(exchanges.all { it.status is ExchangeStatus.Done })
         assertTrue(deskReplyShown(exchanges[0]))
         assertTrue(!deskReplyShown(exchanges[1]))
-        // 汇报那一行指的是派过的那件,不算新派(「这个对话里的事」不重复列);对话里不夹任务卡片
+        // The report line refers to the task that was dispatched and does not count as a new dispatch (it is not listed twice under "Tasks in this conversation"); no task card is mixed into the conversation
         assertEquals(emptyList<String>(), exchanges[2].deskCards)
         assertEquals("c1", exchanges[2].deskRef)
         assertEquals(

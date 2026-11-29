@@ -3,25 +3,25 @@ package com.ganguydhrubo.aira.settings
 import android.app.NotificationManager
 import com.ganguydhrubo.aira.task.TaskService
 
-/** 一个通知频道现在的样子(只看系统里的重要程度)。 */
+/** What a notification channel looks like now (looking only at the system importance). */
 enum class ChannelLevel {
-    /** 频道被关掉了(或总开关关着)。 */
+    /** The channel is turned off (or the master switch is off). */
     Off,
-    /** 会在屏幕上弹出。 */
+    /** Will pop up on the screen. */
     HeadsUp,
-    /** 只安静地进通知栏。 */
+    /** Only goes quietly into the notification shade. */
     Quiet,
 }
 
-/** 通知页里一个频道的一行:[warn] 为真表示和期望不一致(该弹出的没弹出),要标出来。 */
+/** One row for a channel on the notifications page: [warn] true means it does not match the expectation (should pop up but does not), and it needs to be marked. */
 data class ChannelRow(val channelId: String, val level: ChannelLevel, val warn: Boolean)
 
-/** 通知的总体情况,显示在设置里「通知」一行的右侧。 */
+/** The overall state of notifications, shown on the right of the "Notifications" row in settings. */
 sealed interface NotificationSummary {
     data object Normal : NotificationSummary
-    /** [count] 个频道该弹出却没弹出。 */
+    /** [count] channels should pop up but do not. */
     data class Lowered(val count: Int) : NotificationSummary
-    /** App 的通知总开关关着。 */
+    /** The app's master notification switch is off. */
     data object AllOff : NotificationSummary
 }
 
@@ -34,9 +34,9 @@ data class NotificationOverview(
 ) {
     companion object {
         /**
-         * 由总开关和三个频道的重要程度得出每行状态和总体状态。重要程度为空表示频道还没建,按建立时的级别算。
-         * 「需要你处理」「任务结果」应当弹出,不是「会弹出」就标警告(已关闭也算);「任务进度」安静或关闭都不影响任务,不标。
-         * 总开关关着时三行都是「已关闭」、不标警告(问题在总开关)。
+         * Works out each row's status and the overall status from the master switch and the importance of the three channels. A null importance means the channel is not created yet, so the level it is created with is used.
+         * "Needs your attention" and "Task results" should pop up; anything other than "will pop up" is flagged with a warning (turned off counts too); "Task progress" being quiet or off does not affect tasks, so it is not flagged.
+         * When the master switch is off, all three rows are "turned off" and not flagged (the problem is the master switch).
          */
         fun of(appAllowed: Boolean, attention: Int?, result: Int?, progress: Int?): NotificationOverview {
             fun row(id: String, importance: Int?, shouldPopUp: Boolean): ChannelRow {

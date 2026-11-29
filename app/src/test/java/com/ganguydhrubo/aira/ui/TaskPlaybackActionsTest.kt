@@ -2,7 +2,7 @@ package com.ganguydhrubo.aira.ui
 
 import com.ganguydhrubo.aira.core.run.record.PlaybackMark
 import com.ganguydhrubo.aira.core.run.record.RunEvent
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -14,22 +14,22 @@ import com.ganguydhrubo.aira.task.ui.TaskReportViewModel
 import com.ganguydhrubo.aira.task.ui.replaySwipeDirection
 
 class TaskPlaybackActionsTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     @get:Rule val tmp = TemporaryFolder()
     private val store by lazy { RunStore(tmp.root, { null }, 30, { 1_760_000_000_000L }) { it } }
 
     private fun report(events: List<RunEvent>, images: Map<Int, String>): TaskReport {
-        val h = store.open("查询帖子")
+        val h = store.open("Look up posts")
         images.forEach { (id, content) ->
             h.media(id, content.toByteArray())
-            // 此处测试已保存记录的回放，不以瞬间灌入截图触发有界写盘队列的丢帧策略。
+            // Here we test replay of a saved record, and do not flood in screenshots instantly, to avoid triggering the frame-drop policy of the bounded disk-write queue.
             val deadline = System.nanoTime() + 2_000_000_000L
             while (store.screen(h.runId, id) == null && System.nanoTime() < deadline) Thread.sleep(1)
             assertNotNull("fixture frame $id was not persisted", store.screen(h.runId, id))
         }
         events.forEach(h::event)
-        h.event(RunEvent.TaskEnded(99, "succeeded", "推荐这篇帖子：城市散步地图与路线推荐"))
+        h.event(RunEvent.TaskEnded(99, "succeeded", "Recommended this post: city walking map and route recommendations"))
         h.close()
         return TaskReportViewModel(store, h.runId).load()!!
     }
@@ -37,11 +37,11 @@ class TaskPlaybackActionsTest {
     @Test fun openingPostThenImmediatelyReturningPreservesDetailAndEvidenceNavigation() {
         val r = report(listOf(
             RunEvent.TaskPlayback(1, 10, "phone_tap", "open", 22, 23, PlaybackMark("tap", 253, 765)),
-            RunEvent.Observed(2, 10, "城市散步地图与路线推荐", id = 9),
+            RunEvent.Observed(2, 10, "City walking map and route recommendations", id = 9),
             RunEvent.Activity(3, 10, "act", "phone_tap", obsIds = listOf(9), callId = "open"),
             RunEvent.TaskPlayback(4, 11, "phone_back", "back", 25, 26),
         ), mapOf(22 to "list", 23 to "post detail", 25 to "post detail", 26 to "list"))
-        // 两个列表之间必须能停在帖子详情，不能只断言有点击标记。
+        // It must be possible to stop on the post detail between the two lists, not merely assert that a tap marker exists.
         assertEquals(listOf(22, 23, 25, 26), r.frames.map { it.frame.screenshotId })
         assertEquals("tap", r.frames.first().mark?.kind)
         assertTrue(r.frames.drop(1).all { it.mark == null })
@@ -138,7 +138,7 @@ class TaskPlaybackActionsTest {
 
     @Test fun errorsUseKnownTranslationThenMessageThenCodeAndTolerateTruncation() {
         assertEquals("Error: Text didn’t go in", RunTimelineViewModel.failureLabel("""{"ok":false,"error":"action_not_applied","message":"truncated"""))
-        assertEquals("Error: 连接已经断开", RunTimelineViewModel.failureLabel("""{"ok":false,"error":"custom_failure","message":"连接已经断开"}"""))
+        assertEquals("Error: Connection already closed", RunTimelineViewModel.failureLabel("""{"ok":false,"error":"custom_failure","message":"Connection already closed"}"""))
         assertEquals("Error: custom_failure", RunTimelineViewModel.failureLabel("""{"ok":false,"error":"custom_failure"}"""))
         assertNull(RunTimelineViewModel.failureLabel("""{"ok":true,"nested":{"ok":false,"error":"custom_failure"}}"""))
         assertNull(RunTimelineViewModel.failureLabel("broken record"))

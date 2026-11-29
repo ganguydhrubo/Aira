@@ -1,75 +1,75 @@
 package com.ganguydhrubo.aira.core.action
 
-/** 子步画面怎么存:交给调用方(模型单步按自己的顺序存)、界面变了才当场存、不存。 */
+/** How sub-step screens are stored: handed to the caller (a single model step stores in its own order), stored on the spot only when the screen changed, or not stored. */
 enum class Frames { Caller, WhenChanged, None }
 
-/** 被拦下时的说明写给谁看:模型(中文说明、确认流程)、页面脚本(脚本拿到的错误)、调用方自己按代码说明。 */
+/** Who the explanation for a blocked call is written for: the model (explanation and confirmation flow), the page script (the error the script receives), or the caller itself explains by code. */
 enum class RefusalStyle { Model, Script, Code }
 
 /**
- * 一种来源和别的来源有意不同的地方,只在这里写;执行顺序本身对所有来源都一样。
- * [source] 是运行记录里的 source。
+ * Where one origin deliberately differs from the others is written only here; the execution order itself is the same for every origin.
+ * [source] is the source in the run record.
  */
 data class OriginPolicy(
     val source: String,
-    /** 能用用户的同意放行付款;其余来源碰到付款就停,交还模型,从不假设用户同意过。 */
+    /** Can let payments through with the user's consent; any other origin stops at a payment and hands back to the model, never assuming the user consented. */
     val usesGrant: Boolean,
-    /** 没配确认关卡时也判不可逆:子步命中就停,不靠关卡。 */
+    /** Also judges irreversibility when no confirmation gate is configured: a sub-step that hits stops, without relying on the gate. */
     val judgeWithoutGate: Boolean,
-    /** 找不到点在哪个元素上:true 不执行;false 放行但留痕。 */
+    /** The element tapped cannot be found: true means do not execute; false means let through but leave a trace. */
     val refuseUnresolved: Boolean,
-    /** 守卫一有提示就不执行(回放照路线做,任何异样都交还模型)。 */
+    /** Do not execute as soon as the guard gives a hint (replay follows the route, and any oddity is handed back to the model). */
     val stopOnGuardWarning: Boolean,
-    /** 调用方读屏之前刚等过锁屏关卡(回放要按等完之后的一屏核对),执行前不再等一次。 */
+    /** The caller just waited at the lock-screen gate before reading the screen (replay must check against the screen after the wait), so do not wait again before execution. */
     val gatedByCaller: Boolean,
-    /** 读只在所属的那次调用里计数,最多提醒、不叫停任务(页面脚本里的轮询读)。 */
+    /** Reads are counted only within the call they belong to; at most a reminder, never stopping the task (polling reads in a page script). */
     val isolatedReads: Boolean,
-    /** 不为 null 时:动作一旦开始就做完并记下(不可取消),最多等这么久。 */
+    /** When not null: once the action starts it is finished and recorded (not cancellable), waiting at most this long. */
     val actionCapMs: Long?,
     val frames: Frames,
-    /** 记路线要的目标元素与前后锚点(开着回放时)。 */
+    /** Records the target element and before/after anchors the route needs (when replay is on). */
     val routeTargets: Boolean,
-    /** 被确认关卡拦下的这次调用本身就是交给模型的结果,照常记进运行记录。 */
+    /** The call blocked by the confirmation gate is itself the result handed to the model, and is recorded in the run record as usual. */
     val recordsRefusal: Boolean,
     val refusals: RefusalStyle,
 )
 
-/** 一次动作从哪来;[step] 是它所在的循环轮次。 */
+/** Where an action comes from; [step] is the loop round it is in. */
 sealed interface Origin {
     val step: Int
     val policy: OriginPolicy
 
-    /** 模型的一次工具调用。 */
+    /** One tool call of the model. */
     data class Model(override val step: Int) : Origin {
         override val policy get() = MODEL
     }
 
-    /** do_steps 里的一步。 */
+    /** One step in do_steps. */
     data class Batch(override val step: Int) : Origin {
         override val policy get() = BATCH
     }
 
-    /** web_script 里的一个 `aira.*` 动作。 */
+    /** One `aira.*` action in web_script. */
     data class Script(override val step: Int) : Origin {
         override val policy get() = SCRIPT
     }
 
-    /** 经验回放的一步(不调模型)。 */
+    /** One step of experience replay (no model call). */
     data object Replay : Origin {
         override val step = 0
         override val policy get() = REPLAY
     }
 
-    /** MCP 服务端的低层工具调用；没有模型，但仍须经过同一执行入口。 */
+    /** A low-level tool call from the MCP server; there is no model, but it must still go through the same execution entry. */
     data class McpTool(override val step: Int) : Origin {
         override val policy get() = MCP_TOOL
     }
 
     companion object {
-        /** 一个页面脚本动作的上限:打开网址最多等 20 秒加载,再留余量等页面安静。 */
+        /** Cap for one page-script action: opening a URL waits at most 20 seconds to load, with some margin for the page to go quiet. */
         const val SCRIPT_ACTION_CAP_MS = 40_000L
 
-        // 只有模型单步能经用户同意放行付款;其余来源碰到付款就停下交还
+        // Only a single model step can let a payment through with the user's consent; any other origin stops at a payment and hands back
         private val MODEL = OriginPolicy(
             "model", usesGrant = true, judgeWithoutGate = false, refuseUnresolved = false, stopOnGuardWarning = false,
             gatedByCaller = false, isolatedReads = false, actionCapMs = null, frames = Frames.Caller, routeTargets = true,
@@ -80,13 +80,13 @@ sealed interface Origin {
             gatedByCaller = false, isolatedReads = false, actionCapMs = null, frames = Frames.WhenChanged, routeTargets = true,
             recordsRefusal = false, refusals = RefusalStyle.Code,
         )
-        // 脚本是网页上的一段程序,不能作为路线的一步回放
+        // A script is a program on a web page and cannot be replayed as a step of a route
         private val SCRIPT = OriginPolicy(
             "script", usesGrant = false, judgeWithoutGate = true, refuseUnresolved = true, stopOnGuardWarning = false,
             gatedByCaller = false, isolatedReads = true, actionCapMs = SCRIPT_ACTION_CAP_MS, frames = Frames.WhenChanged, routeTargets = false,
             recordsRefusal = false, refusals = RefusalStyle.Script,
         )
-        // 回放与模型单步一致:没配确认关卡时不判
+        // Replay is consistent with a single model step: without a confirmation gate nothing is judged
         private val REPLAY = OriginPolicy(
             "replay", usesGrant = false, judgeWithoutGate = false, refuseUnresolved = true, stopOnGuardWarning = true,
             gatedByCaller = true, isolatedReads = false, actionCapMs = null, frames = Frames.None, routeTargets = true,
@@ -100,5 +100,5 @@ sealed interface Origin {
     }
 }
 
-/** 动作的发起者。保留 Origin 作为旧调用方的名称；RunOrigin 只表示这次运行从哪来。 */
+/** The initiator of an action. Origin is kept as the name for old callers; RunOrigin only says where this run came from. */
 typealias Invoker = Origin

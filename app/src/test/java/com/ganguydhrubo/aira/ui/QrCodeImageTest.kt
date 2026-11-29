@@ -8,7 +8,7 @@ import org.junit.Test
 class QrCodeImageTest {
     @Test
     fun qrContainsDataAndQuietZone() {
-        val matrix = encodeQr("https://example.invalid/bind?value=微信")
+        val matrix = encodeQr("https://example.invalid/bind?value=hello")
         assertTrue(matrix.size >= 29)
         assertEquals(matrix.size % 4, 1)
         for (i in 0 until matrix.size) {

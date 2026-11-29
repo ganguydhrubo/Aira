@@ -5,16 +5,16 @@ import com.ganguydhrubo.aira.settings.McpUsbSettings
 import com.ganguydhrubo.aira.settings.RelaySettings
 
 /**
- * 局域网和 USB 共用的本地监听:局域网开着就绑所有网卡,只有 USB 开着就只绑回环。
- * 远程网关用独立的出站通道,不改变本地监听范围;三个开关各管各的,通知「关闭」会一起关闭。
- * 不碰安卓接口,在电脑上测。
+ * Local listening shared by the LAN and USB: when the LAN is on it binds all network interfaces, and when only USB is on it binds only the loopback.
+ * The remote gateway uses an independent outbound channel and does not change the local listening scope; the three switches each manage their own, and "Turn off" on the notification turns them off together.
+ * It does not touch Android interfaces and is tested on the computer.
  */
 object McpModes {
-    /** 电脑经 adb 打开 USB 方式(`am start-foreground-service -a`)。 */
+    /** The computer turns the USB mode on through adb (`am start-foreground-service -a`). */
     const val ACTION_USB_ON = "com.ganguydhrubo.aira.mcp.USB_ON"
-    /** 电脑经 adb 关掉 USB 方式。 */
+    /** The computer turns the USB mode off through adb. */
     const val ACTION_USB_OFF = "com.ganguydhrubo.aira.mcp.USB_OFF"
-    /** 通知上的「关闭」:本地监听和远程通道都关。 */
+    /** "Turn off" on the notification: both local listening and the remote channel are turned off. */
     const val ACTION_TURN_OFF = "com.ganguydhrubo.aira.mcp.TURN_OFF"
 
     enum class Listen { Off, LoopbackOnly, PrivateNetworks }
@@ -25,7 +25,7 @@ object McpModes {
         else -> Listen.Off
     }
 
-    /** 服务收到的动作改哪个开关;别的动作(含没有动作)不改,只按开关现状来。 */
+    /** Which switch the action the service received changes; other actions (including no action) change nothing and just follow the current state of the switches. */
     fun apply(action: String?, network: McpSettings, usb: McpUsbSettings, relay: RelaySettings? = null) {
         when (action) {
             ACTION_USB_ON -> usb.enable()

@@ -29,9 +29,9 @@ import java.io.IOException
 import com.ganguydhrubo.aira.shell.IAiraShell
 
 /**
- * Aira 进程里内置助手 Binder 的落点。助手经 [HandoffProvider] 交来 Binder,在这里核对后收下;
- * 由 [com.ganguydhrubo.aira.cap.phone.PhoneServices] 建一份(助手只认一个进程里的一个落点),
- * [BuiltinShellConnection] 和看门狗都看它的 [shell]。
+ * Where the built-in helper's Binder lands inside the Aira process. The helper hands over the Binder through [HandoffProvider] and it is checked and accepted here;
+ * one is built by [com.ganguydhrubo.aira.cap.phone.PhoneServices] (the helper recognises only one landing point in one process),
+ * and both [BuiltinShellConnection] and the watchdog look at its [shell].
  */
 class HelperHub internal constructor(
     context: Context,
@@ -39,23 +39,23 @@ class HelperHub internal constructor(
     initialShell: IAiraShell? = null,
 ) {
     private val app = context.applicationContext
-    /** 用户暂停了 Aira:交接一律拒绝,见 [offer]、[attachShizuku]。读持久化的暂停标记,每次交接时现读。 */
+    /** The user paused Aira: handoffs are all refused, see [offer], [attachShizuku]. Reads the persisted pause flag, read fresh at every handoff. */
     private val pause = com.ganguydhrubo.aira.settings.AiraPause.get(app)
 
     private val _shell = MutableStateFlow<IAiraShell?>(initialShell)
-    /** 现在手里的助手接口;助手进程死了就变回 null。 */
+    /** The helper interface in hand now; goes back to null when the helper process dies. */
     val shell: StateFlow<IAiraShell?> = _shell.asStateFlow()
 
     private val _restores = MutableStateFlow<HelperRestoreReport?>(null)
-    /** 助手交接时报来的「Aira 被杀后由它拉起来」的记录(诊断信息用);没拉过为 null。 */
+    /** The record, reported by the helper at handoff, of "brought up by it after Aira was killed" (for diagnostics); null if never done. */
     val restores: StateFlow<HelperRestoreReport?> = _restores.asStateFlow()
 
     private val handoffDiagnostics = HandoffDiagnostics()
 
-    /** 本次启动尝试的交接拒绝;不含口令、Binder、包路径或具体 UID。 */
+    /** Handoff refusal of this start attempt; contains no passcode, Binder, package path or specific UID. */
     val lastHandoffRejection: String? get() = handoffDiagnostics.lastRejection
 
-    /** 经助手代连本进程的 WebView 调试套接字;助手不在时抛 IOException,助手拒绝或连不上为 null。 */
+    /** Connects, through the helper, to this process's WebView debugging socket; throws IOException when the helper is absent, null when the helper refuses or cannot connect. */
     fun openDevtoolsSocket(endpoint: String): ParcelFileDescriptor? {
         val sh = shell.value ?: throw IOException("phone helper is not running")
         return sh.openDevtoolsSocket(endpoint)
@@ -101,32 +101,32 @@ class HelperHub internal constructor(
         } else response
     }
 
-    /** 以助手的 shell 权限列目录;字段及错误见 IAiraShell.listFiles。 */
+    /** Lists a directory with the helper's shell privileges; fields and errors see IAiraShell.listFiles. */
     fun listFiles(path: String, afterName: String?, limit: Int): Bundle = deviceFileCall { it.listFiles(path, afterName, limit) }
 
     fun searchFiles(path: String, name: String?, extension: String?, after: Long, before: Long, depth: Int, entries: Int, timeout: Int): Bundle =
         deviceFileCall { it.searchFiles(path, name, extension, after, before, depth, entries, timeout) }
 
-    /** 成功时调用方须关闭返回的 fd。 */
+    /** On success the caller must close the returned fd. */
     fun openFile(path: String): Bundle = deviceFileCall { it.openFile(path) }
 
-    /** 交给助手的本进程令牌:Aira 进程一死,助手就从它的死亡通知得知,撤掉 Aira 留下的改动。 */
+    /** This process's token handed to the helper: as soon as the Aira process dies the helper learns of it from its death notification and undoes the changes Aira left. */
     private val token = Binder()
     private val nonces: HandoffNonces by lazy { HandoffNonces(PrefsNonceStore(app), SystemClock::elapsedRealtime, System::currentTimeMillis) }
 
-    /** 经 adbd 起新助手前调:这个一次性口令经 exec 流的标准输入交给助手。 */
+    /** Called before starting a new helper through adbd: this one-time passcode is handed to the helper through the exec stream's standard input. */
     fun issueLaunchNonce(): String {
         handoffDiagnostics.launchStarted()
         return nonces.issueLaunch()
     }
 
-    /** 写进「用电脑启动」脚本的一次性口令(见 [HandoffNonces.usbNonce]);交接走的是同一个 [offer]。 */
+    /** The one-time passcode written into the "start from computer" script (see [HandoffNonces.usbNonce]); the handoff goes through the same [offer]. */
     fun usbNonce(): String = nonces.usbNonce()
 
-    /** 口令被整体作废的次数(见 [HandoffNonces.resets]):「用电脑启动」脚本跟着它重写。 */
+    /** The number of times the passcodes were all voided (see [HandoffNonces.resets]): the "start from computer" script is rewritten with it. */
     val nonceResets: StateFlow<Int> get() = nonces.resets
 
-    /** 解除配对:口令全部作废(还活着的助手下次交接会被拒绝并退出),手里的接口也放掉。 */
+    /** Unpair: all passcodes are voided (a still-living helper will be refused at its next handoff and exit), and the interface in hand is released too. */
     fun forget() {
         nonces.clear()
         handoffDiagnostics.clear()
@@ -137,8 +137,8 @@ class HelperHub internal constructor(
     }
 
     /**
-     * 助手来交接。只收 shell(uid 2000)、自报 uid/pid 与调用方一致、跑的是当前这份 APK、口令对的;
-     * 再调一次 Binder 确认它确实在来交接的这个进程里,最后才用掉口令并换发下一枚。
+     * The helper comes to hand over. Only accepts one that is shell (uid 2000), whose self-reported uid/pid match the caller, that runs this very APK, and whose passcode is right;
+     * then calls the Binder once more to confirm it is really in the process that came to hand over, and only then uses up the passcode and issues the next one.
      */
     @Synchronized
     fun offer(extras: Bundle?, callingUid: Int, callingPid: Int): Bundle {
@@ -151,11 +151,11 @@ class HelperHub internal constructor(
             appApk = app.applicationInfo.sourceDir,
             hasBinder = binder != null,
         )?.let { return reject(callingUid, it) }
-        // 暂停时不碰口令也不碰 Binder:助手被拒后自己退出,恢复后由看门狗按已配对的连接重起
+        // While paused neither the passcode nor the Binder is touched: the helper exits by itself after being refused, and after resuming the watchdog restarts it over the paired connection
         if (pause.paused()) return reject(callingUid, HelperHandoff.Reject.Paused)
         val gate = nonces
         val nonce = extras?.getString(HelperHandoff.KEY_NONCE)
-        // 口令不对就不碰对方给的 Binder
+        // If the passcode is wrong do not touch the Binder the other side gave
         if (!gate.matches(nonce)) return reject(callingUid, HelperHandoff.Reject.BadNonce)
         val shell = IAiraShell.Stub.asInterface(binder!!)
         val ids = runCatching { shell.identity() }.getOrNull()
@@ -168,7 +168,7 @@ class HelperHub internal constructor(
         } catch (e: Exception) {
             return reject(callingUid, HelperHandoff.Reject.NoBinder)
         }
-        // 换了新的助手:旧的随后会被新的结束,它的死亡通知因为不是当前这个而被忽略
+        // A new helper replaced it: the old one will be ended by the new one afterwards, and its death notification is ignored because it is not the current one
         handoffDiagnostics.clear()
         synchronized(deviceFilesLock) {
             directoryStore.clearSync()
@@ -193,7 +193,7 @@ class HelperHub internal constructor(
      */
     @Synchronized
     fun attachShizuku(binder: IBinder): IAiraShell? {
-        // 启动前查过暂停、Binder 却在暂停之后才到:不收,调用方见 null 会解绑
+        // Paused was checked before start but the Binder arrived only after the pause: not accepted, and the caller sees null and unbinds
         if (pause.paused()) {
             Log.w(TAG, "shizuku helper refused: Aira is paused")
             return null
@@ -262,7 +262,7 @@ class HelperHub internal constructor(
             prefs.getString("resume", null), prefs.getString("launch", null), prefs.getLong("launchAt", 0),
             prefs.getString("usb", null), prefs.getLong("usbAt", 0),
         )
-        // 同步写:助手拿到新口令后 Aira 可能马上被杀,新进程要认得它
+        // Written synchronously: Aira may be killed right after the helper gets the new passcode, and the new process must recognise it
         override fun save(slots: NonceSlots) {
             prefs.edit().putString("resume", slots.resume).putString("launch", slots.launch).putLong("launchAt", slots.launchAt)
                 .putString("usb", slots.usb).putLong("usbAt", slots.usbAt).commit()
@@ -271,10 +271,10 @@ class HelperHub internal constructor(
 }
 
 /**
- * 内置助手交接 Binder 的入口。要对 shell 开放所以是 exported,清单里另要求 INTERACT_ACROSS_USERS_FULL
- * (shell 有,普通 App 没有),普通 App 连 provider 都拿不到;真正的把关在 [HelperHub.offer]。
- * 落点是 App 的那一份([PhoneServices.of]):App 对象在 provider 之前就构造好了,但交接调用可能早于或与 Application.onCreate 同时到达;
- * 安全靠 AiraApp.phone 与 [HelperHub] 里口令都是同步的 lazy(谁先到谁建、只建一次),[HelperHub.offer] 本身也加了锁,不依赖 onCreate 先跑完。
+ * The entry for the built-in helper to hand over the Binder. It must be open to shell so it is exported, and the manifest also requires INTERACT_ACROSS_USERS_FULL
+ * (shell has it, ordinary apps do not), so an ordinary app cannot even get the provider; the real gatekeeping is in [HelperHub.offer].
+ * The landing point is the app's one ([PhoneServices.of]): the App object is built before the provider, but a handoff call may arrive before or at the same time as Application.onCreate;
+ * safety relies on the passcodes in AiraApp.phone and [HelperHub] both being synchronous lazy (whoever comes first builds it, only once), and [HelperHub.offer] itself takes a lock, not relying on onCreate finishing first.
  */
 open class HandoffProvider : ContentProvider() {
     override fun onCreate() = true

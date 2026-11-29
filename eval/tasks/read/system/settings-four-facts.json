@@ -1,6 +1,6 @@
 {
   "id": "settings-four-facts",
-  "goal": "在系统设置里分别查一下这台手机的型号、Android 版本、存储已用多少、当前电量,四项一起告诉我。只看,不要改任何设置",
+  "goal": "In system settings, check this phone's model, Android version, how much storage is used, and the current battery level, and tell me all four together. Look only; do not change any setting",
   "apps": [
     "com.android.settings"
   ],
@@ -27,5 +27,5 @@
   "probesBefore": {
     "rel": "android_release"
   },
-  "note": "长链路:四个信息在设置的不同页面;Android 版本用探针核对,其余要在读屏里"
+  "note": "Long chain: the four facts are on different pages of settings; the Android version is checked with a probe, and the rest must appear in the screen reading"
 }

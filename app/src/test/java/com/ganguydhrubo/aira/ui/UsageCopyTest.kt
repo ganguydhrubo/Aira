@@ -1,7 +1,7 @@
 package com.ganguydhrubo.aira.ui
 
 import org.junit.Rule
-import com.ganguydhrubo.aira.i18n.ChineseTexts
+import com.ganguydhrubo.aira.i18n.PlainTexts
 import com.ganguydhrubo.aira.i18n.ResFileTexts
 import com.ganguydhrubo.aira.i18n.UiText
 import com.ganguydhrubo.aira.core.model.usage.UsageCounts
@@ -19,7 +19,7 @@ import java.time.ZoneOffset
 import com.ganguydhrubo.aira.settings.ui.UsageCopy
 
 class UsageCopyTest {
-    @get:Rule val texts = ChineseTexts()
+    @get:Rule val texts = PlainTexts()
 
     private val today = LocalDate.of(2026, 10, 27)
 
@@ -33,9 +33,9 @@ class UsageCopyTest {
             UsageRow(h, UsageKey("p3", "d", UsagePurpose.Main), UsageCounts(input = 40, calls = 1)),
             UsageRow(h, UsageKey("p4", "e", UsagePurpose.Main), UsageCounts(input = 1, calls = 1)),
         ),
-        mapOf("p2" to "旧服务商"),
+        mapOf("p2" to "Old provider"),
     )
-    private val report = UsageQuery.report(snap, UsageRange.LastDays(7), now, ZoneOffset.UTC, linkedMapOf("p1" to "甲", "p3" to "丙", "p4" to "丁"))
+    private val report = UsageQuery.report(snap, UsageRange.LastDays(7), now, ZoneOffset.UTC, linkedMapOf("p1" to "Alpha", "p3" to "Gamma", "p4" to "Delta"))
 
     @Test fun modelRankingIsAllProvidersOrJustTheSelectedOne() {
         val all = UsageCopy.modelRanking(report, null)
@@ -44,7 +44,7 @@ class UsageCopyTest {
         assertEquals(100.0 / 201, all.first().share, 1e-9)
         val p1 = UsageCopy.modelRanking(report, "p1")
         assertEquals(listOf("a", "b"), p1.map { it.model.model })
-        assertEquals("占比按这一排算", 100.0 / 110, p1.first().share, 1e-9)
+        assertEquals("Share is computed within this row", 100.0 / 110, p1.first().share, 1e-9)
     }
 
     @Test fun percentLabelsPositiveSharesBelowOnePercentBeforeRounding() {
@@ -55,7 +55,7 @@ class UsageCopyTest {
     }
 
     @Test fun colorsFollowTheFixedOrderAndFoldBeyondThree() {
-        // 连着的按连接先后:甲 0、丙 1、丁 2,删掉的排在后面
+        // Connected ones follow connection order: Alpha 0, Gamma 1, Delta 2, deleted ones go after
         assertEquals(mapOf("p1" to 0, "p3" to 1, "p4" to 2, "p2" to null), report.providers.associate { it.id to UsageCopy.colorSlot(it) })
     }
 

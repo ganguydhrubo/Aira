@@ -20,14 +20,14 @@ import com.ganguydhrubo.aira.core.testing.SANDBOX_TOOLS
 import com.ganguydhrubo.aira.core.testing.WEB_TOOLS
 
 class SkillDrafterTest {
-    private val goal = "给『老妈』发『明天回家吃饭』"
-    private val answer = "已给老妈发了「明天回家吃饭」,聊天里显示已发送"
+    private val goal = "Send “Mom” the message “come home for dinner tomorrow”"
+    private val answer = "Sent “come home for dinner tomorrow” to Mom, and the chat shows it was delivered"
     private val tools = setOf("phone_launch_app", "phone_observe", "phone_tap", "phone_type_text", "phone_back", "finish", "hand_to_user")
 
-    private val observeJson = """{"ok":true,"currentApp":"com.tencent.mm","snapshotId":"s1","elements":[""" +
-        """{"ref":"@e1","role":"button","name":"搜索","center":{"x":1,"y":1}},""" +
-        """{"ref":"@e2","role":"text","name":"张三:晚上一起吃饭吗","center":{"x":1,"y":1}},""" +
-        """{"ref":"@e3","role":"item","name":"老妈","center":{"x":1,"y":1}}]}"""
+    private val observeJson = """{"ok":true,"currentApp":"org.telegram.messenger","snapshotId":"s1","elements":[""" +
+        """{"ref":"@e1","role":"button","name":"Search","center":{"x":1,"y":1}},""" +
+        """{"ref":"@e2","role":"text","name":"Sam: want to have dinner tonight?","center":{"x":1,"y":1}},""" +
+        """{"ref":"@e3","role":"item","name":"Mom","center":{"x":1,"y":1}}]}"""
 
     private fun runEvents(
         verdict: String = "pass",
@@ -41,40 +41,40 @@ class SkillDrafterTest {
             ev += RunEvent.ModelReply(++t, step, "", tool, args, null, null, null)
             ev += RunEvent.ToolResult(++t, step, tool, result, changed, null)
         }
-        act(1, "phone_launch_app", """{"package":"com.tencent.mm"}""")
+        act(1, "phone_launch_app", """{"package":"org.telegram.messenger"}""")
         ev += RunEvent.ModelReply(++t, 2, "", "phone_observe", "{}", null, null, null)
         ev += RunEvent.ToolResult(++t, 2, "phone_observe", observeJson, null, 1)
-        ev += com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 2, "com.tencent.mm", listOf("搜索", "张三:晚上一起吃饭吗", "老妈"))
+        ev += com.ganguydhrubo.aira.core.testing.legacyScreenText(++t, 2, "org.telegram.messenger", listOf("Search", "Sam: want to have dinner tonight?", "Mom"))
         val script = listOf(
             Triple("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""", true),
-            Triple("phone_type_text", """{"text":"老妈","ref":"@e1","snapshotId":"s1"}""", true),
+            Triple("phone_type_text", """{"text":"Mom","ref":"@e1","snapshotId":"s1"}""", true),
             Triple("phone_tap", """{"ref":"@e3","snapshotId":"s1"}""", true),
-            Triple("phone_type_text", """{"text":"明天回家吃饭"}""", true),
+            Triple("phone_type_text", """{"text":"come home for dinner tomorrow"}""", true),
             Triple("phone_tap", """{"x":900,"y":950}""", false),
         )
         script.take(actions - 1).forEachIndexed { i, (tool, args, changed) -> act(i + 3, tool, args, changed) }
         ev += extra
-        ev += RunEvent.Verifier(++t, verdict, """{"reason":"","checks":[{"criterion":"c","status":"met","quote":"明天回家吃饭"}]}""")
+        ev += RunEvent.Verifier(++t, verdict, """{"reason":"","checks":[{"criterion":"c","status":"met","quote":"come home for dinner tomorrow"}]}""")
         ev += RunEvent.TaskEnded(++t, outcome, "done")
         return ev
     }
 
     private fun md(
         name: String = "send-telegram-message",
-        description: String = "给指定联系人发一条微信消息",
-        apps: String = "com.tencent.mm",
+        description: String = "Send a Telegram message to a given contact",
+        apps: String = "org.telegram.messenger",
         body: String = "",
         drop: String? = null,
         updates: String? = null,
     ): String {
         val sections = listOf(
-            "## Entry" to "用 `phone_launch_app` 打开微信。",
-            "## Steps" to "1. 点搜索,用 `phone_type_text` 输入 老妈\n2. 输入 明天回家吃饭 后点发送$body",
-            "## Common mistakes" to "搜索结果里可能有同名群聊。",
-            "## Done when (proof)" to "聊天里出现刚发的消息,没有红色感叹号。",
-            "## When to stop and hand over" to "需要登录时用 `hand_to_user`。",
+            "## Entry" to "Open Telegram with `phone_launch_app`.",
+            "## Steps" to "1. Tap Search, then use `phone_type_text` to type Mom\n2. Type come home for dinner tomorrow and tap send$body",
+            "## Common mistakes" to "Search results may contain a group chat with the same name.",
+            "## Done when (proof)" to "The message you just sent shows in the chat, with no red exclamation mark.",
+            "## When to stop and hand over" to "Use `hand_to_user` when a login is needed.",
         ).filter { it.first != drop }
-        return "---\nname: $name\ndisplay: 发微信消息\ndescription: $description\napps: [$apps]\n" + updates?.let { "updates: $it\n" }.orEmpty() + "source: learned\nlearned_from: r1\n---\n" +
+        return "---\nname: $name\ndisplay: Send Telegram message\ndescription: $description\napps: [$apps]\n" + updates?.let { "updates: $it\n" }.orEmpty() + "source: learned\nlearned_from: r1\n---\n" +
             sections.joinToString("\n") { "${it.first}\n${it.second}" }
     }
 
@@ -97,7 +97,7 @@ class SkillDrafterTest {
         assertNull(Eligibility.check(runEvents(extra = listOf(RunEvent.Confirmation(50, "send", null, null, null, "approved"))), null, TOOLS, done = true))
         assertEquals("followed_personal_skill", Eligibility.check(runEvents(), "send-telegram-message", TOOLS, done = true))
         assertEquals("takeover_user_finished", Eligibility.check(runEvents(extra = listOf(RunEvent.Takeover(50, "payment", "user_finished", 10, 4))), null, TOOLS, done = true))
-        // 出错的动作不算步数
+        // An action with an error does not count as a step
         val withErrors = runEvents().map { e ->
             if (e is RunEvent.ToolResult && e.tool == "phone_tap") e.copy(resultJson = """{"ok":false,"error":"ref_expired"}""") else e
         }
@@ -107,13 +107,13 @@ class SkillDrafterTest {
     @Test fun digestOmitsTypedTextAndScreens() {
         val lines = ActionDigest.of(runEvents(), TOOLS)
         assertEquals(listOf("phone_launch_app", "phone_tap", "phone_type_text", "phone_tap", "phone_type_text", "phone_tap"), lines.map { it.tool })
-        assertEquals(listOf("com.tencent.mm", "搜索", "搜索", "老妈", null, null), lines.map { it.target })
-        assertTrue(lines.all { it.where == "com.tencent.mm" })
+        assertEquals(listOf("org.telegram.messenger", "Search", "Search", "Mom", null, null), lines.map { it.target })
+        assertTrue(lines.all { it.where == "org.telegram.messenger" })
         assertEquals(false, lines.last().changed)
         val text = ActionDigest.render(lines)
-        assertTrue(text.contains("<输入内容>"))
-        assertFalse(text.contains("明天回家吃饭"))
-        assertFalse(text.contains("张三"))
+        assertTrue(text.contains("<typed text>"))
+        assertFalse(text.contains("come home for dinner tomorrow"))
+        assertFalse(text.contains("Sam"))
         assertEquals(2, ActionDigest.of(runEvents(), TOOLS, maxLines = 2).size)
         val failed = ActionDigest.of(listOf(
             RunEvent.ModelReply(1, 1, "", "phone_tap", """{"x":1,"y":2}""", null, null, null),
@@ -124,9 +124,9 @@ class SkillDrafterTest {
 
     @Test fun goalLiteralsRedacted() {
         val d = draft(text(md())) as DraftResult.Draft
-        assertFalse(d.skill.markdown.contains("老妈"))
-        assertFalse(d.skill.markdown.contains("明天回家吃饭"))
-        assertTrue(d.skill.markdown.contains("输入 <参数>\n2. 输入 <参数> 后点发送"))
+        assertFalse(d.skill.markdown.contains("Mom"))
+        assertFalse(d.skill.markdown.contains("come home for dinner tomorrow"))
+        assertTrue(d.skill.markdown.contains("to type <param>\n2. Type <param> and tap send"))
         assertEquals(SkillStatus.pending, d.skill.status)
         assertEquals("r1", d.skill.learnedFrom)
         assertNull(d.isUpdateOf)
@@ -136,20 +136,20 @@ class SkillDrafterTest {
         val model = FakeModel(text(md()))
         draft(text(md()), model = model)
         val request = model.requests.single().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertFalse(request.contains("张三"))
-        assertFalse(request.contains("晚上一起吃饭"))
-        assertFalse(request.contains("老妈"))
-        assertFalse(request.contains("明天回家吃饭"))
-        assertTrue(request.contains("目标:给『<参数>』发『<参数>』"))
-        assertTrue(request.contains("<输入内容>"))
-        assertTrue(request.contains("tap 「搜索」"))
+        assertFalse(request.contains("Sam"))
+        assertFalse(request.contains("dinner tonight"))
+        assertFalse(request.contains("Mom"))
+        assertFalse(request.contains("come home for dinner tomorrow"))
+        assertTrue(request.contains("Goal: Send “<param>” the message “<param>”"))
+        assertTrue(request.contains("<typed text>"))
+        assertTrue(request.contains("tap \"Search\""))
         assertTrue(model.offeredTools.single().isEmpty())
     }
 
     @Test fun numbersFromTheRunNeverInDraft() {
         val ev = runEvents()
-        val model = FakeModel(text(md(body = "\n3. 核对 订单20241023001已提交,单号 20241023001,共 35元")))
-        val d = runBlocking { SkillDrafter(model).draft(DraftInput("r1", goal, "订单20241023001已提交", emptyList(), ev, tools, TOOLS), InMemoryPersonalSkills(), bundled) } as DraftResult.Draft
+        val model = FakeModel(text(md(body = "\n3. Check that order 20241023001 was submitted, order number 20241023001, total 35 dollars")))
+        val d = runBlocking { SkillDrafter(model).draft(DraftInput("r1", goal, "Order 20241023001 submitted", emptyList(), ev, tools, TOOLS), InMemoryPersonalSkills(), bundled) } as DraftResult.Draft
         assertFalse(d.skill.markdown.contains("20241023001"))
         assertFalse(d.skill.markdown.contains("35"))
         val request = model.requests.single().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString { it.text }
@@ -164,25 +164,25 @@ class SkillDrafterTest {
     }
 
     @Test fun interfaceNamesFromTheAnswerStayInTheDraft() {
-        // 回答里提到的页面名字正是做法本身:草稿里写到它不算照抄,照收
-        val model = FakeModel(text(md(body = "\n3. 进「关于手机」页看版本号")))
-        val r = runBlocking { SkillDrafter(model).draft(DraftInput("r1", goal, "版本号在「关于手机」页上", emptyList(), runEvents(), tools, TOOLS), InMemoryPersonalSkills(), bundled) }
-        assertTrue((r as DraftResult.Draft).skill.markdown.contains("关于手机"))
+        // The page name mentioned in the answer is the way of doing it itself: writing it in the draft is not copying, and it is accepted
+        val model = FakeModel(text(md(body = "\n3. Open the “About phone” page to see the version number")))
+        val r = runBlocking { SkillDrafter(model).draft(DraftInput("r1", goal, "The version number is on the “About phone” page", emptyList(), runEvents(), tools, TOOLS), InMemoryPersonalSkills(), bundled) }
+        assertTrue((r as DraftResult.Draft).skill.markdown.contains("About phone"))
     }
 
-    // 起草时把已有的个人技能(连同待确认的草稿)列给模型,是不是同一类事由它判断
+    // When drafting, the existing personal skills (with drafts awaiting confirmation) are listed to the model, which judges whether it is the same kind of thing
     @Test fun requestListsExistingSkillsAndDrafts() {
-        val store = InMemoryPersonalSkills(personalSkill("zhihu-collections", display = "查看知乎收藏夹列表", description = "数知乎收藏夹", status = SkillStatus.suspended))
-        store.putPending("d0", personalSkill("telegram-msg", display = "微信消息", description = "发微信"))
+        val store = InMemoryPersonalSkills(personalSkill("telegram-chats", display = "List Telegram chats", description = "Count the chats", status = SkillStatus.suspended))
+        store.putPending("d0", personalSkill("telegram-msg", display = "Telegram message", description = "Send a Telegram message"))
         val model = FakeModel(text(md()))
         draft(text(md()), existing = store, model = model)
         val request = model.requests.single().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(request, request.contains("- zhihu-collections(查看知乎收藏夹列表):数知乎收藏夹"))
-        assertTrue(request, request.contains("- telegram-msg(微信消息):发微信"))
+        assertTrue(request, request.contains("- telegram-chats(List Telegram chats):Count the chats"))
+        assertTrue(request, request.contains("- telegram-msg(Telegram message):Send a Telegram message"))
     }
 
     @Test fun modelMarkedUpdateOfExistingSkill() {
-        val mine = personalSkill("telegram-msg", display = "微信消息", status = SkillStatus.suspended)
+        val mine = personalSkill("telegram-msg", display = "Telegram message", status = SkillStatus.suspended)
         val d = draft(text("```markdown\n" + md(updates = "telegram-msg") + "\n```"), existing = InMemoryPersonalSkills(mine)) as DraftResult.Draft
         assertEquals("telegram-msg", d.isUpdateOf)
         assertEquals("telegram-msg", d.skill.name)
@@ -193,9 +193,9 @@ class SkillDrafterTest {
         assertFalse(d.skill.markdown.contains("updates:"))
     }
 
-    // 指向不存在的技能(或内置技能)的 updates 不算数:当作新的一份
+    // An updates pointing to a skill that does not exist (or a built-in skill) does not count: treated as a new one
     @Test fun bogusUpdatesTreatedAsNew() {
-        val mine = personalSkill("telegram-msg", display = "微信消息")
+        val mine = personalSkill("telegram-msg", display = "Telegram message")
         for (bogus in listOf("no-such-skill", "messaging")) {
             val d = draft(text(md(updates = bogus)), existing = InMemoryPersonalSkills(mine)) as DraftResult.Draft
             assertNull(d.isUpdateOf)
@@ -204,23 +204,23 @@ class SkillDrafterTest {
             assertNull(d.skill.replacesDraftOf)
             assertFalse(d.skill.markdown.contains("updates:"))
         }
-        // 没写 updates:名字再像也不替模型并进已有的
-        val d = draft(text(md()), existing = InMemoryPersonalSkills(personalSkill("telegram-msg", display = "微信消息", extraMeta = "apps: [com.tencent.mm]\n"))) as DraftResult.Draft
+        // No updates written: however similar the name, it is not merged into an existing one on the model's behalf
+        val d = draft(text(md()), existing = InMemoryPersonalSkills(personalSkill("telegram-msg", display = "Telegram message", extraMeta = "apps: [org.telegram.messenger]\n"))) as DraftResult.Draft
         assertNull(d.isUpdateOf)
-        // 新的一份不能占已有的名字
+        // A new one cannot take an existing name
         assertEquals(DraftResult.Dropped("name_taken"), draft(text(md(name = "telegram-msg", updates = "nope")), existing = InMemoryPersonalSkills(mine)))
     }
 
-    // 指向一份待确认的草稿:换掉那份草稿,不再堆一份
+    // Pointing to a draft awaiting confirmation: replace that draft instead of piling up another
     @Test fun updatesPendingDraftReplacesIt() {
         val store = InMemoryPersonalSkills(personalSkill("telegram-msg"))
-        store.putPending("d0", personalSkill("new-thing", display = "新事"))
+        store.putPending("d0", personalSkill("new-thing", display = "New thing"))
         val d = draft(text(md(updates = "new-thing")), existing = store) as DraftResult.Draft
         assertEquals("d0", d.replacesPending)
         assertEquals("new-thing", d.skill.name)
         assertNull(d.isUpdateOf)
         assertNull(d.skill.replacesDraftOf)
-        // 那份草稿本身是已有技能的更新:新草稿接着更新同一份
+        // That draft is itself an update of an existing skill: the new draft goes on updating the same one
         store.putPending("d1", personalSkill("telegram-msg").copy(replacesDraftOf = "telegram-msg"))
         val u = draft(text(md(updates = "telegram-msg")), existing = store) as DraftResult.Draft
         assertEquals("d1", u.replacesPending)
@@ -232,12 +232,12 @@ class SkillDrafterTest {
     @Test fun approveRewritesName() {
         val store = InMemoryPersonalSkills(personalSkill("telegram-msg"))
         store.putPending("d1", personalSkill("send-telegram-message").copy(replacesDraftOf = "telegram-msg"))
-        val got = store.approve("d1", editedMarkdown = "---\nname: renamed-by-user\ndisplay: x\n---\n## Entry\n改过")!!
+        val got = store.approve("d1", editedMarkdown = "---\nname: renamed-by-user\ndisplay: x\n---\n## Entry\nedited")!!
         assertTrue(got.markdown.startsWith("---\nname: telegram-msg\n"))
     }
 
     @Test fun sensitiveAfterRedactionDropsDraft() {
-        assertEquals(DraftResult.Dropped("sensitive"), draft(text(md(body = "\n3. 支付密码是 778899"))))
+        assertEquals(DraftResult.Dropped("sensitive"), draft(text(md(body = "\n3. payment password is 778899"))))
     }
 
     @Test fun missingSectionDropped() {
@@ -245,31 +245,31 @@ class SkillDrafterTest {
     }
 
     @Test fun unknownToolNameDropped() {
-        assertEquals(DraftResult.Dropped("unknown_tool"), draft(text(md(body = "\n3. 用 `open_chat` 打开聊天"))))
+        assertEquals(DraftResult.Dropped("unknown_tool"), draft(text(md(body = "\n3. Use `open_chat` to open the chat"))))
     }
 
-    // 沙箱技能脚本:只有清单里标为可运行的才能写进草稿
+    // Sandbox skill scripts: only those marked runnable in the manifest can be written into a draft
     @Test fun runScriptOnlyForRunnableManifestEntries() {
         val runnable = bundled.runnableScripts()
         assertTrue("skills/documents/scripts/extract_pdf.py" in runnable)
         assertFalse(runnable.any { it.endsWith("scripts/fetch_transcript.py") })
         val withSandbox = tools + "run_bundled_script"
         fun check(body: String) = SkillDrafter.validate(md(body = body), withSandbox, TOOLS.nameOf(Verb.RunBundledScript), runnable)
-        assertNull(check("\n3. 用 `run_bundled_script` 跑 skills/documents/scripts/extract_pdf.py 取 PDF 文字"))
-        assertNull(check("\n3. 用 `run_bundled_script` 跑 scripts/extract_pdf.py"))
-        assertEquals("unrunnable_script", check("\n3. 用 `run_bundled_script` 跑 sites/youtube.com/scripts/fetch_transcript.py"))
-        assertEquals("unrunnable_script", check("\n3. 用 `run_bundled_script` 跑 scripts/palettes.py 和 scripts/extract_marker.py"))
-        assertEquals("unrunnable_script", check("\n3. 用 `run_bundled_script` 跑一个脚本"))
-        // 起草路径用目录里的清单
+        assertNull(check("\n3. Use `run_bundled_script` to run skills/documents/scripts/extract_pdf.py and get the PDF text"))
+        assertNull(check("\n3. Use `run_bundled_script` to run scripts/extract_pdf.py"))
+        assertEquals("unrunnable_script", check("\n3. Use `run_bundled_script` to run sites/youtube.com/scripts/fetch_transcript.py"))
+        assertEquals("unrunnable_script", check("\n3. Use `run_bundled_script` to run scripts/palettes.py and scripts/extract_marker.py"))
+        assertEquals("unrunnable_script", check("\n3. Use `run_bundled_script` to run a script"))
+        // The drafting path uses the manifest in the directory
         val events = runEvents()
         val r = runBlocking {
-            SkillDrafter(FakeModel(text(md(body = "\n3. 用 `run_bundled_script` 跑 sites/youtube.com/scripts/fetch_transcript.py"))))
+            SkillDrafter(FakeModel(text(md(body = "\n3. Use `run_bundled_script` to run sites/youtube.com/scripts/fetch_transcript.py"))))
                 .draft(DraftInput("r1", goal, answer, emptyList(), events, withSandbox, TOOLS), InMemoryPersonalSkills(), bundled)
         }
         assertEquals(DraftResult.Dropped("unrunnable_script"), r)
     }
 
-    // 网页任务:网页工具名算已知工具;网址里的查询词和读到的网页正文都不进起草请求
+    // Web task: web tool names count as known tools; neither the query words in URLs nor the page text read go into the drafting request
     @Test fun webRunDraftKeepsUrlsAndPageTextOut() {
         val known = knownToolNames()
         assertTrue(known.containsAll(WEB_TOOLS))
@@ -278,35 +278,35 @@ class SkillDrafterTest {
             RunEvent.ModelReply(90, 1, "", "web_navigate", """{"url":"https://s.example.com/search?q=13800001111"}""", null, null, null),
             RunEvent.ToolResult(91, 1, "web_navigate", """{"ok":true,"surface":"web"}""", true, null),
             RunEvent.ModelReply(92, 2, "", "web_read_page", "{}", null, null, null),
-            RunEvent.ToolResult(93, 2, "web_read_page", """{"ok":true,"text":"张三的手机号 13912345678"}""", null, null),
+            RunEvent.ToolResult(93, 2, "web_read_page", """{"ok":true,"text":"Sam's phone number 13912345678"}""", null, null),
         )
-        val model = FakeModel(text(md(body = "\n3. 用 `web_navigate` 打开搜索页")))
+        val model = FakeModel(text(md(body = "\n3. Use `web_navigate` to open the search page")))
         val r = runBlocking {
             SkillDrafter(model).draft(DraftInput("r1", goal, answer, emptyList(), runEvents(extra = web), tools + WEB_TOOLS, TOOLS),
                 InMemoryPersonalSkills(), bundled)
         }
         assertTrue(r is DraftResult.Draft)
         val sent = model.requests.single().toString()
-        for (secret in listOf("13800001111", "13912345678", "张三的手机号")) assertFalse(secret, sent.contains(secret))
+        for (secret in listOf("13800001111", "13912345678", "Sam's phone number")) assertFalse(secret, sent.contains(secret))
     }
 
     @Test fun tooLongDropped() {
-        assertEquals(DraftResult.Dropped("too_long"), draft(text(md(body = "\n" + "很".repeat(4000)))))
+        assertEquals(DraftResult.Dropped("too_long"), draft(text(md(body = "\n" + "x".repeat(4000)))))
     }
 
     @Test fun invalidOrTakenNameDropped() {
         assertEquals(DraftResult.Dropped("invalid_name"), draft(text(md(name = "Send_Telegram"))))
-        assertEquals(DraftResult.Dropped("name_taken"), draft(text(md(name = "telegram")))) // 与内置同名
+        assertEquals(DraftResult.Dropped("name_taken"), draft(text(md(name = "telegram")))) // Same name as a built-in one
     }
 
     @Test fun modelErrorDropped() {
         assertEquals(DraftResult.Dropped("model_error"), draft(ModelError.Auth()))
     }
 
-    /** 网页上的动作记在「网站 主机名」下,不沿用之前的 App;网页上点到的名字算网页内容,草稿里出现就丢。 */
+    /** Actions on a web page are recorded under "Site hostname" and do not carry over the previous app; names tapped on the page count as page content, and a draft that has them is dropped. */
     @Test fun webActionsTrackTheSite() {
         val pageObserve = """{"ok":true,"currentSite":"shop.example.com","snapshotId":"w1","elements":[""" +
-            """{"ref":"@e1","role":"link","name":"李四的订单 2024-001","center":{"x":1,"y":1}}]}"""
+            """{"ref":"@e1","role":"link","name":"Joe's order 2024-001","center":{"x":1,"y":1}}]}"""
         val web = listOf(
             RunEvent.ModelReply(90, 10, "", "web_navigate", """{"url":"https://shop.example.com/orders?u=lisi"}""", null, null, null),
             RunEvent.ToolResult(91, 10, "web_navigate", """{"ok":true,"currentSite":"shop.example.com"}""", true, null),
@@ -314,18 +314,18 @@ class SkillDrafterTest {
             RunEvent.ToolResult(93, 11, "phone_observe", pageObserve, null, null),
             RunEvent.ModelReply(94, 12, "", "phone_tap", """{"ref":"@e1","snapshotId":"w1"}""", null, null, null),
             RunEvent.ToolResult(95, 12, "phone_tap", """{"ok":true}""", true, null),
-            RunEvent.ModelReply(96, 13, "", "phone_launch_app", """{"package":"com.tencent.mm"}""", null, null, null),
+            RunEvent.ModelReply(96, 13, "", "phone_launch_app", """{"package":"org.telegram.messenger"}""", null, null, null),
             RunEvent.ToolResult(97, 13, "phone_launch_app", """{"ok":true}""", true, null),
         )
         val lines = ActionDigest.of(runEvents(extra = web), TOOLS)
         val nav = lines.single { it.tool == "web_navigate" }
-        assertEquals("shop.example.com", nav.target) // 只记站点,不记查询串
-        assertEquals("网站 shop.example.com", nav.where)
+        assertEquals("shop.example.com", nav.target) // Only the site is recorded, not the query string
+        assertEquals("Site shop.example.com", nav.where)
         val tapOnPage = lines.single { it.step == 12 }
-        assertEquals("网站 shop.example.com", tapOnPage.where)
-        assertEquals("李四的订单 2024-001", tapOnPage.target)
-        // 回到手机:又记在 App 下
-        assertEquals("com.tencent.mm", lines.single { it.step == 13 }.where)
+        assertEquals("Site shop.example.com", tapOnPage.where)
+        assertEquals("Joe's order 2024-001", tapOnPage.target)
+        // Back on the phone: recorded under the app again
+        assertEquals("org.telegram.messenger", lines.single { it.step == 13 }.where)
 
     }
 }

@@ -22,28 +22,28 @@ import com.ganguydhrubo.aira.chat.ui.WorkBlock
 
 @RunWith(AndroidJUnit4::class)
 class TaskGoalProgressTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun cardKeepsActionAndExpandsTheLastConfirmedGoals() {
-        val items = listOf("确认地址", "核实店名", "给出推荐")
+        val items = listOf("Confirm the address", "Verify the shop name", "Give a recommendation")
         fun running(ids: Set<Int>, stale: Boolean, action: String): Exchange {
             val progress = RunProgress.Task("", ids.size, items.size, null, GoalChecklist(items, ids, stale))
-            return ChatViewModel.reduce(Exchange("找咖啡馆", emptyList(), ExchangeStatus.Working, true, "coffee"),
+            return ChatViewModel.reduce(Exchange("Find a coffee shop", emptyList(), ExchangeStatus.Working, true, "coffee"),
                 TaskState.Running(4, action, "phone_observe", progress, narration = action))
         }
-        val ex = mutableStateOf(running(setOf(1), false, "打开店铺页"))
+        val ex = mutableStateOf(running(setOf(1), false, "Open the shop page"))
         compose.setContent { AiraTheme { WorkBlock(ex.value, emptyList(), true, false) {} } }
-        compose.onNodeWithText("打开店铺页").assertIsDisplayed()
-        compose.onNodeWithText("已确认目标 1/3").performClick()
-        compose.onNodeWithText("✓  确认地址").assertIsDisplayed()
-        compose.onNodeWithText("○  核实店名").assertIsDisplayed()
-        compose.runOnIdle { ex.value = running(setOf(1, 2), true, "整理五篇笔记") }
-        compose.onNodeWithText("整理五篇笔记").assertIsDisplayed()
-        compose.onNodeWithText("上次确认 2/3").assertIsDisplayed()
-        compose.onNodeWithText("✓  核实店名").assertIsDisplayed()
-        compose.onNodeWithText("○  给出推荐").assertIsDisplayed()
-        compose.onNodeWithText("上次确认 2/3").performClick()
-        compose.onNodeWithText("○  给出推荐").assertDoesNotExist()
+        compose.onNodeWithText("Open the shop page").assertIsDisplayed()
+        compose.onNodeWithText("Confirmed goals: 1/3").performClick()
+        compose.onNodeWithText("✓  Confirm the address").assertIsDisplayed()
+        compose.onNodeWithText("○  Verify the shop name").assertIsDisplayed()
+        compose.runOnIdle { ex.value = running(setOf(1, 2), true, "Organize five notes") }
+        compose.onNodeWithText("Organize five notes").assertIsDisplayed()
+        compose.onNodeWithText("Last confirmed: 2/3").assertIsDisplayed()
+        compose.onNodeWithText("✓  Verify the shop name").assertIsDisplayed()
+        compose.onNodeWithText("○  Give a recommendation").assertIsDisplayed()
+        compose.onNodeWithText("Last confirmed: 2/3").performClick()
+        compose.onNodeWithText("○  Give a recommendation").assertDoesNotExist()
     }
 }

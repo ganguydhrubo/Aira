@@ -26,7 +26,7 @@ class KeyguardDiagnosticsTest {
     }
 
     @Test fun namesAreAsciiAndLengthLimited() {
-        val name = KeyguardDiagnostics.name("x".repeat(200) + "秘密")
+        val name = KeyguardDiagnostics.name("x".repeat(200) + "secret")
         assertEquals(160, name.length)
         assertTrue(name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "_.\$:/-" })
         assertEquals("unknown", KeyguardDiagnostics.name(null))

@@ -25,17 +25,17 @@ import com.ganguydhrubo.aira.settings.ProviderStore.Companion.XAI_ACCOUNT
 import com.ganguydhrubo.aira.settings.ProviderStore.Companion.adapterFor
 import com.ganguydhrubo.aira.settings.ProviderStore.Companion.get
 
-// 服务商存储:按用途、配置与模型组造出可调用的模型及备用链
+// Provider storage: builds callable models and fallback chains by role, configuration and model group
 /**
- * 这个用途实际用的配置;没选、不用时为 null。看图标记按当下推出来,不看存着的列表数据有没有写:
- * 看图这一路总是 true(用户选了它来看图);别的用途按 [ModelOptions.seesImages]——用户在这个模型上说过的为准,
- * 没说过而看图也用这条配置(选了同一个模型,或「用主模型」)的,同样算能看,截图直接附给它,不必另调一次看图。
+ * The configuration actually used by this role; null if none chosen or not used. The vision flag is derived at the moment, not from whether the stored list data wrote it:
+ * the vision role is always true (the user chose it for vision); for other roles it follows [ModelOptions.seesImages] - what the user said about this model comes first,
+ * and if nothing was said but vision also uses this configuration (the same model was chosen, or "use the main model"), it likewise counts as able to see, and screenshots are attached to it directly without a separate vision call.
  */
 fun ProviderStore.configFor(role: ModelRole): ProviderConfig? = configFor(role, _roles.value)
 
-/** 按一份有效的角色选择解析代表配置；对话覆盖不会写回全局角色。 */
+/** Resolves the representative configuration from a valid role choice; a conversation override is not written back to the global role. */
 internal fun ProviderStore.configFor(role: ModelRole, choices: RoleChoices): ProviderConfig? {
-    // 组按「排在最前的启用成员」给界面一个代表;真正的路由在 modelFor 里按成员走
+    // For a group, the UI gets a representative, "the first enabled member"; the real routing goes by member in modelFor
     val id = choices.resolveConfig(role)
         ?: choices.resolveGroup(role)?.let(::group)?.enabledMembers?.firstOrNull()?.configId ?: return null
     val cfg = _configs.value.firstOrNull { it.id == id } ?: return null
@@ -44,7 +44,7 @@ internal fun ProviderStore.configFor(role: ModelRole, choices: RoleChoices): Pro
     return if (sees == cfg.capabilities.vision) cfg else cfg.copy(capabilities = cfg.capabilities.copy(vision = sees))
 }
 
-/** 一个覆盖此刻是否仍能当主模型；失效覆盖保留在对话旁文件里，仅解析时退回全局。 */
+/** Whether an override can still serve as the main model right now; an invalid override is kept in the conversation's sidecar file and only falls back to the global one when resolving. */
 fun ProviderStore.usableMainChoice(choice: ModelChoice?): ModelChoice? = when (choice) {
     is ModelChoice.Model -> choice.takeIf { c ->
         _configs.value.any { it.id == c.configId && it.canUseForChat() && it.capabilities.toolCalls }
@@ -53,7 +53,7 @@ fun ProviderStore.usableMainChoice(choice: ModelChoice?): ModelChoice? = when (c
     null -> null
 }
 
-/** 主模型、SameAsMain、备援和提示元数据共用的唯一覆盖解析入口。 */
+/** The single override resolution entry shared by the main model, SameAsMain, fallbacks and hint metadata. */
 internal fun ProviderStore.effectiveRoles(mainOverride: ModelChoice? = null): RoleChoices {
     val current = _roles.value
     return when (val usable = usableMainChoice(mainOverride)) {
@@ -63,7 +63,7 @@ internal fun ProviderStore.effectiveRoles(mainOverride: ModelChoice? = null): Ro
     }
 }
 
-/** 主模型在它那家还没测试通过时给出那一家；使用与本次运行相同的覆盖解析。 */
+/** Returns the provider if the main model has not passed testing on it; uses the same override resolution as this run. */
 fun ProviderStore.untestedMainProvider(mainOverride: ModelChoice? = null): Provider? {
     val choices = effectiveRoles(mainOverride)
     val cfg = configFor(ModelRole.Main, choices) ?: return null
@@ -73,10 +73,10 @@ fun ProviderStore.untestedMainProvider(mainOverride: ModelChoice? = null): Provi
 }
 
 /**
- * 这个用途用的模型,套好计量;没选、不用时为 null。用量记在 [role] 名下:「用主模型」的看图、轻量调用
- * 记作看图、轻量,服务商和模型是主模型那条配置的。这是 App 里建可调用模型的唯一入口(主动能力走 [proactiveModel])。
- * 选了模型组时返回 [GroupPool]:成员各自计量,组本身只负责选择和转移。
- * [session] 是这次调用属于的对话(同一段对话里建的模型都给同一个);服务商声明了会话头的,每个请求都带上它。
+ * The model used by this role, with metering applied; null if none chosen or not used. Usage is recorded under [role]: vision and light calls that "use the main model"
+ * are recorded as vision and light, with the provider and model of the main model's configuration. This is the only entry in the app for building a callable model (proactive features go through [proactiveModel]).
+ * When a model group is chosen it returns [GroupPool]: members are metered individually, and the group itself only handles selection and handover.
+ * [session] is the conversation this call belongs to (models built in the same conversation all get the same one); where the provider declares a session header, every request carries it.
  */
 fun ProviderStore.modelFor(
     role: ModelRole,
@@ -84,7 +84,7 @@ fun ProviderStore.modelFor(
     mainOverride: ModelChoice? = null,
 ): ChatModel? {
     val choices = effectiveRoles(mainOverride)
-    // 无论组来自对话覆盖还是全局设置，都必须满足这个用途（例如 Vision 至少一个成员能看图）。
+    // Whether the group comes from a conversation override or from global settings, it must satisfy this role (for example Vision needs at least one member that can see images).
     choices.resolveGroup(role)?.let(::group)?.let { group ->
         if (!groupUsable(group, role)) return null
         return groupModelFor(role, group, session, choices)
@@ -95,7 +95,7 @@ fun ProviderStore.modelFor(
         effortOverride = effort, useRoleEffort = false)
 }
 
-/** 按组的成员顺序建出每个成员;成员的上下文设置、思考档位、请求头都按各自的配置来。 */
+/** Builds each member in the group's member order; each member's context settings, reasoning level and request headers follow its own configuration. */
 internal fun ProviderStore.groupModelFor(
     role: ModelRole,
     group: ModelGroup,
@@ -121,17 +121,17 @@ internal fun ProviderStore.groupModelFor(
     )
 }
 
-/** 成员不支持角色选的档位时传 null,免得把一个服务商不认的值发出去。 */
+/** Passes null when the member does not support the level chosen by the role, so a value the provider does not recognise is not sent. */
 internal fun ProviderStore.memberReasoningEffort(cfg: ProviderConfig, p: Provider, effort: String?): String? {
     if (effort == null) return null
     val levels = ReasoningOptions.of(cfg, listedOf(cfg))?.levels ?: return null
     return effort.takeIf { it in levels }
 }
 
-/** [configId] 这条配置本身(不按用途推看图标记);不存在为 null。 */
+/** This [configId] configuration itself (the vision flag is not derived from the role); null if it does not exist. */
 fun ProviderStore.configById(configId: String): ProviderConfig? = _configs.value.firstOrNull { it.id == configId }
 
-/** 这条配置当指定角色用时的样子: 看图标记按角色规矩推导。 */
+/** How this configuration looks when used as the given role: the vision flag is derived by the role's rules. */
 internal fun ProviderStore.asRole(cfg: ProviderConfig, role: ModelRole): ProviderConfig {
     val sees = role == ModelRole.Vision || ModelOptions.seesImages(cfg.capabilities.vision,
         provider(cfg.providerId)?.visionOverrides?.get(cfg.model), usedForVision = _roles.value.resolve(ModelRole.Vision) == cfg.id)
@@ -141,8 +141,8 @@ internal fun ProviderStore.asRole(cfg: ProviderConfig, role: ModelRole): Provide
 internal fun ProviderStore.asMain(cfg: ProviderConfig): ProviderConfig = asRole(cfg, ModelRole.Main)
 
 /**
- * 按配置 id 建一个当指定角色用的模型(备援链用):计量、每日预算检查都和该角色同一条路。
- * 配置不存在为 null。
+ * Builds a model by configuration id to be used as the given role (for the fallback chain): metering and the daily budget check follow the same path as that role.
+ * Null if the configuration does not exist.
  */
 fun ProviderStore.modelForRoleConfig(role: ModelRole, configId: String, session: ModelSession = ModelSession.fresh()): ChatModel? {
     val raw = configById(configId) ?: return null
@@ -169,15 +169,15 @@ fun ProviderStore.modelForRoleConfig(role: ModelRole, configId: String, session:
 }
 
 /**
- * 按配置 id 建一个当主模型用的模型(备援链用,见 [RoleChoices.mainFallbacks]):计量、每日预算检查都和主模型同一条路,
- * 用量记在主模型名下。配置不存在为 null。
+ * Builds a model by configuration id to be used as the main model (for the fallback chain, see [RoleChoices.mainFallbacks]): metering and the daily budget check follow the same path as the main model,
+ * with usage recorded under the main model's name. Null if the configuration does not exist.
  */
 fun ProviderStore.modelForConfig(configId: String, session: ModelSession = ModelSession.fresh()): ChatModel? =
     modelForRoleConfig(ModelRole.Main, configId, session)
 
 /**
- * 按指定角色的备援链顺序返回备援模型及其服务商 ID，供故障转移判断预算归属。
- * 配置没了、建不出的位子跳过,链短一点照样能跑。
+ * Returns the fallback models and their provider IDs in the order of the given role's fallback chain, so failover can decide budget ownership.
+ * Slots whose configuration is gone or cannot be built are skipped; a shorter chain still works.
  */
 fun ProviderStore.fallbackChain(
     role: ModelRole,
@@ -199,20 +199,20 @@ fun ProviderStore.fallbackChain(
 }
 
 /**
- * 按 [RoleChoices.mainFallbacks] 的顺序返回备援模型及其服务商 ID，供故障转移判断预算归属。
+ * Returns the fallback models and their provider IDs in the order of [RoleChoices.mainFallbacks], so failover can decide budget ownership.
  */
 fun ProviderStore.mainFallbackChain(
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
 ): Pair<List<ChatModel>, List<String?>> = fallbackChain(ModelRole.Main, session, mainOverride)
 
-/** 视觉模型备援链；SameAsMain 按本次有效主模型排除主配置自身。 */
+/** The vision model fallback chain; SameAsMain excludes the main configuration itself according to the effective main model this time. */
 fun ProviderStore.visionFallbackChain(
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
 ): List<ChatModel> = fallbackChain(ModelRole.Vision, session, mainOverride).first
 
-/** 轻量模型备援链；SameAsMain 按本次有效主模型排除主配置自身。 */
+/** The light model fallback chain; SameAsMain excludes the main configuration itself according to the effective main model this time. */
 fun ProviderStore.lightFallbackChain(
     session: ModelSession = ModelSession.fresh(),
     mainOverride: ModelChoice? = null,
@@ -221,7 +221,7 @@ fun ProviderStore.lightFallbackChain(
 fun ProviderStore.mainProviderId(mainOverride: ModelChoice? = null): String? =
     configFor(ModelRole.Main, effectiveRoles(mainOverride))?.providerId
 
-/** 每次实际请求前重查配置和账本；达到预算时不发请求，也不记一笔虚假调用。 */
+/** Rechecks the configuration and the ledger before every actual request; when the budget is reached, no request is sent and no false call is recorded. */
 internal fun ProviderStore.checkDailyBudget(source: UsageSource) {
     val p = provider(source.providerId) ?: return
     val limit = p.dailyTokenBudget ?: return
@@ -231,20 +231,20 @@ internal fun ProviderStore.checkDailyBudget(source: UsageSource) {
 
 internal fun ProviderStore.headers(sessionHeader: String?, session: ModelSession) = ClientHeaders.of(userAgent, sessionHeader, session)
 
-/** 不属于任何对话的请求(如语音转写)给这家带的头:客户端标识,声明了会话头的用新的会话号。 */
+/** The headers this provider gets for requests that belong to no conversation (such as voice transcription): the client identifier, and a new session number where the provider declares a session header. */
 fun ProviderStore.clientHeaders(p: Provider): Map<String, String> = headers(p.sessionHeader, ModelSession.fresh())
 
-/** 模型单独指定了接口的,按它的协议选适配器、用它的地址;否则按配置的接口类型和地址。Key 都用服务商的。 */
+/** If the model has its own API specified, the adapter is chosen by that protocol and its address is used; otherwise by the configured API type and address. The key is always the provider's. */
 /**
- * 请求头四种协议一样带。回复上限([ClientSetup.maxOutputTokens])只给 Messages(本来就必填)和 generateContent;
- * Chat Completions 不给(有的模型只认 `max_tokens`、有的只认 `max_completion_tokens`,给错了整个请求被拒,
- * 连接测试就会误报),Responses 也不给(ChatGPT 套餐那条路不收 `max_output_tokens`)。
- * 读超时([ClientSetup.readTimeoutSeconds])配置了的按它派生 client(共享连接池与代理),慢速本地推理可调大(#295);
- * 没配置用全局默认(120 秒)。派生只在建模型时发生一次,不影响别的模型。
+ * The four protocols carry headers alike. The reply limit ([ClientSetup.maxOutputTokens]) is given only to Messages (where it is required anyway) and generateContent;
+ * Chat Completions does not get it (some models accept only `max_tokens`, others only `max_completion_tokens`, and giving the wrong one gets the whole request rejected,
+ * so the connection test would report falsely), and Responses does not get it either (the ChatGPT plan path does not accept `max_output_tokens`).
+ * If a read timeout ([ClientSetup.readTimeoutSeconds]) is configured, a client is derived from it (sharing the connection pool and proxy); slow local inference can raise it (#295);
+ * if not configured, the global default (120 seconds) is used. Deriving happens only once when the model is built and does not affect other models.
  */
 internal fun ProviderStore.buildModel(cfg: ProviderConfig, apiKey: String?, endpoint: ModelEndpoint?, setup: ClientSetup): ChatModel {
     val (kind, adapterBase) = adapterFor(cfg, endpoint)
-    // 订阅登录用服务商当前的地址(登录时可能换过),配置里存的是添加时的
+    // Subscription sign-in uses the provider's current address (it may have changed since sign-in), while the configuration stores the one from when it was added
     val baseUrl = if (cfg.kind == ProviderConfig.Kind.Xai) {
         provider(cfg.providerId)?.baseUrl?.takeIf { it.isNotBlank() } ?: adapterBase
     } else adapterBase

@@ -1,0 +1,21 @@
+{
+  "id": "youtube-trending-top",
+  "goal": "Open YouTube, go to the Trending or Explore page and tell me the titles of the top three videos. Look only; do not like, comment, follow or share",
+  "apps": [
+    "com.google.android.youtube"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.google.android.youtube"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 3
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480
+}

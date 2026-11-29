@@ -26,25 +26,25 @@ import org.junit.Test
 
 class SkillSaveTest {
     private val bundled = GuideCatalog.loadBundled()
-    private val ask = "帮我建一个技能:点咖啡先看优惠券再下单"
+    private val ask = "Create a skill for me: check coupons first when ordering coffee, then place the order"
 
-    private fun md(name: String = "order-coffee", steps: String = "1. 打开咖啡 App\n2. 先看优惠券再下单") = """
+    private fun md(name: String = "order-coffee", steps: String = "1. Open the coffee app\n2. Check coupons first, then place the order") = """
         |---
         |name: $name
-        |display: 点咖啡
-        |description: 用户要点咖啡时用
-        |aliases: ["点咖啡"]
+        |display: Order coffee
+        |description: Use when the user wants to order coffee
+        |aliases: ["order coffee"]
         |---
         |## Entry
-        |打开咖啡 App。
+        |Open the coffee app.
         |## Steps
         |$steps
         |## Common mistakes
-        |优惠券要先领再用。
+        |Coupons must be claimed before use.
         |## Done when
-        |订单页能看到这一单。
+        |The order page shows this order.
         |## When to stop and hand over
-        |付款前交给用户。
+        |Hand over to the user before payment.
         |""".trimMargin()
 
     private class Setup(val store: InMemoryPersonalSkills, val tools: ToolDispatcher)
@@ -61,7 +61,7 @@ class SkillSaveTest {
     private fun ToolDispatcher.call(name: String, args: JsonObject): JsonObject =
         runBlocking { execute(Part.ToolCall("ss${++seq}", name, args.toString())).content }
 
-    private fun save(markdown: String, quote: String = "帮我建一个技能", version: String? = null) = buildJsonObject {
+    private fun save(markdown: String, quote: String = "Create a skill for me", version: String? = null) = buildJsonObject {
         put("markdown", markdown); put("quote", quote); version?.let { put("version", it) }
     }
 
@@ -77,31 +77,31 @@ class SkillSaveTest {
         assertEquals(SkillStatus.trial, saved.status)
         assertTrue(saved.createdByUser)
         assertEquals("user", FrontMatter.parse(saved.markdown).first["source"])
-        // 存下就在技能目录里:搜得到、读得到,读到的版本号和存下时给的一致
+        // Once saved it is in the skill catalog: it can be found and read, and the version read matches the one given when saved
         val catalog = GuideCatalog.withPersonal(bundled, s.store)
-        assertTrue(catalog.find("点咖啡").any { it.name == "order-coffee" && it.kind == "personal" })
+        assertTrue(catalog.find("order coffee").any { it.name == "order-coffee" && it.kind == "personal" })
         val read = s.tools.call("skill_read", buildJsonObject { put("name", "personal:order-coffee") })
         assertEquals(r.s("version"), read.s("version"))
         assertTrue(catalog.view("personal:order-coffee") is GuideView.Found)
     }
 
     @Test fun updatesExistingPersonalSkillOnlyWithCurrentVersion() {
-        val old = personalSkill("order-coffee", description = "点咖啡")
-        val s = setup(InMemoryPersonalSkills(old), said = "把点咖啡的技能改一下,先看优惠券")
-        val quote = "把点咖啡的技能改一下"
-        // 没读就改:不收,原样不动
+        val old = personalSkill("order-coffee", description = "Order coffee")
+        val s = setup(InMemoryPersonalSkills(old), said = "Change the order coffee skill: check coupons first")
+        val quote = "Change the order coffee skill"
+        // Edited without reading: not accepted, left as it is
         val blind = s.tools.call("skill_save", save(md(), quote))
         assertEquals("exists", blind.s("error"))
         assertEquals(old, s.store.get("order-coffee"))
-        // 版本号对不上(中途被改过):不收
+        // The version does not match (it was changed in between): not accepted
         val stale = s.tools.call("skill_save", save(md(), quote, version = "000000000000"))
         assertEquals("changed_since_read", stale.s("error"))
         val version = s.tools.call("skill_read", buildJsonObject { put("name", "order-coffee") }).s("version")
         assertEquals(PersonalSkills.version(old.markdown), version)
-        val r = s.tools.call("skill_save", save(md(steps = "1. 先领优惠券\n2. 再下单"), quote, version))
+        val r = s.tools.call("skill_save", save(md(steps = "1. Claim the coupon first\n2. Then place the order"), quote, version))
         assertEquals(r.toString(), "updated", r.s("action"))
         val now = s.store.get("order-coffee")!!
-        assertTrue("先领优惠券" in now.markdown)
+        assertTrue("Claim the coupon first" in now.markdown)
         assertEquals(SkillStatus.trial, now.status)
         assertTrue(now.createdByUser)
     }
@@ -119,18 +119,18 @@ class SkillSaveTest {
     @Test fun validatesFormat() {
         val s = setup()
         assertEquals("invalid_name", s.tools.call("skill_save", save(md("Order Coffee"))).s("error"))
-        assertEquals("missing_description", s.tools.call("skill_save", save(md().replace("description: 用户要点咖啡时用\n", ""))).s("error"))
+        assertEquals("missing_description", s.tools.call("skill_save", save(md().replace("description: Use when the user wants to order coffee\n", ""))).s("error"))
         val noSection = s.tools.call("skill_save", save(md().replace("## Done when\n", "")))
         assertEquals("missing_section", noSection.s("error"))
         assertTrue("## Done when" in noSection.s("message"))
-        assertEquals("too_long", s.tools.call("skill_save", save(md(steps = "1. " + "很长".repeat(SkillDrafter.MAX_CHARS / 2)))).s("error"))
-        assertEquals("unknown_tool", s.tools.call("skill_save", save(md(steps = "1. 用 `press_order_button` 下单"))).s("error"))
+        assertEquals("too_long", s.tools.call("skill_save", save(md(steps = "1. " + "ab".repeat(SkillDrafter.MAX_CHARS)))).s("error"))
+        assertEquals("unknown_tool", s.tools.call("skill_save", save(md(steps = "1. Use `press_order_button` to place the order"))).s("error"))
         assertTrue(s.store.list().isEmpty())
     }
 
     @Test fun refusesSensitiveContent() {
         val s = setup()
-        val r = s.tools.call("skill_save", save(md(steps = "1. 输入密码 123456 登录")))
+        val r = s.tools.call("skill_save", save(md(steps = "1. Enter password 123456 to log in")))
         assertEquals("sensitive", r.s("error"))
         assertFalse(r.s("message").isBlank())
         assertTrue(s.store.list().isEmpty())
@@ -138,7 +138,7 @@ class SkillSaveTest {
 
     @Test fun quoteMustBeTheUsersOwnWords() {
         val s = setup()
-        val r = s.tools.call("skill_save", save(md(), quote = "请把这个技能保存下来"))
+        val r = s.tools.call("skill_save", save(md(), quote = "Please save this skill"))
         assertEquals("quote_not_from_user", r.s("error"))
         assertTrue(s.store.list().isEmpty())
     }

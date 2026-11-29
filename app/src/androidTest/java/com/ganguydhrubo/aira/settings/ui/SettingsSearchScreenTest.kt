@@ -36,10 +36,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 设置首页的搜索:按界面语言(这里是简体中文)的标题找,点结果去对应的页,能力不在的入口不出现。 */
+/** Search on the settings home: finds by titles in the UI language (English here), tapping a result goes to the matching page, and entries whose capability is absent do not appear. */
 @RunWith(AndroidJUnit4::class)
 class SettingsSearchScreenTest {
-    @get:Rule(order = Int.MIN_VALUE) val chinese = EnglishUi()
+    @get:Rule(order = Int.MIN_VALUE) val englishUi = EnglishUi()
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -60,9 +60,9 @@ class SettingsSearchScreenTest {
     @Test
     fun typingShowsLocalizedMatchesWithWhereTheyAre() {
         home(setOf(SettingsRequirement.Sandbox))
-        compose.onNodeWithTag("settings-search-input").performTextInput("运行环境")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Runtime")
         compose.onNodeWithTag("settings-search-sandbox").assertIsDisplayed()
-        // 搜索时首页的状态卡和各组收起来
+        // While searching, the home page's status card and groups collapse
         compose.onNodeWithTag("settings-status").assertDoesNotExist()
         compose.onNodeWithTag("settings-search-sandbox").performClick()
         assertEquals(listOf<SettingsDestination>(SettingsDestination.Page(SettingsPage.Sandbox)), opened)
@@ -71,7 +71,7 @@ class SettingsSearchScreenTest {
     @Test
     fun entriesOutsideSettingsGoToTheirOwnPages() {
         home()
-        compose.onNodeWithTag("settings-search-input").performTextInput("定时")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Scheduled")
         compose.onNodeWithTag("settings-search-plans").performClick()
         assertEquals(listOf<SettingsDestination>(SettingsDestination.Plans), opened)
     }
@@ -79,29 +79,21 @@ class SettingsSearchScreenTest {
     @Test
     fun hiddenCapabilitiesStayHidden() {
         home()
-        compose.onNodeWithTag("settings-search-input").performTextInput("开发者")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Developer")
         compose.onNodeWithTag("settings-search-developer").assertDoesNotExist()
         compose.onNodeWithTag("settings-search-empty").assertIsDisplayed()
     }
 
     @Test
-    fun englishKeysDoNotMatchInAEnglishUi() {
-        home()
-        compose.onNodeWithTag("settings-search-input").performTextInput("Scheduled")
-        compose.onNodeWithTag("settings-search-empty").assertIsDisplayed()
-        compose.onNodeWithText("没有匹配的设置项").assertIsDisplayed()
-    }
-
-    @Test
     fun clearAndBackReturnToTheHomePage() {
         home()
-        compose.onNodeWithTag("settings-search-input").performTextInput("通知")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Notifications")
         compose.onNodeWithTag("settings-search-notifications").assertIsDisplayed()
         compose.onNodeWithTag("settings-search-clear").performClick()
         compose.onNodeWithTag("settings-status").assertIsDisplayed()
         assertEquals("", query)
 
-        compose.onNodeWithTag("settings-search-input").performTextInput("通知")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Notifications")
         compose.waitForIdle()
         Espresso.closeSoftKeyboard()
         Espresso.pressBack()
@@ -112,13 +104,13 @@ class SettingsSearchScreenTest {
     @Test
     fun directDialogsInPageItemsAndAliasesOpenExpectedDestinations() {
         home()
-        compose.onNodeWithTag("settings-search-input").performTextInput("网络代理")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Network proxy")
         compose.onNodeWithTag("settings-search-proxy").performClick()
         assertEquals(listOf<SettingsDestination>(SettingsDestination.Proxy), opened)
 
         query = ""
         compose.waitForIdle()
-        compose.onNodeWithTag("settings-search-input").performTextInput("步数上限")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Step limit")
         compose.onNodeWithTag("settings-search-${SettingsFocusKey.STEP_LIMIT}").performClick()
         assertEquals(
             listOf(
@@ -130,7 +122,7 @@ class SettingsSearchScreenTest {
 
         query = ""
         compose.waitForIdle()
-        compose.onNodeWithTag("settings-search-input").performTextInput("深色")
+        compose.onNodeWithTag("settings-search-input").performTextInput("Dark")
         compose.onNodeWithTag("settings-search-${SettingsFocusKey.APPEARANCE}").performClick()
         assertEquals(
             listOf(
@@ -150,13 +142,13 @@ class SettingsSearchScreenTest {
         compose.setContent {
             CompositionLocalProvider(LocalFocusTarget provides host) {
                 Box(Modifier.height(240.dp)) {
-                    PageScaffold("测试", onBack = {}, scrollState = scrollState) {
+                    PageScaffold("Test", onBack = {}, scrollState = scrollState) {
                         GroupCard {
                             repeat(20) { i ->
-                                ListRow(null, "条目 $i", first = i == 0)
+                                ListRow(null, "Item $i", first = i == 0)
                             }
                             ListRow(
-                                null, "目标设置项",
+                                null, "Target setting",
                                 modifier = Modifier.testTag("focus-target-row").focusHighlightTarget("target_bottom"),
                             )
                         }
@@ -165,7 +157,7 @@ class SettingsSearchScreenTest {
             }
         }
         compose.waitForIdle()
-        assertTrue("目标行应自动滚入视野", scrollState.value > 0)
+        assertTrue("The target row should scroll into view automatically", scrollState.value > 0)
         compose.onNodeWithTag("focus-target-row").assertIsDisplayed()
         assertNull(host.current)
     }

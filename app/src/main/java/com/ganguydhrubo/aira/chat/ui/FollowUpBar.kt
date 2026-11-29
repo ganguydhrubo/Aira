@@ -29,7 +29,7 @@ import com.ganguydhrubo.aira.ui.theme.AiraShapes
 import com.ganguydhrubo.aira.ui.theme.AiraTheme
 import com.ganguydhrubo.aira.ui.theme.AiraType
 
-/** 输入栏上方排着的补充消息(打断后留下的);没任务时可从第一件开始。聊天走前台后不再有「引导」箭头。 */
+/** Follow-up messages queued above the input bar (left over after an interruption); with no task running, you can start from the first one. Chat runs in the foreground now, so there is no "guide" arrow. */
 @Composable
 fun FollowUpTray(
     items: List<QueuedFollowUp>,

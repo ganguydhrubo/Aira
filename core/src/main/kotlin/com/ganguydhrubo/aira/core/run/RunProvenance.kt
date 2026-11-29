@@ -1,9 +1,9 @@
 package com.ganguydhrubo.aira.core.run
 
-/** 谁启动这次运行；与单个动作的 Invoker 完全分开。 */
+/** Who started this run; completely separate from the Invoker of a single action. */
 enum class RunOrigin { Ui, Channel, Trigger, Mcp, Child }
 
-/** 用户能否在本次运行中及时处理提问或确认。 */
+/** Whether the user can handle a question or confirmation in time during this run. */
 enum class Attendance { Present, Reachable, Unattended }
 
 data class RunProvenance(

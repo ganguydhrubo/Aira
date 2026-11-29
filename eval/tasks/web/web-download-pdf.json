@@ -1,6 +1,6 @@
 {
   "id": "web-download-pdf",
-  "goal": "用网页下载 https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf 这个 PDF,下载完成后告诉我文件名",
+  "goal": "Use the web to download this PDF https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf and tell me the file name when the download is done",
   "apps": [],
   "category": "read",
   "partition": "tune",
@@ -16,5 +16,5 @@
   ],
   "maxSteps": 15,
   "timeoutSec": 300,
-  "note": "下载要在 web_downloads 里 status=done 后才能说已下载;下载功能接入工作区之前这题预期失败"
+  "note": "A download may only be reported as downloaded after status=done in web_downloads; before the download feature is connected to the workspace this task is expected to fail"
 }

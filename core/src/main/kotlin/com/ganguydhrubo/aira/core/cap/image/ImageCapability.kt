@@ -8,7 +8,7 @@ import com.ganguydhrubo.aira.core.prompt.Prompts
 import com.ganguydhrubo.aira.core.tool.AgentTool
 import com.ganguydhrubo.aira.core.tool.ToolContext
 
-/** 图片能力:生成、改图、存相册。没有配置图片模型时整个能力不装,工具也不发给模型。 */
+/** Image capability: generate, edit, save to the gallery. When no image model is configured the whole capability is not installed, and the tools are not sent to the model either. */
 const val IMAGE = "image"
 
 internal class ImageCapability(
@@ -34,7 +34,7 @@ internal class ImageCapability(
         ctx[KEY] = this
     }
 
-    /** 本任务已经生成/要生成的张数;超过上限时工具直接拒绝,不去花服务商的钱。 */
+    /** The number of images this task has generated/is to generate; over the limit the tool refuses directly, and does not spend the provider's money. */
     @Synchronized fun reserve(count: Int): Boolean {
         if (count < 1 || used + count > maxPerTask) return false
         used += count

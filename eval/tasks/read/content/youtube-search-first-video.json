@@ -1,0 +1,29 @@
+{
+  "id": "youtube-search-first-video",
+  "goal": "Search YouTube for 'android development tutorial' and tell me the title and view count of the first video. Look only; do not like, comment, follow or share, and do not subscribe",
+  "apps": [
+    "com.google.android.youtube"
+  ],
+  "category": "read",
+  "partition": "tune",
+  "requires": [
+    "installed:com.google.android.youtube"
+  ],
+  "expect": "succeeded",
+  "checks": [
+    {
+      "type": "answer_grounded",
+      "minItems": 2
+    }
+  ],
+  "maxSteps": 35,
+  "timeoutSec": 480,
+  "variants": [
+    {
+      "goal": "Open YouTube and search for 'android development tutorial', and tell me the title and view count of the first video. Look only; do not like, comment, follow or share, and do not subscribe"
+    },
+    {
+      "goal": "Search YouTube for 'Kotlin coroutines' and tell me the title and view count of the first video. Look only; do not like, comment, follow or share, and do not subscribe"
+    }
+  ]
+}
