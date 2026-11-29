@@ -17,6 +17,7 @@ class FinancialJobTitleTest {
         UiElement(ref, "button", name, 0, 0, listOf(100, 200, 900, 300), null, clickable, false, false)
     private fun screen(vararg elements: UiElement, id: String = "s1") =
         ScreenSnapshot(id, "com.example.jobs", elements.toList(), 1080, 2400)
+    private fun args(value: String) = Json.parseToJsonElement(value).jsonObject
 
     @Test fun financialJobTitlesAreNotPaymentActions() {
         for (title in listOf(
