@@ -1,5 +1,9 @@
 package com.ganguydhrubo.aira.settings.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.ganguydhrubo.aira.R
 import androidx.compose.ui.res.stringResource
 import com.ganguydhrubo.aira.ui.components.keepsKeyboard
@@ -99,16 +103,16 @@ import com.ganguydhrubo.aira.setup.ui.Onboarding
 import com.ganguydhrubo.aira.setup.ui.OnboardingStep
 import com.ganguydhrubo.aira.ui.DiagnosticsSheet
 
-/** 用户确认做好的几步,转屏、进后台后还在。 */
+/** Steps the user confirmed as done, still kept after rotating the screen or going to the background. */
 private val StepSetSaver = Saver<Set<SetupStep>, String>(
     save = { set -> set.joinToString(",") { it.name } },
     restore = { s -> s.split(',').mapNotNull { n -> SetupStep.entries.firstOrNull { it.name == n } }.toSet() },
 )
 
 /**
- * 「设置手机操作」引导页:接上实时状态。每一步按系统开关自动打勾,读不到或读不准时用户点「我已经打开了,下一步」;
- * 点清单里前面的某一步可以回去重做。停在配对一步时开始找配对窗口:无障碍开着就由 Aira 自己读配对码,否则发带输入框的通知。
- * [repair] 是从设置页「重新配对」进来的。
+ * "Set up phone operation" onboarding page: connected to the live status. Each step is ticked automatically by the system switches; when it cannot be read or not read accurately the user taps "I have turned it on, next".
+ * Tapping an earlier step in the checklist lets you go back and redo it. When stopped at the pairing step it starts looking for the pairing window: if accessibility is on Aira reads the pairing code itself, otherwise a notification with an input box is sent.
+ * [repair] means it was entered from "Re-pair" on the Settings page.
  */
 @Composable
 fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit, onboarding: Boolean = false, onClose: () -> Unit) {
@@ -132,7 +136,7 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
 
     val inputs = status.setupInputs(discovery, repairing, accessibilitySkipped, confirmed, revisit, stalledMs, usbAsked)
     val view = PhoneSetupFlow.view(inputs)
-    // 停在同一处没有进展时计时,换了地方从头算;到了时限就不用再数
+    // Timer when staying at the same place without progress, restarted when moved elsewhere; once the time limit is reached there is no need to count any more
     val stallPoint = PhoneSetupFlow.stallPoint(view)
     LaunchedEffect(stallPoint) {
         stalledMs = 0L
@@ -143,29 +147,38 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
             stalledMs = SystemClock.elapsedRealtime() - start
         }
     }
-    // 「改用电脑启动」出现过就留着,不因为又开始连接而收回
+    // Once "Start from computer instead" has appeared it is kept, and not withdrawn because connecting started again
     LaunchedEffect(view.usbFallback) { if (view.usbFallback) usbAsked = true }
-    // 回去重做的那一步:读到它从关着变成开着,就自动回到原来的步骤,不用再点
+    // The step to go back and redo: when it is read as going from off to on, automatically return to the original step, no need to tap again
     val revisitDetected = revisit?.let { PhoneSetupFlow.detected(it, inputs) }
     var revisitSawOff by rememberSaveable(revisit) { mutableStateOf(false) }
     LaunchedEffect(revisit, revisitDetected) {
         if (revisitDetected == false) revisitSawOff = true
         else if (revisitDetected == true && revisitSawOff) revisit = null
     }
-    // 开始连接或已经成功:以助手为准,不再停在回头的那一步
+    // Connecting started or already succeeded: the helper decides, no longer stay at the step we went back to
     LaunchedEffect(view.phase) { if (view.phase == SetupPhase.Working || view.phase == SetupPhase.Success) revisit = null }
-    // 到了配对一步:开始找配对窗口;通知没允许就在这时请求(配对码要填在通知里)。
-    // 「配对」通知被关掉要去系统设置里开,不自动跳过去,页面上给按钮
+    // Reaching the pairing step: start looking for the pairing window; if notifications are not allowed, request it now (the pairing code must be typed into a notification).
+    // The "Pairing" notification being turned off must be turned on in system settings, no automatic jump there, the page gives a button
     LaunchedEffect(view.current) {
         if (view.current == SetupStep.PairingCode) pairing.begin()
     }
-    // 停在配对一步时离开引导页,多半是自己切去系统设置打开配对窗口(不一定点「去无线调试」):从这时起再看 10 分钟,
-    // 免得引导页放久了,读配对码、弹填码通知都已经停了
+    // Leaving the onboarding page while at the pairing step usually means switching to system settings to open the pairing window (not necessarily by tapping "Go to wireless debugging"): from then on watch for another 10 minutes,
+    // so that if the onboarding page is left for a long time, reading the pairing code and the code entry notification have not all already stopped
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (view.current == SetupStep.PairingCode) pairing.begin()
+        if (PhoneSetupFlow.watchesPairingWhenLeaving(view.current, accessibilitySkipped)) pairing.begin()
     }
-    // 走到配对一步后无障碍被系统断开:不退回无障碍一步,
-    // 和跳过一样留在配对一步、改说在通知里填;又连上了照样自己读
+    // Ask for notifications as soon as the page opens, before any button sends the user to system settings: otherwise the pairing pop-up cannot show
+    LaunchedEffect(Unit) {
+        val missing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (PhoneSetupFlow.asksNotificationsOnOpen(view.phase, missing, askedNotifications)) {
+            askedNotifications = true
+            onFix(Fix.AllowNotifications)
+        }
+    }
+    // After reaching the pairing step accessibility was disconnected by the system: do not go back to the accessibility step,
+    // stay at the pairing step like a skip and say to enter it in the notification instead; if it connects again it reads by itself as before
     LaunchedEffect(view.current) {
         if (view.current == SetupStep.PairingCode) accessibilitySkipped = true
     }
@@ -177,7 +190,7 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         }
     }
     LaunchedEffect(view.phase) { if (view.phase == SetupPhase.Success) phone.setupPrompt.clear() }
-    // 打开引导页时把「用电脑启动」的脚本备好(助手不在时带新口令)
+    // When the onboarding page opens, have the "Start from computer" script ready (with a new token when the helper is not there)
     LaunchedEffect(Unit) { phone.shellManager.usbScript.refresh() }
     val usbCommand = remember { phone.shellManager.usbScript.command() }
 
@@ -185,8 +198,8 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(PhoneSetupCopy.USB_TITLE, usbCommand))
         Toast.makeText(context, PhoneSetupCopy.USB_COPIED, Toast.LENGTH_SHORT).show()
     }
-    // 没配好就不设置了:撤掉配对通知、不再找配对窗口(填码通知一到配对一步就放进通知栏,不撤会挂着;end 也结束重新配对)。
-    // 正在配对、连接时让它做完,配好了留着「配对成功」
+    // If setup was not completed, stop setting up: withdraw the pairing notification and stop looking for the pairing window (the code entry notification goes into the notification shade as soon as the pairing step is reached, and would hang there if not withdrawn; end also ends re-pairing).
+    // While pairing or connecting let it finish, and if set up keep "Pairing succeeded"
     val close = {
         if (view.phase == SetupPhase.Guide || view.phase == SetupPhase.Failed) pairing.end() else pairing.cancelRepair()
         onClose()
@@ -199,7 +212,7 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
                 SetupStep.DeveloperOptions -> onFix(Fix.OpenAboutPhone)
                 SetupStep.UsbDebugging -> onFix(Fix.OpenUsbDebugging)
                 SetupStep.Accessibility -> onFix(Fix.OpenAccessibility)
-                SetupStep.WirelessDebugging -> onFix(Fix.OpenDeveloperOptions)
+                SetupStep.WirelessDebugging -> { pairing.begin(); onFix(Fix.OpenDeveloperOptions) }
                 SetupStep.PairingCode -> { pairing.begin(); onFix(Fix.OpenWirelessDebugging) }
                 SetupStep.Connect -> Unit
             }
@@ -221,7 +234,7 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         onSubmit = { code, port -> pairing.submit(code, port) },
         onClose = close,
         onAppInfo = { onFix(Fix.OpenAppInfo) },
-        onSkipAccessibility = { accessibilitySkipped = true; revisit = null },
+        onSkipAccessibility = { accessibilitySkipped = true; revisit = null; pairing.begin() },
         onRevisit = { step -> revisit = step },
         onboarding = onboarding,
         onDiagnostics = { diagnosticsOpen = true },
@@ -236,23 +249,23 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         onAskUsb = { usbAsked = true },
         onCopyUsbCommand = copyUsbCommand,
     )
-    // 卡在哪一步都能把诊断信息发给作者:用的是引导页此刻的输入,用户确认过的步骤也在里面
+    // From whichever step it is stuck on, diagnostics can be sent to the author: it uses this moment's input of the onboarding page, and the steps the user confirmed are in it too
     if (diagnosticsOpen) {
         DiagnosticsSheet(load = { Diagnostics.render(DiagnosticsCollector.collect(context, status, inputs)) }, onDismiss = { diagnosticsOpen = false })
     }
 }
 
 /**
- * 不带状态的引导页,便于测试。步骤是一张编号清单:做完的打勾,当前一步亮起并带按钮,后面的变灰。
- * 读开关的几步都有 [onConfirmStep](「我已经打开了,下一步」);做完的步骤可以点,[onRevisit] 回去重做,传 null 是回到原来的步骤。
- * [onboarding] 为真时是首次上手的最后一步,底部多一排分页点。[onSubmit] 收到的码已经校验过是 6 位数字。
- * 配对一步通知发不出来时([SetupView.needsNotifications]),先修通知是主按钮:[onAllowNotifications] 或 [onOpenPairingChannel]。
- * [onDiagnostics] 不为空时底部总有「复制诊断信息」,失败时出错的那一步里也有一个。
- * 除了成功,哪个阶段底部都有「稍后再说」,返回也总能离开:不把用户困在这一页。
- * [scanning] 为真时连接一步说明正在本机找端口;连不上时 [onConnectPort] 收用户填的无线调试端口(已校验 1–65535)。
- * [usbCommand] 不为空时才有「改用电脑启动」:平时不出现,只在无线调试一步有一行「找不到无线调试?」([onAskUsb]);
- * [SetupView.usbFallback] 为真时,在当前这一步里给一张卡片,是一句说明、命令和复制按钮([onCopyUsbCommand])。
- * [SetupPhase.Unavailable] 时这个环境设置不了手机操作:只有一张说明卡片和「知道了」,不列步骤。
+ * The onboarding page without state, easy to test. The steps are a numbered checklist: done ones are ticked, the current one is lit and has a button, later ones are greyed.
+ * The steps that read switches all have [onConfirmStep] ("I have turned it on, next"); done steps can be tapped, [onRevisit] goes back to redo, passing null goes back to the original step.
+ * When [onboarding] is true it is the last step of first setup, with a row of page dots at the bottom. The code that [onSubmit] receives has already been validated as 6 digits.
+ * When notifications cannot be sent at the pairing step ([SetupView.needsNotifications]), fixing notifications is the primary button: [onAllowNotifications] or [onOpenPairingChannel].
+ * When [onDiagnostics] is not null there is always "Copy diagnostics" at the bottom, and in a failed state the failing step has one too.
+ * Except on success, every stage has "Later" at the bottom, and back can always leave: the user is not trapped on this page.
+ * When [scanning] is true the connect step says it is looking for the port on this device; when it cannot connect [onConnectPort] receives the wireless debugging port typed by the user (validated as 1-65535).
+ * "Start from computer instead" only exists when [usbCommand] is not null: it does not normally appear, only the wireless debugging step has a line "Can't find wireless debugging?" ([onAskUsb]);
+ * when [SetupView.usbFallback] is true, a card appears in the current step with one explanation, the command and a copy button ([onCopyUsbCommand]).
+ * With [SetupPhase.Unavailable] this environment cannot set up phone operation: only one explanation card and "Got it", no steps listed.
  */
 @Composable
 fun PhoneSetupContent(
@@ -286,7 +299,7 @@ fun PhoneSetupContent(
             TopBar(PhoneSetupCopy.BAR_TITLE, AiraIcons.Back, onClose, stringResource(R.string.back))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 if (view.phase == SetupPhase.Unavailable) {
-                    // 这个环境没有能起助手的路:只说明,不列走不通的步骤
+                    // This environment has no way to start the helper: only explain, do not list steps that lead nowhere
                     GroupCard {
                         Column(Modifier.padding(16.dp).testTag("setup-unavailable")) {
                             Text(PhoneSetupCopy.UNAVAILABLE, style = AiraType.Body, fontWeight = FontWeight.SemiBold, color = c.ink)
@@ -345,7 +358,7 @@ fun PhoneSetupContent(
                         Modifier.fillMaxWidth().testTag("setup-done"),
                     )
                     SetupPhase.Unavailable -> AiraButton(stringResource(R.string.ok_got_it), onClose, Modifier.fillMaxWidth().testTag("setup-got-it"))
-                    // 正在连接、连不上时也能先离开,之后在设置里接着弄
+                    // While connecting, even when it cannot connect, you can leave first and continue in Settings later
                     SetupPhase.Guide, SetupPhase.Working, SetupPhase.Failed -> AiraButton(
                         PhoneSetupCopy.LATER, onClose, Modifier.fillMaxWidth().testTag("setup-later"),
                         kind = ButtonKind.Text, size = ButtonSize.Medium,
@@ -363,8 +376,8 @@ fun PhoneSetupContent(
 }
 
 /**
- * 另一条路:用电脑经 USB 数据线起助手。放在当前这一步里,和这一步的其他提示一样是一块浅色底:标题、一句说明、命令和复制按钮。
- * 助手本来就是这样起的([HelperRestart.UsbCommand])时,标题说「再运行一次」。
+ * Another way: start the helper from a computer over a USB cable. It sits in the current step as a light-coloured block like the other hints of this step: title, one explanation, the command and a copy button.
+ * When the helper was started this way in the first place ([HelperRestart.UsbCommand]) the title says "Run once more".
  */
 @Composable
 private fun UsbStartCard(restart: HelperRestart, command: String, onCopy: () -> Unit) {
@@ -452,15 +465,15 @@ private fun CurrentStepBody(
             Text(fc.title, style = AiraType.Body.copy(fontWeight = FontWeight.SemiBold), color = AiraTheme.colors.bad)
             Text(fc.body, Modifier.padding(top = 2.dp), style = AiraType.Caption, color = AiraTheme.colors.ink2)
         }
-        // 要再运行 USB 命令时,下面的卡片里就有命令和复制按钮,不再重复一个
+        // When the USB command must be run again, the card below already has the command and a copy button, so do not repeat one
         if (f.fix != BuiltinShellFix.RunUsbCommand || !view.usbFallback) {
             PillButton(PhoneSetupCopy.fixLabel(f.fix), primary = true, tag = "setup-fix") { onFailureFix(f.fix) }
         }
-        // 自动找不到端口:让用户照着「无线调试」页面填
+        // When the port cannot be found automatically: let the user type it from the "Wireless debugging" page
         if (step == SetupStep.Connect && f.reason == BuiltinShellFailure.ConnectFailed) onConnectPort?.let { ConnectPort(it) }
         if (view.phase == SetupPhase.Failed) onDiagnostics?.let { LinkText(PhoneSetupCopy.DIAGNOSTICS, "setup-diagnostics-failed", it) }
     }
-    // 没成功时最可能的原因在前面哪一步:说清楚,给回去的按钮
+    // The most likely cause of failure is in which earlier step: say it clearly, give a button to go back
     view.suspect?.let { s ->
         Text(
             PhoneSetupCopy.suspect(s),
@@ -470,7 +483,7 @@ private fun CurrentStepBody(
         )
         PillButton(PhoneSetupCopy.goBackTo(s.step), primary = view.failure == null, tag = "setup-suspect-back") { onRevisit(s.step) }
     }
-    // 没有无障碍时配对码只能填在通知里:通知发不出来就先修它,这是这一步的主按钮
+    // Without accessibility the pairing code can only be typed into the notification: if the notification cannot be sent fix it first, this is the primary button of this step
     val fixNotificationsFirst = step == SetupStep.PairingCode && view.needsNotifications && !view.autoRead
     if (step == SetupStep.PairingCode) {
         when (view.notifyIssue) {
@@ -482,7 +495,7 @@ private fun CurrentStepBody(
                 Text(PhoneSetupCopy.PAIRING_CHANNEL_OFF, Modifier.padding(top = 8.dp), style = AiraType.Caption, color = AiraTheme.colors.warn)
                 PillButton(PhoneSetupCopy.OPEN_PAIRING_CHANNEL, primary = fixNotificationsFirst, tag = "setup-notify-fix") { onOpenPairingChannel() }
             }
-            // 不弹出也能下拉去填:只提醒,不抢主按钮;无障碍开着时用不上通知,不提
+            // Can also pull down to type even when it does not pop up: only remind, do not take the primary button; when accessibility is on notifications are not used, so not mentioned
             PairingNotifyIssue.NotHeadsUp -> if (!view.autoRead) {
                 Text(
                     PhoneSetupCopy.PAIRING_LOWERED,
@@ -506,14 +519,14 @@ private fun CurrentStepBody(
         if (view.autoRead) AutoReadHint() else NotifyGuide()
         if (view.portFound && !view.autoRead) Text(PhoneSetupCopy.PORT_FOUND, Modifier.padding(top = 8.dp), style = AiraType.Caption, color = AiraTheme.colors.ok)
     }
-    // 无障碍一步推荐跳过:配对后 Aira 自己打开,也不会被「受限制的设置」拦住
+    // Skipping the accessibility step is recommended: after pairing Aira turns it on itself and is not blocked by "Restricted settings"
     val a11y = step == SetupStep.Accessibility
     if (a11y) PillButton(PhoneSetupCopy.ACCESSIBILITY_SKIP, primary = true, tag = "setup-skip-a11y", onClick = onSkipAccessibility)
     if (view.failure == null && copy.action != null) {
         PillButton(copy.action, primary = !a11y && !fixNotificationsFirst, tag = "setup-action") { onStepAction(step) }
     }
     if (a11y && view.showAppInfo) PillButton(PhoneSetupCopy.APP_INFO, primary = false, tag = "setup-app-info", onClick = onAppInfo)
-    // 读到的开关只是参考:用户说打开了就往下走,哪一步都不会卡死
+    // A switch that was read is only a reference: if the user says it is on, move on, no step can ever get stuck
     if (step in PhoneSetupFlow.CONFIRMABLE) PillButton(PhoneSetupCopy.TURNED_ON_NEXT, primary = false, tag = "setup-confirm") { onConfirmStep(step) }
     if (step == SetupStep.PairingCode) ManualCode(askPort = !view.portFound, onSubmit = onSubmit)
     if (view.revisiting) LinkText(PhoneSetupCopy.REVISIT_BACK, "setup-revisit-back") { onRevisit(null) }
@@ -527,7 +540,7 @@ private fun LinkText(text: String, tag: String?, onClick: () -> Unit) {
     )
 }
 
-/** 无障碍开着:去系统设置前说一句,Aira 会自己读配对码。 */
+/** Accessibility is on: before going to system settings say that Aira will read the pairing code itself. */
 @Composable
 private fun AutoReadHint() {
     val c = AiraTheme.colors
@@ -539,13 +552,13 @@ private fun AutoReadHint() {
         Icon(AiraIcons.Check, null, Modifier.size(20.dp), tint = c.ok)
         Column {
             Text(PhoneSetupCopy.AUTO_READ_HINT, style = AiraType.Body.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
-            // 有的系统一进设置就停掉 Aira 的无障碍、冻结后台:读不到时填码通知已经在通知栏里了
+            // Some systems stop Aira's accessibility and freeze the background as soon as Settings is entered: when it cannot be read the code entry notification is already in the notification shade
             Text(PhoneSetupCopy.AUTO_READ_FALLBACK, Modifier.padding(top = 4.dp), style = AiraType.Caption, color = c.ink2)
         }
     }
 }
 
-/** 无障碍没开:用三行编号小图示说清楚配对码怎么填进通知,不用离开配对窗口。 */
+/** Accessibility is off: a three-line numbered illustration shows how to enter the pairing code into the notification, without leaving the pairing window. */
 @Composable
 private fun NotifyGuide() {
     val c = AiraTheme.colors
@@ -567,7 +580,7 @@ private fun NotifyGuide() {
     }
 }
 
-/** 通知没弹出来时的兜底:在 App 里直接填码(找不到配对窗口时连带填端口)。 */
+/** Fallback when the notification did not pop up: type the code directly in the App (and the port too when the pairing window cannot be found). */
 @Composable
 private fun ManualCode(askPort: Boolean, onSubmit: (String, Int?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -605,16 +618,16 @@ private fun ManualCode(askPort: Boolean, onSubmit: (String, Int?) -> Unit) {
     }
 }
 
-/** 用户填的无线调试端口:可能整段粘了「IP 地址和端口」(取最后一个冒号后面)、带空格或全角数字;不在 1–65535 为 null。 */
+/** The wireless debugging port typed by the user: may be pasted as a whole "IP address and port" (take what is after the last colon), contain spaces or full-width digits; null if not in 1-65535. */
 internal object ConnectPortInput {
     fun parse(text: String): Int? {
-        val tail = text.substringAfterLast(':').substringAfterLast('：')
-        val digits = tail.filterNot { it.isWhitespace() }.map { c -> if (c in '０'..'９') '0' + (c - '０') else c }.joinToString("")
+        val tail = text.substringAfterLast(':').substringAfterLast('\uFF1A')
+        val digits = tail.filterNot { it.isWhitespace() }.map { c -> if (c in '\uFF10'..'\uFF19') '0' + (c - '\uFF10') else c }.joinToString("")
         return PairingCode.port(digits)
     }
 }
 
-/** 连不上时的兜底:填「无线调试」页面上的端口,点「连接」。 */
+/** Fallback when it cannot connect: type the port from the "Wireless debugging" page and tap "Connect". */
 @Composable
 private fun ConnectPort(onConnect: (Int) -> Unit) {
     var port by rememberSaveable { mutableStateOf("") }
@@ -652,9 +665,9 @@ private fun PillButton(text: String, primary: Boolean, tag: String? = null, onCl
     )
 }
 
-// ---------- 设置页「高级」 ----------
+// ---------- ---------- Settings page "Advanced" ----------
 
-/** 「高级」分组里内置助手的三行:状态、重新配对、解除配对(要确认)。没配对过时不能解除。 */
+/** Three rows of the built-in helper in the "Advanced" group: status, re-pair, unpair (needs confirmation). Cannot unpair if never paired. */
 @Composable
 fun PhoneHelperSection(status: BuiltinShellStatus, onRepair: () -> Unit, onUnpair: () -> Unit, usbDebugging: Boolean = true) {
     var confirming by remember { mutableStateOf(false) }
@@ -683,9 +696,9 @@ fun PhoneHelperSection(status: BuiltinShellStatus, onRepair: () -> Unit, onUnpai
     }
 }
 
-// ---------- 对话页 ----------
+// ---------- ---------- Chat page ----------
 
-/** 任务要用手机而手机操作没准备好时,任务卡片下面的一行。 */
+/** The line under the task card when a task needs the phone but phone operation is not ready. */
 @Composable
 fun PhoneSetupLine(onOpen: () -> Unit) {
     val shape = AiraShapes.Card
