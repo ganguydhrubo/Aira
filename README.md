@@ -8,6 +8,8 @@
 
 It works on a hidden background screen, so you can keep using your phone.
 
+Website: https://sahkarmi.site/aira
+
 <br/>
 
 <a href="https://github.com/ganguydhrubo/Aira/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2011%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a> <a href="https://github.com/ganguydhrubo/Aira"><img src="https://img.shields.io/github/stars/ganguydhrubo/Aira?style=for-the-badge&logo=github&label=Star&color=FFD700&logoColor=white" alt="Star this repo" /></a>
