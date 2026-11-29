@@ -71,7 +71,7 @@ class AddressInputTest {
     fun customEngineSearchesAndReadsBack() {
         val custom = CustomSearchEngine.create("Example", "https://search.example.com/find?q=%s")!!
         val url = custom.searchUrl("météo prévisions")
-        assertEquals("https://search.example.com/find?q=%E5%A4%A9%E6%B0%94+%E9%A2%84%E6%8A%A5", url)
+        assertEquals("https://search.example.com/find?q=m%C3%A9t%C3%A9o+pr%C3%A9visions", url)
         assertEquals("météo prévisions", custom.queryOf(url))
         assertEquals(url, AddressInput.resolve("météo prévisions", custom))
         val engines = SearchEngine.entries + custom

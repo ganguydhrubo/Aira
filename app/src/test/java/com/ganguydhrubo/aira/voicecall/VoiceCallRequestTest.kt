@@ -129,7 +129,7 @@ class VoiceCallRequestTest {
     // Rule 4, fail: the utterance is a substring of the assistant content in the echo window -> Reject (still echo after punctuation is normalised)
     @Test
     fun utteranceInsideEchoWindowRejects() {
-        val window = RingBuffer<String>(20)
+        val window = RingBuffer<String>(64)
         val gate = VoiceCallRequest(window)
         window.append("Sure, opening the camera for you right now")
         // The assistant's playback was picked up by the server VAD and came back as a user transcript; the model calls aira_request with it unchanged

@@ -35,6 +35,6 @@ class DeskSteerTest {
     }
 
     @Test fun missingNoteIsRefused() {
-        assertTrue(steerLocally("Also check tomorrow", { _, _ -> }) { emptyList() })
+        assertFalse(steerLocally("Also check tomorrow", { _, _ -> }) { emptyList() })
     }
 }

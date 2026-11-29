@@ -59,7 +59,7 @@ class TaskReportExportTest {
     @Test fun requestedFactsAreEmphasizedWithoutChangingLinksOrExistingBold() {
         val source = "**Conclusion:**Best G6042, 2026-11-12 18:18, ¥302 [link](https://example.com/18:18)"
         val display = TaskReportExport.displayMarkdown(source, "Find the cheapest train ticket and tell me the departure time")
-        assertTrue(display.contains("**Conclusion:** Best G6042"))
+        assertTrue(display.contains("**Conclusion:** Best **G6042**"))
         assertTrue(display.contains("**2026-11-12** **18:18**, **¥302**"))
         assertTrue(display.contains("https://example.com/18:18"))
         assertFalse(display.contains("****"))

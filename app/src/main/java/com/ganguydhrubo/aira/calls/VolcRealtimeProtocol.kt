@@ -38,7 +38,11 @@ data class VolcRealtimeConfig(
     companion object {
         const val MODEL = "1.2.6.1"
         const val DEFAULT_SPEAKER = "zh_female_vv_jupiter_bigtts"
-        private const val MAX_PROMPT_CHARS = 16_384
+        /**
+         * Counted in characters: the fixed English call rules take about three times as many characters as the same rules did
+         * before, so the bound leaves room for them plus the largest call task, saved briefs and call instructions.
+         */
+        private const val MAX_PROMPT_CHARS = 20_000
     }
 }
 

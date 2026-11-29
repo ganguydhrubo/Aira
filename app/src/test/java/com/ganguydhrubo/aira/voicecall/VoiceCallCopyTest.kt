@@ -54,9 +54,9 @@ class VoiceCallCopyTest {
     @Test
     fun `a front-desk report is spoken as one sentence, with the body cut to the limit`() {
         assertEquals("About sushi booking: Done: six, two people", deskReportSpeech(DeskReport(DeskEvent.Succeeded("t1", "six, two people"), "sushi booking")))
-        assertEquals("About sushi booking: Asking you: what time?", deskReportSpeech(DeskReport(DeskEvent.NeedsAnswer("t1", "What time?", null), "sushi booking")))
+        assertEquals("About sushi booking: Asking you: What time?", deskReportSpeech(DeskReport(DeskEvent.NeedsAnswer("t1", "What time?", null), "sushi booking")))
         val long = deskReportSpeech(DeskReport(DeskEvent.Succeeded("t1", "x".repeat(DESK_RESULT_MAX_CHARS)), "sushi booking"))
-        assertTrue(long.length <= "About sushi booking:".length + DESK_RESULT_MAX_CHARS)
+        assertTrue(long.length <= "About sushi booking: ".length + DESK_RESULT_MAX_CHARS)
     }
 
     @Test

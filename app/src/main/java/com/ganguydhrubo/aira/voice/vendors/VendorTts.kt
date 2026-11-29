@@ -64,21 +64,27 @@ internal object VendorTts {
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private const val BREAKS = "!?;\n,:"
 
-    /** Splits [text] into pieces of at most [limit] chars, preferring sentence and then clause marks. */
+    /**
+     * Splits [text] into pieces of at most [limit] chars, preferring sentence and then clause marks.
+     * The spaces between English words stay in the pieces, so joining them gives back the text.
+     */
     fun pieces(text: String, limit: Int): List<String> {
         if (text.length <= limit) return listOf(text)
         val out = mutableListOf<String>()
         var rest = text
         while (rest.length > limit) {
             val window = rest.substring(0, limit)
-            val cut = window.indexOfLast { it in "!?;\n" }.takeIf { it >= limit / 3 }
+            // A full stop ends a sentence only before a space or the end (not inside "3.5" or "example.com")
+            val cut = window.indices.lastOrNull { i ->
+                window[i] in "!?;\n" || (window[i] == '.' && rest.getOrNull(i + 1)?.isWhitespace() != false)
+            }?.takeIf { it >= limit / 3 }
                 ?: window.indexOfLast { it in BREAKS || it == ' ' }.takeIf { it >= limit / 3 }
                 ?: (limit - 1)
-            out += rest.substring(0, cut + 1).trim()
+            out += rest.substring(0, cut + 1)
             rest = rest.substring(cut + 1)
         }
-        if (rest.isNotBlank()) out += rest.trim()
-        return out.filter { it.isNotEmpty() }
+        out += rest
+        return out.filter { it.isNotBlank() }
     }
 
     /** A WAV or headerless PCM body, normalized to [PcmAudio]. */

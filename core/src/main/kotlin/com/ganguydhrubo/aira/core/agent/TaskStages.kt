@@ -21,7 +21,12 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Ordinal of the work in progress. This is deliberately independent of completion evidence. */
 data class TaskStage(val number: Int, val total: Int, val label: String, val detail: String) {
     val ordinal get() = "$number/$total"
-    val compact get() = "$ordinal $label".takeIf { label.isNotBlank() && it.length <= 7 } ?: ordinal
+    val compact get() = "$ordinal $label".takeIf { label.isNotBlank() && it.length <= MAX_COMPACT_CHARS } ?: ordinal
+
+    companion object {
+        /** Room for the ordinal plus a short English action label such as "Check tickets" on the task chip. */
+        const val MAX_COMPACT_CHARS = 20
+    }
 }
 
 private data class Stage(val label: String, val detail: String, val pkg: String? = null)

@@ -212,7 +212,8 @@ class AgentLoopRecordTest {
     }
 
     @Test fun observationKeptWholeWhenResultIsClipped() {
-        val els = (1..150).map { UiElement("@e$it", "text", "Row $it with a very very long text content", 10, 10 * it, listOf(0, 0, 10, 10), null, false, false, false) }
+        // Rows sized so the whole screen read stays under EvidenceLedger.READ_CHARS while the tool result is still clipped
+        val els = (1..150).map { UiElement("@e$it", "text", "Row $it long long text",10, 10 * it, listOf(0, 0, 10, 10), null, false, false, false) }
         val screen = object : ScreenPort by FakeScreen() {
             override suspend fun snapshot() = ScreenSnapshot("s1", "com.x", els, 1080, 2400)
         }

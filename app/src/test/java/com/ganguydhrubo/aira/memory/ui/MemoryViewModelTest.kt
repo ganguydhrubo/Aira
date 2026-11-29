@@ -168,7 +168,7 @@ class MemoryViewModelTest {
         vm.approveSkill("d1", fullMd("renamed", "1. Use `phone_tap` to tap the search box")); runCurrent()
         assertTrue(vm.ui.value.skills.drafts.isEmpty())
         val got = skills.get("meeting-notes")!!
-        assertTrue(got.markdown.contains("Tap the search box"))
+        assertTrue(got.markdown.contains("Use `phone_tap` to tap the search box"))
         assertTrue(got.markdown.startsWith("---\nname: meeting-notes\n"))
         assertEquals(listOf("meeting-notes"), vm.ui.value.skills.installed.map { it.name })
     }

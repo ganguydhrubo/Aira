@@ -66,7 +66,7 @@ class CallSummaryGeneratorTest {
             CallTranscriptLine("system", "Submitted 3 keys, waiting for the other party to respond"),
             CallTranscriptLine("caller", "Please choose a service"),
         ))
-        assertEquals("the caller:Please choose a service", model.received)
+        assertEquals("the caller: Please choose a service", model.received)
         val onlyStatus = FakeModel("{}")
         assertNull(CallSummaryGenerator.generate(onlyStatus, listOf(CallTranscriptLine("system", "Keys submitted"))))
         assertTrue(onlyStatus.received.isEmpty())

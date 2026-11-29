@@ -80,21 +80,21 @@ class LoopScenarioTest {
     @Test fun simplePhoneTask() = runTest {
         val screen = ScriptedScreen(listOf(
             Screen(SETTINGS, listOf(label("@e1", "Settings", 80), button("@e2", "Bluetooth", 300), button("@e3", "WLAN", 400))),
-            Screen(SETTINGS, listOf(label("@e1", "Bluetooth", 80), label("@e2", "On", 300))),
+            Screen(SETTINGS, listOf(label("@e1", "Bluetooth", 80), label("@e2", "Enabled", 300))),
         ))
         val main = fakeModel("main") {
             reply { thinking("Look at the screen first"); text("Look at the Settings home"); call("phone_observe") }
             call("phone_tap", "ref" to "@e2", "snapshotId" to "s1")
             call("phone_observe")
-            answer("Bluetooth is on: the Bluetooth page shows \"On\".")
+            answer("Bluetooth is on: the Bluetooth page shows \"Enabled\".")
         }
         val checker = fakeModel("checker") { }
         val end = loop(main, toolDispatcher(screen, skills = catalog), checker = checker,
             knowledge = bundled, skills = catalog, installed = listOf(SETTINGS to "Settings")).run("Check whether Bluetooth is on")
         end as TaskState.Succeeded
-        assertEquals("Bluetooth is on: the Bluetooth page shows \"On\".", end.answer)
+        assertEquals("Bluetooth is on: the Bluetooth page shows \"Enabled\".", end.answer)
         assertTrue(end.verified)
-        // The source is the screen where "On" was read (step 3)
+        // The source is the screen where "Enabled" was read (step 3)
         assertEquals(listOf(3), end.sources.map { it.step })
         assertEquals(listOf("tap @e2 s1"), screen.calls)
         assertTrue(checker.requests.isEmpty())
@@ -496,10 +496,10 @@ class LoopScenarioTest {
 
     // (p) An interjection interrupts a reply being streamed: the text the user saw is recorded into history as a reply with text only, the interjection follows it, and the model asks again with both
     @Test fun steerKeepsTheInterruptedReply() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "Bluetooth", 80), label("@e2", "On", 300)))))
+        val screen = ScriptedScreen(listOf(Screen(SETTINGS, listOf(label("@e1", "Bluetooth", 80), label("@e2", "Enabled", 300)))))
         val main = fakeModel("main") {
             call("phone_observe")
-            answer("Bluetooth is on: the Bluetooth page shows \"On\".")
+            answer("Bluetooth is on: the Bluetooth page shows \"Enabled\".")
         }
         val model = InterruptibleStream(main, listOf("Let me look first", "Let me first look at whether Wi-Fi is on"))
         val inbox = RunInbox()
@@ -511,7 +511,7 @@ class LoopScenarioTest {
         inbox.send(RunInput.Steer("m1", "Not Wi-Fi, Bluetooth"))
         val end = running.await()
         assertTrue(model.cancelled)
-        assertEquals("Bluetooth is on: the Bluetooth page shows \"On\".", (end as TaskState.Succeeded).answer)
+        assertEquals("Bluetooth is on: the Bluetooth page shows \"Enabled\".", (end as TaskState.Succeeded).answer)
         val seen = main.requests[0].messages
         val kept = seen.indexOfFirst { it.role == Role.Assistant }
         assertEquals(listOf(Part.Text("Let me first look at whether Wi-Fi is on")), seen[kept].parts)

@@ -49,7 +49,7 @@ internal object Grounding {
     )
     /** The unit right after a number that shows it is a measured value (a counting word like "items" does not count: the answer counted that itself). */
     private val UNIT_AFTER = Regex(
-        "^\\s*(?:%|‰|℃|°|(?i:dollars?|euros?|pounds?|yen|yuan|cents?|inch(?:es)?|miles?|kilometers?|kilometres?|meters?|metres?|centimeters?|centimetres?|millimeters?|millimetres?|kilograms?|kilos?|grams?|tonnes?|tons?|lbs?|ounces?|hours?|hrs?|minutes?|mins?|seconds?|secs?|milliseconds?|years?|stars?|USD|EUR|GBP|CNY|RMB)(?![A-Za-z])" +
+        "^\\s*(?:%|‰|℃|°|(?i:degrees?|dollars?|euros?|pounds?|yen|yuan|cents?|inch(?:es)?|miles?|kilometers?|kilometres?|meters?|metres?|centimeters?|centimetres?|millimeters?|millimetres?|kilograms?|kilos?|grams?|tonnes?|tons?|lbs?|ounces?|hours?|hrs?|minutes?|mins?|seconds?|secs?|milliseconds?|years?|stars?|USD|EUR|GBP|CNY|RMB)(?![A-Za-z])" +
             "|(?:km|cm|mm|kg|mAh|GB|MB|KB|TB|Hz|ms|[kKwWmgGM])(?![A-Za-z]))",
     )
     private val CURRENCY_BEFORE = Regex("[¥$€£]\\s*$")

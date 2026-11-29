@@ -24,7 +24,7 @@ object TaskReportExport {
             if (Regex("price|cost|budget|fare|hotel|ticket", RegexOption.IGNORE_CASE).containsMatchIn(goal))
                 add("[¥$€]\\s?\\d[\\d,.]*")
             if (Regex("time|date|train|hotel|schedule|ticket|trip|travel|booking|departure|arrival|weekend", RegexOption.IGNORE_CASE).containsMatchIn(goal))
-                add("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}:\\d{2}")
+                add("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}:\\d{2}|\\b[GDKTZC]\\d{2,5}\\b")
         }.takeIf { it.isNotEmpty() }?.let { Regex(it.joinToString("|")) }
         fun normalize(text: String): String {
             val repaired = Regex("\\*\\*([^*\\n]+)\\*\\*").replace(text) { match ->

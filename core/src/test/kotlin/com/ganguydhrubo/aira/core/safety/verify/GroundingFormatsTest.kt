@@ -40,7 +40,8 @@ class GroundingFormatsTest {
         // One more empty field does not change the verdict (whether the key names count as quotes is another matter; this only compares with and without empty quotes)
         val withEmpty = "```json\n{\"title\": \"Introduction to Jetpack Compose\", \"recent\": \"\", \"price\": \"$128\"}\n```"
         val without = "```json\n{\"title\": \"Introduction to Jetpack Compose\", \"price\": \"$128\"}\n```"
-        assertEquals(Grounding.found("Title and price", without, screen), Grounding.found("Title and price", withEmpty, screen))
+        // The goal shares no word with the key names, so no key is skipped as known from the goal and both answers are judged alike
+        assertEquals(Grounding.found("Book name and cost", without, screen), Grounding.found("Book name and cost", withEmpty, screen))
         assertEquals(true, Grounding.found("Title", "The title is “Introduction to Jetpack Compose”, tag “”", screen))
         assertEquals(false, Grounding.found("Price", "{\"price\": \"$256\", \"recent\": \"\"}", screen))
     }
